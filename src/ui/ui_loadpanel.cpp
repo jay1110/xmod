@@ -127,53 +127,10 @@ CG_DrawConnectScreen
 ================
 */
 
-// TCE2 uses an 852x480 design canvas. Map it onto Xmod's virtual viewport.
-static float panelScale() { return Com_Clamp(0, 1, Cui_WideX(640) / 852.f); }
-static float panelX(float x) { return x * panelScale() + (Cui_WideX(640) - 852 * panelScale()) * .5f; }
-static float panelY(float y) { return y * panelScale() + 240 * (1 - panelScale()); }
-static vec4_t tceModernAmber={.96f,.73f,.27f,1}, tceModernWhite={.93f,.96f,.98f,1}, tceModernMuted={.55f,.64f,.72f,1};
-static void TCE_ModernPanel(float x,float y,float w,float h,float alpha) {
-    vec4_t fill={.035f,.055f,.075f,alpha};
-    UI_FillRect(panelX(x),panelY(y),w*panelScale(),h*panelScale(),fill);
-}
-static void TCE_ModernImage(const char *name,float x,float y,float w,float h) {
-    UI_DrawHandlePic(panelX(x),panelY(y),w*panelScale(),h*panelScale(),trap_R_RegisterShaderNoMip(name));
-}
-static void TCE_ModernText(float x,float y,float scale,float width,float *color,const char *text,int strong) {
-    fontInfo_t *font=strong?&bg_loadscreenfont1:&bg_loadscreenfont2;
-    scale *= panelScale();
-    int ink=uiInfo.uiDC.textWidthExt(text,scale,0,font);
-    if(ink>(width*panelScale())) scale*=(width*panelScale())/ink;
-    Text_Paint_Ext(panelX(x),panelY(y),scale,scale,color,text,0,0,0,font);
-}
-static void TCE_ModernParagraph(float x,float y,float scale,float width,float step,int lines,float *color,const char *text) {
-    char buffer[MAX_STRING_CHARS];
-    Q_strncpyz(buffer,text,sizeof(buffer));
-    char *line=buffer;
-    while(*line && lines-->0) {
-        char *end=line,*space=NULL;
-        while(*end && *end!='\n') {
-            if(*end==' ') space=end;
-            if(uiInfo.uiDC.textWidthExt(line,scale*panelScale(),(int)(end-line+1),&bg_loadscreenfont2)>(width*panelScale()) && end>line) {
-                if(space && space>line)end=space;
-                break;
-            }
-            ++end;
-        }
-        char saved=*end; *end=0;
-        TCE_ModernText(x,y,scale,width,color,line,0);
-        if(!saved)break;
-        *end=saved; line=end+(*end==' ' || *end=='\n');y+=step;
-    }
-}
-static float TCE_ModernProgress(int used,int total) {
-    return total>0?Com_Clamp(0,1,(float)used/total):-1;
-}
-static void TCE_ModernBar(float x,float y,float w,float h,float progress,int ms) {
-    TCE_ModernPanel(x,y,w,h,1);
-    float left=progress<0?(w*.8f)*(ms%2000)/2000.f:0;
-    UI_FillRect(panelX(x+left),panelY(y),w*(progress<0?.2f:progress)*panelScale(),h*panelScale(),tceModernAmber);
-}
+static float loadPanelWidth() { return Cui_WideX(640); }
+static displayContextDef_t &loadPanelContext() { return uiInfo.uiDC; }
+#include <bgame/loadpanel_layout.h>
+
 static int UI_ModernCounter(const char *name)
 {
     float value=trap_Cvar_VariableValue(name);

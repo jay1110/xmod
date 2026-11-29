@@ -219,6 +219,30 @@ const char* CG_LoadPanel_GameTypeName( gametype_t gt ) {
 	return "Invalid";
 }
 
+static float loadPanelWidth() { return Ccg_WideX(640); }
+static displayContextDef_t &loadPanelContext() { return *DC; }
+#include <bgame/loadpanel_layout.h>
+
+// Keep the geographical campaign overview inside the levelshot.
+static void drawCampaignOverview()
+{
+	if (!cgs.campaignInfoLoaded || cgs.gametype != GT_WOLF_CAMPAIGN) return;
+	const int axisWins = atoi(CG_ConfigString(CS_ROUNDSCORES1));
+	const int alliedWins = atoi(CG_ConfigString(CS_ROUNDSCORES2));
+	TCE_ModernPanel(365,195,164,155,.95f);
+	TCE_ModernImage("gfx/loading/camp_map",368,198,158,149);
+	for (int i=0; i<cgs.campaignData.mapCount; ++i) {
+		const auto &arena = cgs.campaignData.arenas[i];
+		float x = 368 + 158 * arena.mappos[0] / 1024.f;
+		float y = 198 + 149 * arena.mappos[1] / 1024.f;
+		unsigned bit = i < 32 ? 1u << i : 0;
+		qhandle_t pin = (axisWins & bit) ? bg_axispin : (alliedWins & bit) ? bg_alliedpin : bg_neutralpin;
+		CG_DrawPic(panelX(x-5),panelY(y-5),10*panelScale(),10*panelScale(),pin);
+		float labelX = x > 443 ? x-73 : x+5;
+		TCE_ModernText(labelX,y+3,.13f,68,tceModernWhite,arena.longname,0);
+	}
+}
+
 void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 	static qboolean inside = qfalse;
 	char buffer[1024];
@@ -263,57 +287,46 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 		bg_loadscreeninited = qtrue;
 	}
 
-	// Black out the background (use full widescreen width)
-	CG_FillRect( -10, -10, Ccg_WideX(SCREEN_WIDTH) + 20, 490, colorBlack );
-
-	BG_PanelButtonsRender( loadpanelButtons );
-
-	if( interactive ) {
-		DC->drawHandlePic( DC->cursorx, DC->cursory, 32, 32, DC->Assets.cursor );
+	CG_DrawPic(0, 0, loadPanelWidth(), 480, DC->registerShaderNoMip("gfx/xmod_ui/background"));
+	TCE_ModernPanel(0,0,852,480,.58f);
+	TCE_ModernText(26,42,.23f,800,tceModernAmber,XMOD_titlex,1);
+	const char *title = cgs.arenaInfoLoaded && *cgs.arenaData.longname ? cgs.arenaData.longname : cgs.rawmapname;
+	TCE_ModernText(26,76,.42f,800,tceModernWhite,*title ? title : "PREPARING MISSION",1);
+	TCE_ModernPanel(24,96,516,284,.96f);
+	if (!bg_mappic && *cgs.rawmapname)
+		bg_mappic = DC->registerShaderNoMip(va("levelshots/%s", cgs.rawmapname));
+	CG_DrawPic(panelX(30),panelY(102),504*panelScale(),252*panelScale(),
+	           bg_mappic ? bg_mappic : DC->registerShaderNoMip("levelshots/unknownmap"));
+	drawCampaignOverview();
+	TCE_ModernText(38,371,.18f,480,tceModernMuted,cgs.rawmapname,0);
+	TCE_ModernPanel(556,96,272,284,.96f);
+	TCE_ModernText(572,121,.16f,240,tceModernAmber,"MISSION / SERVER",1);
+	TCE_ModernText(572,145,.22f,240,tceModernWhite,CG_LoadPanel_GameTypeName(cgs.gametype),1);
+	const bool campaign = cgs.gametype == GT_WOLF_CAMPAIGN && cgs.campaignInfoLoaded;
+	const char *description = campaign ? DC->descriptionForCampaign() : cgs.gametype == GT_WOLF_LMS ? cgs.arenaData.lmsdescription : cgs.arenaData.description;
+	if (campaign) {
+		const char *name = DC->nameForCampaign();
+		TCE_ModernText(572,190,.18f,240,tceModernAmber,va("%s / %d OF %d",name ? name : "",cgs.currentCampaignMap+1,cgs.campaignData.mapCount),1);
 	}
-
-	DC->getConfigString( CS_SERVERINFO, buffer, sizeof( buffer ) );
-	if( *buffer ) {
-		const char *str;
-		qboolean enabled = qfalse;
-		float x, y;
-		int i;
-//		vec4_t clr1 = { 41/255.f,	51/255.f,	43/255.f,	204/255.f };
-//		vec4_t clr2 = { 0.f,		0.f,		0.f,		225/255.f };
-		vec4_t clr3 = { 1.f,		1.f,		1.f,		.6f };
-
-/*		CG_FillRect( 8, 8, 230, 16, clr1 );
-		CG_DrawRect_FixedBorder( 8, 8, 230, 16, 1, colorMdGrey );
-
-		CG_FillRect( 8, 23, 230, 210, clr2 );
-		CG_DrawRect_FixedBorder( 8, 23, 230, 216, 1, colorMdGrey );*/
-
-		y = 322;
-		CG_Text_Paint_Centred_Ext( 540 + cgs.wideXoffset, y, 0.22f, 0.22f, clr3, XMOD_titlex, 0, 0, 0, &bg_loadscreenfont1 );
-		
-		y = 340;
-		str = Info_ValueForKey( buffer, "sv_hostname" );
-		CG_Text_Paint_Centred_Ext( 540 + cgs.wideXoffset, y, 0.2f, 0.2f, colorWhite, str && *str ? str : "ETHost", 0, 26, 0, &bg_loadscreenfont2 );
-		
-		
-		y += 14;
-		for( i = 0; i < MAX_MOTDLINES; i++) {
-			str = CG_ConfigString( CS_CUSTMOTD + i );
-			if( !str || !*str ) {
-				break;
-			}
-
-			CG_Text_Paint_Centred_Ext( 540 + cgs.wideXoffset, y, 0.2f, 0.2f, colorWhite, str, 0, 26, 0, &bg_loadscreenfont2 );
-
-			y += 10;
+	char mission[MAX_STRING_CHARS];
+	Q_strncpyz(mission,description ? description : "",sizeof(mission));
+	for (char *ch=mission; *ch; ++ch) if (*ch=='*') *ch='\n';
+	TCE_ModernParagraph(572,campaign ? 210 : 191,.18f,240,12,campaign ? 8 : 10,tceModernWhite,mission);
+	DC->getConfigString(CS_SERVERINFO,buffer,sizeof(buffer));
+	if (*buffer) {
+		const char *str = Info_ValueForKey(buffer,"sv_hostname");
+		TCE_ModernText(572,168,.17f,240,tceModernMuted,*str ? str : "ETHost",0);
+		for (int i=0; i<MAX_MOTDLINES; ++i) {
+			str = CG_ConfigString(CS_CUSTMOTD+i);
+			if (!*str) break;
+			TCE_ModernText(572,310+i*10,.15f,240,tceModernMuted,str,0);
 		}
-
-		y = 417;
-
+		qboolean enabled = qfalse;
+		float x;
 		str = Info_ValueForKey( buffer, "g_friendlyfire" );
 		if( str && *str && atoi( str ) ) {
-			x = 461 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_ff );
+			x = 572;
+			CG_DrawPic( panelX(x), panelY(364), 14*panelScale(), 14*panelScale(), bg_filter_ff );
 		}
 
 		if( atoi( Info_ValueForKey( buffer, "g_gametype" ) ) != GT_WOLF_LMS ) {
@@ -334,57 +347,43 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 		}
 
 		if( enabled ) {
-			x = 489 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_lv );
+			x = 600;
+			CG_DrawPic( panelX(x), panelY(364), 14*panelScale(), 14*panelScale(), bg_filter_lv );
 		}
 		
 		str = Info_ValueForKey( buffer, "sv_punkbuster" );
 		if( str && *str && atoi( str ) ) {
-			x = 518 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_pb );
+			x = 629;
+			CG_DrawPic( panelX(x), panelY(364), 14*panelScale(), 14*panelScale(), bg_filter_pb );
 		}
 
 		str = Info_ValueForKey( buffer, "g_heavyWeaponRestriction" );
 		if( str && *str && atoi( str ) != 100 ) {
-			x = 546 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_hw );
+			x = 657;
+			CG_DrawPic( panelX(x), panelY(364), 14*panelScale(), 14*panelScale(), bg_filter_hw );
 		}
 
 		str = Info_ValueForKey( buffer, "g_antilag" );
 		if( str && *str && atoi( str ) ) {
-			x = 575 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_al );
+			x = 686;
+			CG_DrawPic( panelX(x), panelY(364), 14*panelScale(), 14*panelScale(), bg_filter_al );
 		}
 
 		str = Info_ValueForKey( buffer, "g_balancedteams" );
 		if( str && *str && atoi( str ) ) {
-			x = 604 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_bt );
+			x = 715;
+			CG_DrawPic( panelX(x), panelY(364), 14*panelScale(), 14*panelScale(), bg_filter_bt );
 		}
 	}
 
-	if( *cgs.rawmapname ) {
-		float x;
-		
-		if( !bg_mappic ) {
-			bg_mappic = DC->registerShaderNoMip( va( "levelshots/%s", cgs.rawmapname ) );
-
-			if( !bg_mappic ) {
-				bg_mappic = DC->registerShaderNoMip( "levelshots/unknownmap" );	
-			}
-		}
-
-		x = 16 + cgs.wideXoffset + 1;
-		trap_R_SetColor( colorBlack );
-		CG_DrawPic( x, 2+1, 192, 144, bg_mappic );
-
-		trap_R_SetColor( NULL );
-		x = 16 + cgs.wideXoffset;
-		CG_DrawPic( x, 2, 192, 144, bg_mappic );
-
-		x = 16 + cgs.wideXoffset + 80;
-		CG_DrawPic( x, 2+6, 20, 20, bg_pin );
-	}
+	TCE_ModernPanel(24,394,804,70,.96f);
+	TCE_ModernText(38,415,.18f,770,tceModernWhite,*cg.infoScreenText ? cg.infoScreenText : "Loading game assets",0);
+	int used = 0, expected = 0;
+	trap_GetHunkData(&used,&expected);
+	float progress = TCE_ModernProgress(used,expected);
+	TCE_ModernBar(38,429,776,5,progress,trap_Milliseconds());
+	TCE_ModernText(38,452,.14f,770,tceModernMuted,progress<0 ? "PREPARING ASSETS" : va("%d%% / ASSET MEMORY",int(progress*100)),0);
+	if (interactive) DC->drawHandlePic(DC->cursorx,DC->cursory,32,32,DC->Assets.cursor);
 
 	if( forcerefresh ) {
 		DC->updateScreen();
