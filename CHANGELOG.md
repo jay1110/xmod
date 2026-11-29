@@ -37,7 +37,7 @@ Updated: 2026-10-15 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Split the scoreboard into team cards and a spectator footer with rotating roster pages, a centered match view and thin team-color accents. Adapted the front-end main menu and styled shared menu controls to match TCE2. Arranged the in-game navigation across the top with role-specific controls. Ported the connection screen with map preview, server details and download progress on a centered widescreen canvas. Map loading shares this layout and includes campaign pins, mission text, server rules and asset progress.
+  - Split the scoreboard into team cards and a spectator footer with rotating roster pages, a centered match view and thin team-color accents. Ported the Objective main menu with icon navigation and Barlow fonts, adapted the standard and Xmod options navigation and styled shared menu controls to match TCE2. Arranged the in-game navigation across the top with role-specific controls. Ported the connection screen with map preview, server details and download progress on a centered widescreen canvas. Map loading shares this layout and includes campaign pins, mission text, server rules and asset progress.
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.

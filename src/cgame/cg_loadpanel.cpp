@@ -262,8 +262,8 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 	if( !bg_loadscreeninited ) {
 		trap_Cvar_Set( "ui_connecting", "0" );
 
-		DC->registerFont( "ariblk", 27, &bg_loadscreenfont1 );
-		DC->registerFont( "courbd", 30, &bg_loadscreenfont2 );
+		DC->registerFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &bg_loadscreenfont1 );
+		DC->registerFont( "tce2_ui/Barlow-SemiBold", 30, &bg_loadscreenfont2 );
 
 		bg_axispin =	DC->registerShaderNoMip( "gfx/loading/pin_axis" );
 		bg_alliedpin =	DC->registerShaderNoMip( "gfx/loading/pin_allied" );

@@ -1,12 +1,20 @@
 #include "ui/menudef.h"
 
-#define WINDOW_X 48
-#define WINDOW_Y 92
-#define WINDOW_WIDTH 160
-#define WINDOW_HEIGHT 320
+#define WINDOW_X 0
+#define WINDOW_Y 0
+#define WINDOW_WIDTH 640
+#define WINDOW_HEIGHT 480
 #define GROUP_NAME		"grpMain"
 
-#include "ui/xmod_navigation.h"
+#define MENU_LINK(Y, LABEL, ACTION) \
+    itemDef { name "link"##LABEL rect 48 Y 96 21 type ITEM_TYPE_BUTTON \
+        text LABEL textfont UI_FONT_ARIBLK_27 textscale .225 textalign ITEM_ALIGN_LEFT \
+        textalignx 30 textaligny 14.25 style WINDOW_STYLE_FILLED backcolor 0 0 0 0 \
+        forecolor .84 .88 .92 1 visible 1 \
+        mouseEnter { setitemcolor "link"##LABEL forecolor 1 1 1 1 ; } \
+        mouseExit { setitemcolor "link"##LABEL forecolor .84 .88 .92 1 ; } \
+        action { play "sound/menu/select.wav" ; ACTION } }
+
 
 menuDef {
 	name		"main_opener"
@@ -52,44 +60,26 @@ menuDef {
 		open quit
 	}
 
-	itemDef {
-		name		"sd_logo"
-		rect 442 348 28 28
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_sd_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-	itemDef {
-		name		"atvi_logo"
-		rect 216 352 80 20
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_atvi_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-	itemDef {
-		name		"id_logo"
-		rect 342 348 28 28
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/logo_id_dark"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-
-	WINDOW_FUI( "MAIN", 50 )
-
-	BUTTON( 16, 59, 128, 25, "PLAY ONLINE", .27, 18, close main ;  uiScript UpdateFilter ; uiScript ServerSortDown 4 ; open playonline )
-	BUTTON( 16, 89, 128, 25, "HOST GAME", .27, 18, close main ;  uiScript loadArenas ; uiScript initHostGameFeatures ; open hostgame )
-	BUTTON( 16, 119, 128, 25, "REPLAYS", .27, 18, close main ; open viewreplay )
-	BUTTON( 16, 149, 128, 25, "OPTIONS", .27, 18, close main ; open options )
-	BUTTON( 16, 179, 128, 25, "PROFILE", .27, 18, close main ; open profile )
-	BUTTON( 16, 209, 128, 25, "CREDITS", .27, 18, close main ; open credits_splashdamage )
-	BUTTON( 16, 239, 128, 25, "MODS", .27, 18, close main ; open mods )
-	BUTTON( 16, 269, 128, 25, "EXIT GAME", .27, 18, clearFocus ; open quit )
+	    itemDef { name "logo" rect 45 62 60 60 style WINDOW_STYLE_SHADER background "ui/assets/xmod" visible 1 decoration }
+    itemDef { name "title" rect 48 120 250 25 text "MAIN" textfont UI_FONT_ARIBLK_27 textscale .45 textaligny 19 forecolor .96 .73 .27 1 visible 1 decoration }
+    itemDef { name "navigation" rect 36 147 120 210 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/panel" visible 1 decoration }
+    itemDef { name "icon_multiplayer" rect 57 162 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/multiplayer" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(157.5, "PLAY ONLINE", close main ;  uiScript UpdateFilter ; uiScript ServerSortDown 4 ; open playonline)
+    itemDef { name "icon_host" rect 57 186 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/host" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(181.5, "HOST GAME", close main ;  uiScript loadArenas ; uiScript initHostGameFeatures ; open hostgame)
+    itemDef { name "icon_folder" rect 57 210 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/folder" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(205.5, "MODS", close main ; open mods)
+    itemDef { name "icon_replays" rect 57 234 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/replays" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(229.5, "REPLAYS", close main ; open viewreplay)
+    itemDef { name "icon_settings" rect 57 258 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/settings" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(253.5, "OPTIONS", close main ; open options)
+    itemDef { name "icon_profile" rect 57 282 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/profile" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(277.5, "PROFILE", close main ; open profile)
+    itemDef { name "icon_info" rect 57 306 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/info" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(301.5, "CREDITS", close main ; open credits_splashdamage)
+    itemDef { name "icon_exit" rect 57 330 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/exit" forecolor .94 .75 .27 .9 visible 1 decoration }
+    MENU_LINK(325.5, "EXIT GAME", clearFocus ; open quit)
+    itemDef { name "atvi" rect 198 393 60 15 style WINDOW_STYLE_SHADER background "ui/assets/logo_atvi_dark" visible 1 decoration }
+    itemDef { name "id" rect 292.5 390 21 21 style WINDOW_STYLE_SHADER background "ui/assets/logo_id_dark" visible 1 decoration }
+    itemDef { name "sd" rect 367.5 390 21 21 style WINDOW_STYLE_SHADER background "ui/assets/logo_sd_dark" visible 1 decoration }
 }
