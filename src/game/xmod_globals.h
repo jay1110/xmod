@@ -33,6 +33,12 @@ void shutdownXmod();
 // Update session for client
 void updateClientSession(int clientNum);
 
+// Preserve confirmed identity across module reloads, never cached admin levels.
+void saveClientAuthentication(int clientNum);
+void clearClientAuthentication(int clientNum);
+// Returns false only when a valid saved identity fails database authentication.
+bool restoreClientAuthentication(int clientNum, const char* userinfo, bool firstTime);
+
 ///////////////////////////////////////////////////////////////////////////////
 // Global helper functions for accessing session data
 // These provide safe access with fallback to connectedUsers for backward compatibility

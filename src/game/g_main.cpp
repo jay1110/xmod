@@ -2435,9 +2435,7 @@ void G_ShutdownGame( int restart ) {
     jxac::Server::shutdown();
     vpnblocker::shutdown();
 
-	// Shutdown xmod
     G_SaveMapRecords(qfalse);
-	xmod::shutdownXmod();
 
     // Clear custom commands before further shutdown
     customCommandDB.clear();
@@ -2456,6 +2454,8 @@ void G_ShutdownGame( int restart ) {
 
 	// write all the client session data so we can get it back
 	G_WriteSessionData( (qboolean)restart );
+	// Authentication snapshots and the final XP backup need live sessions/SQLite.
+	xmod::shutdownXmod();
 
     for (int i = 0; i < MAX_CLIENTS; i++) {
 		g_clientObjects[i].shutdown();

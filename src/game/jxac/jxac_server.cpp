@@ -247,6 +247,7 @@ struct ForcedCvar {
 static std::vector<ForcedCvar> forcedCvars;
 static int pendingForcedCvar[MAX_CLIENTS];
 static bool forcedCvarsEnabled;
+static bool builtinCvarChecksEnabled;
 
 void Server::queueForcedCvars(int clientNum) {
     if (clientNum >= 0 && clientNum < MAX_CLIENTS) pendingForcedCvar[clientNum] = 0;
@@ -345,6 +346,7 @@ void Server::init() {
     memset( currentForcedCvarOffset, 0, sizeof( currentForcedCvarOffset ) );
     for (int i = 0; i < MAX_CLIENTS; ++i) pendingForcedCvar[i] = -1;
     forcedCvarsEnabled = cvar::objects::g_jxacEnable.ivalue != 0;
+    builtinCvarChecksEnabled = cvar::objects::g_jxacCheckCvars.ivalue != 0;
     
     // Initialize rate limiting arrays (security: prevent disk fill attacks)
     memset( lastScreenshotTime, 0, sizeof( lastScreenshotTime ) );
@@ -427,6 +429,16 @@ void Server::frame() {
             if (enabled) clientBegin(i);
             else queueForcedCvars(i);
         }
+    }
+    const bool checkCvars = cvar::objects::g_jxacCheckCvars.ivalue != 0;
+    if (checkCvars != builtinCvarChecksEnabled) {
+        builtinCvarChecksEnabled = checkCvars;
+        // Fallback corrections are persistent client rules. Rebuild the policy
+        // when this feature changes so disabling it removes those restrictions
+        // while preserving explicit forcecvar configuration. The snapshot uses
+        // the normal deferred budget, and is queued only once per transition.
+        for (int i = 0; i < level.maxclients; ++i)
+            if (activeHuman(i)) queueForcedCvars(i);
     }
     if ( !initialized || !cvar::objects::g_jxacEnable.ivalue ) {
         return;
@@ -961,6 +973,8 @@ void Server::handleCvarResponse( int clientNum, const char* cvarName, const char
     for (const auto& rule : forcedCvars)
         if (!Q_stricmp(rule.name, cvarName)) return;
 
+    if (!cvar::objects::g_jxacCheckCvars.ivalue) return;
+
     // Engine variants may omit default renderer CVARs (for example ET Legacy
     // has no r_fullbright). An empty reply cannot prove an illegal setting.
     // Explicit administrator rules still run above and resend required values.
@@ -972,15 +986,12 @@ void Server::handleCvarResponse( int clientNum, const char* cvarName, const char
             const ProtectedCvar& rule = protectedCvars[i];
             double actual;
             if (!XmodCvarNumber(value, actual) || actual < rule.minimum || actual > rule.maximum) {
-                char expected[64];
-                if (rule.minimum == rule.maximum)
-                    Com_sprintf(expected, sizeof(expected), "%.9g", rule.minimum);
-                else
-                    Com_sprintf(expected, sizeof(expected), "%.9g..%.9g", rule.minimum, rule.maximum);
-                char details[256];
-                Com_sprintf( details, sizeof(details), "Illegal CVAR: %s=%s (expected %s)", 
-                            cvarName, value, expected );
-                reportViolation( clientNum, JXAC_VIOLATION_CVAR, details );
+                // Graphics presets and renderer differences are settings to
+                // correct, not cheat evidence. Use the same persistent client
+                // policy (with a visible notice) as explicit forcecvar rules.
+                // Known cheat-cvar signatures retain their separate actions.
+                trap_SendServerCommand(clientNum, va("fcr \"%s\" %.9g %.9g",
+                    rule.name, rule.minimum, rule.maximum));
             }
             
             break;

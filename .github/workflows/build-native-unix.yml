@@ -242,12 +242,14 @@ jobs:
     needs: build
     runs-on: macos-15
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
         with:
           pattern: xmod-macos-*
           path: artifacts
       - name: Create universal modules and legacy bundles
         run: |
+          version="$(PYTHONPATH=build-tools python3 -c 'from stage_server_files import version; print(version())')"
           mkdir -p universal
           for name in qagame cgame ui; do
             file="${name}_mac"
@@ -259,6 +261,8 @@ jobs:
             /usr/libexec/PlistBuddy -c "Add :CFBundleExecutable string $file" "$bundle/Contents/Info.plist"
             /usr/libexec/PlistBuddy -c "Add :CFBundleName string $file" "$bundle/Contents/Info.plist"
             /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string BNDL' "$bundle/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $version" "$bundle/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $version" "$bundle/Contents/Info.plist"
             (cd universal && zip -rq - "$file.bundle") > "universal/$file"
           done
       - uses: actions/upload-artifact@v7

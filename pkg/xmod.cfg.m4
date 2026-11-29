@@ -798,7 +798,7 @@ set jxac_cheatDbFile "jxac/jxac_cheats.cfg"
 // sets the configuration file containing cheat signature definitions for JXAC detection.
 set jxac_cheatFile "jxac/jxac_cheats.cfg"
 
-// enables JXAC CVAR checking to detect known cheat CVARs on clients.
+// enables built-in client CVAR range checks and correction.
 set jxac_checkCvars "1"
 
 // enables JXAC speedhack detection.

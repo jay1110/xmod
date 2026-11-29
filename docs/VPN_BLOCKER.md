@@ -1,6 +1,6 @@
 # VPN blocker
 
-Xmod 2.0.4 integrates the providers from PR #192 with background lookups.
+Xmod 2.0.5 integrates the providers from PR #192 with background lookups.
 Windows uses WinHTTP; Linux and macOS use libcurl. JsonCpp is linked statically,
 so no separate JsonCpp DLL/shared library is needed. Browser/WASM and Android
 server builds do not perform VPN lookups; native servers still check players

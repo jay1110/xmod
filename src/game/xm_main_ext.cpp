@@ -86,12 +86,19 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 			if (!xmod::g_sessions[clientNum]->onGuidReceived(guid, hwid)) {
 				return qtrue;
 			}
+			if ((cvars::bg_misc.ivalue & MISC_ADMINSONLY) &&
+				xmod::g_sessions[clientNum]->getUserLevel() == 0) {
+				xmod::clearClientAuthentication(clientNum);
+				trap_DropClient(clientNum, "Only administrators can connect to this server at the moment.", 0);
+				return qtrue;
+			}
 
 			Client& clientObject = g_clientObjects[clientNum];
 			clientObject.authGuid = guid;
 			clientObject.authHwid = hwid;
 			clientObject.authenticated = true;
 			clientObject.authWarningShown = false;
+			xmod::saveClientAuthentication(clientNum);
 
 			G_LogPrintf("[Auth] Client %d (%s): authenticated successfully (GUID: %.8s..., level: %d)\n",
 				clientNum, clientName, guid, connectedUsers[clientNum]->authLevel);

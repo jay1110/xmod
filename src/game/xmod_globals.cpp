@@ -1,5 +1,6 @@
 #include <bgame/impl.h>
 #include "xmod_globals.h"
+#include <sstream>
 
 // Reference to global CVAR
 extern vmCvar_t g_userConfig;
@@ -128,6 +129,113 @@ void updateClientSession(int clientNum) {
 ///////////////////////////////////////////////////////////////////////////////
 // Global helper functions for accessing session data
 ///////////////////////////////////////////////////////////////////////////////
+
+namespace {
+
+bool validAuthenticationHash(const std::string& value) {
+    return value.size() == 40 &&
+        value.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
+}
+
+bool validAuthenticationAddress(const std::string& value) {
+    if (value.empty() || value.size() >= 128) return false;
+    for (size_t i = 0; i < value.size(); ++i) {
+        if (static_cast<unsigned char>(value[i]) <= ' ' || value[i] == '\x7f') return false;
+    }
+    return true;
+}
+
+void authenticationCvarName(int clientNum, char* name, size_t size) {
+    Com_sprintf(name, size, "sessionauth%d", clientNum);
+    // Engine-owned session data survives a game-module reload, but must not
+    // enter a config file, userinfo, or any server/configstring publication.
+    trap_Cvar_Register(NULL, name, "", CVAR_ROM | CVAR_TEMP);
+}
+
+} // namespace
+
+void saveClientAuthentication(int clientNum) {
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS) return;
+
+    char cvarName[32];
+    authenticationCvarName(clientNum, cvarName, sizeof(cvarName));
+    const Session* session = g_sessions[clientNum];
+    const Client& client = g_clientObjects[clientNum];
+    if (!session || !session->isAuthenticated() || session->getClientNum() != clientNum ||
+        !client.authenticated || client.authGuid != session->getGuid() ||
+        client.authHwid != session->getHwid() ||
+        !validAuthenticationHash(session->getGuid()) || !validAuthenticationHash(session->getHwid())) {
+        trap_Cvar_Set(cvarName, "");
+        return;
+    }
+
+    char userinfo[MAX_INFO_STRING];
+    trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
+    const std::string ip = Info_ValueForKey(userinfo, "ip");
+    if (!validAuthenticationAddress(ip)) {
+        trap_Cvar_Set(cvarName, "");
+        return;
+    }
+
+    // Keep the exact engine address, including its port, to bind the snapshot
+    // to the continuing connection. The current level is always read from SQLite.
+    const std::string snapshot = "1 " + session->getGuid() + " " + session->getHwid() + " " + ip;
+    trap_Cvar_Set(cvarName, snapshot.c_str());
+}
+
+void clearClientAuthentication(int clientNum) {
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS) return;
+
+    char cvarName[32];
+    authenticationCvarName(clientNum, cvarName, sizeof(cvarName));
+    trap_Cvar_Set(cvarName, "");
+    if (g_sessions[clientNum]) g_sessions[clientNum]->reset();
+    Client& client = g_clientObjects[clientNum];
+    client.authenticated = false;
+    client.authWarningShown = false;
+    client.authGuid.clear();
+    client.authHwid.clear();
+    connectedUsers[clientNum] = &User::BAD;
+}
+
+bool restoreClientAuthentication(int clientNum, const char* userinfo, bool firstTime) {
+    if (clientNum < 0 || clientNum >= MAX_CLIENTS) return false;
+
+    char cvarName[32], snapshot[MAX_CVAR_VALUE_STRING] = "";
+    authenticationCvarName(clientNum, cvarName, sizeof(cvarName));
+    if (!firstTime) {
+        trap_Cvar_VariableStringBuffer(cvarName, snapshot, sizeof(snapshot));
+    }
+
+    // A reused slot must never inherit the previous player's runtime User or
+    // Session, even when no snapshot is available and client auth is still pending.
+    clearClientAuthentication(clientNum);
+    const std::string ip = userinfo ? Info_ValueForKey(userinfo, "ip") : "";
+    Session* session = g_sessions[clientNum];
+    if (session) session->init(clientNum, ip);
+
+    std::istringstream input(snapshot);
+    std::string version, guid, hwid, savedIp, extra;
+    if (!(input >> version >> guid >> hwid >> savedIp) || (input >> extra) ||
+        version != "1" || !validAuthenticationHash(guid) || !validAuthenticationHash(hwid) ||
+        !validAuthenticationAddress(ip) || savedIp != ip) {
+        return true;
+    }
+
+    // Recheck bans and reload current permissions; a saved identity grants no
+    // authority by itself and cannot restore an outdated level.
+    if (!session || !session->guidReceived(guid, hwid)) return false;
+
+    Client& client = g_clientObjects[clientNum];
+    client.authGuid = guid;
+    client.authHwid = hwid;
+    client.authenticated = true;
+    client.authWarningShown = false;
+    saveClientAuthentication(clientNum);
+    G_LogPrintf("[Auth] Restored client %d after map change (GUID: %.8s..., level: %d)\n",
+                clientNum, guid.c_str(), session->getUserLevel());
+    return true;
+}
 
 bool isClientMuted(int clientNum) {
     if (clientNum < 0 || clientNum >= MAX_CLIENTS) {

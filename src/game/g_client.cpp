@@ -2210,12 +2210,22 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 		}
 	}
 
-	// Get GUID - prefer authenticated GUID from xmod system
-	// This is now 40 characters (SHA1 hex) instead of 32 (old PB GUID)
-	if (!g_clientObjects[clientNum].authGuid.empty()) {
-		guid = g_clientObjects[clientNum].authGuid;
-	} else {
-		guid = Info_ValueForKey(userinfo, "cl_guid");
+	// Reset the slot before binding its User. Only an engine-carried connection
+	// may restore a previously confirmed identity; levels are reloaded from SQLite.
+	ent->client = level.clients + clientNum;
+	client = ent->client;
+	Client& clientObject = g_clientObjects[clientNum];
+	clientObject.reset();
+	if (!xmod::restoreClientAuthentication(clientNum, userinfo,
+		firstTime || isBot || (ent->r.svFlags & SVF_BOT))) {
+		outmsg = "Authentication failed";
+		return true;
+	}
+
+	// A userinfo cl_guid is not a confirmed Xmod identity. Fresh connections
+	// remain PENDING until authenticate succeeds, even when a cached User exists.
+	if (clientObject.authenticated) {
+		guid = clientObject.authGuid;
 	}
 
 	// Check GUID
@@ -2317,8 +2327,9 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
             }
         }
 
-		// Jaybird - see if the server is admins only
-		if( cvars::bg_misc.ivalue & MISC_ADMINSONLY ) {
+		// Fresh connections need the authenticate exchange before this decision.
+		// Restored connections already have their current SQLite level.
+		if( (cvars::bg_misc.ivalue & MISC_ADMINSONLY) && clientObject.authenticated ) {
 			if (cmd::levelForEntity( ent ) == 0) {
 				outmsg = "Only administrators can connect to this server at the moment.\n";
 				return true;
@@ -2391,13 +2402,6 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 			}
 		}
 	}
-
-	// they can connect
-	ent->client = level.clients + clientNum;
-	client = ent->client;
-
-	Client& clientObject = g_clientObjects[clientNum];
-	clientObject.reset();
 
 	client->pers.connected = CON_CONNECTING;
 	client->pers.connectTime = level.time;			// DHM - Nerve
@@ -2515,11 +2519,9 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 	// Jaybird - announce admin level entry.
 	clientObject.notifyConnecting( firstTime );
 
-	// Initialize xmod session if available
+	// Human sessions were initialized/restored before binding the User above.
+	// Bots obtain their server-generated identity once their name is available.
 	if (xmod::g_database && xmod::g_database->isOpened() && xmod::g_sessions[clientNum]) {
-		string ip = Info_ValueForKey( userinfo, "ip" );
-		xmod::g_sessions[clientNum]->init(clientNum, ip);
-		
 		// For bots: store them in the database immediately since they can't authenticate via cgame
 		if (isBot || (ent->r.svFlags & SVF_BOT)) {
 			// Generate a unique bot GUID using SHA1 hash of bot name + identifier
@@ -2632,6 +2634,9 @@ void ClientBegin( int clientNum )
 	ent = g_entities + clientNum;
 
 	client = level.clients + clientNum;
+	// ClientConnect marks map loads/restarts as CON_CONNECTING. Team changes
+	// call ClientBegin directly while the client is already CON_CONNECTED.
+	const bool enteringMap = client->pers.connected == CON_CONNECTING;
 
 	if ( ent->r.linked ) {
 		trap_UnlinkEntity( ent );
@@ -2722,12 +2727,10 @@ void ClientBegin( int clientNum )
 	}
 
 
-	// DHM - Nerve :: Start players in limbo mode if they change teams during the match
-	// CRITICAL: Skip bots - they are managed by Omni-bot and should NOT be put in limbo.
-	// After warmup→playing (map_restart), bots would be incorrectly put in limbo because
-	// level.time - level.startTime > GAME_INIT_FRAMES by the time ClientBegin is called.
-	// This caused bots to lie on ground with "Connection Interrupted" after warmup ended.
-	if(!(ent->r.svFlags & SVF_BOT) && client->sess.sessionTeam != TEAM_SPECTATOR && (level.time - level.startTime > FRAMETIME * GAME_INIT_FRAMES) ) {
+	// Team changes wait for a reinforcement wave. The first spawn after a map
+	// load/restart must stay alive, even if loading took longer than the engine's
+	// initial frames. Omni-bot continues to manage its own initial spawns.
+	if(!enteringMap && !(ent->r.svFlags & SVF_BOT) && client->sess.sessionTeam != TEAM_SPECTATOR && (level.time - level.startTime > FRAMETIME * GAME_INIT_FRAMES) ) {
 		ent->health = 0;
 		ent->r.contents = CONTENTS_CORPSE;
 
@@ -2747,8 +2750,9 @@ void ClientBegin( int clientNum )
 	// command buffer overflow. During map_restart, all clients call ClientBegin in one frame,
 	// generating N broadcasts (one per player). Combined with configstring broadcasts from
 	// CalculateRanks and init, this can exceed MAX_RELIABLE_COMMANDS (128) per client.
-	// On fresh connects (not map_restart), level.time > level.startTime + GAME_INIT_FRAMES.
-	if(client->sess.sessionTeam != TEAM_SPECTATOR && !(ent->r.svFlags & SVF_BOT)
+	// Use the connection state as well as the initial-frame guard: map loads can
+	// finish after that guard, and should still avoid the broadcast storm.
+	if(!enteringMap && client->sess.sessionTeam != TEAM_SPECTATOR && !(ent->r.svFlags & SVF_BOT)
 	   && (level.time - level.startTime > FRAMETIME * GAME_INIT_FRAMES)) {
 		trap_SendServerCommand( -1, va("print \"[lof]%s" S_COLOR_WHITE " [lon]entered the game\n\"", client->pers.netname) );
 	}
@@ -2770,27 +2774,6 @@ void ClientBegin( int clientNum )
 	if (!(ent->r.svFlags & SVF_BOT) && !g_clientObjects[clientNum].authenticated) {
 		G_LogPrintf("Sending guid_request to client %d (%s)\n", clientNum, client->pers.netname);
 		trap_SendServerCommand(clientNum, "guid_request");
-	}
-	// Re-initialize xmod session for already-authenticated clients after map restart
-	// During map restart, sessions are recreated empty but g_clientObjects authentication
-	// state is preserved. We need to restore the session with the preserved auth data.
-	else if (g_clientObjects[clientNum].authenticated && 
-	         !g_clientObjects[clientNum].authGuid.empty() &&
-	         xmod::g_sessions[clientNum] && 
-	         !xmod::g_sessions[clientNum]->isAuthenticated()) {
-		// Get IP from userinfo
-		char userinfo[MAX_INFO_STRING];
-		trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
-		string ip = Info_ValueForKey(userinfo, "ip");
-		
-		// Initialize session and restore authentication
-		xmod::g_sessions[clientNum]->init(clientNum, ip);
-		xmod::g_sessions[clientNum]->onGuidReceived(
-			g_clientObjects[clientNum].authGuid,
-			g_clientObjects[clientNum].authHwid
-		);
-		G_LogPrintf("[Auth] Restored session for client %d (%s) after map restart\n", 
-		            clientNum, client->pers.netname);
 	}
 
 	// Xian - Check for maxlives enforcement
@@ -3326,6 +3309,7 @@ void ClientDisconnect( int clientNum ) {
 	vpnblocker::clientDisconnect(clientNum);
 	ent = g_entities + clientNum;
 	if ( !ent->client ) {
+		xmod::clearClientAuthentication(clientNum);
 		return;
 	}
 
@@ -3452,6 +3436,7 @@ void ClientDisconnect( int clientNum ) {
     // Jaybird - moved this here as the rest of this
     // function relies on client structure being sane.
     g_clientObjects[clientNum].reset();
+	xmod::clearClientAuthentication(clientNum);
 
 	trap_UnlinkEntity (ent);
 	ent->s.modelindex = 0;

@@ -7,7 +7,7 @@
 
 <refnamediv>
     <refname>jxac_checkCvars</refname>
-    <refpurpose>enables JXAC CVAR checking to detect known cheat CVARs on clients</refpurpose>
+    <refpurpose>enables built-in client CVAR range checks and correction</refpurpose>
 </refnamediv>
 
 <refsynopsisdiv>
@@ -30,7 +30,12 @@
 <title>Description</title>
 <para>
     <command>jxac_checkCvars</command>
-    enables JXAC CVAR checking to detect known cheat CVARs on clients.
+    enables periodic checks of built-in client CVAR limits. Out-of-range or
+    invalid values are corrected and announced to the player, without a kick
+    or ban. Disabling this option removes built-in restrictions already sent to
+    clients. Explicit forcecvar rules take precedence and remain active when
+    this option is disabled. Known cheat-CVAR signatures are configured
+    separately through <command>jxac_cheatCvarFile</command>.
 </para>
 </refsection>
 

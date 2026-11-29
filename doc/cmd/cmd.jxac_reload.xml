@@ -1,0 +1,16 @@
+<refentry id="cmd.jxac_reload">
+<refmeta><refentrytitle>jxac_reload</refentrytitle><manvolnum>1</manvolnum></refmeta>
+<refnamediv>
+    <refname>jxac_reload</refname>
+    <refpurpose>reload JXAC configuration files and recheck cached module hashes</refpurpose>
+</refnamediv>
+<refsynopsisdiv><cmdsynopsis><command>!jxac_reload</command></cmdsynopsis></refsynopsisdiv>
+<refsection><title>Description</title>
+<para>Reloads forced cvars, cheat cvar rules, legacy signatures and the MD5
+denylist without a map change. Requires the jxac_reload admin permission;
+also available in the server console and via rcon as !jxac_reload.</para>
+<para>Malformed or missing MD5 files leave the previous list active. Empty valid
+files clear the list. Hashes already reported by connected clients are rechecked.
+The server console reports rule-file errors.</para>
+</refsection>
+</refentry>

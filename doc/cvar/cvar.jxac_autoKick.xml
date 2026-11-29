@@ -30,7 +30,25 @@
 <title>Description</title>
 <para>
     <command>jxac_autoKick</command>
-    enables automatic kicking of players detected cheating by JXAC.
+    enables automatic kicking for JXAC violations that use the general response
+    settings. Confirmed GAMEHACK detections always apply a sanction after a
+    screenshot attempt: a permanent ban with jxac_autoBan enabled, otherwise a
+    kick, even when jxac_autoKick is disabled.
+</para>
+<para>
+    Explicit kick, ban, log or none actions in legacy signature and cheat-cvar
+    rules remain authoritative. Screenshot failure alone is not cheat evidence.
+</para>
+<para>
+    Other tamper, wallhack and checksum violations attempt a screenshot
+    before a configured kick or ban; with both jxac_autoKick and jxac_autoBan
+    disabled, they remain log-only. Heartbeat and screenshot-transport failures
+    may cause kicks when automatic enforcement is enabled, but never permanent
+    cheat bans on their own.
+</para>
+<para>
+    Forced CVAR mismatches and built-in CVAR limits are corrected with a player
+    notice instead of a kick or ban.
 </para>
 </refsection>
 

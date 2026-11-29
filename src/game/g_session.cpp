@@ -224,8 +224,10 @@ void G_ReadSessionData( gclient_t *client )
 		&client->sess.headshots				// Jaybird
 		);
 
-	// Apply muted status via session helper
-	if (tempMuted) {
+	// A restored authenticated session already has the current SQLite mute state.
+	// Legacy gameplay session data must not undo an unmute made between maps.
+	if (tempMuted && (!xmod::g_sessions[clientNum] ||
+		!xmod::g_sessions[clientNum]->isAuthenticated())) {
 		::xmod::setClientMuted(client - level.clients, true);
 	}
 
@@ -506,6 +508,12 @@ void G_WriteSessionData( qboolean restart ) {
 	int i;
 	char strServerInfo[MAX_INFO_STRING];
 	int		j;
+
+	// Include authenticated clients still loading during a short warmup or
+	// rapid map rotation. Engine cvars survive unloading the game module.
+	for (i = 0; i < MAX_CLIENTS; ++i) {
+		xmod::saveClientAuthentication(i);
+	}
 
 	trap_GetServerinfo(strServerInfo, sizeof(strServerInfo));
 	trap_Cvar_Set("session", va("%i %i %s", g_gametype.integer,
