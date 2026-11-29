@@ -1913,7 +1913,7 @@ void CG_topshotsParse_cmd(qboolean doBest)
 		if(ts->cWeapons < WS_MAX * 2) {
 			BG_cleanName(cgs.clientinfo[cnum].name, name, 17, qfalse);
 			Q_strncpyz(ts->strWS[ts->cWeapons++],
-						va("%-12s %5.1f %4d/%-4d %5d  %s",
+						va("%s\t%.1f\t%d/%d\t%d\t%s",
 															aWeaponInfo[iWeap-1].pszName,
 															acc, hits, atts,
 															kills,
@@ -1981,18 +1981,18 @@ void CG_parseWeaponStatsGS_cmd(void)
 				int nDeaths = atoi(CG_Argv(iArg++));
 				int nHeadshots = atoi(CG_Argv(iArg++));
 
-				Q_strncpyz(strName, va("%-12s  ", aWeaponInfo[i].pszName), sizeof(strName));
+				Q_strncpyz(strName, va("%s\t", aWeaponInfo[i].pszName), sizeof(strName));
 				if((nShots > 0 || nHits > 0) && i != WS_GOOMBA) {
 					int shots = nSubShots ? nSubShots : nShots;
-					Q_strcat(strName, sizeof(strName), va("%5.1f %4d/%-4d ",
+					Q_strcat(strName, sizeof(strName), va("%.1f\t%d/%d\t",
 														((shots == 0) ? 0.0f : (float)(nHits*100.0f/(float)shots)),
 														nHits, nShots));
 				} else {
-					Q_strcat(strName, sizeof(strName), va("                "));
+					Q_strcat(strName, sizeof(strName), "\t\t");
 				}
 
 				Q_strncpyz(gs->strWS[gs->cWeapons++],
-						   va("%s%5d %6d%s", strName, nKills, nDeaths, ((aWeaponInfo[i].fHasHeadShots) ? va(" %9d", nHeadshots) : "")),
+						   va("%s%d\t%d%s", strName, nKills, nDeaths, ((aWeaponInfo[i].fHasHeadShots) ? va("\t%d", nHeadshots) : "")),
 						   sizeof(gs->strWS[0]));
 
 				if(nShots > 0 || nHits > 0 || nKills > 0 || nDeaths) {
@@ -2020,7 +2020,7 @@ void CG_parseWeaponStatsGS_cmd(void)
 		}
 	}
 
-	Q_strncpyz(gs->strRank, va("%-13s %d", ((ci->team == TEAM_AXIS) ? rankNames_Axis : rankNames_Allies)[ci->rank], xp), sizeof(gs->strRank));
+	Q_strncpyz(gs->strRank, va("%s\t%d", ((ci->team == TEAM_AXIS) ? rankNames_Axis : rankNames_Allies)[ci->rank], xp), sizeof(gs->strRank));
 
 	if(skillMask != 0) {
 		char *str;
@@ -2043,18 +2043,18 @@ void CG_parseWeaponStatsGS_cmd(void)
 				if (skillLevels[i][ci->skill[i]+j] == -1)
 					str = va(" %d", ci->skillpoints[i]);
 				else
-					str = va("%4d/%-4d", ci->skillpoints[i], skillLevels[i][ci->skill[i]+j]);
+					str = va("%d/%d", ci->skillpoints[i], skillLevels[i][ci->skill[i]+j]);
 			} else {
 				// CHRUKER: b023 - Fixing indentation
-				str = va(" %-8d", ci->skillpoints[i]);
+				str = va("%d", ci->skillpoints[i]);
 			}
 
 			if(cgs.gametype == GT_WOLF_CAMPAIGN) {
 				// CHRUKER: b023 - Fixing indentation
-				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%-15s %3d %-15s %6d", skillNames[i], ci->skill[i], str, ci->medals[i]), sizeof(gs->strSkillz[0]));
+				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%s\t%d\t%s\t%d", skillNames[i], ci->skill[i], str, ci->medals[i]), sizeof(gs->strSkillz[0]));
 			} else {
 				// CHRUKER: b023 - Fixing indentation
-				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%-15s %3d %-15s", skillNames[i], ci->skill[i], str),	sizeof(gs->strSkillz[0]));
+				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%s\t%d\t%s", skillNames[i], ci->skill[i], str),	sizeof(gs->strSkillz[0]));
 			}
 		}
 	}
@@ -2112,7 +2112,7 @@ void CG_parseWeaponStats_cmd(void (txt_dump)(char *))
 														((shots == 0) ? 0.0f : (float)(hits*100.0f/(float)shots)),
 														hits, atts));
 				} else {
-					Q_strcat(strName, sizeof(strName), va("                "));
+					Q_strcat(strName, sizeof(strName), "                ");
 					if(kills > 0 || deaths > 0) fHasStats = qtrue;
 				}
 

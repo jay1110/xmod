@@ -63,26 +63,6 @@ float Cui_WideXoffset(void) {
 	return (wideWidth - 640.0f) * 0.5f;
 }
 
-/**
- * @brief Convert rectangle-coordinates for use with the current aspect ratio.
- * @param[out] rect The rectangle to adjust
- */
-void Cui_WideRect(rectDef_t *rect) {
-	if (DC == NULL) {
-		return;
-	}
-
-	rect->x *= DC->xscale;
-	rect->y *= DC->yscale;
-	rect->w *= DC->xscale;
-	rect->h *= DC->yscale;
-
-	if (DC->glconfig.windowAspect > RATIO43) {
-		rect->x *= RATIO43 / DC->glconfig.windowAspect;
-		rect->w *= RATIO43 / DC->glconfig.windowAspect;
-	}
-}
-
 qboolean g_waitingForKey = qfalse;
 qboolean g_editingField = qfalse;
 
@@ -146,9 +126,9 @@ void Tooltip_Initialize(itemDef_t *item)
 	item->window.borderSize = 1.f;
 	item->window.flags &= ~WINDOW_VISIBLE;
 	item->window.flags |= (WINDOW_DRAWALWAYSONTOP|WINDOW_AUTOWRAPPED);
-	Vector4Set( item->window.backColor, .9f, .9f, .75f, 1.f );
-	Vector4Set( item->window.borderColor, 0.f, 0.f, 0.f, 1.f );
-	Vector4Set( item->window.foreColor, 0.f, 0.f, 0.f, 1.f );
+	Vector4Set( item->window.backColor, .045f, .065f, .085f, .98f );
+	Vector4Set( item->window.borderColor, .65f, .52f, .28f, 1.f );
+	Vector4Set( item->window.foreColor, .94f, .95f, .96f, 1.f );
 }
 
 void Tooltip_ComputePosition(itemDef_t *item)
@@ -675,16 +655,21 @@ void Item_SetScreenCoords(itemDef_t *item, float x, float y) {
 		item->window.rect.h -= 2 * item->window.borderSize;
 	}*/
 
-	// Don't let tooltips draw off the screen.
-	if(item->toolTipData) {
+	// Layout rectangles stay in virtual units. Only the final backdrop spans
+	// the extra widescreen area; renderer scaling happens at draw time.
+	const rectDef_t &local = item->window.rectClient;
+	if (item->window.flags & WINDOW_DECORATION && local.x == 0 && local.y == 0 &&
+	    local.w == SCREEN_WIDTH && local.h == SCREEN_HEIGHT) {
+		item->window.rect.x -= Cui_WideXoffset();
+		item->window.rect.w = Cui_WideX(SCREEN_WIDTH);
+	}
+
+	if (item->toolTipData) {
 		Item_SetScreenCoords(item->toolTipData, x, y);
-		{
-			float val = (item->toolTipData->window.rect.x + item->toolTipData->window.rect.w) - 635.0f;
-			if(val > 0.0f) {
-				item->toolTipData->window.rectClient.x -= val;
-				item->toolTipData->window.rect.x -= val;
-			}
-		}
+		rectDef_t &tip = item->toolTipData->window.rect;
+		if (tip.x + tip.w > Cui_WideX(SCREEN_WIDTH) - 5) tip.x = Cui_WideX(SCREEN_WIDTH) - 5 - tip.w;
+		if (tip.x < 5) tip.x = 5;
+		if (tip.y + tip.h > SCREEN_HEIGHT - 5) tip.y = item->window.rect.y - tip.h - 4;
 	}
 
 	// force the text rects to recompute
@@ -717,53 +702,29 @@ void Item_UpdatePosition(itemDef_t *item) {
 
 // menus
 void Menu_UpdatePosition(menuDef_t *menu) {
-	int i;
-	float x, y;
-	float xoffset = Cui_WideXoffset();
-	rectDef_t *r;
-	qboolean fullscreenItem = qfalse;
-	qboolean fullscreenMenu = qfalse;
-	qboolean centered = qfalse;
-	const char *itemName = NULL;
-	
-	if (menu == NULL) {
-		return;
+	if (!menu) return;
+	for (int i = 0; i < menu->itemCount; ++i) {
+		Item_SetScreenCoords(menu->items[i], menu->window.rect.x, menu->window.rect.y);
 	}
-	
-	x = menu->window.rect.x;
-	y = menu->window.rect.y;
+}
 
-	r = &menu->window.rect;
-	fullscreenMenu = (r->x == 0.f && r->y == 0.f && r->w == 640.f && r->h == 480.f) ? qtrue : qfalse;
-	centered = (r->x == 16.f && r->w == 608.f) ? qtrue : qfalse;
-
-	// add offset to centered windows (standard menu size is 16,16,608,456)
-	if (centered) {
-		menu->window.rect.x += xoffset;
-	}
-
-	for (i = 0; i < menu->itemCount; i++) {
-		itemName = menu->items[i]->window.name;
-		r = &menu->items[i]->window.rectClient;
-		fullscreenItem = (r->x == 0.f && r->y == 0.f && r->w == 640.f && r->h == 480.f) ? qtrue : qfalse;
-
-		// exclude background clouds as fullscreen item from Cui_WideRect(r) and adjust rect width
-		if (itemName && !Q_stricmp(itemName, "clouds")) {
-			r->w = r->w + 2 * xoffset;
-		}
-		else {
-			// all other fullscreen items get aspect correction
-			if (fullscreenItem) {
-				Cui_WideRect(r);
-			}
-		}
-
-		// alignment: add xoffset for items in fullscreen menus (that aren't fullscreen items themselves) or centered menus
-		if ((fullscreenMenu && !fullscreenItem) || centered) {
-			Item_SetScreenCoords(menu->items[i], x + xoffset, y);
-		}
-		else {
-			Item_SetScreenCoords(menu->items[i], x, y);
+// The base game's credit pages own their text, logos and timed actions.
+// Apply the Xmod credit sheet to their named frames and section headings.
+static void Menu_StyleCredits(menuDef_t *menu) {
+	if (!menu->window.name || Q_stricmpn(menu->window.name, "credits_", 8)) return;
+	for (int i = 0; i < menu->itemCount; ++i) {
+		itemDef_t *item = menu->items[i];
+		windowDef_t &window = item->window;
+		if (!window.name || !(window.flags & WINDOW_DECORATION)) continue;
+		if (!Q_stricmp(window.name, "window")) {
+			window.style = WINDOW_STYLE_FILLED;
+			Vector4Set(window.backColor, .025f, .035f, .05f, .985f);
+			Vector4Set(window.borderColor, .21f, .28f, .34f, 1.f);
+		} else if (!Q_stricmpn(window.name, "header", 6)) {
+			window.style = WINDOW_STYLE_FILLED;
+			Vector4Set(window.backColor, .09f, .13f, .17f, .96f);
+			Vector4Set(window.foreColor, .95f, .78f, .37f, 1.f);
+			item->textStyle = ITEM_TEXTSTYLE_NORMAL;
 		}
 	}
 }
@@ -772,12 +733,16 @@ void Menu_PostParse(menuDef_t *menu) {
 	if (menu == NULL) {
 		return;
 	}
+	Menu_StyleCredits(menu);
 	if (menu->fullScreen) {
 		menu->window.rect.x = 0;
 		menu->window.rect.y = 0;
 		menu->window.rect.w = 640;
 		menu->window.rect.h = 480;
 	}
+	// Menu definitions use the same 640-unit design canvas. Position that
+	// canvas once, keeping later context-menu moves and hit tests in sync.
+	menu->window.rect.x += Cui_WideXoffset();
 	Menu_UpdatePosition(menu);
 }
 
@@ -4963,23 +4928,43 @@ void Item_ListBox_Paint(itemDef_t *item) {
 			y = fillRect.y /*+ 1*/;
 			for (i = listPtr->startPos; i < count; i++) {
 				const char *text;
-				// always draw at least one
-				// which may overdraw the box if it is too small for the element
+				// Paint the selection underneath the text so selected names retain their colors.
+				const float rowWidth = fillRect.w - SCROLLBAR_SIZE - 2;
+				if (i == item->cursorPos) {
+					const vec4_t selected = { .16f, .22f, .28f, .98f };
+					const vec4_t accent = { .94f, .75f, .27f, 1.f };
+					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, selected);
+					DC->fillRect(x, y, 2, listPtr->elementHeight, accent);
+				} else if (int(i) % 2) {
+					const vec4_t stripe = { .12f, .17f, .22f, .27f };
+					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, stripe);
+				}
 
 				if (listPtr->numColumns > 0) {
 					int j, k;
 					for (j = 0; j < listPtr->numColumns; j++) {
 						text = DC->feederItemText(item->special, int(i), int(j), optionalImages, &numOptionalImages);
 						if( numOptionalImages > 0 ) {
-							for( k = 0; k < numOptionalImages; k++ ) {
-								if( optionalImages[k] >= 0 )
-									DC->drawHandlePic( x + listPtr->columnInfo[j].pos + k * listPtr->elementHeight + 1,
-														y + 1, listPtr->elementHeight - 2, listPtr->elementHeight - 2, optionalImages[k] );
+							const float availableWidth = float(listPtr->columnInfo[j].width) / numOptionalImages;
+							const float iconWidth = availableWidth < listPtr->elementHeight ? availableWidth : listPtr->elementHeight;
+							for (k = 0; k < numOptionalImages; ++k) {
+								if (optionalImages[k] >= 0 && iconWidth > 2) {
+									DC->drawHandlePic(x + listPtr->columnInfo[j].pos + k * iconWidth + 1,
+										y + (listPtr->elementHeight - iconWidth) * .5f + 1,
+										iconWidth - 2, iconWidth - 2, optionalImages[k]);
+								}
 							}
-							//DC->drawHandlePic( x + 4 + listPtr->columnInfo[j].pos, y - 1 + listPtr->elementHeight / 2, listPtr->columnInfo[j].width, listPtr->columnInfo[j].width, optionalImage);
 						} else if (text) {
-							DC->drawText(x + 4 + listPtr->columnInfo[j].pos + item->textalignx, 
-								y + listPtr->elementHeight + item->textaligny, item->textscale, item->window.foreColor, text, 0, listPtr->columnInfo[j].maxChars, item->textStyle);
+							const int width = listPtr->columnInfo[j].width;
+							int limit = listPtr->columnInfo[j].maxChars;
+							if (item->special == FEEDER_SERVERS && width > 0 && DC->textWidth(text, item->textscale, limit) > width - 5) {
+								// drawText counts visible characters, skipping embedded color escapes.
+								if (!limit) limit = Q_PrintStrlen(text);
+								while (limit > 0 && DC->textWidth(text, item->textscale, limit) > width - 5) --limit;
+								if (!limit) continue;
+							}
+							DC->drawText(x + 4 + listPtr->columnInfo[j].pos + item->textalignx,
+								y + listPtr->elementHeight + item->textaligny, item->textscale, item->window.foreColor, text, 0, limit, item->textStyle);
 						}
 					}
 				} else {
@@ -4991,9 +4976,6 @@ void Item_ListBox_Paint(itemDef_t *item) {
 					}
 				}
 
-				if (i == item->cursorPos) {
-					DC->fillRect(x, y, fillRect.w - SCROLLBAR_SIZE - 2, listPtr->elementHeight/* - 1*/, item->window.outlineColor);
-				}
 
 				size -= listPtr->elementHeight;
 				if (size < listPtr->elementHeight) {
@@ -5220,6 +5202,27 @@ void Item_Paint(itemDef_t *item) {
 
 	// paint the rect first.. 
 	Window_Paint(&item->window, parent->fadeAmount , parent->fadeClamp, parent->fadeCycle);
+
+	// Keep keyboard and mouse navigation equally visible on the settings rows.
+	if (item->window.flags & WINDOW_HASFOCUS) {
+		switch (item->type) {
+			case ITEM_TYPE_MULTI:
+			case ITEM_TYPE_YESNO:
+			case ITEM_TYPE_SLIDER:
+			case ITEM_TYPE_BIND:
+			case ITEM_TYPE_EDITFIELD:
+			case ITEM_TYPE_NUMERICFIELD:
+			case ITEM_TYPE_CHECKBOX:
+			case ITEM_TYPE_TRICHECKBOX: {
+				const rectDef_t &r = item->window.rect;
+				const vec4_t focus = { .20f, .27f, .34f, .75f };
+				const vec4_t accent = { .94f, .75f, .27f, 1.f };
+				DC->fillRect(r.x, r.y, r.w, r.h, focus);
+				DC->fillRect(r.x, r.y, 1, r.h, accent);
+				break;
+			}
+		}
+	}
 
 	if (debugMode) {
 		vec4_t color;

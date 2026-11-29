@@ -37,7 +37,8 @@ Updated: 2026-10-15 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Restyled the connection and map loading screens, Objective main menu, options navigation, two-column system settings, sliders, checkboxes, scrollbars and scoreboard after TCE2. Preserved Xmod actions and match details. Styled deployment controls, objective cards, debrief windows and default HUD colors. Paginated team lists and spectators fit above intermission chat.
+  - Restyled connection and loading screens. Rebuilt deployment, server browsing, setup, radio menus and match reports in the TCE2 style. Added direct tabs for standings, mission and player stats.
+  - Show all 64 players on one scoreboard, including spectators. Aligned the HUD, fireteam roster and weapon statistics with the new menus.
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.
@@ -106,7 +107,8 @@ Stand: 15.10.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
 
 - **Modified:**
-  - Verbindungs- und Kartenladebildschirm, Objective-Hauptmen�, Optionsnavigation, zweispaltige Systemeinstellungen, Regler, Kontrollk�stchen, Bildlaufleisten und Scoreboard an TCE2 angepasst. Xmod-Aktionen und Spielinformationen beibehalten. Limbo-Auswahl, Missionsziele, Abschlussfenster und HUD-Standardfarben einheitlich gestaltet. Teamlisten und Zuschauer passen mit Seitenwechsel �ber den Intermission-Chat.
+  - Verbindungs- und Ladebildschirm neu gestaltet. Limbo, Serverbrowser, Einstellungen, Funkmenüs und Spielauswertung im TCE2-Stil neu gestaltet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
+  - Alle 64 Spieler einschließlich Zuschauer auf einem Scoreboard sichtbar. HUD, Fireteam-Liste und Waffenstatistik an die neuen Menüs angepasst.
   - JXAC versucht vor bestätigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
   - Bearbeitbare Antirush-Regeln neben den Servermodulen statt in der PK3 ausgeliefert.

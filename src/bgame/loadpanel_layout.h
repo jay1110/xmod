@@ -6,18 +6,27 @@ static vec4_t tceModernAmber={.96f,.73f,.27f,1}, tceModernWhite={.93f,.96f,.98f,
 static void TCE_ModernPanel(float x,float y,float w,float h,float alpha) {
     vec4_t fill={.035f,.055f,.075f,alpha};
     loadPanelContext().fillRect(panelX(x),panelY(y),w*panelScale(),h*panelScale(),fill);
+    const vec4_t edge={.16f,.22f,.28f,alpha};
+    loadPanelContext().fillRect(panelX(x),panelY(y),w*panelScale(),panelScale(),edge);
 }
 static void TCE_ModernImage(const char *name,float x,float y,float w,float h) {
     loadPanelContext().drawHandlePic(panelX(x),panelY(y),w*panelScale(),h*panelScale(),trap_R_RegisterShaderNoMip(name));
 }
+// Match TCE2's eight physical pixel minimum for capital letters on a small window.
+static float panelReadableScale(float scale, const fontInfo_t *font) {
+    const float capital = font->glyphs['H'].top > 1 ? font->glyphs['H'].top - 1 : font->glyphs['H'].imageHeight;
+    const float pixels = capital * font->glyphScale * panelScale() * loadPanelHeight() / 480.f;
+    return pixels > 0 && scale * pixels < 8 ? 8.f / pixels : scale;
+}
 static void TCE_ModernText(float x,float y,float scale,float width,float *color,const char *text,int strong) {
     fontInfo_t *font=strong?&bg_loadscreenfont1:&bg_loadscreenfont2;
-    scale *= panelScale();
+    scale = panelReadableScale(scale,font) * panelScale();
     int ink=loadPanelContext().textWidthExt(text,scale,0,font);
     if(ink>(width*panelScale())) scale*=(width*panelScale())/ink;
     loadPanelContext().drawTextExt(panelX(x),panelY(y),scale,scale,color,text,0,0,0,font);
 }
 static void TCE_ModernParagraph(float x,float y,float scale,float width,float step,int lines,float *color,const char *text) {
+    scale = panelReadableScale(scale,&bg_loadscreenfont2);
     char buffer[MAX_STRING_CHARS];
     Q_strncpyz(buffer,text,sizeof(buffer));
     char *line=buffer;

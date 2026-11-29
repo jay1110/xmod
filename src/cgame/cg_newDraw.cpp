@@ -863,7 +863,7 @@ void CG_EventHandling( int type, qboolean fForced )
 		}
 	} else if( type == CGAME_EVENT_GAMEVIEW ) {
 		cg.showGameView = qtrue;
-		CG_LimboPanel_Setup();
+		CG_LimboPanel_Setup(true);
 		trap_Key_SetCatcher(KEYCATCH_CGAME);
 		// Dismiss scoreboard when ESC opens the limbo panel
 		CG_ScoresUp_f();

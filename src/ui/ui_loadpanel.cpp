@@ -128,6 +128,7 @@ CG_DrawConnectScreen
 */
 
 static float loadPanelWidth() { return Cui_WideX(640); }
+static float loadPanelHeight() { return uiInfo.uiDC.glconfig.vidHeight; }
 static displayContextDef_t &loadPanelContext() { return uiInfo.uiDC; }
 #include <bgame/loadpanel_layout.h>
 
@@ -220,8 +221,8 @@ void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihac
 	inside = qtrue;
 
 	if( !bg_loadscreeninited ) {
-		trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &bg_loadscreenfont1 );
-		trap_R_RegisterFont( "tce2_ui/Barlow-SemiBold", 30, &bg_loadscreenfont2 );
+		trap_R_RegisterFont( "tce2_ui/Barlow-SemiBold", 28, &bg_loadscreenfont1 );
+		trap_R_RegisterFont( "tce2_ui/Barlow-Regular", 24, &bg_loadscreenfont2 );
 
 		BG_PanelButtonsSetup( loadpanelButtons );
 		C_PanelButtonsSetup( loadpanelButtons, Cui_WideXoffset() );  // widescreen offset

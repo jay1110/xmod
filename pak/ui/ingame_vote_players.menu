@@ -1,0 +1,83 @@
+#include "ui/menudef.h"
+
+// Defines //
+
+#define WINDOW_X 80
+#define WINDOW_Y 80
+//#define WINDOW_WIDTH	128
+#define WINDOW_WIDTH 480
+#define WINDOW_HEIGHT 320
+#define GROUP_NAME		"grpIngameVotePlayers"
+
+// Macros //
+
+#include "ui/menumacros.h"
+
+// Players Vote Menu //
+
+menuDef {
+	name		"ingame_vote_players"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onEsc {
+		close ingame_vote_players ;
+		open ingame_vote
+	}
+
+// Window //
+
+	WINDOW( "PLAYERS", 50)
+
+// Map Selection //
+
+	itemDef {
+		name			"playerList"
+		group			GROUP_NAME
+		rect			8 38 274 238
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.2
+		textaligny		-3
+		forecolor		.90 .93 .95 1
+		outlinecolor	.18 .24 .30 .8
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_PLAYER_LIST
+		elementtype		LISTBOX_TEXT
+		elementwidth	200
+		elementheight	18
+		columns			1 0 250 64
+		visible			1
+	}
+
+// Buttons //
+
+	BUTTONEXT( 290, 38, 180, 24, "KICK", .25, 16, uiScript voteKick ; uiScript closeingame,  cvarTest "authLevel" showCVar { RL_NONE } voteFlag CV_SVF_KICK )
+	BUTTONEXT( 290, 38, 180, 24, "KICK", .25, 16, uiScript refKick ; uiScript closeingame,  cvarTest "authLevel" showCVar { RL_REFEREE } )
+	BUTTONEXT( 290, 38, 180, 24, "KICK", .25, 16, uiScript rconKick ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_RCON } )
+	BUTTONEXT( 290, 68, 180, 24, "MUTE", .25, 16, uiScript voteMute ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERNOTMUTED cvarTest "authLevel" showCVar { RL_NONE } voteFlag CV_SVF_MUTING )
+	BUTTONEXT( 290, 68, 180, 24, "MUTE", .25, 16, uiScript refMute ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERNOTMUTED cvarTest "authLevel" showCVar { RL_REFEREE } )
+	BUTTONEXT( 290, 68, 180, 24, "MUTE", .25, 16, uiScript rconMute ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERNOTMUTED cvarTest "authLevel" showCVar { RL_RCON } voteFlag CV_SVF_MUTING )
+	BUTTONEXT( 290, 68, 180, 24, "UN-MUTE", .25, 16, uiScript voteUnMute ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERMUTED cvarTest "authLevel" showCVar { RL_NONE } )
+	BUTTONEXT( 290, 68, 180, 24, "UN-MUTE", .25, 16, uiScript refUnMute ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERMUTED cvarTest "authLevel" showCVar { RL_REFEREE } )
+	BUTTONEXT( 290, 68, 180, 24, "UN-MUTE", .25, 16, uiScript rconUnMute ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERMUTED cvarTest "authLevel" showCVar { RL_RCON } )
+
+	BUTTONEXT( 290, 98, 180, 24, "MAKE REFEREE", .25, 16, uiScript voteReferee ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERNOREFEREE cvarTest "authLevel" showCVar { RL_NONE } voteFlag CV_SVF_REFEREE )
+	BUTTONEXT( 290, 98, 180, 24, "MAKE REFEREE", .25, 16, uiScript refMakeReferee ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERNOREFEREE cvarTest "authLevel" showCVar { RL_REFEREE } )
+	BUTTONEXT( 290, 98, 180, 24, "MAKE REFEREE", .25, 16, uiScript rconMakeReferee ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERNOREFEREE cvarTest "authLevel" showCVar { RL_RCON } )
+	BUTTONEXT( 290, 98, 180, 24, "UN-REFEREE", .25, 16, uiScript voteUnReferee ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERREFEREE cvarTest "authLevel" showCVar { RL_NONE } voteFlag CV_SVF_REFEREE )
+	BUTTONEXT( 290, 98, 180, 24, "UN-REFEREE", .25, 16, uiScript refUnReferee ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERREFEREE cvarTest "authLevel" showCVar { RL_REFEREE } )
+	BUTTONEXT( 290, 98, 180, 24, "UN-REFEREE", .25, 16, uiScript rconRemoveReferee ; uiScript closeingame, ownerdrawFlag UI_SHOW_PLAYERREFEREE cvarTest "authLevel" showCVar { RL_RCON } )
+
+	BUTTONEXT( 290, 128, 180, 24, "MAKE AXIS", .25, 16, uiScript refMakeAxis ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_REFEREE RL_RCON } )
+	BUTTONEXT( 290, 158, 180, 24, "MAKE ALLIED", .25, 16, uiScript refMakeAllied ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_REFEREE RL_RCON } )
+	BUTTONEXT( 290, 188, 180, 24, "MAKE SPEC", .25, 16, uiScript refMakeSpec ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_REFEREE RL_RCON } )
+
+	BUTTONEXT( 290, 218, 180, 24, "WARN", .25, 16, open ingame_vote_players_warn, cvarTest "authLevel" showCVar { RL_REFEREE RL_RCON } )
+	BUTTONEXT( 290, 248, 180, 24, "BAN", .25, 16, uiScript rconBan ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_RCON } )
+
+	BUTTON( 6, WINDOW_HEIGHT-24, WINDOW_WIDTH-12, 18, "BACK", .3, 14, close ingame_vote_players ; open ingame_vote )
+}

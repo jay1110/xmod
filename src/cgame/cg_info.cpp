@@ -308,15 +308,15 @@ void CG_DemoClick(int key, qboolean down)
 //
 // Color/font info used for all overlays (below)
 //
-#define COLOR_BG			{ 0.0f, 0.0f, 0.0f, 0.6f }
-#define COLOR_BORDER		{ 0.5f, 0.5f, 0.5f, 0.5f }
-#define COLOR_BG_TITLE		{ 0.16, 0.2f, 0.17f, 0.8f }
-#define COLOR_BG_VIEW		{ 0.16, 0.2f, 0.17f, 0.8f }
-#define COLOR_BORDER_TITLE	{ 0.1f, 0.1f, 0.1f,  0.2f }
-#define COLOR_BORDER_VIEW	{ 0.2f, 0.2f, 0.2f,  0.4f }
-#define COLOR_HDR			{ 0.6f, 0.6f, 0.6f,  1.0f }
-#define COLOR_HDR2			{ 0.6f, 0.6f, 0.4f,  1.0f }
-#define COLOR_TEXT			{ 0.625f, 0.625f, 0.6f,  1.0f }
+#define COLOR_BG			{ .025f, .037f, .050f, .92f }
+#define COLOR_BORDER		{ .29f, .35f, .39f, .72f }
+#define COLOR_BG_TITLE		{ .075f, .105f, .14f, .95f }
+#define COLOR_BG_VIEW		{ .05f, .075f, .1f, .92f }
+#define COLOR_BORDER_TITLE	{ .65f, .50f, .24f, .70f }
+#define COLOR_BORDER_VIEW	{ .6f, .5f, .31f, .8f }
+#define COLOR_HDR			{ .94f, .96f, .99f, 1.f }
+#define COLOR_HDR2			{ .98f, .76f, .34f, 1.f }
+#define COLOR_TEXT			{ .89f, .92f, .95f, 1.f }
 
 #define FONT_HEADER			&cgs.media.limboFont1
 #define FONT_SUBHEADER		&cgs.media.limboFont1_lo
@@ -380,6 +380,29 @@ qboolean CG_ViewingDraw()
 #define GS_Y	10
 #define GS_W	308
 
+// Use the same column positions for proportional text as for its headings.
+static void drawStatCells(int x, int y, const int *columns, int count, const char *text,
+                          float scale, vec4_t color, fontInfo_t *font) {
+	char field[MAX_STRING_TOKENS];
+	for (int i = 0; i < count; ++i) {
+		const char *end = strchr(text, '\t');
+		int length = end ? int(end - text) : int(strlen(text));
+		Q_strncpyz(field, text, min(length + 1, int(sizeof(field))));
+		float cellScale = scale;
+		int width = CG_Text_Width_Ext(field, scale, 0, font);
+		int available = columns[i + 1] - columns[i] - 3;
+		if (width > available) cellScale *= float(available) / width;
+		CG_Text_Paint_Ext(x + columns[i], y, cellScale, scale, color, field, 0, 0, 0, font);
+		if (!end) break;
+		text = end + 1;
+	}
+}
+
+static const int weaponColumns[] = { 0, 66, 119, 181, 210, 250, 300 };
+static const int rankColumns[] = { 0, 82, 300 };
+static const int skillColumns[] = { 0, 84, 124, 210, 300 };
+static const int topShotColumns[] = { 0, 60, 113, 175, 207, 305 };
+
 void CG_GameStatsDraw()
 {
 	if(cgs.gamestats.show == SHOW_OFF) {
@@ -397,13 +420,13 @@ void CG_GameStatsDraw()
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= 0.21f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
 
 		// Sub header
 		int hStyle2			= 0;
-		float hScale2		= 0.16f;
+		float hScale2		= 0.21f;
 		float hScaleY2		= 0.20f;
 		fontInfo_t *hFont2	= FONT_SUBHEADER;
 
@@ -466,7 +489,7 @@ void CG_GameStatsDraw()
 
 		// Header
 		CG_FillRect(GS_X, y, GS_W, tSpacing+4, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing+4, 1, borderColorTitle);
+		CG_FillRect(GS_X, y + tSpacing + 4 - 1, GS_W, 1, borderColorTitle);
 
 		y += 1;
 		y += tSpacing;
@@ -480,7 +503,7 @@ void CG_GameStatsDraw()
 		// Weapon stats
 		y += 2;
 		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(GS_X, y + tSpacing + 3 - 1, GS_W, 1, borderColorTitle);
 
 		y += 1 + tSpacing;
 		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Weapon", 0.0f, 0, hStyle2, hFont2);
@@ -505,7 +528,7 @@ void CG_GameStatsDraw()
 		} else {
 			for(i=0; i<gs->cWeapons; i++) {
 				y += tSpacing;
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strWS[i], 0.0f, 0, tStyle, tFont);
+				drawStatCells(x, y, weaponColumns, 6, gs->strWS[i], tScale, tColor, tFont);
 			}
 
 			if(gs->fHasStats) {
@@ -528,7 +551,7 @@ void CG_GameStatsDraw()
 		y += tSpacing;
 		y += 2;
 		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(GS_X, y + tSpacing + 3 - 1, GS_W, 1, borderColorTitle);
 
 		y += 1 + tSpacing;
 		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Rank", 0.0f, 0, hStyle2, hFont2);
@@ -539,7 +562,7 @@ void CG_GameStatsDraw()
 
 		y += 1;
 		y += tSpacing;
-		CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strRank, 0.0f, 0, tStyle, tFont);
+		drawStatCells(x, y, rankColumns, 2, gs->strRank, tScale, tColor, tFont);
 
 
 
@@ -547,7 +570,7 @@ void CG_GameStatsDraw()
 		y += tSpacing;
 		y += 2;
 		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(GS_X, y + tSpacing + 3 - 1, GS_W, 1, borderColorTitle);
 
 		y += 1 + tSpacing;
 		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Skills", 0.0f, 0, hStyle2, hFont2);
@@ -569,7 +592,7 @@ void CG_GameStatsDraw()
 		} else {
 			for(i=0; i<gs->cSkills; i++) {
 				y += tSpacing;
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strSkillz[i], 0.0f, 0, tStyle, tFont);
+				drawStatCells(x, y, skillColumns, 4, gs->strSkillz[i], tScale, tColor, tFont);
 			}
 
 		}
@@ -597,13 +620,13 @@ void CG_TopShotsDraw()
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= 0.21f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
 
 		// Sub header
 		int hStyle2			= 0;
-		float hScale2		= 0.16f;
+		float hScale2		= 0.21f;
 		float hScaleY2		= 0.20f;
 		fontInfo_t *hFont2	= FONT_SUBHEADER;
 
@@ -659,7 +682,7 @@ void CG_TopShotsDraw()
 
 		// Header
 		CG_FillRect(x, y, TS_W, tSpacing+4, bgColorTitle);
-		CG_DrawRect(x, y, TS_W, tSpacing+4, 1, borderColorTitle);
+		CG_FillRect(x, y + tSpacing + 4 - 1, TS_W, 1, borderColorTitle);
 
 		y += 1;
 		y += tSpacing;
@@ -671,7 +694,7 @@ void CG_TopShotsDraw()
 		// Weapon stats
 		y += 2;
 		CG_FillRect(x, y, TS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(x, y, TS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(x, y + tSpacing + 3 - 1, TS_W, 1, borderColorTitle);
 
 		x += 4;
 		y += 1 + tSpacing;
@@ -694,7 +717,7 @@ void CG_TopShotsDraw()
 		} else {
 			for(i=0; i<ts->cWeapons; i++) {
 				y += tSpacing;
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, ts->strWS[i], 0.0f, 0, tStyle, tFont);
+				drawStatCells(x, y, topShotColumns, 5, ts->strWS[i], tScale, tColor, tFont);
 			}
 		}
 	}
@@ -748,7 +771,7 @@ void CG_DemoHelpDraw()
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= 0.21f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
 		vec4_t hdrColor2	= COLOR_HDR2;	// text
@@ -802,7 +825,7 @@ void CG_DemoHelpDraw()
 
 		// Header
 		CG_FillRect(x, y, w, tSpacing + 4, bgColorTitle);
-		CG_DrawRect(x, y, w, tSpacing + 4, 1, borderColorTitle);
+		CG_FillRect(x, y + tSpacing + 4 - 1, w, 1, borderColorTitle);
 
 		x += 4;
 		y += 1;
@@ -897,7 +920,7 @@ void CG_SpecHelpDraw()
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= 0.21f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
 		vec4_t hdrColor2	= COLOR_HDR2;	// text
@@ -973,7 +996,7 @@ void CG_SpecHelpDraw()
 
 		// Header
 		CG_FillRect(x, y, w, tSpacing + 4, bgColorTitle);
-		CG_DrawRect(x, y, w, tSpacing + 4, 1, borderColorTitle);
+		CG_FillRect(x, y + tSpacing + 4 - 1, w, 1, borderColorTitle);
 
 		x += 4;
 		y += 1;

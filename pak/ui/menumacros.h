@@ -24,7 +24,11 @@
         forecolor .84 .88 .92 1 visible 1 decoration }
 
 #define SUBWINDOW( X, Y, W, H, TITLE ) SECTION_CARD( X, Y, W, H, TITLE, "subwindow", .045 .065 .085 .98 )
-#define SUBWINDOWBLACK( X, Y, W, H, TITLE ) SECTION_CARD( X, Y, W, H, TITLE, "subwindowblack", .025 .035 .05 .98 )
+#define SUBWINDOWBLACK( X, Y, W, H, TITLE ) \
+    SECTION_CARD( X, Y, W, H, TITLE, "subwindowblack", .035 .050 .068 .985 ) \
+    itemDef { name "dialogEdge" group GROUP_NAME \
+        rect $evalfloat(X) $evalfloat(Y) $evalfloat(W) $evalfloat(H) \
+        border WINDOW_BORDER_FULL bordersize 1 bordercolor .22 .29 .35 1 visible 1 decoration }
 
 #define BUTTON( BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H, BUTTON_TEXT, BUTTON_TEXT_SCALE, BUTTON_TEXT_ALIGN_Y, BUTTON_ACTION )					\
 	itemDef {															\
@@ -196,7 +200,7 @@
 		type			ITEM_TYPE_EDITFIELD								\
 		text			EDITFIELD_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		EDITFIELD_TEXT_SCALE							\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(EDITFIELD_W))					\
@@ -217,7 +221,7 @@
 		type			ITEM_TYPE_EDITFIELD								\
 		text			EDITFIELDLEFT_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		EDITFIELDLEFT_TEXT_SCALE						\
 		textaligny		EDITFIELDLEFT_TEXT_ALIGN_Y						\
 		forecolor		.88 .92 .95 1										\
@@ -246,7 +250,7 @@
 		type			ITEM_TYPE_NUMERICFIELD							\
 		text			NUMERICFIELD_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		NUMERICFIELD_TEXT_SCALE							\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(NUMERICFIELD_W))				\
@@ -266,7 +270,7 @@
 		type			ITEM_TYPE_NUMERICFIELD							\
 		text			NUMERICFIELDLEFTEXT_TEXT						\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		NUMERICFIELDLEFTEXT_TEXT_SCALE					\
 		textaligny		NUMERICFIELDLEFTEXT_TEXT_ALIGN_Y				\
 		forecolor		.88 .92 .95 1										\
@@ -286,7 +290,7 @@
 		type			ITEM_TYPE_YESNO									\
 		text			YESNO_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		YESNO_TEXT_SCALE								\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(YESNO_W))						\
@@ -317,7 +321,7 @@
 		type			ITEM_TYPE_YESNO									\
 		text			YESNOALIGNX_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		YESNOALIGNX_TEXT_SCALE								\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(YESNOALIGNX_W)+YESNOALIGNX_TEXT_ALIGN_X)						\
@@ -348,7 +352,7 @@
 		type			ITEM_TYPE_YESNO									\
 		text			YESNOACTION_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		YESNOACTION_TEXT_SCALE							\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(YESNOACTION_W))					\
@@ -380,7 +384,7 @@
 		type			ITEM_TYPE_CHECKBOX								\
 		text			CHECKBOX_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CHECKBOX_TEXT_SCALE								\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(CHECKBOX_W))					\
@@ -411,7 +415,7 @@
 		type			ITEM_TYPE_CHECKBOX								\
 		text			CHECKBOXALIGNX_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CHECKBOXALIGNX_TEXT_SCALE								\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(CHECKBOXALIGNX_W)+CHECKBOXALIGNX_TEXT_ALIGN_X)					\
@@ -491,7 +495,7 @@
 		type			ITEM_TYPE_CHECKBOX								\
 		text			CHECKBOXACTION_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CHECKBOXACTION_TEXT_SCALE						\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(CHECKBOXACTION_W))				\
@@ -523,7 +527,7 @@
 		type			ITEM_TYPE_CHECKBOX								\
 		text			CHECKBOXACTION_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CHECKBOXACTION_TEXT_SCALE						\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(CHECKBOXACTION_W)+(CHECKBOXACTION_TEXT_ALIGN_X))			\
@@ -556,7 +560,7 @@
 		type			ITEM_TYPE_CHECKBOX								\
 		text			CHECKBOXALIGNXACTION_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CHECKBOXALIGNXACTION_TEXT_SCALE						\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(CHECKBOXALIGNXACTION_W)+CHECKBOXALIGNXACTION_TEXT_ALIGN_X)				\
@@ -588,7 +592,7 @@
 		type			ITEM_TYPE_TRICHECKBOX							\
 		text			TRICHECKBOXACTION_TEXT							\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		TRICHECKBOXACTION_TEXT_SCALE					\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(TRICHECKBOXACTION_W))			\
@@ -619,7 +623,7 @@
       	rect			$evalfloat(TRICHECKBOXACTIONMULTI_X) $evalfloat(TRICHECKBOXACTIONMULTI_Y) $evalfloat(TRICHECKBOXACTIONMULTI_W) $evalfloat(TRICHECKBOXACTIONMULTI_H)	\
 		type			ITEM_TYPE_TRICHECKBOX							\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		TRICHECKBOXACTIONMULTI_TEXT_SCALE				\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(TRICHECKBOXACTIONMULTI_W))		\
@@ -652,7 +656,7 @@
 		type			ITEM_TYPE_MULTI									\
 		text			MULTI_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		MULTI_TEXT_SCALE								\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(MULTI_W))						\
@@ -684,7 +688,7 @@
 		type			ITEM_TYPE_MULTI									\
 		text			MULTILEFT_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		MULTILEFT_TEXT_SCALE								\
 		textaligny		MULTILEFT_TEXT_ALIGN_Y								\
 		forecolor		.88 .92 .95 1										\
@@ -714,7 +718,7 @@
 		type			ITEM_TYPE_MULTI									\
 		text			MULTIACTION_TEXT								\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		MULTIACTION_TEXT_SCALE							\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(MULTIACTION_W))					\
@@ -747,7 +751,7 @@
 		type			ITEM_TYPE_MULTI									\
 		text			MULTIACTIONLEFT_TEXT							\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		MULTIACTIONLEFT_TEXT_SCALE						\
 		textaligny		MULTIACTIONLEFT_TEXT_ALIGN_Y					\
 		forecolor		.88 .92 .95 1										\
@@ -778,7 +782,7 @@
 		type			ITEM_TYPE_SLIDER								\
 		text			SLIDER_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		SLIDER_TEXT_SCALE								\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(SLIDER_W))						\
@@ -805,7 +809,7 @@
 		type			ITEM_TYPE_BIND									\
 		text			BIND_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		BIND_TEXT_SCALE									\
 		textalign		ITEM_ALIGN_RIGHT								\
 		textalignx		$evalfloat(0.5*(BIND_W))						\
@@ -836,7 +840,7 @@
 		type			ITEM_TYPE_TEXT									\
 		text			LABEL_TEXT										\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		LABEL_TEXT_SCALE								\
 		textalign		LABEL_TEXT_ALIGN								\
 		textalignx		$evalfloat(LABEL_TEXT_ALIGN_X)					\
@@ -855,7 +859,7 @@
 		type			ITEM_TYPE_TEXT									\
 		text			LABELWHITE_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		LABELWHITE_TEXT_SCALE							\
 		textalign		LABELWHITE_TEXT_ALIGN							\
 		textalignx		$evalfloat(LABELWHITE_TEXT_ALIGN_X)				\
@@ -873,7 +877,7 @@
 		rect			$evalfloat(CVARLABEL_X) $evalfloat(CVARLABEL_Y) $evalfloat(CVARLABEL_W) $evalfloat(CVARLABEL_H)	\
 		type			ITEM_TYPE_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CVARLABEL_TEXT_SCALE							\
 		textalign		CVARLABEL_TEXT_ALIGN							\
 		textalignx		CVARLABEL_TEXT_ALIGN_X							\
@@ -892,7 +896,7 @@
 		rect			$evalfloat(CVARFLOATLABEL_X) $evalfloat(CVARFLOATLABEL_Y) $evalfloat(CVARFLOATLABEL_W) $evalfloat(CVARFLOATLABEL_H)	\
 		type			ITEM_TYPE_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CVARFLOATLABEL_TEXT_SCALE							\
 		textalign		CVARFLOATLABEL_TEXT_ALIGN							\
 		textalignx		CVARFLOATLABEL_TEXT_ALIGN_X							\
@@ -911,7 +915,7 @@
 		rect			$evalfloat(CVARFLOATLABEL_X) $evalfloat(CVARFLOATLABEL_Y) $evalfloat(CVARFLOATLABEL_W) $evalfloat(CVARFLOATLABEL_H)	\
 		type			ITEM_TYPE_TEXT									\
 		textfont		UI_FONT_COURBD_21								\
-		textstyle		ITEM_TEXTSTYLE_SHADOWED							\
+		textstyle		ITEM_TEXTSTYLE_NORMAL							\
 		textscale		CVARFLOATLABEL_TEXT_SCALE							\
 		textalign		CVARFLOATLABEL_TEXT_ALIGN							\
 		textalignx		CVARFLOATLABEL_TEXT_ALIGN_X							\

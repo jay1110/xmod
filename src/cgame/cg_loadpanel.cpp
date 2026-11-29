@@ -220,6 +220,7 @@ const char* CG_LoadPanel_GameTypeName( gametype_t gt ) {
 }
 
 static float loadPanelWidth() { return Ccg_WideX(640); }
+static float loadPanelHeight() { return cgs.glconfig.vidHeight; }
 static displayContextDef_t &loadPanelContext() { return *DC; }
 #include <bgame/loadpanel_layout.h>
 
@@ -231,15 +232,32 @@ static void drawCampaignOverview()
 	const int alliedWins = atoi(CG_ConfigString(CS_ROUNDSCORES2));
 	TCE_ModernPanel(365,195,164,155,.95f);
 	TCE_ModernImage("gfx/loading/camp_map",368,198,158,149);
-	for (int i=0; i<cgs.campaignData.mapCount; ++i) {
+	// Nearby objectives can have the same coordinates. Keep labels ordered
+	// by latitude and give each its own baseline inside the overview.
+	const int count = cgs.campaignData.mapCount;
+	int order[MAX_MAPS_PER_CAMPAIGN];
+	for (int i=0; i<count; ++i) {
+		int pos=i;
+		while (pos>0 && cgs.campaignData.arenas[order[pos-1]].mappos[1] > cgs.campaignData.arenas[i].mappos[1]) {
+			order[pos]=order[pos-1];
+			--pos;
+		}
+		order[pos]=i;
+	}
+	float lastY=195;
+	for (int row=0; row<count; ++row) {
+		int i=order[row];
 		const auto &arena = cgs.campaignData.arenas[i];
-		float x = 368 + 158 * arena.mappos[0] / 1024.f;
-		float y = 198 + 149 * arena.mappos[1] / 1024.f;
-		unsigned bit = i < 32 ? 1u << i : 0;
+		float x = Com_Clamp(373.f,521.f,368.f + 158 * arena.mappos[0] / 1024.f);
+		float y = Com_Clamp(203.f,342.f,198.f + 149 * arena.mappos[1] / 1024.f);
+		unsigned bit = 1u << i;
 		qhandle_t pin = (axisWins & bit) ? bg_axispin : (alliedWins & bit) ? bg_alliedpin : bg_neutralpin;
 		CG_DrawPic(panelX(x-5),panelY(y-5),10*panelScale(),10*panelScale(),pin);
 		float labelX = x > 443 ? x-73 : x+5;
-		TCE_ModernText(labelX,y+3,.13f,68,tceModernWhite,arena.longname,0);
+		float labelY = Com_Clamp(lastY+11,345.f-11*(count-1-row),y+3);
+		TCE_ModernPanel(labelX-2,labelY-9,71,11,.85f);
+		TCE_ModernText(labelX,labelY,.15f,67,tceModernWhite,arena.longname,0);
+		lastY=labelY;
 	}
 }
 
@@ -262,8 +280,8 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 	if( !bg_loadscreeninited ) {
 		trap_Cvar_Set( "ui_connecting", "0" );
 
-		DC->registerFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &bg_loadscreenfont1 );
-		DC->registerFont( "tce2_ui/Barlow-SemiBold", 30, &bg_loadscreenfont2 );
+		DC->registerFont( "tce2_ui/Barlow-SemiBold", 28, &bg_loadscreenfont1 );
+		DC->registerFont( "tce2_ui/Barlow-Regular", 24, &bg_loadscreenfont2 );
 
 		bg_axispin =	DC->registerShaderNoMip( "gfx/loading/pin_axis" );
 		bg_alliedpin =	DC->registerShaderNoMip( "gfx/loading/pin_allied" );
@@ -311,15 +329,18 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 	char mission[MAX_STRING_CHARS];
 	Q_strncpyz(mission,description ? description : "",sizeof(mission));
 	for (char *ch=mission; *ch; ++ch) if (*ch=='*') *ch='\n';
-	TCE_ModernParagraph(572,campaign ? 210 : 191,.18f,240,12,campaign ? 8 : 10,tceModernWhite,mission);
+	int motdLines=0;
+	while (motdLines<MAX_MOTDLINES && *CG_ConfigString(CS_CUSTMOTD+motdLines)) ++motdLines;
+	const int motdTop=361-10*motdLines;
+	const int missionTop=campaign ? 210 : 191;
+	TCE_ModernParagraph(572,missionTop,.18f,240,12,(motdTop-missionTop)/12,tceModernWhite,mission);
 	DC->getConfigString(CS_SERVERINFO,buffer,sizeof(buffer));
 	if (*buffer) {
 		const char *str = Info_ValueForKey(buffer,"sv_hostname");
 		TCE_ModernText(572,168,.17f,240,tceModernMuted,*str ? str : "ETHost",0);
-		for (int i=0; i<MAX_MOTDLINES; ++i) {
+		for (int i=0; i<motdLines; ++i) {
 			str = CG_ConfigString(CS_CUSTMOTD+i);
-			if (!*str) break;
-			TCE_ModernText(572,310+i*10,.15f,240,tceModernMuted,str,0);
+			TCE_ModernText(572,motdTop+i*10,.15f,240,tceModernMuted,str,0);
 		}
 		qboolean enabled = qfalse;
 		float x;

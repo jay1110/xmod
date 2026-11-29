@@ -3683,7 +3683,7 @@ void CG_LimboPanelRenderText_SkillsText( panel_button_t* button );
 
 void CG_LimboPanel_NameEditFinish( panel_button_t* button );
 
-void CG_LimboPanel_Setup( void );
+void CG_LimboPanel_Setup(bool opening = false);
 void CG_LimboPanel_Init( void );
 
 void				CG_LimboPanel_GetWeaponCardIconData	( weapon_t weap, qhandle_t* shader, float* w, float* h, float* s0, float* t0, float* s1, float* t1 );

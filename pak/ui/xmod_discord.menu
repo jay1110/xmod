@@ -11,9 +11,9 @@
 // Macros //
 
 #include "ui/menumacros.h"
-        
+
 // WWW Confirmation Menu //
-    
+
 menuDef
 {
     name        "xmod_discord"
@@ -22,16 +22,16 @@ menuDef
     rect        WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
     style       WINDOW_STYLE_GRADIENT
     popup
-    
+
     fadeClamp   0.5
-    
+
     onOpen
     {
         setitemcolor background backcolor 0 0 0 0 ;
         fadein background
         exec "set cl_noprint 1;exec ui/xmod_discord.cfg;set cl_noprint 0"
     }
-    
+
     onESC {
         close xmod_discord ;
 #ifdef FUI
@@ -40,71 +40,25 @@ menuDef
         open xmod_options
 #endif // FUI
     }
-    
-// Background //
-    itemDef {
-        name        "background"
-        rect        0 0 640 480
-        style       WINDOW_STYLE_GRADIENT
-        //background "ui/assets/fadebox.tga"
-        backcolor   0.01 0.01 0.01 .95
-        visible     1
-        decoration
-    }
 
-    itemDef {
-        name        "window"
-        group       GROUP_NAME
-        rect        0 0 WINDOW_WIDTH WINDOW_HEIGHT
-        style       WINDOW_STYLE_GRADIENT
-        backcolor   0.01 0.01 0.01 .95
-        border      WINDOW_BORDER_KCGRADIENT
-        bordercolor .5 .5 .5 .5
-        visible     1
-        decoration
-    }
+	itemDef {
+		name "background" rect 0 0 640 480 style WINDOW_STYLE_FILLED
+		backcolor .015 .025 .035 .72 visible 1 decoration
+	}
 
 // Subwindows //
 
-#define SUBWINDOW_WIDTH     360
-#define SUBWINDOW_HEIGHT    180
-#define SUBWINDOW_X         .5 * (WINDOW_WIDTH - SUBWINDOW_WIDTH)
-#define SUBWINDOW_Y         .5 * (WINDOW_HEIGHT - SUBWINDOW_HEIGHT)
+#define SUBWINDOW_WIDTH 352
+#define SUBWINDOW_HEIGHT 118
+#define SUBWINDOW_X 144
+#define SUBWINDOW_Y 170
 
-    // Titel + Panel
-    SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "^dXmod ^oDiscord" )
+	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "XMOD / DISCORD" )
+	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+29, 328, 16, "Join the Xmod Discord server", .24, ITEM_ALIGN_LEFT, 0, 10 )
+	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+48, 328, 16, "Request features and report bugs.", .24, ITEM_ALIGN_LEFT, 0, 10 )
+	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+69, 328, 16, "https://discord.etclan.de", .24, ITEM_ALIGN_LEFT, 0, 10 )
 
-    // Info-Texte
-    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+20, (SUBWINDOW_WIDTH)-4, 10,
-           "^7Join Xmod Discord server!", .22, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
-
-    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+32, (SUBWINDOW_WIDTH)-4, 10,
-           "^7Post your features requests and report bugs.^7", .20, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
-
-    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+58, (SUBWINDOW_WIDTH)-4, 10,
-           "^7", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
-
-    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+70, (SUBWINDOW_WIDTH)-4, 10,
-           "^7", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
-    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+82, (SUBWINDOW_WIDTH)-4, 10,
-           "^7", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
-
-
-    // kleiner Trenner
-    itemDef {
-        name        "divider"
-        group       GROUP_NAME
-        rect        $evalfloat(SUBWINDOW_X+8) $evalfloat(SUBWINDOW_Y+100) $evalfloat(SUBWINDOW_WIDTH-16) 1
-        style       WINDOW_STYLE_FILLED
-        backcolor   .6 .6 .6 .4
-        visible     1
-        decoration
-    }
-	
-	    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+115, (SUBWINDOW_WIDTH)-4, 10,
-           "^7https://discord.etclan.de", .22, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
-
-#ifdef FUI
+	#ifdef FUI
     // YES / NO – Hauptmenü-Variante
     BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24,
             .5*(SUBWINDOW_WIDTH-18), 18,

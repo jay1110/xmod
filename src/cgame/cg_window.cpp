@@ -12,7 +12,7 @@ extern pmove_t		cg_pmove;	// cg_predict.c
 vec4_t colorClear  = { 0.0f, 0.0f, 0.0f, 0.0f };	// Transparent
 vec4_t colorBrown1 = { 0.3f, 0.2f, 0.1f, 0.9f };	// Brown
 vec4_t colorGreen1 = { 0.21f, 0.3f, 0.0f, 0.9f };	// Greenish (darker)
-vec4_t colorGreen2 = { 0.305f, 0.475f, 0.305f, 0.48f };	// Slightly off from default fill
+static vec4_t windowHighlight = { .10f, .14f, .18f, .92f };
 
 
 
@@ -48,7 +48,7 @@ void CG_createTopShotsWindow(void)
 	sw->x = (cg.snap->ps.pm_type == PM_INTERMISSION) ? -10 : -20;
 	sw->y = (cg.snap->ps.pm_type == PM_INTERMISSION) ? -20 : -60;	// Align from bottom minus offset and height
 	sw->flashMidpoint = int( sw->flashPeriod * 0.8f );
-	memcpy(&sw->colorBackground2, &colorGreen2, sizeof(vec4_t));
+	memcpy(&sw->colorBackground2, &windowHighlight, sizeof(vec4_t));
 }
 
 
@@ -58,19 +58,19 @@ void CG_createMOTDWindow(void)
 
 	if(str != NULL && *str != 0) {
 		int i;
-		cg_window_t *sw = CG_windowAlloc(WFX_TEXTSIZING|WFX_FADEIN, 500);
+		cg_window_t *sw = CG_windowAlloc(WFX_TEXTSIZING|WFX_FADEIN|WFX_TRUETYPE, 500);
 
 		cg.motdWindow = sw;
 		if(sw == NULL) return;
 
 		// Window specific
 		sw->id = WID_MOTD;
-		sw->fontScaleX = 1.0f;
-		sw->fontScaleY = 1.0f;
+		sw->fontScaleX = .22f;
+		sw->fontScaleY = .22f;
 		sw->x = 10;
 		sw->y = -36;
 		sw->flashMidpoint = int( sw->flashPeriod * 0.8f );
-		memcpy(&sw->colorBackground2, &colorGreen2, sizeof(vec4_t));
+		memcpy(&sw->colorBackground2, &windowHighlight, sizeof(vec4_t));
 
 		// Copy all MOTD info into the window
 		cg.windowCurrent = sw;
@@ -176,7 +176,7 @@ void CG_createDemoHelpWindow(void)
 	sw->x = 2;
 	sw->y = 155;
 	sw->flashMidpoint = sw->flashPeriod * 0.8f;
-	memcpy(&sw->colorBackground2, &colorGreen2, sizeof(vec4_t));
+	memcpy(&sw->colorBackground2, &windowHighlight, sizeof(vec4_t));
 
 	cg.windowCurrent = sw;
 	for(i=0; i<sizeof(help)/sizeof(char *); i++) {
@@ -249,7 +249,7 @@ void CG_createSpecHelpWindow(void)
 	sw->x = 2;
 	sw->y = 155;
 	sw->flashMidpoint = sw->flashPeriod * 0.8f;
-	memcpy(&sw->colorBackground2, &colorGreen2, sizeof(vec4_t));
+	memcpy(&sw->colorBackground2, &windowHighlight, sizeof(vec4_t));
 
 	for(i=0; i<sizeof(help)/sizeof(helpType_t); i++) {
 		if(help[i].cmd != NULL) {
@@ -304,8 +304,10 @@ void CG_windowInit(void)
 // Window stuct "constructor" with some common defaults
 void CG_windowReset(cg_window_t *w, int fx, int startupLength)
 {
-	vec4_t colorGeneralBorder = { 0.5f, 0.35f, 0.25f, 0.5f };
-	vec4_t colorGeneralFill   = { 0.3f, 0.45f, 0.3f, 0.5f };
+	vec4_t colorGeneralBorder;
+	CG_GetHudBorderColor(colorGeneralBorder);
+	vec4_t colorGeneralFill;
+	CG_GetHudBackgroundColor(colorGeneralFill);
 
 	w->effects = fx;
 	w->fontScaleX = 0.25;
@@ -522,7 +524,7 @@ void CG_windowDraw(void)
 		bgColor[3] *= textColor[3];
 
 		CG_FillRect(x, y, w->w, h, bgColor);
-		CG_DrawRect(x, y, w->w, h, 1, borderColor);
+		CG_FillRect(x, y, 2, h, borderColor);
 
 		x += 5;
 		y -= (w->effects & WFX_TRUETYPE) ? 3 : 0;

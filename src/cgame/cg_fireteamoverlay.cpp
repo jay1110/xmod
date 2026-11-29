@@ -268,10 +268,9 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 	char buffer[64];
 	fireteamData_t* f = NULL;
 	int i;
-	vec4_t clr1 =	{ .16f,		.2f,	.17f,	.8f };
-	vec4_t clr2 =	{ 0.f,		0.f,	0.f,	.2f };
-	vec4_t clr3 =	{ 0.25f,	0.f,	0.f,	153/255.f };
-	vec4_t tclr =	{ 0.6f,		0.6f,	0.6f,	1.0f };
+	vec4_t header = { .075f, .105f, .14f, .95f };
+	vec4_t selection = { .42f, .32f, .14f, .75f };
+	vec4_t tclr = { .94f, .96f, 1.f, 1.f };
 	vec4_t bgColor;
 	vec4_t borderColor;
 	CG_GetHudBackgroundColor( bgColor );
@@ -365,11 +364,13 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 	x += 2;
 	y += 2;
 
-	CG_FillRect( x, y, width - 4, 12, clr1 );
+	CG_FillRect( x, y, width - 4, 12, header );
 
-	sprintf( buffer, "Fireteam: %s", bg_fireteamNames[f->ident] );
+	Com_sprintf(buffer, sizeof(buffer), "Fireteam: %s", bg_fireteamNames[f->ident]);
+	CG_FillRect(x, y, 2, 12, borderColor);
+	CG_Text_Paint_Ext(x + 146, y + FT_BAR_HEIGHT, .17f, .17f, tclr, "HP", 0, 0, 0, &cgs.media.limboFont1);
 	Q_strupr( buffer );
-	CG_Text_Paint_Ext( x + 3, y + FT_BAR_HEIGHT, .19f, .19f, tclr, buffer, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( x + 5, y + FT_BAR_HEIGHT, .19f, .19f, tclr, buffer, 0, 0, 0, &cgs.media.limboFont1 );
 
 	x += 2;
 
@@ -387,9 +388,9 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 
         // Name background
 		if( ci->selected ) {
-			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, clr3 );
-		} else {
-			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, clr2 );
+			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, selection );
+		} else if (i % 2) {
+			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, header );
 		}
 		x += 4;
 		
