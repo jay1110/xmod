@@ -829,7 +829,7 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows
 	CG_FillRect( x-5, y-4, width+5, 23, clrUiBar );	
 	
 	Vector4Set( hcolor, 0, 0, 0, fade );
-	CG_DrawRect_FixedBorder( x-5, y-4, width+5, 23, 1, colorBlack );
+	CG_FillRect(x-5,y-4,width+5,3,team == TEAM_AXIS ? clrAxisRed : clrAlliesBlue);
 
 	// draw header with team-colored text and avg ping with standard deviation
 	if( cg_gameType.integer == GT_WOLF_LMS ) {
@@ -910,96 +910,34 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows
 		cg.teamPlayers[team]++;
 	}
 
-	// CHRUKER: b035 - Adjust maxrows
-	if ( cg.teamPlayers[team] > maxrows ) {
-		maxrows = absmaxrows;
-		use_mini_chars = qtrue;
+	// The two roster cards share the same bounds. Rotate large teams so each
+	// client keeps its normal Xmod row, including class, flag and statistics.
+	const int cardHeight = 398 - y;
+	const int perPage = cardHeight < 248 ? cardHeight / MINICHAR_HEIGHT : 16;
+	const int pages = (cg.teamPlayers[team] + perPage - 1) / perPage;
+	const int page = pages ? (unsigned(cg.time) / 8000u) % pages : 0;
+	const int rows = cg.teamPlayers[team] - page * perPage;
+	const int visibleRows = rows > perPage ? perPage : rows;
+	const int step = visibleRows > 0 && cardHeight / visibleRows < 22 ? cardHeight / visibleRows : 22;
+	CG_FillRect(x-5, y, width+5, cardHeight, clrUiBack);
+	if (pages > 1) {
+		CG_Text_Paint_Ext(x+width-28, y-18, .15f,.15f,tclr,va("%d/%d",page+1,pages),0,0,0,&cgs.media.limboFont1);
 	}
-	
-	// save off y val
-	tempy = y;
-	
-	// draw color bands - team-specific colors (darker colors)
-	for ( i = 0; i < maxrows; i++ ) {
-		if ( team == TEAM_ALLIES ) {
-			// Allies: darker blue shades alternating
-			if ( i % 2 == 0 )
-				VectorSet( hcolor, (30.f/255.f), (50.f/255.f), (80.f/255.f) );   // Dark blue
-			else
-				VectorSet( hcolor, (20.f/255.f), (35.f/255.f), (60.f/255.f) );   // Darker blue
-		} else {
-			// Axis: darker red shades alternating
-			if ( i % 2 == 0 )
-				VectorSet( hcolor, (80.f/255.f), (30.f/255.f), (30.f/255.f) );   // Dark red
-			else
-				VectorSet( hcolor, (60.f/255.f), (20.f/255.f), (20.f/255.f) );   // Darker red
-		}
-		hcolor[3] = fade * 0.6;
-		
-		if ( use_mini_chars ) {
-			// CHRUKER: b076 - Adjusted y height, and changed to DrawBottom instead of DrawTopBottom
-			CG_FillRect( x-5, y, width+5, MINICHAR_HEIGHT, hcolor );
-			trap_R_SetColor( colorBlack );
-			CG_DrawBottom_NoScale( x-5, y, width+5, MINICHAR_HEIGHT, 1 );
-			trap_R_SetColor( NULL );
-			y += MINICHAR_HEIGHT;
-		} else {
-			// CHRUKER: b076 - Adjusted y height, and changed to DrawBottom instead of DrawTopBottom
-			CG_FillRect( x-5, y, width+5, SMALLCHAR_HEIGHT, hcolor );
-			trap_R_SetColor( colorBlack );
-			CG_DrawBottom_NoScale( x-5, y, width+5, SMALLCHAR_HEIGHT, 1 );
-			trap_R_SetColor( NULL );
-			y += SMALLCHAR_HEIGHT;
-		}
+	int index = 0;
+	for (i = 0; i < cg.numScores; ++i) {
+		score_t *score = &cg.scores[i];
+		if (cgs.clientinfo[score->client].team != team) continue;
+		const int row = index++ - page * perPage;
+		if (row < 0 || row >= perPage) continue;
+		const int top = y + row * step;
+		Vector4Set(hcolor, .10f,.15f,.19f,(row % 2 ? .35f : .16f)*fade);
+		CG_FillRect(x-2,top,width,step-1,hcolor);
+		Vector4Set(hcolor,1,1,1,fade);
+		if (step < SMALLCHAR_HEIGHT) WM_DrawClientScore_Small(x,top,score,hcolor,fade);
+		else WM_DrawClientScore(x,top,score,hcolor,fade);
 	}
-	hcolor[3] = 1;
-	y = int(tempy) - 1;
-	
-	// draw player info
-	VectorSet( hcolor, 1, 1, 1 );
-	hcolor[3] = fade;
-
-	count = 0;
-	for( i = 0; i < cg.numScores && count < maxrows; i++ ) {
-		if( team != cgs.clientinfo[ cg.scores[i].client ].team ) {
-			continue;
-		}
-
-		// CHRUKER: b035 - Using the flag instead
-		if( use_mini_chars ) {
-			WM_DrawClientScore_Small( x, y, &cg.scores[i], hcolor, fade );
-			y += MINICHAR_HEIGHT;
-		} else {
-			WM_DrawClientScore( x, y, &cg.scores[i], hcolor, fade );
-			y += SMALLCHAR_HEIGHT;
-		}
-
-		count++;
-	}
-
-	// draw spectators
-	// CHRUKER: b035 - Missing support for mini char height scoreboard background
-	if ( use_mini_chars )
-		y += MINICHAR_HEIGHT;
-	else
-		y += SMALLCHAR_HEIGHT;
-
-	for ( i = 0; i < cg.numScores; i++ ) {
-		if ( cgs.clientinfo[ cg.scores[i].client ].team != TEAM_SPECTATOR )
-			continue;
-		if ( team == TEAM_AXIS && ( i % 2 ) )
-			continue;
-		if ( team == TEAM_ALLIES && ( ( i + 1 ) % 2 ) )
-			continue;
-
-		// CHRUKER: b034 - Missing support for minichars; b035 - Using the flag instead
-		if( use_mini_chars ) {
-			WM_DrawClientScore_Small( x, y, &cg.scores[i], hcolor, fade );
-			y += MINICHAR_HEIGHT;
-		} else {
-			WM_DrawClientScore( x, y, &cg.scores[i], hcolor, fade );
-			y += SMALLCHAR_HEIGHT;
-		}
+	if (!cg.teamPlayers[team]) {
+		CG_Text_Paint_Ext(x+8,y+22,.20f,.20f,tclr,CG_TranslateString("Waiting for players"),0,0,0,&cgs.media.limboFont1);
 	}
 
 	return y;
@@ -1109,6 +1047,10 @@ qboolean CG_DrawScoreboard( void ) {
 	CG_FillRect( x - 10, 0, width + 15, 480, bgColor );
 	CG_DrawRect_FixedBorder( x - 10, 0, width + 15, 480, 2, borderColor );
 
+	if (cg.snap->ps.pm_type != PM_INTERMISSION) {
+		CG_Text_Paint_Ext(x+6,32,.32f,.32f,colorWhite,CG_TranslateString("MATCH STANDINGS"),0,0,0,&cgs.media.limboFont1);
+		y = 44;
+	}
 	y = WM_DrawObjectives( x, y, width, fade );
 
 	// Sort scores by kills if double-tab was activated
@@ -1132,5 +1074,20 @@ qboolean CG_DrawScoreboard( void ) {
 		} // b035
 	}
 
+	// Use both columns of the footer for full spectator rows, including ping.
+	int spectators = 0;
+	for (int i=0; i<cg.numScores; ++i)
+		if (cgs.clientinfo[cg.scores[i].client].team == TEAM_SPECTATOR) ++spectators;
+	const int pages = (spectators+5)/6;
+	const int page = pages ? (unsigned(cg.time)/8000u)%pages : 0;
+	CG_FillRect(x-5,405,width+5,66,clrUiBack);
+	CG_Text_Paint_Ext(x+5,419,.19f,.19f,colorWhite,va("%s  %d",CG_TranslateString("SPECTATORS"),spectators),0,0,0,&cgs.media.limboFont1);
+	int index = 0;
+	for (int i=0; i<cg.numScores; ++i) {
+		if (cgs.clientinfo[cg.scores[i].client].team != TEAM_SPECTATOR) continue;
+		int row = index++ - page*6;
+		if (row>=0 && row<6)
+			WM_DrawClientScore_Small(row%2 ? x_right : x,425+(row/2)*14,&cg.scores[i],colorWhite,fade);
+	}
 	return qtrue;
 }
