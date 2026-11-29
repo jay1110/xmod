@@ -2308,8 +2308,8 @@ void CG_PanelButtonsRender_Button( panel_button_t* button ) {
 }
 
 void CG_PanelButtonsRender_Window_Ext( rectDef_t* r, const char* text, int align, int innerheight, float fontscale, int yofs ) {
-	vec4_t clrBdr =			{ 0.5f,		0.5f,	0.5f,	0.5f	};
-	vec4_t clrTitleBck =	{ 0.16f,	0.2f,	0.17f,	0.8f	};
+	vec4_t clrBdr =			{ 0.24f,		0.24f,	0.24f,	0.5f	};
+	vec4_t clrTitleBck =	{ 0.055f,	0.085f,	0.115f,	0.8f	};
 	vec4_t clrBck =			{ 0.0f,		0.0f,	0.0f,	0.8f	};
 	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
 

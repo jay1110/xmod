@@ -24,49 +24,49 @@ panel_button_text_t nameEditFont = {
 
 panel_button_text_t classBarFont = {
 	0.22f, 0.24f,
-	{ 0.f, 0.f, 0.f, 0.8f },
+	{ .94f,.75f,.27f,1.f },
 	0, 0,
 	&cgs.media.limboFont2,
 };
 
 panel_button_text_t titleLimboFont = {
 	0.24f, 0.28f,
-	{ 1.f, 1.f, 1.f, 0.6f },
+	{ 1.f, 1.f, 1.f, 1.f },
 	0, 0,
 	&cgs.media.limboFont1,
 };
 
 panel_button_text_t titleLimboFontBig = {
 	0.3f, 0.3f,
-	{ 1.f, 1.f, 1.f, 0.6f },
+	{ 1.f, 1.f, 1.f, 1.f },
 	0, 0,
 	&cgs.media.limboFont1,
 };
 
 panel_button_text_t titleLimboFontBigCenter = {
 	0.3f, 0.3f,
-	{ 1.f, 1.f, 1.f, 0.6f },
+	{ 1.f, 1.f, 1.f, 1.f },
 	0, ITEM_ALIGN_CENTER,
 	&cgs.media.limboFont1,
 };
 
 panel_button_text_t spawnLimboFont = {
 	0.18f, 0.22f,
-	{ 1.f, 1.f, 1.f, 0.6f },
+	{ 1.f, 1.f, 1.f, 1.f },
 	0, 0,
 	&cgs.media.limboFont1,
 };
 
 panel_button_text_t weaponButtonFont = {
 	0.33f, 0.33f,
-	{ 0.f, 0.f, 0.f, 0.6f },
+	{ .94f,.95f,.98f,1.f },
 	0, 0,
 	&cgs.media.limboFont1,
 };
 
 panel_button_text_t weaponPanelNameFont = {
 	0.20f, 0.24f,
-	{ 1.0f, 1.0f, 1.0f, 0.4f },
+	{ 1.0f, 1.0f, 1.0f, 1.0f },
 	0, 0,
 	&cgs.media.limboFont1,
 };
@@ -94,21 +94,59 @@ panel_button_text_t weaponPanelStatsPercFont = {
 
 panel_button_text_t objectivePanelTxt = {
 	0.2f, 0.2f,
-	{ 0.0f, 0.0f, 0.0f, 0.5f },
+	{ .92f, .95f, .98f, 1.f },
 	0, 0,
 	&cgs.media.limboFont2,
 };
 
 
+static vec4_t deploymentBase = { .025f, .035f, .05f, .98f };
+static vec4_t deploymentCard = { .055f, .085f, .115f, .98f };
+static vec4_t deploymentHover = { .10f, .16f, .20f, 1.f };
+static vec4_t deploymentAccent = { .94f, .75f, .27f, 1.f };
+
+static void drawDeploymentControl(panel_button_t *button, bool selected = false)
+{
+	const rectDef_t &r = button->rect;
+	CG_FillRect(r.x,r.y,r.w,r.h,BG_CursorInRect(&button->rect) ? deploymentHover : deploymentCard);
+	if (selected || BG_CursorInRect(&button->rect))
+		CG_FillRect(r.x,r.y+r.h-2,r.w,2,deploymentAccent);
+}
+
+static void drawDeploymentCard(panel_button_t *button)
+{
+	const rectDef_t &r = button->rect;
+	CG_FillRect(r.x,r.y,r.w,r.h,deploymentCard);
+}
+
+static void drawDeploymentBackground(panel_button_t *button)
+{
+	const float x = button->rect.x - 440;
+	// Keep the rendered objective camera and command map unobstructed.
+	CG_FillRect(x,0,640,23,deploymentBase);
+	CG_FillRect(x,23,64,352,deploymentBase);
+	CG_FillRect(x+416,23,24,352,deploymentBase);
+	CG_FillRect(x,375,LIMBO_3D_X,105,deploymentBase);
+	CG_FillRect(x+LIMBO_3D_X+LIMBO_3D_W,375,440-LIMBO_3D_X-LIMBO_3D_W,105,deploymentBase);
+	CG_FillRect(x+440,0,200,480,deploymentBase);
+	CG_FillRect(x+446,22,187,1,deploymentAccent);
+	CG_FillRect(x+446,146,187,28,deploymentCard);
+	CG_FillRect(x+446,177,187,64,deploymentCard);
+	CG_FillRect(x+446,245,187,95,deploymentCard);
+	CG_FillRect(x+446,344,187,105,deploymentCard);
+	CG_FillRect(x+6,21,428,1,deploymentAccent);
+	CG_FillRect(x+6,395,270,1,deploymentAccent);
+}
+
 panel_button_t rightLimboPannel = {
-	"gfx/limbo/limbo_back",
+	NULL,
 	NULL,
 	{ 440, 0, 200, 480 },
 	{ 0, 0, 0, 0, 0, 0, 0, 0 },
 	NULL,	/* font		*/
 	NULL,	/* keyDown	*/
 	NULL,	/* keyUp	*/	
-	BG_PanelButtonsRender_Img,
+	drawDeploymentBackground,
 	NULL,
 };
 
@@ -232,14 +270,14 @@ panel_button_t classButton##number = {		\
 };											\*/
 
 panel_button_t classBar = {
-	"gfx/limbo/lightup_bar",
+	NULL,
 	NULL,
 	{ 470, 320, 140, 20 },
 	{ 0, 0, 0, 0, 0, 0, 0, 0 },
 	NULL,	/* font		*/
 	NULL,	/* keyDown	*/
 	NULL,	/* keyUp	*/	
-	BG_PanelButtonsRender_Img,
+	drawDeploymentCard,
 	NULL,
 };
 
@@ -904,9 +942,6 @@ panel_button_t* limboPanelButtons[] = {
 
 	&classBar, &classBarText,
 
-	&leftFrame01, &leftFrame02, &leftFrame03, &leftFrame04,
-	&leftFrame05, &leftFrame06, &leftFrame07, &leftFrame08,
-
 	&filterButton0, &filterButton1, &filterButton2, &filterButton3, &filterButton4,
 	&filterButton5, &filterButton6, &filterButton7,/* &filterButton8,*/
 	&filterTitleText,
@@ -1269,25 +1304,8 @@ qboolean CG_LimboPanel_TeamButton_KeyDown( panel_button_t* button, int key ) {
 }
 
 void CG_LimboPanel_RenderTeamButton( panel_button_t* button ) {
-//	vec4_t clr = { 1.f, 1.f, 1.f, 1.0f };
-	vec4_t clr2 = { 1.f, 1.f, 1.f, 0.4f };
-
 	qhandle_t shader;
-
-	trap_R_SetColor( colorBlack );
-	CG_DrawPic( button->rect.x + 1, button->rect.y + 1, button->rect.w, button->rect.h, cgs.media.limboTeamButtonBack_off );
-
-	trap_R_SetColor( NULL );
-	CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboTeamButtonBack_off );
-
-	if( CG_LimboPanel_GetTeam() == teamOrder[button->data[0]] ) {
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboTeamButtonBack_on );
-	} else if( BG_CursorInRect( &button->rect ) ) {
-		trap_R_SetColor( clr2 );
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboTeamButtonBack_on );
-		trap_R_SetColor( NULL );
-	}
-
+	drawDeploymentControl(button,CG_LimboPanel_GetTeam() == teamOrder[button->data[0]]);
 	switch( button->data[0] ) {
 		case 0:
 			shader = cgs.media.limboTeamButtonAllies;
@@ -1389,17 +1407,8 @@ void CG_LimboPanel_RenderClassButton( panel_button_t* button ) {
 	float x, y, w, h;
 	qboolean skill5 = (cgs.clientinfo[cg.clientNum].skill[BG_ClassSkillForClass(button->data[1])] >= 5) ? qtrue : qfalse;
 
-	CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboClassButton2Back_off );
-
-	if( CG_LimboPanel_GetTeam() != TEAM_SPECTATOR && !CG_IsClassDisabled(button->data[1]) ) {
-		if( button->data[1] == CG_LimboPanel_GetClass() ) {
-			CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboClassButton2Back_on );
-		} else if( BG_CursorInRect( &button->rect ) ) {
-			trap_R_SetColor( clr );
-			CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboClassButton2Back_on );
-			trap_R_SetColor( NULL );
-		}
-	}
+	drawDeploymentControl(button,CG_LimboPanel_GetTeam() != TEAM_SPECTATOR &&
+		!CG_IsClassDisabled(button->data[1]) && button->data[1] == CG_LimboPanel_GetClass());
 
 	for( i = 0; i < 4; i++ ) {
 		if( cgs.clientinfo[cg.clientNum].skill[BG_ClassSkillForClass(button->data[1])] <= i ) {
@@ -1562,18 +1571,21 @@ void CG_LimboPanel_RenderObjectiveText( panel_button_t* button ) {
 
 	CG_FitTextToWidth_Ext( buffer, button->font->scalex, button->rect.w - 16, sizeof(buffer), &cgs.media.limboFont2 );
 
+	int lines = 0;
+	for (p = buffer; *p; ++p) {
+		if (*p == '\n' || !p[1]) ++lines;
+	}
+	const float available = button->rect.h - 20;
+	const float spacing = lines > 1 && available < 10 * (lines - 1)
+		? available / (lines - 1) : 10;
 	y = button->rect.y + 12;
-
-	s = p = buffer;
-	while(*p) {
-		if(*p == '\n') {
-			*p++ = '\0';
-			CG_Text_Paint_Ext( button->rect.x + 4, y, button->font->scalex, button->font->scaley, button->font->colour, s, 0, 0, 0, &cgs.media.limboFont2 );
-			y += 8;
-			s = p;
-		} else {
-			p++; 
-		}
+	for (s = buffer; *s; s = p + 1) {
+		p = strchr(s, '\n');
+		if (p) *p = '\0';
+		CG_Text_Paint_Ext(button->rect.x + 4, y, button->font->scalex, button->font->scaley,
+			button->font->colour, s, 0, 0, 0, &cgs.media.limboFont2);
+		if (!p) break;
+		y += spacing;
 	}
 
 	if( cg_gameType.integer != GT_WOLF_LMS && CG_LimboPanel_GetTeam() != TEAM_SPECTATOR ) {
@@ -1590,7 +1602,7 @@ void CG_LimboPanel_RenderObjectiveText( panel_button_t* button ) {
 		
 		x = button->rect.x + button->rect.w - w - 4;
 
-		CG_Text_Paint_Ext( x, button->rect.y + button->rect.h - 2, 0.2f, 0.2f, colorBlack, ofTxt, 0, 0, 0, &cgs.media.limboFont2 );
+		CG_Text_Paint_Ext( x, button->rect.y + button->rect.h - 2, 0.2f, 0.2f, colorWhite, ofTxt, 0, 0, 0, &cgs.media.limboFont2 );
 	}
 
 	if(status == 1) {
@@ -1601,13 +1613,7 @@ void CG_LimboPanel_RenderObjectiveText( panel_button_t* button ) {
 }
 
 void CG_LimboPanel_RenderObjectiveBack( panel_button_t* button ) {
-//	int max = CG_LimboPanel_GetMaxObjectives();
-
-//	if( cgs.ccSelectedObjective == max ) {
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboObjectiveBack[ TEAM_SPECTATOR - TEAM_AXIS ] );
-//	} else {
-//		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboObjectiveBack[ CG_LimboPanel_GetTeam() - TEAM_AXIS ] );
-//	}
+	drawDeploymentCard(button);
 }
 
 void CG_LimboPanel_RenderCommandMap( panel_button_t* button ) {
@@ -1833,14 +1839,12 @@ qboolean CG_LimboPanel_Filter_KeyDown( panel_button_t* button, int key ) {
 }
 
 void CG_LimboPanel_Filter_Draw( panel_button_t* button ) {
-	if( cgs.ccFilter & (1 << button->data[0]) ) {
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.ccFilterBackOff );
-	} else {
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.ccFilterBackOn );
-	}
-
-//	CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.ccFilterPics[button->data[0]] );
+	const bool enabled = !(cgs.ccFilter & (1 << button->data[0]));
+	drawDeploymentControl(button,enabled);
+	vec4_t tint = { 1,1,1, enabled ? 1.f : .45f };
+	trap_R_SetColor(tint);
 	CG_DrawPic( button->rect.x+1, button->rect.y+1, button->rect.w-2, button->rect.h-2, cgs.media.ccFilterPics[button->data[0]] );
+	trap_R_SetColor(NULL);
 }
 
 
@@ -1885,11 +1889,7 @@ qboolean CG_LimboPanel_WeaponLights_KeyDown( panel_button_t* button, int key ) {
 }
 
 void CG_LimboPanel_WeaponLights( panel_button_t* button ) {
-	if( CG_LimboPanel_GetTeam() == TEAM_SPECTATOR ) {
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboWeaponNumber_off );	
-	} else {
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, button->data[0] == cgs.ccSelectedWeaponNumber ? cgs.media.limboWeaponNumber_on : cgs.media.limboWeaponNumber_off );	
-	}
+	drawDeploymentControl(button,CG_LimboPanel_GetTeam()!=TEAM_SPECTATOR && button->data[0]==cgs.ccSelectedWeaponNumber);
 }
 
 qboolean CG_LimboPanel_WeaponPanel_KeyDown( panel_button_t* button, int key ) {
@@ -1955,7 +1955,7 @@ qboolean CG_LimboPanel_WeaponPanel_KeyUp( panel_button_t* button, int key ) {
 
 void CG_LimboPanel_WeaponPanel_DrawWeapon( rectDef_t* rect, weapon_t weap, qboolean highlight, const char* ofTxt, qboolean disabled ) {
 	weaponType_t* wt = WM_FindWeaponTypeForWeapon( weap );
-	qhandle_t shader = cgs.media.limboWeaponCard;
+	qhandle_t shader;
 	int width = CG_Text_Width_Ext( ofTxt, 0.2f, 0, &cgs.media.limboFont2 );
 	float x = rect->x + rect->w - width - 4;
 	vec4_t clr;
@@ -1964,7 +1964,9 @@ void CG_LimboPanel_WeaponPanel_DrawWeapon( rectDef_t* rect, weapon_t weap, qbool
 		return;
 	}
 
-	CG_DrawPic( rect->x, rect->y, rect->w, rect->h, shader );
+	vec4_t imageBack = { .64f,.69f,.72f,1.f };
+	CG_FillRect(rect->x,rect->y,rect->w,rect->h,imageBack);
+	CG_FillRect(rect->x,rect->y,rect->w,14,deploymentCard);
 //	CG_DrawRect( rect->x, rect->y, rect->w, rect->h, 1, colorWhite );
 	if( wt->desc ) {
 		if( highlight && BG_CursorInRect( rect ) ) {
@@ -2041,7 +2043,7 @@ void CG_DrawBorder( float x, float y, float w, float h, qboolean fill, qboolean 
 }
 
 void CG_LimboPanel_Border_Draw( panel_button_t* button ) {
-	CG_DrawBorder( button->rect.x, button->rect.y, button->rect.w, button->rect.h, qtrue, qtrue );
+	drawDeploymentControl(button);
 }
 
 
@@ -2054,15 +2056,7 @@ void CG_LimboPanel_WeaponPanel( panel_button_t* button ) {
 	}
 
 	if( CG_LimboPanel_GetTeam() == TEAM_SPECTATOR ) {
-		vec4_t clr = { 0.f, 0.f, 0.f, 0.4f };
-
-
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboWeaponCard );		
-
-		trap_R_SetColor( clr );
-		CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.limboWeaponBlendThingy );
-		trap_R_SetColor( NULL );
-
+		drawDeploymentCard(button);
 		CG_Text_Paint_Ext( button->rect.x + 4, button->rect.y + 12, weaponPanelNameFont.scalex, weaponPanelNameFont.scaley, weaponPanelNameFont.colour, "SPECTATOR", 0, 0, weaponPanelNameFont.style, weaponPanelNameFont.font );
 
 		return;
@@ -2319,7 +2313,7 @@ qboolean CG_LimboPanel_RenderCounter_StartSet( panel_button_t* button ) {
 
 
 void CG_LimboPanel_RenderMedal( panel_button_t* button ) {	
-	CG_DrawPic( button->rect.x, button->rect.y, button->rect.w, button->rect.h, cgs.media.medal_back );
+	drawDeploymentCard(button);
 	if( cgs.clientinfo[cg.clientNum].medals[button->data[0]] ) {
 		CG_DrawPic( button->rect.x - 2, button->rect.y, button->rect.w + 4, button->rect.h, cgs.media.medals[button->data[0]] );
 	}
@@ -2368,100 +2362,23 @@ void CG_LimboPanelRenderText_SkillsText( panel_button_t* button ) {
 	BG_PanelButtonsRender_Text( button );
 }
 
-#define MAX_ROLLERS 8
-#define COUNTER_ROLLTOTAL (cg.time - button->data[4])
-// Gordon: this function is mental, i love it :)
-void CG_LimboPanel_RenderCounter( panel_button_t* button ) {
-	float x, w;
-	float count[MAX_ROLLERS];
-	int i, j;
-	qhandle_t shaderBack;
-	qhandle_t shaderRoll;
-	int numimages;
-	
-	float counter_rolltime =	CG_LimboPanel_RenderCounter_RollTimeForButton	( button );
-	int num =					CG_LimboPanel_RenderCounter_NumRollers			( button );
-	int value =					CG_LimboPanel_RenderCounter_ValueForButton		( button );
-	if( num > MAX_ROLLERS ) {
-		num = MAX_ROLLERS;
+void CG_LimboPanel_RenderCounter(panel_button_t *button) {
+	const int digits = CG_LimboPanel_RenderCounter_NumRollers(button);
+	if (!digits) return;
+	const int value = CG_LimboPanel_RenderCounter_ValueForButton(button);
+	const rectDef_t &r = button->rect;
+	if (button->data[0] == 4) {
+		for (int i=0;i<digits;++i)
+			CG_FillRect(r.x+i*r.w/digits,r.y+4,r.w/digits-2,r.h-8,
+			            (value & (1<<i)) ? deploymentAccent : deploymentHover);
+		return;
 	}
 
-	CG_LimboPanel_RenderCounter_GetShaders( button, &shaderBack, &shaderRoll, &numimages );
-
-	if( COUNTER_ROLLTOTAL < counter_rolltime ) {
-		// we're rolling
-		float frac = (COUNTER_ROLLTOTAL / counter_rolltime);
-
-		for( i = 0, j = 1; i < num; i++, j *= numimages ) {
-			int valueOld = (button->data[3] / j) % numimages;
-			int valueNew = (button->data[5] / j) % numimages;
-
-			if( valueNew == valueOld ) {
-				count[i] = valueOld;
-			} else if( (valueNew > valueOld) != (button->data[5] > button->data[3]) ) {
-				// we're flipping around so....
-				if(button->data[5] > button->data[3]) {
-					count[i] = valueOld + frac;
-				} else {
-					count[i] = valueOld - frac;
-				}
-			} else {
-				// normal flip
-				count[i] = valueOld + ((valueNew - valueOld) * frac);
-			}
-		}
-	} else {
-		if( button->data[3] != button->data[5] ) {
-			button->data[3] = button->data[5];
-		} else if( value != button->data[3] ) {
-			int maxchange = abs( value - button->data[3] );
-			if( maxchange > CG_LimboPanel_RenderCounter_MaxChangeForButton( button ) ) {
-				maxchange = CG_LimboPanel_RenderCounter_MaxChangeForButton( button );
-			}
-
-			if( value > button->data[3] ) {
-				if( CG_LimboPanel_RenderCounter_CountsUp( button ) ) {
-					button->data[5] = button->data[3] + maxchange;
-				} else {
-//					button->data[3] = 
-					button->data[5] = value;
-				}
-			} else {
-				if( CG_LimboPanel_RenderCounter_CountsDown( button ) ) {
-					button->data[5] = button->data[3] - maxchange;
-				} else {
-//					button->data[3] = 
-					button->data[5] = value;
-				}
-			}
-			button->data[4] = cg.time;
-		}
-
-		for( i = 0, j = 1; i < num; i++, j *= numimages ) {
-			count[i] = (int)(button->data[3] / j);
-		}		
-	}
-
-	x = button->rect.x;
-	w = button->rect.w / (float)num;
-
-	if( CG_LimboPanel_RenderCounter_IsReversed( button ) ) {
-		for( i = 0; i < num; i++ ) {
-			CG_LimboPanel_RenderCounterNumber( x, button->rect.y, w, button->rect.h, count[i], shaderBack, shaderRoll, numimages );
-			
-			x += w + button->data[6];
-		}
-	} else {
-		for( i = num-1; i >= 0; i-- ) {
-			CG_LimboPanel_RenderCounterNumber( x, button->rect.y, w, button->rect.h, count[i], shaderBack, shaderRoll, numimages );
-			
-			x += w + button->data[6];
-		}
-	}
-
-	if( button->data[0] == 0 || button->data[0] == 1) {
-		CG_DrawPic( button->rect.x-2, button->rect.y-2, button->rect.w * 1.4f, button->rect.h+7, cgs.media.limboCounterBorder );
-	}
+	const char *label = button->data[0] == 5 ? va("%02d",value) : va("%d",value);
+	float scale = .25f;
+	int width = CG_Text_Width_Ext(label,scale,0,&cgs.media.limboFont2);
+	if (width>r.w) scale *= r.w/width;
+	CG_Text_Paint_Centred_Ext(r.x+r.w*.5f,r.y+r.h*.82f,scale,scale,colorWhite,label,0,0,0,&cgs.media.limboFont2);
 }
 
 void CG_LimboPanel_Setup( void ) {

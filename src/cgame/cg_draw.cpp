@@ -54,12 +54,12 @@ static void CG_ParseHudColor( vec4_t out, const char *cvarString, const float *f
 }
 
 void CG_GetHudBackgroundColor( vec4_t out ) {
-	static const vec4_t defaultBg = { 0.16f, 0.2f, 0.17f, 0.8f };
+	static const vec4_t defaultBg = { .06f, .09f, .12f, .88f };
 	CG_ParseHudColor( out, cg_hudBackgroundColor.string, defaultBg );
 }
 
 void CG_GetHudBorderColor( vec4_t out ) {
-	static const vec4_t defaultBorder = { 0.5f, 0.5f, 0.5f, 0.5f };
+	static const vec4_t defaultBorder = { .62f, .51f, .32f, .7f };
 	CG_ParseHudColor( out, cg_hudBorderColor.string, defaultBorder );
 }
 

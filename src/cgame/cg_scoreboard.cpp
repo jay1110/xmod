@@ -234,6 +234,16 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 	return y;
 }
 
+// Fit proportional text into the existing Xmod statistic columns, including color-coded names.
+static void drawRosterText(int x, int y, const char *text, float *color, int cellWidth, int cellHeight, int limit) {
+	const float scale = cellHeight >= 10 ? .24f : .21f;
+	const int chars = CG_DrawStrlen(text);
+	const int width = (limit>0 && chars>limit ? limit : chars)*cellWidth;
+	const int ink = CG_Text_Width_Ext(text,scale,limit,&cgs.media.limboFont2);
+	const float sx = ink>width && ink>0 ? scale*width/ink : scale;
+	CG_Text_Paint_Ext(x,y+cellHeight,sx,scale,color,text,0,limit,0,&cgs.media.limboFont2);
+}
+
 static void WM_DrawClientScore( int x, int y, score_t *score, float *color, float fade ) {
 	int maxchars, offset;
 	int i, j;
@@ -344,7 +354,7 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 	// Draw name with reduced size (-30%) with shadow
 	{
 		int nameYOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
-		CG_DrawStringExt( int(tempx), nameYOff, ci->name, hcolor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, maxchars );
+		drawRosterText( int(tempx), nameYOff, ci->name, hcolor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, maxchars );
 		maxchars -= CG_DrawStrlen( ci->name );
 
 		// Draw medals
@@ -355,7 +365,7 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 		}
 		maxchars--;
 		if (maxchars > 0)
-			CG_DrawStringExt( int(tempx + (BG_drawStrlen(ci->name) * SCORE_CHAR_WIDTH + SCORE_CHAR_WIDTH)), nameYOff, buf, hcolor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, maxchars );
+			drawRosterText( int(tempx + (BG_drawStrlen(ci->name) * SCORE_CHAR_WIDTH + SCORE_CHAR_WIDTH)), nameYOff, buf, hcolor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, maxchars );
 	}
 
 	tempx += playerWidth - offset;
@@ -373,7 +383,7 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 		{
 			int sYOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
 			vec4_t sColor = { 1.0f, 1.0f, 1.0f, fade };
-			CG_DrawStringExt( int(tempx + totalwidth - w), sYOff, s, sColor, qfalse, qfalse, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+			drawRosterText( int(tempx + totalwidth - w), sYOff, s, sColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 		}
 		return;
 	}
@@ -398,11 +408,11 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 
 		// Right-align kills before the slash
 		killWidth = CG_DrawStrlen(killStr) * SCORE_CHAR_WIDTH;
-		CG_DrawStringExt( slashPos - killWidth, yOff, killStr, killColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		drawRosterText( slashPos - killWidth, yOff, killStr, killColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 		// Slash at fixed position
-		CG_DrawStringExt( slashPos, yOff, "/", slashColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		drawRosterText( slashPos, yOff, "/", slashColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 		// Left-align deaths after the slash
-		CG_DrawStringExt( slashPos + SCORE_CHAR_WIDTH, yOff, deathStr, deathColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		drawRosterText( slashPos + SCORE_CHAR_WIDTH, yOff, deathStr, deathColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 		tempx += INFO_KD_WIDTH;
 
 		// XP - right-aligned within column
@@ -410,7 +420,7 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 		char xpStr[16];
 		Com_sprintf(xpStr, sizeof(xpStr), "%i", score->score);
 		int xpWidth = CG_DrawStrlen(xpStr) * SCORE_CHAR_WIDTH;
-		CG_DrawStringExt( int(tempx + INFO_XP_WIDTH - xpWidth), yOff, xpStr, xpColor, qfalse, qfalse, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		drawRosterText( int(tempx + INFO_XP_WIDTH - xpWidth), yOff, xpStr, xpColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 		tempx += INFO_XP_WIDTH;
 	}
 
@@ -420,7 +430,7 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 		vec4_t botColor = { 0.7f, 0.7f, 0.7f, fade };
 		int yOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
 		int botW = CG_DrawStrlen("BOT") * SCORE_CHAR_WIDTH;
-		CG_DrawStringExt( int(tempx + INFO_LATENCY_WIDTH - botW), yOff, "BOT", botColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		drawRosterText( int(tempx + INFO_LATENCY_WIDTH - botW), yOff, "BOT", botColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 	} else {
 		// Color-coded ping display - right-aligned
 		vec4_t pingColor;
@@ -437,7 +447,7 @@ static void WM_DrawClientScore( int x, int y, score_t *score, float *color, floa
 		pingColor[3] = fade;
 		Com_sprintf(pingStr, sizeof(pingStr), "%i", score->ping);
 		pingW = CG_DrawStrlen(pingStr) * SCORE_CHAR_WIDTH;
-		CG_DrawStringExt( int(tempx + INFO_LATENCY_WIDTH - pingW), yOff, pingStr, pingColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		drawRosterText( int(tempx + INFO_LATENCY_WIDTH - pingW), yOff, pingStr, pingColor, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
 	}
 	tempx += INFO_LATENCY_WIDTH;
 }
@@ -566,7 +576,7 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 	// draw name with reduced size (-30%) with shadow
 	{
 		int nameYOff = y + (MINICHAR_HEIGHT - SCORE_MINI_HEIGHT) / 2;
-		CG_DrawStringExt( int(tempx), nameYOff, ci->name, hcolor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, maxchars );
+		drawRosterText( int(tempx), nameYOff, ci->name, hcolor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, maxchars );
 
 		// CHRUKER: b033 - Added to draw medals
 		maxchars -= CG_DrawStrlen( ci->name );
@@ -579,7 +589,7 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 		maxchars--;
 	
 		if (maxchars > 0)
-			CG_DrawStringExt( int(tempx + (BG_drawStrlen(ci->name) * SCORE_MINI_WIDTH + SCORE_MINI_WIDTH)), nameYOff, buf, hcolor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, maxchars );
+			drawRosterText( int(tempx + (BG_drawStrlen(ci->name) * SCORE_MINI_WIDTH + SCORE_MINI_WIDTH)), nameYOff, buf, hcolor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, maxchars );
 		// b033
 	}
 
@@ -600,7 +610,7 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 		// CHRUKER: b034 - Using the mini char height (with shadow)
 		{
 			int sYOff = y + (MINICHAR_HEIGHT - SCORE_MINI_HEIGHT) / 2;
-			CG_DrawStringExt( int(tempx + totalwidth - w), sYOff, s, hcolor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+			drawRosterText( int(tempx + totalwidth - w), sYOff, s, hcolor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 		}
 
 		return;
@@ -608,7 +618,7 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 
 	if( cg_gameType.integer == GT_WOLF_LMS ) {
 		// LMS: Score only (with shadow)
-		CG_DrawStringExt( int(tempx), y, va( "%5i", score->score ), hcolor, qfalse, qtrue, MINICHAR_WIDTH, MINICHAR_HEIGHT, 0 );
+		drawRosterText( int(tempx), y, va( "%5i", score->score ), hcolor, MINICHAR_WIDTH, MINICHAR_HEIGHT, 0 );
 		tempx += INFO_SCORE_WIDTH;
 	} else {
 		// K/D ratio with colored kills (green), white slash, deaths (red) - with shadow
@@ -626,18 +636,18 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 
 		// Right-align kills before the slash
 		killWidth = CG_DrawStrlen(killStr) * SCORE_MINI_WIDTH;
-		CG_DrawStringExt( slashPos - killWidth, yOff, killStr, killColor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+		drawRosterText( slashPos - killWidth, yOff, killStr, killColor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 		// Slash at fixed position
-		CG_DrawStringExt( slashPos, yOff, "/", slashColor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+		drawRosterText( slashPos, yOff, "/", slashColor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 		// Left-align deaths after the slash
-		CG_DrawStringExt( slashPos + SCORE_MINI_WIDTH, yOff, deathStr, deathColor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+		drawRosterText( slashPos + SCORE_MINI_WIDTH, yOff, deathStr, deathColor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 		tempx += INFO_KD_WIDTH;
 
 		// XP - right-aligned within column (with shadow)
 		char xpStr[16];
 		Com_sprintf(xpStr, sizeof(xpStr), "%i", score->score);
 		int xpWidth = CG_DrawStrlen(xpStr) * SCORE_MINI_WIDTH;
-		CG_DrawStringExt( int(tempx + INFO_XP_WIDTH - xpWidth), yOff, xpStr, hcolor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+		drawRosterText( int(tempx + INFO_XP_WIDTH - xpWidth), yOff, xpStr, hcolor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 		tempx += INFO_XP_WIDTH;
 	}
 
@@ -647,7 +657,7 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 		vec4_t botColor = { 0.7f, 0.7f, 0.7f, fade };
 		int yOff = y + (MINICHAR_HEIGHT - SCORE_MINI_HEIGHT) / 2;
 		int botW = CG_DrawStrlen("BOT") * SCORE_MINI_WIDTH;
-		CG_DrawStringExt( int(tempx + INFO_LATENCY_WIDTH - botW), yOff, "BOT", botColor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+		drawRosterText( int(tempx + INFO_LATENCY_WIDTH - botW), yOff, "BOT", botColor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 	} else {
 		// Color-coded ping display - right-aligned
 		vec4_t pingColor;
@@ -664,7 +674,7 @@ static void WM_DrawClientScore_Small( int x, int y, score_t *score, float *color
 		pingColor[3] = fade;
 		Com_sprintf(pingStr, sizeof(pingStr), "%i", score->ping);
 		pingW = CG_DrawStrlen(pingStr) * SCORE_MINI_WIDTH;
-		CG_DrawStringExt( int(tempx + INFO_LATENCY_WIDTH - pingW), yOff, pingStr, pingColor, qfalse, qtrue, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
+		drawRosterText( int(tempx + INFO_LATENCY_WIDTH - pingW), yOff, pingStr, pingColor, SCORE_MINI_WIDTH, SCORE_MINI_HEIGHT, 0 );
 	}
 	tempx += INFO_LATENCY_WIDTH;
 }

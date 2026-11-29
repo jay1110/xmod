@@ -608,8 +608,8 @@ cvarTable_t		cvarTable[] = {
 
 	// HUD customization
 	{ &cg_hudAlpha, "cg_hudAlpha", "1.0", CVAR_ARCHIVE },
-	{ &cg_hudBackgroundColor, "cg_hudBackgroundColor", "0.16 0.2 0.17 0.8", CVAR_ARCHIVE },
-	{ &cg_hudBorderColor, "cg_hudBorderColor", "0.5 0.5 0.5 0.5", CVAR_ARCHIVE },
+	{ &cg_hudBackgroundColor, "cg_hudBackgroundColor", ".06 .09 .12 .88", CVAR_ARCHIVE },
+	{ &cg_hudBorderColor, "cg_hudBorderColor", ".62 .51 .32 .7", CVAR_ARCHIVE },
 
 	// Spawn Shield Timer
 	{ &cg_drawSpawnShieldTimer, "cg_drawSpawnShieldTimer", "1", CVAR_ARCHIVE },
@@ -2172,9 +2172,9 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.ccskillPics[SK_MILITARY_INTELLIGENCE_AND_SCOPED_WEAPONS] = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_covertops");
 
 	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.scoreboardFont );
-	trap_R_RegisterFont( "ariblk", 27, &cgs.media.limboFont1 );
-	trap_R_RegisterFont( "ariblk", 16, &cgs.media.limboFont1_lo );	
-	trap_R_RegisterFont( "courbd", 30, &cgs.media.limboFont2 );
+	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.limboFont1 );
+	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 16, &cgs.media.limboFont1_lo );
+	trap_R_RegisterFont( "tce2_ui/Barlow-SemiBold", 30, &cgs.media.limboFont2 );
 
 	cgs.media.medal_back =				trap_R_RegisterShaderNoMip( "gfx/limbo/medal_back" );
 
