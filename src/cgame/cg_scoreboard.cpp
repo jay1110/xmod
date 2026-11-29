@@ -18,8 +18,8 @@
 #define HEADER_CHAR_WIDTH	7	// SMALLCHAR_WIDTH * 0.85
 #define HEADER_CHAR_HEIGHT	14	// SMALLCHAR_HEIGHT * 0.85
 
-vec4_t clrUiBack = { 0.f, 0.f, 0.f, .6f };
-vec4_t clrUiBar = { .16f, .2f, .17f, .8f };
+vec4_t clrUiBack = { .015f, .025f, .04f, .92f };
+vec4_t clrUiBar = { .10f, .15f, .20f, .95f };
 
 // Modern scoreboard colors
 vec4_t clrAxisRed = { 0.8f, 0.2f, 0.2f, 1.0f };
@@ -791,7 +791,7 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows
 	int i;
 	int count = 0;
 	qboolean use_mini_chars = qfalse; // CHRUKER: b035 - Needed to check if using mini chars
-	vec4_t tclr = { 0.6f, 0.6f, 0.6f, 1.0f };
+	vec4_t tclr = { .90f, .94f, .98f, 1.f };
 	float avgPing = 0;
 	float pingStdDev = 0;
 	int numPings = 0;
@@ -1033,8 +1033,8 @@ qboolean CG_DrawScoreboard( void ) {
 	float	*fadeColor;
 	int		width;  // scoreboard width based on 640 virtual screen
 	int		gap = 20;  // Gap between teams (reduced for 4:3 fit)
-	vec4_t	bgColor = { 0.0f, 0.0f, 0.0f, 0.7f };  // Dark background
-	vec4_t	borderColor = { 0.3f, 0.3f, 0.3f, 0.8f };  // Gray border
+	vec4_t	bgColor = { .015f, .025f, .04f, .88f };  // Dark background
+	vec4_t	borderColor = { 1.f, .71f, .25f, .85f };  // Gray border
 
 	// Calculate x positions to center both teams with gap between them
 	// Total width needed = 2 * INFO_TOTAL_WIDTH + gap

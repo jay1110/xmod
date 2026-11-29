@@ -24,28 +24,28 @@ qhandle_t	bg_mappic;
 
 panel_button_text_t missiondescriptionTxt = {
 	0.2f, 0.2f,
-	{ 0.0f, 0.0f, 0.0f, 1.f },
+	{ .88f, .92f, .95f, 1.f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t missiondescriptionHeaderTxt = {
 	0.2f, 0.2f,
-	{ 0.0f, 0.0f, 0.0f, 0.8f },
+	{ 1.f, .71f, .25f, 1.f },
 	 0,ITEM_ALIGN_CENTER,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t campaignpheaderTxt = {
 	0.2f, 0.2f,
-	{ 1.0f, 1.0f, 1.0f, 0.6f },
+	{ 1.f, .71f, .25f, 1.f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t campaignpTxt = {
 	0.30f, 0.30f,
-	{ 1.0f, 1.0f, 1.0f, 0.6f },
+	{ 1.f, .71f, .25f, 1.f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
@@ -70,7 +70,7 @@ panel_button_t loadScreenMap = {
 };
 
 panel_button_t loadScreenBack = {
-	"gfx/loading/camp_side",
+	"gfx/xmod_ui/panel",
 	NULL,
 	{ 440, 0, 200, 480 },
 	{ 0, 0, 0, 0, 0, 0, 0, 0 },
