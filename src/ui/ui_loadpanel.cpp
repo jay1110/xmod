@@ -128,20 +128,23 @@ CG_DrawConnectScreen
 */
 
 // TCE2 uses an 852x480 design canvas. Map it onto Xmod's virtual viewport.
-static float panelX(float x) { return x * Cui_WideX(640) / 852.f; }
+static float panelScale() { return Com_Clamp(0, 1, Cui_WideX(640) / 852.f); }
+static float panelX(float x) { return x * panelScale() + (Cui_WideX(640) - 852 * panelScale()) * .5f; }
+static float panelY(float y) { return y * panelScale() + 240 * (1 - panelScale()); }
 static vec4_t tceModernAmber={.96f,.73f,.27f,1}, tceModernWhite={.93f,.96f,.98f,1}, tceModernMuted={.55f,.64f,.72f,1};
 static void TCE_ModernPanel(float x,float y,float w,float h,float alpha) {
     vec4_t fill={.035f,.055f,.075f,alpha};
-    UI_FillRect(panelX(x),y,panelX(w),h,fill);
+    UI_FillRect(panelX(x),panelY(y),w*panelScale(),h*panelScale(),fill);
 }
 static void TCE_ModernImage(const char *name,float x,float y,float w,float h) {
-    UI_DrawHandlePic(panelX(x),y,panelX(w),h,trap_R_RegisterShaderNoMip(name));
+    UI_DrawHandlePic(panelX(x),panelY(y),w*panelScale(),h*panelScale(),trap_R_RegisterShaderNoMip(name));
 }
 static void TCE_ModernText(float x,float y,float scale,float width,float *color,const char *text,int strong) {
     fontInfo_t *font=strong?&bg_loadscreenfont1:&bg_loadscreenfont2;
+    scale *= panelScale();
     int ink=uiInfo.uiDC.textWidthExt(text,scale,0,font);
-    if(ink>panelX(width)) scale*=panelX(width)/ink;
-    Text_Paint_Ext(panelX(x),y,scale,scale,color,text,0,0,0,font);
+    if(ink>(width*panelScale())) scale*=(width*panelScale())/ink;
+    Text_Paint_Ext(panelX(x),panelY(y),scale,scale,color,text,0,0,0,font);
 }
 static void TCE_ModernParagraph(float x,float y,float scale,float width,float step,int lines,float *color,const char *text) {
     char buffer[MAX_STRING_CHARS];
@@ -151,7 +154,7 @@ static void TCE_ModernParagraph(float x,float y,float scale,float width,float st
         char *end=line,*space=NULL;
         while(*end && *end!='\n') {
             if(*end==' ') space=end;
-            if(uiInfo.uiDC.textWidthExt(line,scale,(int)(end-line+1),&bg_loadscreenfont2)>panelX(width) && end>line) {
+            if(uiInfo.uiDC.textWidthExt(line,scale*panelScale(),(int)(end-line+1),&bg_loadscreenfont2)>(width*panelScale()) && end>line) {
                 if(space && space>line)end=space;
                 break;
             }
@@ -169,7 +172,7 @@ static float TCE_ModernProgress(int used,int total) {
 static void TCE_ModernBar(float x,float y,float w,float h,float progress,int ms) {
     TCE_ModernPanel(x,y,w,h,1);
     float left=progress<0?(w*.8f)*(ms%2000)/2000.f:0;
-    UI_FillRect(panelX(x+left),y,panelX(w*(progress<0?.2f:progress)),h,tceModernAmber);
+    UI_FillRect(panelX(x+left),panelY(y),w*(progress<0?.2f:progress)*panelScale(),h*panelScale(),tceModernAmber);
 }
 static int UI_ModernCounter(const char *name)
 {
@@ -197,7 +200,7 @@ static void UI_DrawModernLoadPanel(qboolean ownerdraw)
         Q_strncpyz(map,Info_ValueForKey(serverinfo,"mapname"),sizeof(map));
         if(*map)mapTitle=map;
     }
-    TCE_ModernImage("gfx/xmod_ui/background",0,0,852,480);
+    UI_DrawHandlePic(0,0,Cui_WideX(640),480,trap_R_RegisterShaderNoMip("gfx/xmod_ui/background"));
     TCE_ModernPanel(0,0,852,480,.62f);
     TCE_ModernText(26,42,.23f,800,tceModernAmber,XMOD_title,1);
     TCE_ModernText(26,76,.42f,800,tceModernWhite,mapTitle,1);
