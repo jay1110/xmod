@@ -25,7 +25,7 @@
 		name		"titlebargradient" \
 		group		GROUP_NAME \
 		style 		WINDOW_STYLE_FILLED \
-		rect 		24 46 $evalint(WINDOW_WIDTH-48) 2 \
+		rect 		18 34.5 $evalint(WINDOW_WIDTH-36) 1.5 \
 		visible 	1 \
 		decoration \
 		backcolor	.94 .75 .27 .75 \
@@ -34,12 +34,12 @@
 	itemDef { \
 		name		"windowtitle" \
 		group		GROUP_NAME \
-		rect		24 8 $evalint(WINDOW_WIDTH-48) 36 \
+		rect		18 6 $evalint(WINDOW_WIDTH-36) 27 \
 		text		WINDOW_TEXT \
 		textfont	UI_FONT_ARIBLK_27 \
-		textscale	.52 \
+		textscale	.39 \
 		textalignx	0 \
-		textaligny	28 \
+		textaligny	21 \
 		forecolor	.96 .97 .98 1 \
 		border		WINDOW_BORDER_FULL \
 		bordercolor	0 0 0 0 \

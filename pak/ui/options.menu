@@ -5,7 +5,7 @@
 #define WINDOW_X 0
 #define WINDOW_Y 0
 #define WINDOW_WIDTH 640
-#define WINDOW_HEIGHT 104
+#define WINDOW_HEIGHT 78
 #define GROUP_NAME		"grpOptions"
 
 // Macros //
@@ -36,13 +36,13 @@ menuDef {
 
 // Buttons //
 
-	BUTTON( 12, 56, 116, 32, "GAME", .26, 21, close options ; open options_customise_game )
-	BUTTON( 136, 56, 116, 32, "VIEW", .26, 21, close options ; open options_customise_hud )
-	BUTTON( 260, 56, 116, 32, "CONTROLS", .26, 21, close options ; open options_controls )
-	BUTTON( 384, 56, 116, 32, "SYSTEM", .26, 21, close options ; open options_system )
+	BUTTON( 18, 42, 93, 24, "GAME", 0.195, 15.75, close options ; open options_customise_game )
+	BUTTON( 120, 42, 93, 24, "VIEW", 0.195, 15.75, close options ; open options_customise_hud )
+	BUTTON( 222, 42, 93, 24, "CONTROLS", 0.195, 15.75, close options ; open options_controls )
+	BUTTON( 324, 42, 93, 24, "SYSTEM", 0.195, 15.75, close options ; open options_system )
 #ifdef FUI
-	BUTTON( 508, 56, 116, 32, "BACK", .26, 21, close options ; open main )
+	BUTTON( 528, 42, 93, 24, "BACK", 0.195, 15.75, close options ; open main )
 #else
-	BUTTON( 508, 56, 116, 32, "BACK", .26, 21, close options ; open ingame_main )
+	BUTTON( 528, 42, 93, 24, "BACK", 0.195, 15.75, close options ; open ingame_main )
 #endif // FUI
 }

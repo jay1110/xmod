@@ -5,7 +5,7 @@
 #define WINDOW_X 0
 #define WINDOW_Y 0
 #define WINDOW_WIDTH 640
-#define WINDOW_HEIGHT 140
+#define WINDOW_HEIGHT 105
 #define GROUP_NAME		"grpXmod"
 
 // Macros //
@@ -39,12 +39,12 @@ menuDef {
 
 // Buttons //
 
-	BUTTON( 12, 56, 148, 32, "^7DISPLAY", .26, 21, close xmod_options ; open xmod_display )
-	BUTTON( 168, 56, 148, 32, "^7SOUND", .26, 21, close xmod_options ; open xmod_sound )
-	BUTTON( 324, 56, 148, 32, "^7MISC", .26, 21, close xmod_options ; open xmod_misc )
-	BUTTON( 480, 56, 148, 32, "^7CREDITS", .26, 21, close xmod_options ; open credits_xmod )
-	BUTTON( 12, 95, 148, 32, "^7SUPPORT", .26, 21, close xmod_options ; open xmod_website )
-	BUTTON( 168, 95, 148, 32, "^7Dev-Server", .26, 21, close xmod_options ; open xmod_devserver )
-	BUTTON( 324, 95, 148, 32, "^7Discord", .26, 21, close xmod_options ; open xmod_discord )
-	BUTTON( 480, 95, 148, 32, "BACK", .26, 21, close xmod_options ; open ingame_main )
+	BUTTON( 12, 42, 148, 24, "^7DISPLAY", 0.195, 15.75, close xmod_options ; open xmod_display )
+	BUTTON( 168, 42, 148, 24, "^7SOUND", 0.195, 15.75, close xmod_options ; open xmod_sound )
+	BUTTON( 324, 42, 148, 24, "^7MISC", 0.195, 15.75, close xmod_options ; open xmod_misc )
+	BUTTON( 480, 42, 148, 24, "^7CREDITS", 0.195, 15.75, close xmod_options ; open credits_xmod )
+	BUTTON( 12, 71.25, 148, 24, "^7SUPPORT", 0.195, 15.75, close xmod_options ; open xmod_website )
+	BUTTON( 168, 71.25, 148, 24, "^7Dev-Server", 0.195, 15.75, close xmod_options ; open xmod_devserver )
+	BUTTON( 324, 71.25, 148, 24, "^7Discord", 0.195, 15.75, close xmod_options ; open xmod_discord )
+	BUTTON( 480, 71.25, 148, 24, "BACK", 0.195, 15.75, close xmod_options ; open ingame_main )
 }
