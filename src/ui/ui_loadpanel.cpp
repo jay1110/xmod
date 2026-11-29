@@ -126,6 +126,124 @@ panel_button_t* loadpanelButtons[] = {
 CG_DrawConnectScreen
 ================
 */
+
+// TCE2 uses an 852x480 design canvas. Map it onto Xmod's virtual viewport.
+static float panelX(float x) { return x * Cui_WideX(640) / 852.f; }
+static vec4_t tceModernAmber={.96f,.73f,.27f,1}, tceModernWhite={.93f,.96f,.98f,1}, tceModernMuted={.55f,.64f,.72f,1};
+static void TCE_ModernPanel(float x,float y,float w,float h,float alpha) {
+    vec4_t fill={.035f,.055f,.075f,alpha};
+    UI_FillRect(panelX(x),y,panelX(w),h,fill);
+}
+static void TCE_ModernImage(const char *name,float x,float y,float w,float h) {
+    UI_DrawHandlePic(panelX(x),y,panelX(w),h,trap_R_RegisterShaderNoMip(name));
+}
+static void TCE_ModernText(float x,float y,float scale,float width,float *color,const char *text,int strong) {
+    fontInfo_t *font=strong?&bg_loadscreenfont1:&bg_loadscreenfont2;
+    int ink=uiInfo.uiDC.textWidthExt(text,scale,0,font);
+    if(ink>panelX(width)) scale*=panelX(width)/ink;
+    Text_Paint_Ext(panelX(x),y,scale,scale,color,text,0,0,0,font);
+}
+static void TCE_ModernParagraph(float x,float y,float scale,float width,float step,int lines,float *color,const char *text) {
+    char buffer[MAX_STRING_CHARS];
+    Q_strncpyz(buffer,text,sizeof(buffer));
+    char *line=buffer;
+    while(*line && lines-->0) {
+        char *end=line,*space=NULL;
+        while(*end && *end!='\n') {
+            if(*end==' ') space=end;
+            if(uiInfo.uiDC.textWidthExt(line,scale,(int)(end-line+1),&bg_loadscreenfont2)>panelX(width) && end>line) {
+                if(space && space>line)end=space;
+                break;
+            }
+            ++end;
+        }
+        char saved=*end; *end=0;
+        TCE_ModernText(x,y,scale,width,color,line,0);
+        if(!saved)break;
+        *end=saved; line=end+(*end==' ' || *end=='\n');y+=step;
+    }
+}
+static float TCE_ModernProgress(int used,int total) {
+    return total>0?Com_Clamp(0,1,(float)used/total):-1;
+}
+static void TCE_ModernBar(float x,float y,float w,float h,float progress,int ms) {
+    TCE_ModernPanel(x,y,w,h,1);
+    float left=progress<0?(w*.8f)*(ms%2000)/2000.f:0;
+    UI_FillRect(panelX(x+left),y,panelX(w*(progress<0?.2f:progress)),h,tceModernAmber);
+}
+static int UI_ModernCounter(const char *name)
+{
+    float value=trap_Cvar_VariableValue(name);
+    if(!(value>0))return 0;
+    if(value>=2147483000.f)return 2147483000;
+    return (int)value;
+}
+
+static void UI_DrawModernLoadPanel(qboolean ownerdraw)
+{
+    uiClientState_t state;
+    char serverinfo[MAX_INFO_STRING],download[MAX_INFO_VALUE],image[MAX_QPATH],map[MAX_QPATH];
+    char summary[512],size[64],total[64],rateText[64],eta[64];
+    const char *status="Preparing game",*mapTitle="CONNECTING";
+    int used,expected,start,elapsed,rate=0;float progress=-1;
+    trap_GetClientState(&state);
+    trap_GetConfigString(CS_SERVERINFO,serverinfo,sizeof(serverinfo));
+    trap_Cvar_VariableStringBuffer("cl_downloadName",download,sizeof(download));
+    map[0]=0;
+    /* Old gamestate configstrings can belong to the previous server while a
+     * challenge/download is in progress. Never label that as the new map. */
+    if(state.connState>=CA_LOADING)
+    {
+        Q_strncpyz(map,Info_ValueForKey(serverinfo,"mapname"),sizeof(map));
+        if(*map)mapTitle=map;
+    }
+    TCE_ModernImage("gfx/xmod_ui/background",0,0,852,480);
+    TCE_ModernPanel(0,0,852,480,.62f);
+    TCE_ModernText(26,42,.23f,800,tceModernAmber,XMOD_title,1);
+    TCE_ModernText(26,76,.42f,800,tceModernWhite,mapTitle,1);
+    TCE_ModernPanel(24,96,516,284,.96f);
+    Com_sprintf(image,sizeof(image),"levelshots/%s",*map?map:"unknownmap");
+    if(!trap_R_RegisterShaderNoMip(image))Q_strncpyz(image,"levelshots/unknownmap",sizeof(image));
+    TCE_ModernImage(image,30,102,504,252);
+    TCE_ModernText(38,371,.17f,480,tceModernMuted,*map?map:"Map preview available after server gamestate",0);
+    TCE_ModernPanel(556,96,272,284,.96f);
+    TCE_ModernText(572,121,.16f,240,tceModernAmber,"SERVER CONNECTION",1);
+    TCE_ModernParagraph(572,145,.22f,240,16,3,tceModernWhite,state.servername);
+    TCE_ModernParagraph(572,199,.17f,240,13,7,tceModernMuted,Info_ValueForKey(state.updateInfoString,"motd"));
+    if(state.connState<CA_CONNECTED && *state.messageString)
+        TCE_ModernParagraph(572,300,.17f,240,12,6,tceModernAmber,state.messageString);
+    switch(state.connState)
+    {
+    case CA_CONNECTING:status=va(trap_TranslateString("Awaiting connection...%i"),state.connectPacketCount);break;
+    case CA_CHALLENGING:status=va(trap_TranslateString("Awaiting challenge...%i"),state.connectPacketCount);break;
+    case CA_CONNECTED:status=trap_TranslateString("Awaiting gamestate...");break;
+    case CA_LOADING:status="Loading map and game assets";break;
+    case CA_PRIMED:status="Waiting for first snapshot";break;
+    case CA_ACTIVE:status="Connected";break;
+    default:status="Preparing connection";break;
+    }
+    summary[0]=0;
+    if(!ownerdraw && *download)
+    {
+        used=UI_ModernCounter("cl_downloadCount");expected=UI_ModernCounter("cl_downloadSize");
+        start=UI_ModernCounter("cl_downloadTime");elapsed=trap_Milliseconds()-start;
+        progress=TCE_ModernProgress(used,expected);
+        if(start>0 && elapsed>=1000)rate=(int)((double)used*1000.0/(double)elapsed);
+        UI_ReadableSize(size,sizeof(size),used);UI_ReadableSize(total,sizeof(total),expected);
+        UI_ReadableSize(rateText,sizeof(rateText),rate);
+        if(rate>0 && expected>used)UI_PrintTime(eta,sizeof(eta),(expected-used)/rate);
+        else Q_strncpyz(eta,"estimating",sizeof(eta));
+        Com_sprintf(summary,sizeof(summary),"%s / %s  |  %s/s  |  %s %s",size,
+                    expected>0?total:"unknown size",rate>0?rateText:"--",trap_TranslateString("Estimated time left:"),eta);
+        status=download;
+        TCE_ModernText(572,288,.17f,240,tceModernAmber,"DOWNLOADING CONTENT",1);
+    }
+    TCE_ModernPanel(24,394,804,70,.96f);
+    TCE_ModernText(38,415,.19f,770,tceModernWhite,status,1);
+    TCE_ModernBar(38,429,776,5,progress,trap_Milliseconds());
+    TCE_ModernText(38,452,.15f,770,tceModernMuted,*summary?summary:"ESC / cancel connection",0);
+}
+
 static qboolean connect_ownerdraw;
 void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihack ) {
 	static qboolean inside = qfalse;
@@ -151,7 +269,7 @@ void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihac
 		bg_loadscreeninited = qtrue;
 	}
 
-	BG_PanelButtonsRender( loadpanelButtons );
+	UI_DrawModernLoadPanel(ownerdraw);
 
 	if( forcerefresh ) {
 		//trap_UpdateScreen();
@@ -430,3 +548,4 @@ void UI_LoadPanel_RenderLoadingText( panel_button_t* button )
 		}
 	}
 }
+
