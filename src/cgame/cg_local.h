@@ -1831,6 +1831,7 @@ typedef struct {
 	qhandle_t		medal_back;
 
 	// Gordon: new limbo stuff
+	fontInfo_t		scoreboardFont;
 	fontInfo_t		limboFont1;
 	fontInfo_t		limboFont1_lo;
 	fontInfo_t		limboFont2;	

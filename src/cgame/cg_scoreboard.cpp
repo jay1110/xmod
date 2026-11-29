@@ -211,13 +211,13 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 			
 			// Server name centered
 			if (serverName && serverName[0]) {
-				int centX = (width / 2) - (CG_Text_Width_Ext( serverName, 0.18f, 0, &cgs.media.limboFont1 ) / 2);
-				CG_Text_Paint_Ext( x + centX, y + 11, 0.18f, 0.18f, tclr, serverName, 0, 0, 0, &cgs.media.limboFont1 );
+				int centX = (width / 2) - (CG_Text_Width_Ext( serverName, 0.18f, 0, &cgs.media.scoreboardFont ) / 2);
+				CG_Text_Paint_Ext( x + centX, y + 11, 0.18f, 0.18f, tclr, serverName, 0, 0, 0, &cgs.media.scoreboardFont );
 			}
 			
 			// Player count on right
 			s = va( "^9PLAYERS: ^d%i/%i", playerCount, maxClients );
-			CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( s, 0.18f, 0, &cgs.media.limboFont1 ), y + 11, 0.18f, 0.18f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( s, 0.18f, 0, &cgs.media.scoreboardFont ), y + 11, 0.18f, 0.18f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 		}
 
 		// Move to line 2
@@ -252,7 +252,7 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 			}
 		}
 
-		CG_Text_Paint_Ext( x, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		CG_Text_Paint_Ext( x, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 
 		// Map name in center
 		{
@@ -260,8 +260,8 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 			Q_strncpyz(mapUpper, cgs.rawmapname, sizeof(mapUpper));
 			Q_strupr(mapUpper);
 			s = va( "^9MAP: ^d%s", mapUpper );
-			int centX = (width / 2) - (CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.limboFont1 ) / 2);
-			CG_Text_Paint_Ext( x + centX, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+			int centX = (width / 2) - (CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.scoreboardFont ) / 2);
+			CG_Text_Paint_Ext( x + centX, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 		}
 
 		// Reinforce time on right side
@@ -275,7 +275,7 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 			} else {
 				s = va( "^9REINFORCE TIME: ^d--" );
 			}
-			CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.limboFont1 ), y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.scoreboardFont ), y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 		}
 
 		// NERVE - SMF - Additional game type info
@@ -284,9 +284,9 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 		} else if( cgs.gametype == GT_WOLF_LMS ) {
 			int w;
 			s = va( "%s %i  %s %i-%i", CG_TranslateString( "ROUND" ), cgs.currentRound + 1, CG_TranslateString( "SCORE" ), cg.teamWonRounds[1], cg.teamWonRounds[0] );
-			w = CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.limboFont1 );
+			w = CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.scoreboardFont );
 
-			CG_Text_Paint_Ext( x + width - 5 - w, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x + width - 5 - w, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 		}
 		
 		y += SMALLCHAR_HEIGHT * 2;
@@ -774,9 +774,9 @@ static int WM_DrawInfoLine( int x, int y, float fade ) {
 	CG_FillRect( 320 - w/2, y, w, 20, clrUiBar );
 	CG_DrawRect_FixedBorder( 320 - w/2, y, w, 20, 1, colorBlack );
 
-	w = CG_Text_Width_Ext( s, 0.25f, 0, &cgs.media.limboFont1 );
+	w = CG_Text_Width_Ext( s, 0.25f, 0, &cgs.media.scoreboardFont );
 
-	CG_Text_Paint_Ext( 320 - w*0.5f, y + 15, 0.25f, 0.25f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( 320 - w*0.5f, y + 15, 0.25f, 0.25f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 //	CG_DrawSmallString( 320 - w/2, ( y + INFO_LINE_HEIGHT / 2 ) - SMALLCHAR_HEIGHT / 2, s, fade );
 	return y + INFO_LINE_HEIGHT + 6;
 }
@@ -835,26 +835,26 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int cardBot
 			s = va( "%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
 			s = va( "%s ^3%s", s, cg.teamFirstBlood == TEAM_AXIS ? CG_TranslateString("FIRST BLOOD") : "" );
 
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 		} else if ( team == TEAM_ALLIES ) {
 			s = va( "%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
 			s = va( "%s ^3%s", s, cg.teamFirstBlood == TEAM_ALLIES ? CG_TranslateString("FIRST BLOOD") : "" );
 
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
 		}
 	} else {
 		const char *avgStr;
 		const char *teamStr;
 		if ( team == TEAM_AXIS ) {
 			teamStr = va( "%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, teamStr, 0, 0, 0, &cgs.media.scoreboardFont );
 		} else if ( team == TEAM_ALLIES ) {
 			teamStr = va( "%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, teamStr, 0, 0, 0, &cgs.media.scoreboardFont );
 		}
 		// AVG Ping with ± standard deviation on the right (using Latin-1 hex code for ±)
 		avgStr = va( "^9AVG Ping: %.0f\xb1%.0fms", avgPing, pingStdDev );
-		CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( avgStr, 0.18f, 0, &cgs.media.limboFont1 ), y + 11, 0.18f, 0.18f, tclr, avgStr, 0, 0, 0, &cgs.media.limboFont1 );
+		CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( avgStr, 0.18f, 0, &cgs.media.scoreboardFont ), y + 11, 0.18f, 0.18f, tclr, avgStr, 0, 0, 0, &cgs.media.scoreboardFont );
 	}
 
 	y += SMALLCHAR_HEIGHT;
@@ -918,7 +918,7 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int cardBot
 	const int step = visibleRows > 0 && cardHeight / visibleRows < 22 ? cardHeight / visibleRows : 22;
 	CG_FillRect(x-5, y, width+5, cardHeight, clrUiBack);
 	if (pages > 1) {
-		CG_Text_Paint_Ext(x+width-28, y-18, .15f,.15f,tclr,va("%d/%d",page+1,pages),0,0,0,&cgs.media.limboFont1);
+		CG_Text_Paint_Ext(x+width/2, y-21, .16f,.16f,tclr,va("%d/%d",page+1,pages),0,0,0,&cgs.media.scoreboardFont);
 	}
 	int index = 0;
 	for (i = 0; i < cg.numScores; ++i) {
@@ -934,7 +934,7 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int cardBot
 		else WM_DrawClientScore(x,top,score,hcolor,fade);
 	}
 	if (!cg.teamPlayers[team]) {
-		CG_Text_Paint_Ext(x+8,y+22,.20f,.20f,tclr,CG_TranslateString("Waiting for players"),0,0,0,&cgs.media.limboFont1);
+		CG_Text_Paint_Ext(x+8,y+22,.20f,.20f,tclr,CG_TranslateString("Waiting for players"),0,0,0,&cgs.media.scoreboardFont);
 	}
 
 	return y;
@@ -1046,7 +1046,7 @@ qboolean CG_DrawScoreboard( void ) {
 	CG_FillRect(cgs.wideXoffset + 6, top + 6, 628, bottom - top - 12, bgColor);
 
 	if (cg.snap->ps.pm_type != PM_INTERMISSION) {
-		CG_Text_Paint_Ext(x+6,top+25,.24f,.24f,colorWhite,CG_TranslateString("MATCH STANDINGS"),0,0,0,&cgs.media.limboFont1);
+		CG_Text_Paint_Ext(x+6,top+25,.24f,.24f,colorWhite,CG_TranslateString("MATCH STANDINGS"),0,0,0,&cgs.media.scoreboardFont);
 		y = top + 32;
 	}
 	y = WM_DrawObjectives( x, y, width, fade );
@@ -1079,7 +1079,7 @@ qboolean CG_DrawScoreboard( void ) {
 	const int pages = (spectators+5)/6;
 	const int page = pages ? (unsigned(cg.time)/8000u)%pages : 0;
 	CG_FillRect(x-5,footer,width+5,59,clrUiBack);
-	CG_Text_Paint_Ext(x+5,footer+13,.19f,.19f,colorWhite,va("%s  %d",CG_TranslateString("SPECTATORS"),spectators),0,0,0,&cgs.media.limboFont1);
+	CG_Text_Paint_Ext(x+5,footer+13,.19f,.19f,colorWhite,va("%s  %d",CG_TranslateString("SPECTATORS"),spectators),0,0,0,&cgs.media.scoreboardFont);
 	int index = 0;
 	for (int i=0; i<cg.numScores; ++i) {
 		if (cgs.clientinfo[cg.scores[i].client].team != TEAM_SPECTATOR) continue;

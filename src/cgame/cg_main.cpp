@@ -2171,6 +2171,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.ccskillPics[SK_HEAVY_WEAPONS]                            = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_soldier");
 	cgs.media.ccskillPics[SK_MILITARY_INTELLIGENCE_AND_SCOPED_WEAPONS] = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_covertops");
 
+	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.scoreboardFont );
 	trap_R_RegisterFont( "ariblk", 27, &cgs.media.limboFont1 );
 	trap_R_RegisterFont( "ariblk", 16, &cgs.media.limboFont1_lo );	
 	trap_R_RegisterFont( "courbd", 30, &cgs.media.limboFont2 );
