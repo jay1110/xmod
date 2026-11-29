@@ -114,77 +114,15 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 	vec4_t tclr =	{ 0.6f,		0.6f,		0.6f,		1.0f };
 
 	if ( cg.snap->ps.pm_type == PM_INTERMISSION ) {
-		const char *s, *buf, *shader = NULL, *flagshader = NULL, *nameshader = NULL;
-
-		// Moved to CG_DrawIntermission
-/*		static int doScreenshot = 0, doDemostop = 0;
-
-		// OSP - End-of-level autoactions
-		if(!cg.demoPlayback) {
-			if(!cg.latchVictorySound) {
-				if(cg_autoAction.integer & AA_SCREENSHOT) {
-					doScreenshot = cg.time + 1000;
-				}
-				if(cg_autoAction.integer & AA_STATSDUMP) {
-					CG_dumpStats_f();
-				}
-				if((cg_autoAction.integer & AA_DEMORECORD) && (cgs.gametype == GT_WOLF_STOPWATCH && cgs.currentRound != 1)) {
-					doDemostop = cg.time + 5000;	// stats should show up within 5 seconds
-				}
-			}
-			if(doScreenshot > 0 && doScreenshot < cg.time) {
-				CG_autoScreenShot_f();
-				doScreenshot = 0;
-			}
-			if(doDemostop > 0 && doDemostop < cg.time) {
-				trap_SendConsoleCommand("stoprecord\n");
-				doDemostop = 0;
-			}
+		const int winner = atoi(Info_ValueForKey(CG_ConfigString(CS_MULTI_MAPWINNER), "winner"));
+		const char *result = winner < 0 ? "TIE" : winner ? "ALLIES WIN!" : "AXIS WIN!";
+		CG_Text_Paint_Ext(x+6,y+18,.28f,.28f,colorWhite,CG_TranslateString(result),0,0,0,&cgs.media.scoreboardFont);
+		CG_Text_Paint_Ext(x+6,y+36,.18f,.18f,tclr,cgs.rawmapname,0,0,0,&cgs.media.scoreboardFont);
+		if (winner >= 0) {
+			const char *flag = winner ? "ui/assets/portraits/allies_win_flag.tga" : "ui/assets/portraits/axis_win_flag.tga";
+			CG_DrawPic(x+width-66,y,60,39,trap_R_RegisterShaderNoMip(flag));
 		}
-*/
-		rows = 8;
-		y += SMALLCHAR_HEIGHT * ( rows - 1 );
-
-		s = CG_ConfigString( CS_MULTI_MAPWINNER );
-		buf = Info_ValueForKey( s, "winner" );
-
-		if ( atoi( buf ) == -1 ) {
-			// tie
-		} else if ( atoi( buf ) ) {
-//			shader = "ui/assets/portraits/allies_win";
-			flagshader = "ui/assets/portraits/allies_win_flag.tga";
-			nameshader = "ui/assets/portraits/text_allies.tga";
-
-/*			if ( !cg.latchVictorySound ) {
-				cg.latchVictorySound = qtrue;
-				trap_S_StartLocalSound( trap_S_RegisterSound( "sound/music/allies_win.wav", qtrue ), CHAN_LOCAL_SOUND );	// FIXME: stream
-			}*/
-		}
-		else {
-			//			shader = "ui/assets/portraits/axis_win";
-			flagshader = "ui/assets/portraits/axis_win_flag.tga";
-			nameshader = "ui/assets/portraits/text_axis.tga";
-
-/*			if ( !cg.latchVictorySound ) {
-				cg.latchVictorySound = qtrue;
-				trap_S_StartLocalSound( trap_S_RegisterSound( "sound/music/axis_win.wav", qtrue ), CHAN_LOCAL_SOUND );	// FIXME: stream
-			}*/
-		}
-
-		y += SMALLCHAR_HEIGHT * ( ( rows - 2 ) / 2 );
-
-		if ( flagshader ) {
-			CG_DrawPic( 100 + cgs.wideXoffset, 10, 210, 136, trap_R_RegisterShaderNoMip( flagshader ) );
-			CG_DrawPic( 325 + cgs.wideXoffset, 10, 210, 136, trap_R_RegisterShaderNoMip( flagshader ) );
-		}
-
-		if ( shader )
-			CG_DrawPic( 229 + cgs.wideXoffset, 10, 182, 136, trap_R_RegisterShaderNoMip( shader ) );
-		if ( nameshader ) {
-			CG_DrawPic( 140 + cgs.wideXoffset, 50, 127, 64, trap_R_RegisterShaderNoMip( nameshader ) );
-			CG_DrawPic( 365 + cgs.wideXoffset, 50, 127, 64, trap_R_RegisterShaderNoMip( "ui/assets/portraits/text_win.tga" ) );
-		}
-		return y;
+		return y+49;
 	}
 // JPW NERVE -- mission time & reinforce time
 	else {
@@ -1040,7 +978,8 @@ qboolean CG_DrawScoreboard( void ) {
 	// Fit the TCE2 852x480 canvas to the available scoreboard width.
 	const int inset = (480 - 640 * 480 / 852) / 2;
 	const int top = cg.snap->ps.pm_type == PM_INTERMISSION ? 0 : inset;
-	const int bottom = 480 - top;
+	// The debrief chat starts at virtual y=360.
+	const int bottom = cg.snap->ps.pm_type == PM_INTERMISSION ? 360 : 480 - top;
 	const int footer = bottom - 67;
 	bgColor[3] = .92f * fade;
 	CG_FillRect(cgs.wideXoffset + 6, top + 6, 628, bottom - top - 12, bgColor);
@@ -1056,21 +995,10 @@ qboolean CG_DrawScoreboard( void ) {
 		qsort( cg.scores, cg.numScores, sizeof(score_t), CG_SortByKills );
 	}
 
-	if ( cgs.gametype == GT_WOLF_STOPWATCH && ( cg.snap->ps.pm_type == PM_INTERMISSION ) ) {
-		y = WM_DrawInfoLine( x, 155, fade );
-
-		// CHRUKER: b035 - The maxrows has been split into one for when to use the mini chars and one for when to stop writing.
-		WM_TeamScoreboard( x, y, TEAM_AXIS, fade, footer - 6 );
-		WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, footer - 6 );
-	} else {
-		if(cg.snap->ps.pm_type == PM_INTERMISSION) {
-			WM_TeamScoreboard( x, y, TEAM_AXIS, fade, footer - 6 );
-			WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, footer - 6 );
-		} else {
-			WM_TeamScoreboard( x, y, TEAM_AXIS, fade, footer - 6 );
-			WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, footer - 6 );
-		} // b035
-	}
+	if (cgs.gametype == GT_WOLF_STOPWATCH && cg.snap->ps.pm_type == PM_INTERMISSION)
+		y = WM_DrawInfoLine(x,y,fade);
+	WM_TeamScoreboard(x,y,TEAM_AXIS,fade,footer-6);
+	WM_TeamScoreboard(x_right,y,TEAM_ALLIES,fade,footer-6);
 
 	// Use both columns of the footer for full spectator rows, including ping.
 	int spectators = 0;
