@@ -53,15 +53,6 @@ menuDef {
 	}
 
 	itemDef {
-		name		"et_logo"
-		rect 215 30 235 118
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/et_logo_huge"
-		visible		1
-		decoration
-	}
-
-	itemDef {
 		name		"sd_logo"
 		rect 442 348 28 28
 		style		WINDOW_STYLE_SHADER
