@@ -1,164 +1,30 @@
-#define WINDOW_FUI( WINDOW_TEXT, GRADIENT_START_OFFSET )														\
-	itemDef {																									\
-		name		"window"																					\
-		group		GROUP_NAME																					\
-		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT																\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.015 .025 .04 .92																					\
-		border		WINDOW_BORDER_FULL																			\
-		bordercolor	.87 .62 .23 .8																					\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"titlebar"																					\
-		group		GROUP_NAME																					\
-		rect		2 2 GRADIENT_START_OFFSET 24																\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.10 .15 .20 .96																				\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"titlebargradient"																			\
-		group		GROUP_NAME																					\
-		rect		$evalint(GRADIENT_START_OFFSET+2) 2 $evalint(WINDOW_WIDTH-(GRADIENT_START_OFFSET+4)) 24		\
-		style		WINDOW_STYLE_GRADIENT																		\
-		backcolor	.10 .15 .20 .96																				\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"windowtitle"																				\
-		group		GROUP_NAME																					\
-		rect		2 2 $evalint(WINDOW_WIDTH-4) 24																\
-		text		WINDOW_TEXT																					\
-		textfont	UI_FONT_ARIBLK_27																			\
-		textscale	.4																							\
-		textalignx	3																							\
-		textaligny	20																							\
-		forecolor	.88 .92 .95 1																					\
-		border		WINDOW_BORDER_FULL																			\
-		bordercolor	.1 .1 .1 .2																					\
-		visible		1																							\
-		decoration																								\
-	}
+// Compact TCE2 window and card geometry fits the existing ET dialog controls.
+#define WINDOW( TITLE, OFFSET ) \
+    itemDef { name "window" group GROUP_NAME rect 0 0 WINDOW_WIDTH WINDOW_HEIGHT \
+        style WINDOW_STYLE_FILLED backcolor .025 .035 .05 .985 visible 1 decoration } \
+    itemDef { name "windowtitle" group GROUP_NAME rect 8 2 $evalint(WINDOW_WIDTH-16) 22 \
+        text TITLE textfont UI_FONT_ARIBLK_27 textscale .39 textaligny 18 \
+        forecolor .96 .97 .98 1 visible 1 decoration } \
+    itemDef { name "titlebargradient" group GROUP_NAME rect 8 25 $evalint(WINDOW_WIDTH-16) 1.5 \
+        style WINDOW_STYLE_FILLED backcolor .94 .75 .27 .75 visible 1 decoration }
 
-#define WINDOW_INGAME( WINDOW_TEXT, GRADIENT_START_OFFSET )														\
-	itemDef {																									\
-		name		"window"																					\
-		group		GROUP_NAME																					\
-		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT																\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.015 .025 .04 .92																					\
-		border		WINDOW_BORDER_FULL																			\
-		bordercolor	.87 .62 .23 .8																					\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"titlebar"																					\
-		group		GROUP_NAME																					\
-		rect		2 2 GRADIENT_START_OFFSET 24																\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.10 .15 .20 .96																				\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"titlebargradient"																			\
-		group		GROUP_NAME																					\
-		rect		$evalint(GRADIENT_START_OFFSET+2) 2 $evalint(WINDOW_WIDTH-(GRADIENT_START_OFFSET+4)) 24		\
-		style		WINDOW_STYLE_GRADIENT																		\
-		backcolor	.10 .15 .20 .96																				\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"windowtitle"																				\
-		group		GROUP_NAME																					\
-		rect		2 2 $evalint(WINDOW_WIDTH-4) 24																\
-		text		WINDOW_TEXT																					\
-		textfont	UI_FONT_ARIBLK_27																			\
-		textscale	.4																							\
-		textalignx	3																							\
-		textaligny	20																							\
-		forecolor	.88 .92 .95 1																					\
-		border		WINDOW_BORDER_FULL																			\
-		bordercolor	.1 .1 .1 .2																					\
-		visible		1																							\
-		decoration																								\
-	}
+#define WINDOW_FUI WINDOW
+#define WINDOW_INGAME WINDOW
 
-#ifdef FUI
-#define WINDOW WINDOW_FUI
-#else
-#define WINDOW WINDOW_INGAME
-#endif
+#define SECTION_CARD( X, Y, W, H, TITLE, PREFIX, COLOR ) \
+    itemDef { name PREFIX##TITLE group GROUP_NAME \
+        rect $evalfloat(X) $evalfloat(Y) $evalfloat(W) $evalfloat(H) \
+        style WINDOW_STYLE_FILLED backcolor COLOR visible 1 decoration } \
+    itemDef { name "accent"##TITLE group GROUP_NAME \
+        rect $evalfloat(X) $evalfloat(Y) 2 12 \
+        style WINDOW_STYLE_FILLED backcolor .94 .75 .27 .95 visible 1 decoration } \
+    itemDef { name PREFIX##"title"##TITLE group GROUP_NAME \
+        rect $evalfloat((X)+6) $evalfloat(Y) $evalfloat((W)-8) 14 \
+        text TITLE textfont UI_FONT_ARIBLK_16 textscale .22 textaligny 11 \
+        forecolor .84 .88 .92 1 visible 1 decoration }
 
-#define SUBWINDOW( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_W, SUBWINDOW_H, SUBWINDOW_TEXT )	\
-	itemDef {																									\
-		name		"subwindow"##SUBWINDOW_TEXT																	\
-		group		GROUP_NAME																					\
-		rect		$evalfloat(SUBWINDOW_X) $evalfloat(SUBWINDOW_Y) $evalfloat(SUBWINDOW_W) $evalfloat(SUBWINDOW_H)	\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.015 .025 .04 .92																					\
-		border		WINDOW_BORDER_FULL																			\
-		bordercolor	.87 .62 .23 .8																					\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"subwindowtitle"##SUBWINDOW_TEXT															\
-		group		GROUP_NAME																					\
-		rect		$evalfloat((SUBWINDOW_X)+2) $evalfloat((SUBWINDOW_Y)+2) $evalfloat((SUBWINDOW_W)-4) 12		\
-		text		SUBWINDOW_TEXT																				\
-		textfont	UI_FONT_ARIBLK_16																			\
-		textscale	.19																							\
-		textalignx	3																							\
-		textaligny	10																							\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.10 .15 .20 .96																				\
-		forecolor	.88 .92 .95 1																					\
-		visible		1																							\
-		decoration																								\
-	}
-
-#define SUBWINDOWBLACK( SUBWINDOWBLACK_X, SUBWINDOWBLACK_Y, SUBWINDOWBLACK_W, SUBWINDOWBLACK_H, SUBWINDOWBLACK_TEXT )	\
-	itemDef {																									\
-		name		"subwindowblack"##SUBWINDOWBLACK_TEXT														\
-		group		GROUP_NAME																					\
-		rect		$evalfloat(SUBWINDOWBLACK_X) $evalfloat(SUBWINDOWBLACK_Y) $evalfloat(SUBWINDOWBLACK_W) $evalfloat(SUBWINDOWBLACK_H)	\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	0 0 0 .85																					\
-		border		WINDOW_BORDER_FULL																			\
-		bordercolor	.87 .62 .23 .8																					\
-		visible		1																							\
-		decoration																								\
-	}																											\
-																												\
-	itemDef {																									\
-		name		"subwindowblacktitle"##SUBWINDOWBLACK_TEXT															\
-		group		GROUP_NAME																					\
-		rect		$evalfloat((SUBWINDOWBLACK_X)+2) $evalfloat((SUBWINDOWBLACK_Y)+2) $evalfloat((SUBWINDOWBLACK_W)-4) 12		\
-		text		SUBWINDOWBLACK_TEXT																			\
-		textfont	UI_FONT_ARIBLK_16																			\
-		textscale	.19																							\
-		textalignx	3																							\
-		textaligny	10																							\
-		style		WINDOW_STYLE_FILLED																			\
-		backcolor	.10 .15 .20 .96																				\
-		forecolor	.88 .92 .95 1																					\
-		visible		1																							\
-		decoration																								\
-	}
+#define SUBWINDOW( X, Y, W, H, TITLE ) SECTION_CARD( X, Y, W, H, TITLE, "subwindow", .045 .065 .085 .98 )
+#define SUBWINDOWBLACK( X, Y, W, H, TITLE ) SECTION_CARD( X, Y, W, H, TITLE, "subwindowblack", .025 .035 .05 .98 )
 
 #define BUTTON( BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H, BUTTON_TEXT, BUTTON_TEXT_SCALE, BUTTON_TEXT_ALIGN_Y, BUTTON_ACTION )					\
 	itemDef {															\
