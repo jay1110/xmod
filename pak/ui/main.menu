@@ -1,0 +1,104 @@
+#include "ui/menudef.h"
+
+#define WINDOW_X 48
+#define WINDOW_Y 92
+#define WINDOW_WIDTH 160
+#define WINDOW_HEIGHT 320
+#define GROUP_NAME		"grpMain"
+
+#include "ui/xmod_navigation.h"
+
+menuDef {
+	name		"main_opener"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+
+	onOpen {
+		open fadebox_black ;
+		open background_1 ;
+		setmenuitemcolor fadebox_black fadebox backcolor 0 0 0 1 ;
+		fadeoutmenu fadebox_black ;
+		open main ;
+		clearcvar ui_profile_create_error ;
+		close main_opener
+	}
+}
+
+menuDef {
+	name		"main"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen {
+
+		conditionalscript cl_profile 1
+			( "clearFocus" )
+			( "close main ; open profile_create_initial_opener" )
+
+		conditionalscript ROldModeCheck 2
+			( "clearFocus ; open vid_confirm" )
+			( "clearFocus" )
+
+		conditionalscript cl_autoupdate 1
+			( "checkautoupdate" )
+			( "clearFocus" )
+	}
+
+	onEsc {
+		clearFocus ;
+		open quit
+	}
+
+	itemDef {
+		name		"et_logo"
+		rect 215 30 235 118
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/et_logo_huge"
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"sd_logo"
+		rect 442 348 28 28
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/logo_sd_dark"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"atvi_logo"
+		rect 216 352 80 20
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/logo_atvi_dark"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"id_logo"
+		rect 342 348 28 28
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/logo_id_dark"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+
+	WINDOW_FUI( "MAIN", 50 )
+
+	BUTTON( 16, 59, 128, 25, "PLAY ONLINE", .27, 18, close main ;  uiScript UpdateFilter ; uiScript ServerSortDown 4 ; open playonline )
+	BUTTON( 16, 89, 128, 25, "HOST GAME", .27, 18, close main ;  uiScript loadArenas ; uiScript initHostGameFeatures ; open hostgame )
+	BUTTON( 16, 119, 128, 25, "REPLAYS", .27, 18, close main ; open viewreplay )
+	BUTTON( 16, 149, 128, 25, "OPTIONS", .27, 18, close main ; open options )
+	BUTTON( 16, 179, 128, 25, "PROFILE", .27, 18, close main ; open profile )
+	BUTTON( 16, 209, 128, 25, "CREDITS", .27, 18, close main ; open credits_splashdamage )
+	BUTTON( 16, 239, 128, 25, "MODS", .27, 18, close main ; open mods )
+	BUTTON( 16, 269, 128, 25, "EXIT GAME", .27, 18, clearFocus ; open quit )
+}

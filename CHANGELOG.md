@@ -37,7 +37,7 @@ Updated: 2026-10-15 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Split the scoreboard into team cards and a spectator footer with rotating roster pages. Styled shared menu controls to match TCE2. Arranged the in-game navigation across the top with role-specific controls. Ported the connection screen with map preview, server details and download progress on a centered widescreen canvas.
+  - Split the scoreboard into team cards and a spectator footer with rotating roster pages, a centered match view and thin team-color accents. Adapted the front-end main menu and styled shared menu controls to match TCE2. Arranged the in-game navigation across the top with role-specific controls. Ported the connection screen with map preview, server details and download progress on a centered widescreen canvas.
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.
@@ -106,7 +106,7 @@ Stand: 15.10.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
 
 - **Modified:**
-  - Scoreboard in Teamtafeln und einen Zuschauerbereich mit wechselnden Listenseiten gegliedert. Gemeinsame Menüelemente im TCE2-Stil gestaltet. Spielmenü als obere Navigationsleiste mit rollenabhängigen Schaltflächen angeordnet. Verbindungsbildschirm mit Kartenvorschau, Serverdetails und Downloadfortschritt auf einer zentrierten Breitbildfläche portiert.
+  - Scoreboard in Teamtafeln und einen Zuschauerbereich mit wechselnden Listenseiten, zentrierter Spielansicht und schmalen Teamfarbleisten gegliedert. Gemeinsame Menüelemente im TCE2-Stil gestaltet. Spielmenü als obere Navigationsleiste mit rollenabhängigen Schaltflächen angeordnet. Verbindungsbildschirm mit Kartenvorschau, Serverdetails und Downloadfortschritt auf einer zentrierten Breitbildfläche portiert.
   - JXAC versucht vor bestätigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
   - Bearbeitbare Antirush-Regeln neben den Servermodulen statt in der PK3 ausgeliefert.

@@ -194,8 +194,6 @@ int WM_DrawObjectives( int x, int y, int width, float fade ) {
 
 		// Draw header box - now 2 lines (42 pixels high instead of 21)
 		CG_FillRect( x-5, y-2, width+5, 42, clrUiBack );
-		CG_FillRect( x-5, y-2, width+5, 42, clrUiBar );
-		CG_DrawRect_FixedBorder( x-5, y-2, width+5, 42, 1, colorBlack );
 
 		// Line 1: Server name centered, player count on right, map count on left
 		{
@@ -784,7 +782,7 @@ static int WM_DrawInfoLine( int x, int y, float fade ) {
 }
 
 // CHRUKER: b035 - Added absolute maximum rows
-static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows, int absmaxrows ) {
+static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int cardBottom ) {
 	vec4_t hcolor;
 	float tempx, tempy;
 	int width;
@@ -826,7 +824,6 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows
 
 	// Team header - compact version
 	CG_FillRect( x-5, y-4, width+5, 23, clrUiBack );
-	CG_FillRect( x-5, y-4, width+5, 23, clrUiBar );	
 	
 	Vector4Set( hcolor, 0, 0, 0, fade );
 	CG_FillRect(x-5,y-4,width+5,3,team == TEAM_AXIS ? clrAxisRed : clrAlliesBlue);
@@ -835,25 +832,25 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows
 	if( cg_gameType.integer == GT_WOLF_LMS ) {
 		char *s;
 		if ( team == TEAM_AXIS ) {
-			s = va( "^1%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			s = va( "%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
 			s = va( "%s ^3%s", s, cg.teamFirstBlood == TEAM_AXIS ? CG_TranslateString("FIRST BLOOD") : "" );
 
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAxisRed, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
 		} else if ( team == TEAM_ALLIES ) {
-			s = va( "^d%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			s = va( "%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
 			s = va( "%s ^3%s", s, cg.teamFirstBlood == TEAM_ALLIES ? CG_TranslateString("FIRST BLOOD") : "" );
 
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAlliesBlue, s, 0, 0, 0, &cgs.media.limboFont1 );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
 		}
 	} else {
 		const char *avgStr;
 		const char *teamStr;
 		if ( team == TEAM_AXIS ) {
-			teamStr = va( "^1%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAxisRed, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
+			teamStr = va( "%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
 		} else if ( team == TEAM_ALLIES ) {
-			teamStr = va( "^d%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
-			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAlliesBlue, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
+			teamStr = va( "%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, tclr, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
 		}
 		// AVG Ping with ± standard deviation on the right (using Latin-1 hex code for ±)
 		avgStr = va( "^9AVG Ping: %.0f\xb1%.0fms", avgPing, pingStdDev );
@@ -912,8 +909,8 @@ static int WM_TeamScoreboard( int x, int y, team_t team, float fade, int maxrows
 
 	// The two roster cards share the same bounds. Rotate large teams so each
 	// client keeps its normal Xmod row, including class, flag and statistics.
-	const int cardHeight = 398 - y;
-	const int perPage = cardHeight < 248 ? cardHeight / MINICHAR_HEIGHT : 16;
+	const int cardHeight = cardBottom - y;
+	const int perPage = Com_Clamp(1, 16, cardHeight / MINICHAR_HEIGHT);
 	const int pages = (cg.teamPlayers[team] + perPage - 1) / perPage;
 	const int page = pages ? (unsigned(cg.time) / 8000u) % pages : 0;
 	const int rows = cg.teamPlayers[team] - page * perPage;
@@ -972,7 +969,6 @@ qboolean CG_DrawScoreboard( void ) {
 	int		width;  // scoreboard width based on 640 virtual screen
 	int		gap = 20;  // Gap between teams (reduced for 4:3 fit)
 	vec4_t	bgColor = { .015f, .025f, .04f, .88f };  // Dark background
-	vec4_t	borderColor = { 1.f, .71f, .25f, .85f };  // Gray border
 
 	// Calculate x positions to center both teams with gap between them
 	// Total width needed = 2 * INFO_TOTAL_WIDTH + gap
@@ -1041,15 +1037,17 @@ qboolean CG_DrawScoreboard( void ) {
  		fade = fadeColor[3];
 	}
 
-	// Draw dark background with frame around entire scoreboard (full screen height)
-	bgColor[3] = 0.7f * fade;
-	borderColor[3] = 0.8f * fade;
-	CG_FillRect( x - 10, 0, width + 15, 480, bgColor );
-	CG_DrawRect_FixedBorder( x - 10, 0, width + 15, 480, 2, borderColor );
+	// Fit the TCE2 852x480 canvas to the available scoreboard width.
+	const int inset = (480 - 640 * 480 / 852) / 2;
+	const int top = cg.snap->ps.pm_type == PM_INTERMISSION ? 0 : inset;
+	const int bottom = 480 - top;
+	const int footer = bottom - 67;
+	bgColor[3] = .92f * fade;
+	CG_FillRect(cgs.wideXoffset + 6, top + 6, 628, bottom - top - 12, bgColor);
 
 	if (cg.snap->ps.pm_type != PM_INTERMISSION) {
-		CG_Text_Paint_Ext(x+6,32,.32f,.32f,colorWhite,CG_TranslateString("MATCH STANDINGS"),0,0,0,&cgs.media.limboFont1);
-		y = 44;
+		CG_Text_Paint_Ext(x+6,top+25,.24f,.24f,colorWhite,CG_TranslateString("MATCH STANDINGS"),0,0,0,&cgs.media.limboFont1);
+		y = top + 32;
 	}
 	y = WM_DrawObjectives( x, y, width, fade );
 
@@ -1062,15 +1060,15 @@ qboolean CG_DrawScoreboard( void ) {
 		y = WM_DrawInfoLine( x, 155, fade );
 
 		// CHRUKER: b035 - The maxrows has been split into one for when to use the mini chars and one for when to stop writing.
-		WM_TeamScoreboard( x, y, TEAM_AXIS, fade, 8, 10 );
-		WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, 8, 10 );
+		WM_TeamScoreboard( x, y, TEAM_AXIS, fade, footer - 6 );
+		WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, footer - 6 );
 	} else {
 		if(cg.snap->ps.pm_type == PM_INTERMISSION) {
-			WM_TeamScoreboard( x, y, TEAM_AXIS, fade, 9, 12 );
-			WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, 9, 12 );
+			WM_TeamScoreboard( x, y, TEAM_AXIS, fade, footer - 6 );
+			WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, footer - 6 );
 		} else {
-			WM_TeamScoreboard( x, y, TEAM_AXIS, fade, 25, 33 );
-			WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, 25, 33 );
+			WM_TeamScoreboard( x, y, TEAM_AXIS, fade, footer - 6 );
+			WM_TeamScoreboard( x_right, y, TEAM_ALLIES, fade, footer - 6 );
 		} // b035
 	}
 
@@ -1080,14 +1078,14 @@ qboolean CG_DrawScoreboard( void ) {
 		if (cgs.clientinfo[cg.scores[i].client].team == TEAM_SPECTATOR) ++spectators;
 	const int pages = (spectators+5)/6;
 	const int page = pages ? (unsigned(cg.time)/8000u)%pages : 0;
-	CG_FillRect(x-5,405,width+5,66,clrUiBack);
-	CG_Text_Paint_Ext(x+5,419,.19f,.19f,colorWhite,va("%s  %d",CG_TranslateString("SPECTATORS"),spectators),0,0,0,&cgs.media.limboFont1);
+	CG_FillRect(x-5,footer,width+5,59,clrUiBack);
+	CG_Text_Paint_Ext(x+5,footer+13,.19f,.19f,colorWhite,va("%s  %d",CG_TranslateString("SPECTATORS"),spectators),0,0,0,&cgs.media.limboFont1);
 	int index = 0;
 	for (int i=0; i<cg.numScores; ++i) {
 		if (cgs.clientinfo[cg.scores[i].client].team != TEAM_SPECTATOR) continue;
 		int row = index++ - page*6;
 		if (row>=0 && row<6)
-			WM_DrawClientScore_Small(row%2 ? x_right : x,425+(row/2)*14,&cg.scores[i],colorWhite,fade);
+			WM_DrawClientScore_Small(row%2 ? x_right : x,footer+17+(row/2)*14,&cg.scores[i],colorWhite,fade);
 	}
 	return qtrue;
 }
