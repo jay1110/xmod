@@ -37,7 +37,7 @@ Updated: 2026-10-15 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Restyled the connection and map loading screens, Objective main menu, options navigation, settings cards, sliders, checkboxes, scrollbars and scoreboard after TCE2. Preserved Xmod actions and match details. Paginated team lists and spectators fit above intermission chat.
+  - Restyled the connection and map loading screens, Objective main menu, options navigation, two-column system settings, sliders, checkboxes, scrollbars and scoreboard after TCE2. Preserved Xmod actions and match details. Paginated team lists and spectators fit above intermission chat.
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.
@@ -106,7 +106,7 @@ Stand: 15.10.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
-  - Verbindungs- und Kartenladebildschirm, Objective-Hauptmenü, Optionsnavigation, Einstellungsbereiche, Regler, Kontrollkästchen, Bildlaufleisten und Scoreboard an TCE2 angepasst. Xmod-Aktionen und Spielinformationen beibehalten. Teamlisten und Zuschauer passen mit Seitenwechsel über den Intermission-Chat.
+  - Verbindungs- und Kartenladebildschirm, Objective-Hauptmenü, Optionsnavigation, zweispaltige Systemeinstellungen, Regler, Kontrollkästchen, Bildlaufleisten und Scoreboard an TCE2 angepasst. Xmod-Aktionen und Spielinformationen beibehalten. Teamlisten und Zuschauer passen mit Seitenwechsel über den Intermission-Chat.
   - JXAC versucht vor bestÃ¤tigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
   - Bearbeitbare Antirush-Regeln neben den Servermodulen statt in der PK3 ausgeliefert.
