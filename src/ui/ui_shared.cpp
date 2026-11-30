@@ -31,6 +31,31 @@ static itemDef_t *itemCapture = NULL;   // item that has the mouse captured ( if
 
 displayContextDef_t *DC = NULL;
 
+// The classic controls resolve through etmain. Keep the modern artwork in
+// its own directory so both styles can coexist in one PK3.
+void UI_CacheControlShaders(displayContextDef_t *dc, bool modern) {
+    dc->modernStyle = modern;
+    const struct { qhandle_t *handle; const char *path; } controls[] = {
+		{ &dc->Assets.scrollBar, ASSET_SCROLLBAR },
+		{ &dc->Assets.scrollBarArrowDown, ASSET_SCROLLBAR_ARROWDOWN },
+		{ &dc->Assets.scrollBarArrowUp, ASSET_SCROLLBAR_ARROWUP },
+		{ &dc->Assets.scrollBarArrowLeft, ASSET_SCROLLBAR_ARROWLEFT },
+		{ &dc->Assets.scrollBarArrowRight, ASSET_SCROLLBAR_ARROWRIGHT },
+		{ &dc->Assets.scrollBarThumb, ASSET_SCROLL_THUMB },
+		{ &dc->Assets.sliderBar, ASSET_SLIDER_BAR },
+		{ &dc->Assets.sliderThumb, ASSET_SLIDER_THUMB },
+		{ &dc->Assets.checkboxCheck, ASSET_CHECKBOX_CHECK },
+		{ &dc->Assets.checkboxCheckNot, ASSET_CHECKBOX_CHECK_NOT },
+		{ &dc->Assets.checkboxCheckNo, ASSET_CHECKBOX_CHECK_NO },
+    };
+    for (const auto &control : controls) {
+        const char *path = modern ? va("ui/modern/assets/%s", strrchr(control.path, '/') + 1) : control.path;
+        *control.handle = dc->registerShaderNoMip(path);
+    }
+}
+
+
+
 /**
  * @brief Convert an x-coordinate for use with the current aspect ratio.
  * (if the current aspect ratio is 4:3, then leave the x-coordinate unchanged)
@@ -126,6 +151,12 @@ void Tooltip_Initialize(itemDef_t *item)
 	item->window.borderSize = 1.f;
 	item->window.flags &= ~WINDOW_VISIBLE;
 	item->window.flags |= (WINDOW_DRAWALWAYSONTOP|WINDOW_AUTOWRAPPED);
+    if (!DC->modernStyle) {
+        Vector4Set(item->window.backColor, .9f, .9f, .75f, 1.f);
+        Vector4Set(item->window.borderColor, 0.f, 0.f, 0.f, 1.f);
+        Vector4Set(item->window.foreColor, 0.f, 0.f, 0.f, 1.f);
+        return;
+    }
 	Vector4Set( item->window.backColor, .045f, .065f, .085f, .98f );
 	Vector4Set( item->window.borderColor, .65f, .52f, .28f, 1.f );
 	Vector4Set( item->window.foreColor, .94f, .95f, .96f, 1.f );
@@ -304,6 +335,13 @@ void String_Init() {
 	for (i = 0; i < HASH_TABLE_SIZE; i++) {
 		strHandle[i] = 0;
 	}
+    // A live style change reparses menus in the same VM. The old controls no
+    // longer own the mouse, an edit field or a pending key binding.
+    captureFunc = NULL;
+    captureData = NULL;
+    itemCapture = NULL;
+    g_bindItem = g_editItem = NULL;
+    g_waitingForKey = g_editingField = qfalse;
 	strHandleCount = 0;
 	strPoolIndex = 0;
 	menuCount = 0;
@@ -733,7 +771,7 @@ void Menu_PostParse(menuDef_t *menu) {
 	if (menu == NULL) {
 		return;
 	}
-	Menu_StyleCredits(menu);
+	if (DC->modernStyle) Menu_StyleCredits(menu);
 	if (menu->fullScreen) {
 		menu->window.rect.x = 0;
 		menu->window.rect.y = 0;
@@ -742,7 +780,11 @@ void Menu_PostParse(menuDef_t *menu) {
 	}
 	// Menu definitions use the same 640-unit design canvas. Position that
 	// canvas once, keeping later context-menu moves and hit tests in sync.
-	menu->window.rect.x += Cui_WideXoffset();
+    // The original small menus are left-aligned. Center full canvases and the
+    // standard 608-unit windows without accumulating a widescreen offset.
+    const rectDef_t &r = menu->window.rect;
+    if (DC->modernStyle || (r.x == 0 && r.w == SCREEN_WIDTH) || (r.x == 16 && r.w == 608))
+        menu->window.rect.x += Cui_WideXoffset();
 	Menu_UpdatePosition(menu);
 }
 
@@ -2738,6 +2780,16 @@ const char *Item_Multi_Setting(itemDef_t *item) {
  				}
  			}
  		}
+	}
+	// Existing profiles can store the default color of either HUD style.
+	if (multiPtr && multiPtr->strDef && multiPtr->count && item->cvar &&
+	    !Q_stricmp(multiPtr->cvarList[0], "Default")) {
+		if ((!Q_stricmp(item->cvar, "cg_hudBackgroundColor") &&
+		     (!strcmp(buff, ".16 .2 .17 .8") || !strcmp(buff, ".06 .09 .12 .88"))) ||
+		    (!Q_stricmp(item->cvar, "cg_hudBorderColor") &&
+		     (!strcmp(buff, ".5 .5 .5 .5") || !strcmp(buff, ".62 .51 .32 .7")))) {
+			return multiPtr->cvarList[0];
+		}
 	}
 	if( multiPtr->undefinedStr ) {
 		return multiPtr->undefinedStr;
@@ -4930,12 +4982,12 @@ void Item_ListBox_Paint(itemDef_t *item) {
 				const char *text;
 				// Paint the selection underneath the text so selected names retain their colors.
 				const float rowWidth = fillRect.w - SCROLLBAR_SIZE - 2;
-				if (i == item->cursorPos) {
+				if (DC->modernStyle && i == item->cursorPos) {
 					const vec4_t selected = { .16f, .22f, .28f, .98f };
 					const vec4_t accent = { .94f, .75f, .27f, 1.f };
 					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, selected);
 					DC->fillRect(x, y, 2, listPtr->elementHeight, accent);
-				} else if (int(i) % 2) {
+				} else if (DC->modernStyle && int(i) % 2) {
 					const vec4_t stripe = { .12f, .17f, .22f, .27f };
 					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, stripe);
 				}
@@ -4976,6 +5028,8 @@ void Item_ListBox_Paint(itemDef_t *item) {
 					}
 				}
 
+				if (!DC->modernStyle && i == item->cursorPos)
+					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, item->window.outlineColor);
 
 				size -= listPtr->elementHeight;
 				if (size < listPtr->elementHeight) {
@@ -5203,8 +5257,8 @@ void Item_Paint(itemDef_t *item) {
 	// paint the rect first.. 
 	Window_Paint(&item->window, parent->fadeAmount , parent->fadeClamp, parent->fadeCycle);
 
-	// Keep keyboard and mouse navigation equally visible on the settings rows.
-	if (item->window.flags & WINDOW_HASFOCUS) {
+	// Keep keyboard and mouse navigation equally visible on the modern settings rows.
+	if (DC->modernStyle && (item->window.flags & WINDOW_HASFOCUS)) {
 		switch (item->type) {
 			case ITEM_TYPE_MULTI:
 			case ITEM_TYPE_YESNO:

@@ -1,0 +1,46 @@
+#include "ui/menudef.h"
+
+#define WINDOW_X 8
+#define WINDOW_Y 12
+#define WINDOW_WIDTH 624
+#define WINDOW_HEIGHT 226
+#define GROUP_NAME      "grpXmodSound"
+
+#include "ui/menumacros.h"
+
+menuDef {
+	name        "xmod_sound"
+	visible     0
+	fullscreen  0
+	rect        WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style       WINDOW_STYLE_FILLED
+
+	onESC {
+		close xmod_sound ;
+		open options_back ;
+	}
+
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE xmod_sound
+#define OPTIONS_INDEX 5
+#include "ui/xmod_optiontabs.h"
+
+#define SUBWINDOW_WIDTH 298
+
+	// Sound Options
+	SUBWINDOW( 8, 38, (SUBWINDOW_WIDTH), 148, "SOUNDS" )
+	MULTI( 16, 59, (SUBWINDOW_WIDTH)-16, 18, "^7Game Sound:",          .23, 12, "s_mute",             cvarFloatList { "On" 0 "Off" 1 }, "All Game Sounds" )
+	MULTI( 16, 79, (SUBWINDOW_WIDTH)-16, 18, "^7Hitsounds:",           .23, 12, "cg_hitsounds",       cvarFloatList { "Off" 0 "On" 1 }, "Enable hitsounds when you hit other players" )
+	MULTI( 16, 99, (SUBWINDOW_WIDTH)-16, 18, "^7Killing Spree Voices:", .23, 12, "cg_killspreesounds", cvarFloatList { "Off" 0 "On" 1 }, "Turn on voiceovers when people go on killing sprees" )
+	MULTI( 16, 119, (SUBWINDOW_WIDTH)-16, 18, "^7TeamKill Sounds:",     .23, 12, "cg_tkSounds",        cvarFloatList { "Off" 0 "On" 1 }, "Enable or Disable the 'TeamKiller' sound" )
+	MULTI( 16, 139, (SUBWINDOW_WIDTH)-16, 18, "^7Goat Sounds:",         .23, 12, "cg_goatSound",       cvarFloatList { "Off" 0 "Stab" 1 "Throw" 2 "Stab + Throw" 3 }, "Knife kills sounds" )
+	MULTI( 16, 159, (SUBWINDOW_WIDTH)-16, 18, "^7Shove Sounds:",        .23, 12, "cg_shoveSounds",     cvarFloatList { "Off" 0 "On" 1 }, "Play shove sounds" )
+
+	// Voices & Chat
+	SUBWINDOW( 316, 38, (SUBWINDOW_WIDTH), 72, "VOICES & CHAT" )
+	MULTI( 324, 59, (SUBWINDOW_WIDTH)-16, 18, "^7Chat Voice:", .23, 12, "cg_noVoiceChats", cvarFloatList { "On" 0 "Off" 1 }, "Voice chats on/off" )
+	MULTI( 324, 79, (SUBWINDOW_WIDTH)-16, 18, "^7Chat Text:",  .23, 12, "cg_noVoiceText",  cvarFloatList { "On" 0 "Off" 1 }, "Voice text on/off" )
+
+	// Back Button
+	BUTTON( 8, WINDOW_HEIGHT-32, 140, 23, "BACK", .3, 14, close xmod_sound ; open options_back )
+}

@@ -26,7 +26,7 @@ menuDef
     style       WINDOW_STYLE_GRADIENT
     popup
 
-    fadeClamp   .72
+    fadeClamp   1.5
 
     onOpen
     {
@@ -40,24 +40,69 @@ menuDef
         open xmod_options
     }
 
-	itemDef {
-		name "background" rect 0 0 640 480 style WINDOW_STYLE_FILLED
-		backcolor .015 .025 .035 .72 visible 1 decoration
-	}
+// Background //
+    itemDef {
+        name        "background"
+        rect        0 0 640 480
+        style       WINDOW_STYLE_GRADIENT
+        //background "ui/assets/fadebox.tga"
+        backcolor   0.01 0.01 0.01 .95
+        visible     1
+        decoration
+    }
+
+    itemDef {
+        name        "window"
+        group       GROUP_NAME
+        rect        0 0 WINDOW_WIDTH WINDOW_HEIGHT
+        style       WINDOW_STYLE_GRADIENT
+        backcolor   0.01 0.01 0.01 .95
+        border      WINDOW_BORDER_KCGRADIENT
+        bordercolor .70 .70 .70  .60
+        visible     1
+        decoration
+    }
 
 // Subwindows //
 
-#define SUBWINDOW_WIDTH 352
-#define SUBWINDOW_HEIGHT 118
-#define SUBWINDOW_X 144
-#define SUBWINDOW_Y 170
+#define SUBWINDOW_WIDTH     360
+#define SUBWINDOW_HEIGHT    170
+#define SUBWINDOW_X         .5 * (WINDOW_WIDTH - SUBWINDOW_WIDTH)
+#define SUBWINDOW_Y         .5 * (WINDOW_HEIGHT - SUBWINDOW_HEIGHT)
 
-	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "XMOD / DEVSERVER" )
-	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+29, 328, 16, "IP: xmod.etclan.de:27965", .24, ITEM_ALIGN_LEFT, 0, 10 )
-	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+48, 328, 16, "For support join discord.etclan.de", .24, ITEM_ALIGN_LEFT, 0, 10 )
-	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+69, 328, 16, "Connect to this server now?", .24, ITEM_ALIGN_LEFT, 0, 10 )
+    // Titelzeile
+    SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "^dXmod ^oDev-Servers" )
 
-	BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-26,
+    // Server-Infos
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+20, (SUBWINDOW_WIDTH)-8, 10,
+           "-", .19, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+34, (SUBWINDOW_WIDTH)-8, 10,
+           "-", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+46, (SUBWINDOW_WIDTH)-8, 10,
+           "^7IP:^3 xmod.etclan.de:27965", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+58, (SUBWINDOW_WIDTH)-8, 10,
+           "-", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+72, (SUBWINDOW_WIDTH)-8, 10,
+           "-", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+86, (SUBWINDOW_WIDTH)-8, 10,
+           "-", .18, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+100, (SUBWINDOW_WIDTH)-8, 10,
+           "-", .17, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+114, (SUBWINDOW_WIDTH)-8, 10,
+           "^7For support join:^3 discord.etclan.de", .17, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    LABEL( SUBWINDOW_X+4, SUBWINDOW_Y+130, (SUBWINDOW_WIDTH)-8, 10,
+           "^7Connect to this server now?", .19, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-8), 8 )
+
+    // Connect / Zurück
+    BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-26,
             .5*(SUBWINDOW_WIDTH-18), 18,
             "YES", .3, 14,
             close xmod_devserver ; exec "connect etclan.de:27965" )

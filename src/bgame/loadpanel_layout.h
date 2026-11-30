@@ -1,3 +1,14 @@
+// UI and CGame each own a separate loading screen and renderer font handles.
+static void registerLoadPanelFonts(bool modern) {
+    static int lastStyle = -1;
+    if (bg_loadscreeninited && lastStyle == int(modern)) return;
+    // Original ET has ten font slots shared by both VMs and both styles.
+    // Reuse the menu faces so repeated style switches fit in that cache.
+    trap_R_RegisterFont(modern ? "tce2_ui/Barlow-SemiBold" : "ariblk", modern ? 30 : 27, &bg_loadscreenfont1);
+    trap_R_RegisterFont(modern ? "tce2_ui/Barlow-Regular" : "courbd", modern ? 21 : 30, &bg_loadscreenfont2);
+    lastStyle = int(modern);
+}
+
 // TCE2 uses an 852x480 design canvas. Map it onto Xmod's virtual viewport.
 static float panelScale() { return Com_Clamp(0, 1, loadPanelWidth() / 852.f); }
 static float panelX(float x) { return x * panelScale() + (loadPanelWidth() - 852 * panelScale()) * .5f; }

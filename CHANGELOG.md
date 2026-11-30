@@ -28,6 +28,7 @@ Updated: 2026-11-30 · Unreleased
   - Fixed loading issues caused by oversized MD3 surfaces.
   - Both bombs can be thrown on either team after `/give all`.
   - Fixed Limbo and intermission panels drifting after map changes.
+  - Close an open Limbo menu when the match ends so the intermission accepts input immediately.
   - Fireteam data is correctly reset and reloaded after `vid_restart`.
   - Corrected the PPSH weapon card and centered weapon previews at their original proportions.
   - Limbo locks unavailable weapons and respects reserved class slots and percentage limits.
@@ -54,6 +55,8 @@ Updated: 2026-11-30 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Switch between Classic Xmod and Modern from the main or pause menu. The game remembers the choice.
+  - Five Modern Limbo layouts with larger command maps and compact loadouts. Voting has tabs for maps, players and other settings.
   - Local MD5 cheat denylist with filename-independent GAMEHACK detection and `!jxac_reload`, without a masterserver.
   - Bounded Windows memory checks for a compound, source-derived CCHookReloaded fingerprint, including eligible unlisted allocations.
   - Nitmod-style renderer tamper checks with restart-safe, single-report handling.
@@ -102,6 +105,7 @@ Stand: 30.11.2026 · Noch nicht veröffentlicht
   - Ladeprobleme durch zu große MD3-Modellflächen behoben.
   - Beide Bomben nach `/give all` unabhängig vom Team verwendbar.
   - Verschieben von Limbo- und Intermission-Panels bei Mapwechseln behoben.
+  - Ein offenes Limbo-Menü schließt sich am Matchende, damit der Abschlussbildschirm sofort Eingaben annimmt.
   - Fireteam-Daten nach `vid_restart` korrekt zurückgesetzt und neu geladen.
   - PPSH-Waffenkarte korrigiert und Waffenvorschauen mit ihren ursprünglichen Proportionen zentriert.
   - Limbo sperrt nicht verfügbare Waffen und berücksichtigt reservierte Klassenplätze sowie prozentuale Limits.
@@ -128,6 +132,8 @@ Stand: 30.11.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
+  - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.
   - Lokale MD5-Cheatliste mit dateinamenunabhängiger GAMEHACK-Erkennung und `!jxac_reload`, ohne Masterserver.
   - Begrenzte Windows-Speicherprüfung für einen kombinierten, aus dem Quellcode abgeleiteten CCHookReloaded-Fingerabdruck ergänzt, auch in passenden nicht gelisteten Speicherblöcken.
   - Render-Manipulationsprüfung nach Nitmod-Vorbild mit sauberem Neustart und einmaliger Meldung.

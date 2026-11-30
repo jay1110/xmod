@@ -1,19 +1,7 @@
-#include "ui/menudef.h"
-
-// Defines //
-
-#define WINDOW_X 120
-#define WINDOW_Y 96
-//#define WINDOW_WIDTH	128
-#define WINDOW_WIDTH 400
-#define WINDOW_HEIGHT 288
-#define GROUP_NAME		"grpIngameVoteMap"
-
-// Macros //
-
-#include "ui/menumacros.h"
-
-// Map Vote Menu //
+#define GROUP_NAME "grpIngameVoteMap"
+#define VOTE_PAGE ingame_vote_map
+#define VOTE_INDEX 1
+#include "ui/modern/vote_window.h"
 
 menuDef {
 	name		"ingame_vote_map"
@@ -33,12 +21,12 @@ menuDef {
 
 	onEsc {
 		close ingame_vote_map ;
-		open ingame_vote
+		open ingame_main
 	}
 
 // Window //
 
-	WINDOW( "MAPS", 50)
+#include "ui/modern/vote_tabs.h"
 
 // Map Selection //
 
@@ -48,7 +36,7 @@ menuDef {
 	itemDef {
 		name			"mapList_maps"
 		group			GROUP_NAME
-		rect			8 62 384 181
+		rect			8 61 464 272
 		type			ITEM_TYPE_LISTBOX
 		textfont		UI_FONT_COURBD_21
 		textscale		.2
@@ -61,14 +49,14 @@ menuDef {
 		elementtype		LISTBOX_TEXT
 		elementwidth	200
 		elementheight	18
-		columns			1 0 356 80
+		columns			1 0 435 80
 		visible			0
 	}
 
 	itemDef {
 		name			"mapList_campaigns"
 		group			GROUP_NAME
-		rect			8 38 384 205
+		rect			8 37 464 296
 		type			ITEM_TYPE_LISTBOX
 		textfont		UI_FONT_COURBD_21
 		textscale		.2
@@ -81,14 +69,14 @@ menuDef {
 		elementtype		LISTBOX_TEXT
 		elementwidth	200
 		elementheight	18
-		columns			1 0 356 80
+		columns			1 0 435 80
 		visible			0
 	}
 
 // Buttons //
 
-	BUTTON( 6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "BACK", .3, 14, close ingame_vote_map ; open ingame_vote )
-	BUTTONEXT( 6+.5*(WINDOW_WIDTH-18)+6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "OK", .3, 14, uiScript voteMap ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_NONE } )
+	BUTTON( 6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "BACK", .3, 14, close ingame_vote_map ; open ingame_main )
+	BUTTONEXT( 6+.5*(WINDOW_WIDTH-18)+6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "OK", .3, 14, uiScript voteMap ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_NONE } voteFlag CV_SVF_MAP )
 	BUTTONEXT( 6+.5*(WINDOW_WIDTH-18)+6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "OK", .3, 14, uiScript refMap ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_REFEREE } )
 	BUTTONEXT( 6+.5*(WINDOW_WIDTH-18)+6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "OK", .3, 14, uiScript refMap ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_RCON } )
 }

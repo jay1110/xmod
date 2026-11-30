@@ -1,0 +1,25 @@
+#define GROUP_NAME "grpIngameVotePlayersWarn"
+#define VOTE_PAGE ingame_vote_players_warn
+#define VOTE_INDEX 3
+#define WINDOW_HEIGHT 156
+#include "ui/modern/vote_window.h"
+
+menuDef {
+    name "ingame_vote_players_warn"
+    visible 0
+    fullscreen 0
+    rect WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+    onOpen { setEditFocus "efleftWarning:" }
+    onEsc { close VOTE_PAGE ; open ingame_vote_players }
+
+#include "ui/modern/vote_tabs.h"
+
+    SUBWINDOW( 8, 40, 464, 76, "WARN PLAYER" )
+    itemDef { name "entryBackground" group GROUP_NAME rect 19 68 442 28
+        style WINDOW_STYLE_FILLED backcolor .09 .13 .17 1 visible 1 decoration }
+    EDITFIELDLEFT( 25, 70, 430, 24, "Warning:", .24, 16, "ui_warnreason" onEsc { close VOTE_PAGE ; open ingame_vote_players }, 128, 64, "Enter the warning to send to the selected player." )
+
+    BUTTON( 8, WINDOW_HEIGHT-28, 228, 21, "BACK", .27, 14, close VOTE_PAGE ; open ingame_vote_players )
+    BUTTONEXT( 244, WINDOW_HEIGHT-28, 228, 21, "WARN", .27, 14,
+        uiScript refWarning ; uiScript closeingame, cvarTest "authLevel" showCVar { RL_REFEREE RL_RCON } )
+}

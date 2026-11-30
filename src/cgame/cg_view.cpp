@@ -209,27 +209,8 @@ void CG_Letterbox( float xsize, float ysize, qboolean center ) {
 }
 
 static void CG_CalcVrect (void) {
-	if ( cg.showGameView ) {
- 		float x, y, w, h;
-		x = CG_LimboPanel_Left();
- 		y = LIMBO_3D_Y;
- 		w = LIMBO_3D_W;
- 		h = LIMBO_3D_H;
-
- 		CG_AdjustFrom640( &x, &y, &w, &h );
-
- 		cg.refdef.x      = int( x );
- 		cg.refdef.y      = int( y );
- 		cg.refdef.width  = int( w );
- 		cg.refdef.height = int( h );
-
-		CG_Letterbox( (LIMBO_3D_W/640.f)*100, (LIMBO_3D_H/480.f)*100, qfalse );
-
-		// the limbopanel objective camera is always rendered at a 4:3 aspectratio (ETLegacy)
-		if( !Ccg_Is43Screen() ) {
-			cg.refdef.width = int( cg.refdef.width * cgs.r43da );
-		}
-
+	if (cg.showGameView) {
+		CG_LimboPanel_SetCameraViewport(cg.refdef);
 		return;
 	}
 
@@ -1796,6 +1777,13 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	if ( !cg.snap || ( cg.snap->snapFlags & SNAPFLAG_NOT_ACTIVE ) ) {
 		CG_DrawInformation( qfalse );
 		return;
+	}
+
+	// Leave deployment before calculating the viewport or routing input for the first intermission frame.
+	if (cg.snap->ps.pm_type == PM_INTERMISSION &&
+		(cg.showGameView || (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_GAMEVIEW ||
+		 (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_CAMPAIGNBREIFING)) {
+		CG_EventHandling(CGAME_EVENT_NONE, qfalse);
 	}
 
 	// check for server set weapons we might not know about

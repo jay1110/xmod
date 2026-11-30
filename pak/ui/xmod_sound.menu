@@ -1,9 +1,9 @@
 #include "ui/menudef.h"
 
-#define WINDOW_X 8
-#define WINDOW_Y 12
-#define WINDOW_WIDTH 624
-#define WINDOW_HEIGHT 226
+#define WINDOW_X        16
+#define WINDOW_Y        16
+#define WINDOW_WIDTH    380
+#define WINDOW_HEIGHT   194
 #define GROUP_NAME      "grpXmodSound"
 
 #include "ui/menumacros.h"
@@ -17,30 +17,27 @@ menuDef {
 
 	onESC {
 		close xmod_sound ;
-		open options_back ;
+		open xmod_options ;
 	}
 
-	WINDOW( "OPTIONS", 90 )
-#define OPTIONS_PAGE xmod_sound
-#define OPTIONS_INDEX 5
-#include "ui/xmod_optiontabs.h"
+	WINDOW( "^dXMOD ^7Sound", 94 )
 
-#define SUBWINDOW_WIDTH 298
+#define SUBWINDOW_WIDTH     WINDOW_WIDTH-12
 
 	// Sound Options
-	SUBWINDOW( 8, 38, (SUBWINDOW_WIDTH), 148, "SOUNDS" )
-	MULTI( 16, 59, (SUBWINDOW_WIDTH)-16, 18, "^7Game Sound:",          .23, 12, "s_mute",             cvarFloatList { "On" 0 "Off" 1 }, "All Game Sounds" )
-	MULTI( 16, 79, (SUBWINDOW_WIDTH)-16, 18, "^7Hitsounds:",           .23, 12, "cg_hitsounds",       cvarFloatList { "Off" 0 "On" 1 }, "Enable hitsounds when you hit other players" )
-	MULTI( 16, 99, (SUBWINDOW_WIDTH)-16, 18, "^7Killing Spree Voices:", .23, 12, "cg_killspreesounds", cvarFloatList { "Off" 0 "On" 1 }, "Turn on voiceovers when people go on killing sprees" )
-	MULTI( 16, 119, (SUBWINDOW_WIDTH)-16, 18, "^7TeamKill Sounds:",     .23, 12, "cg_tkSounds",        cvarFloatList { "Off" 0 "On" 1 }, "Enable or Disable the 'TeamKiller' sound" )
-	MULTI( 16, 139, (SUBWINDOW_WIDTH)-16, 18, "^7Goat Sounds:",         .23, 12, "cg_goatSound",       cvarFloatList { "Off" 0 "Stab" 1 "Throw" 2 "Stab + Throw" 3 }, "Knife kills sounds" )
-	MULTI( 16, 159, (SUBWINDOW_WIDTH)-16, 18, "^7Shove Sounds:",        .23, 12, "cg_shoveSounds",     cvarFloatList { "Off" 0 "On" 1 }, "Play shove sounds" )
+	SUBWINDOW( 6, 32, (SUBWINDOW_WIDTH), 90, "^oSOUNDS" )
+	MULTI( 8, 48,  (SUBWINDOW_WIDTH)-4, 10, "^7Game Sound:",          .2, 8, "s_mute",             cvarFloatList { "^dOn" 0 "^1Off" 1 }, "All Game Sounds" )
+	MULTI( 8, 60,  (SUBWINDOW_WIDTH)-4, 10, "^7Hitsounds:",           .2, 8, "cg_hitsounds",       cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Enable hitsounds when you hit other players" )
+	MULTI( 8, 72,  (SUBWINDOW_WIDTH)-4, 10, "^7Killing Spree Voices:", .2, 8, "cg_killspreesounds", cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Turn on voiceovers when people go on killing sprees" )
+	MULTI( 8, 84,  (SUBWINDOW_WIDTH)-4, 10, "^7TeamKill Sounds:",     .2, 8, "cg_tkSounds",        cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Enable or Disable the 'TeamKiller' sound" )
+	MULTI( 8, 96,  (SUBWINDOW_WIDTH)-4, 10, "^7Goat Sounds:",         .2, 8, "cg_goatSound",       cvarFloatList { "^1Off" 0 "^dStab" 1 "^dThrow" 2 "^dStab + Throw" 3 }, "Knife kills sounds" )
+	MULTI( 8, 108, (SUBWINDOW_WIDTH)-4, 10, "^7Shove Sounds:",        .2, 8, "cg_shoveSounds",     cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Play shove sounds" )
 
 	// Voices & Chat
-	SUBWINDOW( 316, 38, (SUBWINDOW_WIDTH), 72, "VOICES & CHAT" )
-	MULTI( 324, 59, (SUBWINDOW_WIDTH)-16, 18, "^7Chat Voice:", .23, 12, "cg_noVoiceChats", cvarFloatList { "On" 0 "Off" 1 }, "Voice chats on/off" )
-	MULTI( 324, 79, (SUBWINDOW_WIDTH)-16, 18, "^7Chat Text:",  .23, 12, "cg_noVoiceText",  cvarFloatList { "On" 0 "Off" 1 }, "Voice text on/off" )
+	SUBWINDOW( 6, 126, (SUBWINDOW_WIDTH), 40, "^oVOICES & CHAT" )
+	MULTI( 8, 142, (SUBWINDOW_WIDTH)-4, 10, "^7Chat Voice:", .2, 8, "cg_noVoiceChats", cvarFloatList { "^dOn" 0 "^1Off" 1 }, "Voice chats on/off" )
+	MULTI( 8, 154, (SUBWINDOW_WIDTH)-4, 10, "^7Chat Text:",  .2, 8, "cg_noVoiceText",  cvarFloatList { "^dOn" 0 "^1Off" 1 }, "Voice text on/off" )
 
 	// Back Button
-	BUTTON( 8, WINDOW_HEIGHT-32, 140, 23, "BACK", .3, 14, close xmod_sound ; open options_back )
+	BUTTON( 6, WINDOW_HEIGHT-24, SUBWINDOW_WIDTH, 18, "BACK", .3, 14, close xmod_sound ; open xmod_options )
 }

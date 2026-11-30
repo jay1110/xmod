@@ -41,24 +41,44 @@ menuDef
 #endif // FUI
 	}
 
+// Background //
 	itemDef {
-		name "background" rect 0 0 640 480 style WINDOW_STYLE_FILLED
-		backcolor .015 .025 .035 .72 visible 1 decoration
+		name		"background"
+		rect		0 0 640 480
+		style		WINDOW_STYLE_GRADIENT
+		//background	"ui/assets/fadebox.tga"
+		backcolor	0.01 0.01 0.01 .95
+		visible		1
+		decoration
 	}
+
+	itemDef {
+		name		"window"
+		group		GROUP_NAME
+		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT
+		style		WINDOW_STYLE_GRADIENT
+		backcolor	0.01 0.01 0.01 .95
+		border		WINDOW_BORDER_KCGRADIENT
+		bordercolor	.5 .5 .5 .5
+		visible		1
+		decoration
+	}
+
 
 // Subwindows //
 
-#define SUBWINDOW_WIDTH 352
-#define SUBWINDOW_HEIGHT 118
-#define SUBWINDOW_X 144
-#define SUBWINDOW_Y 170
+#define SUBWINDOW_WIDTH		218
+#define SUBWINDOW_HEIGHT	80
+#define SUBWINDOW_X			.5 * (WINDOW_WIDTH - SUBWINDOW_WIDTH)
+#define SUBWINDOW_Y			.5 * (WINDOW_HEIGHT - SUBWINDOW_HEIGHT)
 
-	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "XMOD / WEBSITE" )
-	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+29, 328, 16, "Support and bug reports", .24, ITEM_ALIGN_LEFT, 0, 10 )
-	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+48, 328, 16, "etclan.de/xmod", .24, ITEM_ALIGN_LEFT, 0, 10 )
-	LABEL( SUBWINDOW_X+12, SUBWINDOW_Y+69, 328, 16, "Close game now?", .24, ITEM_ALIGN_LEFT, 0, 10 )
 
-	#ifdef FUI
+
+	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "^dXmod ^oWebsite" )
+	LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+16, (SUBWINDOW_WIDTH)-4, 10, "^7Support and Bugreport", .2, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
+	LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+28, (SUBWINDOW_WIDTH)-4, 10, "^7@ etclan.de/xmod", .2, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
+	LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+40, (SUBWINDOW_WIDTH)-4, 10, "Close Game now?", .2, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
+#ifdef FUI
 	BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24, .5*(SUBWINDOW_WIDTH-18), 18, "YES", .3, 14, close xmod_website ; close main ; open credits_quit )
 	BUTTON( SUBWINDOW_X+6+.5*(SUBWINDOW_WIDTH-18)+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24, .5*(SUBWINDOW_WIDTH-18), 18, "NO", .3, 14, close xmod_website ; open main )
 #else

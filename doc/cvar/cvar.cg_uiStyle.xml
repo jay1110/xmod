@@ -1,0 +1,28 @@
+<refentry id="cvar.cg_uiStyle">
+<refmeta>
+    <refentrytitle>cg_uiStyle</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>cg_uiStyle</refname>
+    <refpurpose>choose the interface style</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>cg_uiStyle</command>
+        <arg><replaceable>style</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>1</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>Use <literal>0</literal> for Classic Xmod or <literal>1</literal> for Modern. The main menu and pause menu offer the same switch. The game saves this preference in the local player profile.</para>
+</refsection>
+<refsection>
+    <title>See Also</title>
+    <para><xref linkend="cvar.cg_limboLayout"/></para>
+</refsection>
+</refentry>

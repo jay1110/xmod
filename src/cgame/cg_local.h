@@ -2522,6 +2522,8 @@ extern	vmCvar_t		cg_pmsounds;
 extern	vmCvar_t		cg_obituaryLocation;
 extern	vmCvar_t		cg_obituaryFilter;
 extern	vmCvar_t		cg_watermarkOpacity;
+extern vmCvar_t cg_uiStyle;
+extern vmCvar_t cg_limboLayout;
 extern	vmCvar_t		cg_althud;
 extern	vmCvar_t		cg_drawDisconnectIcon;
 extern	vmCvar_t		cg_popupTime;
@@ -3730,7 +3732,7 @@ int CG_CurLayerForZ( int z );
 void CG_DrawMap( float x, float y, float w, float h, int mEntFilter, mapScissor_t *scissor, qboolean interactive, float alpha, qboolean borderblend );
 void CG_CommandMap_DrawHighlightText( void );
 qboolean CG_CommandCentreSpawnPointClick(const rectDef_t &map);
-float CG_LimboPanel_Left();
+void CG_LimboPanel_SetCameraViewport(refdef_t &view);
 
 #define LIMBO_3D_X	287	//%	280
 #define LIMBO_3D_Y	361

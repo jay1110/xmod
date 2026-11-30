@@ -221,6 +221,7 @@ This must be the very first function compiled into the .qvm file
 ================
 */
 vmCvar_t  ui_new;
+static vmCvar_t ui_style;
 vmCvar_t  ui_debug;
 vmCvar_t  ui_initialized;
 vmCvar_t  ui_teamArenaFirstRun;
@@ -306,17 +307,7 @@ void AssetCache() {
 	uiInfo.uiDC.Assets.fxPic[4] = trap_R_RegisterShaderNoMip( ART_FX_BLUE );
 	uiInfo.uiDC.Assets.fxPic[5] = trap_R_RegisterShaderNoMip( ART_FX_CYAN );
 	uiInfo.uiDC.Assets.fxPic[6] = trap_R_RegisterShaderNoMip( ART_FX_WHITE );
-	uiInfo.uiDC.Assets.scrollBar = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR );
-	uiInfo.uiDC.Assets.scrollBarArrowDown = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWDOWN );
-	uiInfo.uiDC.Assets.scrollBarArrowUp = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWUP );
-	uiInfo.uiDC.Assets.scrollBarArrowLeft = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWLEFT );
-	uiInfo.uiDC.Assets.scrollBarArrowRight = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWRIGHT );
-	uiInfo.uiDC.Assets.scrollBarThumb = trap_R_RegisterShaderNoMip( ASSET_SCROLL_THUMB );
-	uiInfo.uiDC.Assets.sliderBar = trap_R_RegisterShaderNoMip( ASSET_SLIDER_BAR );
-	uiInfo.uiDC.Assets.sliderThumb = trap_R_RegisterShaderNoMip( ASSET_SLIDER_THUMB );
-	uiInfo.uiDC.Assets.checkboxCheck = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK );
-	uiInfo.uiDC.Assets.checkboxCheckNot = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK_NOT );
-	uiInfo.uiDC.Assets.checkboxCheckNo = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK_NO );
+	UI_CacheControlShaders(&uiInfo.uiDC, ui_style.integer != 0);
 
 	for( n = 0; n < NUM_CROSSHAIRS; n++ ) {
 		uiInfo.uiDC.Assets.crosshairShader[n] = trap_R_RegisterShaderNoMip( va("gfx/2d/crosshair%c", 'a' + n ) );
@@ -970,6 +961,9 @@ void _UI_Refresh( int realtime )
 	}
 
 	UI_UpdateCvars();
+    // Reload between input events, after the old button has finished its script.
+    if (uiInfo.uiDC.modernStyle != (ui_style.integer != 0))
+        UI_Load();
 
 	if( trap_Cvar_VariableValue( "ui_connecting" ) ) {
 		UI_DrawLoadPanel( qtrue, qfalse, qtrue );
@@ -1296,6 +1290,8 @@ void UI_LoadMenus( const char *menuFile, qboolean reset ) {
 	start = trap_Milliseconds();
 	trap_GetClientState( &cstate );
 
+    trap_PC_RemoveAllGlobalDefines();
+    if (uiInfo.uiDC.modernStyle) trap_PC_AddGlobalDefine("XMOD_MODERN_UI");
 	if( cstate.connState <= CA_DISCONNECTED ) {
 		trap_PC_AddGlobalDefine( "FUI" );
 	}
@@ -1341,25 +1337,34 @@ void UI_LoadMenus( const char *menuFile, qboolean reset ) {
 }
 
 void UI_Load() {
-	char lastName[1024];
-	menuDef_t *menu = Menu_GetFocused();
-	char *menuSet = UI_Cvar_VariableString("ui_menuFiles");
-	if (menu && menu->window.name) {
-		strcpy(lastName, menu->window.name);
-	}
-	if (menuSet == NULL || menuSet[0] == '\0') {
-		menuSet = "ui/menus.txt";
-	}
+    char lastName[MAX_QPATH] = "";
+    char menuSet[MAX_QPATH];
+    const menuDef_t *menu = Menu_GetFocused();
+    if (menu && menu->window.name)
+        Q_strncpyz(lastName, menu->window.name, sizeof(lastName));
+    trap_Cvar_VariableStringBuffer("ui_menuFiles", menuSet, sizeof(menuSet));
 
-	String_Init();
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    const bool frontend = state.connState <= CA_DISCONNECTED;
+    const bool menuOpen = (trap_Key_GetCatcher() & KEYCATCH_UI) != 0;
+    const bool styleChanged = uiInfo.uiDC.modernStyle != (ui_style.integer != 0);
+    if (styleChanged) UI_CacheControlShaders(&uiInfo.uiDC, ui_style.integer != 0);
 
-	UI_ParseGameInfo("gameinfo.txt");
-	UI_LoadArenas();
-	UI_LoadCampaigns();
+    Menus_CloseAll();
+    String_Init();
+    UI_ParseGameInfo("gameinfo.txt");
+    UI_LoadArenas();
+    UI_LoadCampaigns();
+    UI_LoadMenus(*menuSet ? menuSet : "ui/menus.txt", qtrue);
+    Menus_CloseAll();
 
-	UI_LoadMenus(menuSet, qtrue);
-	Menus_CloseAll();
-	Menus_ActivateByName(lastName, qtrue);
+    if (!menuOpen) return;
+    if (frontend) Menus_ActivateByName("background_1", qfalse);
+    // Both roots exist in both styles. Mod-provided submenus may only exist
+    // in one of them, so use the appropriate root when changing styles.
+    const char *root = frontend ? "main" : "ingame_main";
+    Menus_ActivateByName(styleChanged || !*lastName ? root : lastName, qtrue);
 }
 
 static const char *handicapValues[] = {"None","95","90","85","80","75","70","65","60","55","50","45","40","35","30","25","20","15","10","5",NULL};
@@ -4713,7 +4718,10 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "cl_paused", "0" );
 			Menus_CloseAll();
 		} else if (Q_stricmp(name, "voteGeneric") == 0) {
-			trap_Cmd_ExecuteText( EXEC_APPEND, va( "callvote generic \"%s\"\n", UI_Cvar_VariableString( "ui_voteGeneric" ) ) );
+			const char *question = UI_Cvar_VariableString("ui_voteGeneric");
+			if (*question && !(int(trap_Cvar_VariableValue("cg_ui_voteFlags")) & CV_SVF_GENERIC)) {
+				trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote generic \"%s\"\n", question));
+			}
 			trap_Cvar_Set( "ui_voteGeneric", "" );
 		} else if (Q_stricmp(name, "voteMap") == 0) {
 			if( ui_netGameType.integer == GT_WOLF_CAMPAIGN ) {
@@ -7415,7 +7423,6 @@ void _UI_Init( qboolean inGameLoad ) {
 	UI_RegisterCvars();
 
 	UI_InitMemory();
-	trap_PC_RemoveAllGlobalDefines();
 
 	trap_Cvar_Set( "ui_menuFiles", "ui/menus.txt" ); // NERVE - SMF - we need to hardwire for wolfMP
 
@@ -8503,6 +8510,7 @@ cvarTable_t		cvarTable[] = {
 
 	// OSP
 	// cgame mappings
+	{ &ui_style, "cg_uiStyle", "1", CVAR_ARCHIVE },
 	{ &ui_blackout, "ui_blackout", "0", CVAR_ROM },
 	{ &cg_crosshairAlpha, "cg_crosshairAlpha", "1.0", CVAR_ARCHIVE },
 	{ &cg_crosshairAlphaAlt, "cg_crosshairAlphaAlt", "1.0", CVAR_ARCHIVE },

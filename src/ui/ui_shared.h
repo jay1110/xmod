@@ -453,6 +453,7 @@ typedef struct {
 	qboolean	debug;
 
 	cachedAssets_t Assets;
+	bool modernStyle;
 
 	glconfig_t	glconfig;
 	qhandle_t	whiteShader;
@@ -460,6 +461,8 @@ typedef struct {
 	qhandle_t	cursor;
 	float		FPS;
 } displayContextDef_t;
+
+void UI_CacheControlShaders(displayContextDef_t *dc, bool modern);
 
 const char *String_Alloc(const char *p);
 void String_Init();

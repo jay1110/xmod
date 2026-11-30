@@ -1,0 +1,28 @@
+<refentry id="cvar.cg_limboLayout">
+<refmeta>
+    <refentrytitle>cg_limboLayout</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>cg_limboLayout</refname>
+    <refpurpose>choose a Modern Limbo layout</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>cg_limboLayout</command>
+        <arg><replaceable>layout</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>1</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>Select a layout from <literal>1</literal> to <literal>5</literal>. Use the arrows in the Modern Limbo menu to compare them while choosing a loadout. Switching to Classic preserves the selected Modern layout.</para>
+</refsection>
+<refsection>
+    <title>See Also</title>
+    <para><xref linkend="cvar.cg_uiStyle"/></para>
+</refsection>
+</refentry>

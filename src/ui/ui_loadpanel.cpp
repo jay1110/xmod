@@ -12,34 +12,34 @@ void UI_LoadPanel_RenderPercentageMeter( panel_button_t* button );
 
 panel_button_text_t missiondescriptionTxt = {
 	0.2f, 0.2f,
-	{ .88f, .92f, .95f, 1.f },
+	{ 0.0f, 0.0f, 0.0f, 1.f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t missiondescriptionHeaderTxt = {
 	0.2f, 0.2f,
-	{ 1.f, .71f, .25f, 1.f },
+	{ 0.0f, 0.0f, 0.0f, 0.8f },
 	 0,ITEM_ALIGN_CENTER,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t campaignpheaderTxt = {
 	0.2f, 0.2f,
-	{ 1.f, .71f, .25f, 1.f },
+	{ 1.0f, 1.0f, 1.0f, 0.6f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t campaignpTxt = {
 	0.35f, 0.35f,
-	{ 1.f, .71f, .25f, 1.f },
+	{ 1.0f, 1.0f, 1.0f, 0.6f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_t loadScreenMap = {
-	"gfx/xmod_ui/background",
+	"gfx/loading/camp_map",
 	NULL,
 	{ 0, 0, 440, 480 },	// shouldn't this be square??
 	{ 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -51,7 +51,7 @@ panel_button_t loadScreenMap = {
 };
 
 panel_button_t loadScreenBack = {
-	"gfx/xmod_ui/panel",
+	"gfx/loading/camp_side",
 	NULL,
 	{ 440, 0, 200, 480 },
 	{ 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -224,9 +224,9 @@ void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihac
 
 	inside = qtrue;
 
+	const bool modern = trap_Cvar_VariableValue("cg_uiStyle") != 0;
+	registerLoadPanelFonts(modern);
 	if( !bg_loadscreeninited ) {
-		trap_R_RegisterFont( "tce2_ui/Barlow-SemiBold", 28, &bg_loadscreenfont1 );
-		trap_R_RegisterFont( "tce2_ui/Barlow-Regular", 24, &bg_loadscreenfont2 );
 
 		BG_PanelButtonsSetup( loadpanelButtons );
 		C_PanelButtonsSetup( loadpanelButtons, Cui_WideXoffset() );  // widescreen offset
@@ -234,7 +234,8 @@ void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihac
 		bg_loadscreeninited = qtrue;
 	}
 
-	UI_DrawModernLoadPanel(ownerdraw);
+	if (modern) UI_DrawModernLoadPanel(ownerdraw);
+	else BG_PanelButtonsRender(loadpanelButtons);
 
 	if( forcerefresh ) {
 		//trap_UpdateScreen();

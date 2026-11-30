@@ -10,6 +10,9 @@ vec4_t clrUiBack = { .015f, .025f, .04f, .92f };
 vec4_t clrUiBar = { .10f, .15f, .20f, .95f };
 
 // Modern scoreboard colors
+static vec4_t classicBack = { 0.f, 0.f, 0.f, .6f };
+static vec4_t classicBar = { .16f, .2f, .17f, .8f };
+
 vec4_t clrAxisRed = { 0.8f, 0.2f, 0.2f, 1.0f };
 vec4_t clrAlliesBlue = { 0.2f, 0.4f, 0.8f, 1.0f };
 vec4_t clrPingGreen = { 0.2f, 0.8f, 0.2f, 1.0f };
@@ -30,7 +33,7 @@ corner. Client's flag id is stored in the "u" field of configstrings.
 Returns qtrue if the flag was drawn
 =================
 */
-static qboolean CG_DrawFlag(float x, float y, float fade, int clientNum, float size) {
+static qboolean CG_DrawFlag(float x, float y, float fade, int clientNum, float size = 14.f) {
 	int client_flag = atoi(Info_ValueForKey(CG_ConfigString(clientNum + CS_PLAYERS), "u"));  // uci
 
 	if (client_flag >= 0 && client_flag < MAX_COUNTRY_NUM) {
@@ -107,12 +110,12 @@ static int WM_DrawInfoLine( int x, int y, float fade ) {
 		s = CG_TranslateString( s );
 	}
 
-	CG_FillRect( 320 + cgs.wideXoffset - w/2, y, w, 20, clrUiBar );
+	CG_FillRect( 320 + cgs.wideXoffset - w/2, y, w, 20, cg_uiStyle.integer ? clrUiBar : classicBar );
 	CG_DrawRect_FixedBorder( 320 + cgs.wideXoffset - w/2, y, w, 20, 1, colorBlack );
 
-	w = CG_Text_Width_Ext( s, 0.25f, 0, &cgs.media.scoreboardFont );
+	w = CG_Text_Width_Ext( s, 0.25f, 0, cg_uiStyle.integer ? &cgs.media.scoreboardFont : &cgs.media.limboFont1 );
 
-	CG_Text_Paint_Ext( 320 + cgs.wideXoffset - w*0.5f, y + 15, 0.25f, 0.25f, tclr, s, 0, 0, 0, &cgs.media.scoreboardFont );
+	CG_Text_Paint_Ext( 320 + cgs.wideXoffset - w*0.5f, y + 15, 0.25f, 0.25f, tclr, s, 0, 0, 0, cg_uiStyle.integer ? &cgs.media.scoreboardFont : &cgs.media.limboFont1 );
 //	CG_DrawSmallString( 320 - w/2, ( y + INFO_LINE_HEIGHT / 2 ) - SMALLCHAR_HEIGHT / 2, s, fade );
 	return y + INFO_LINE_HEIGHT + 6;
 }
@@ -253,9 +256,9 @@ struct rosterColumn_t {
 static void drawRosterHeading(const rosterColumn_t &col, float y, team_t team, float fade) {
 	vec4_t text = { .83f, .86f, .89f, fade };
 	vec4_t strip = { .11f, .15f, .18f, .96f * fade };
-	CG_FillRect(col.x, y, col.width, 13, strip);
+	CG_FillRect(col.x, y, col.width, 13, cg_uiStyle.integer ? strip : classicBar);
 	CG_FillRect(col.x, y, 2, 13, rosterAccent(team));
-	fontInfo_t *font = &cgs.media.scoreboardFont;
+	fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.scoreboardFont : &cgs.media.limboFont1;
 	rosterText(col.x + 5, y + 10, .21f, rosterTeamName(team), text, font, col.kd() - col.x - 8);
 	if (team != TEAM_SPECTATOR) {
 		const bool lms = cgs.gametype == GT_WOLF_LMS;
@@ -272,6 +275,10 @@ static void drawRosterRow(const rosterColumn_t &col, float y, float pitch, int o
 	fontInfo_t *font = &cgs.media.limboFont2;
 	const bool local = score->client == cg.snap->ps.clientNum;
 	vec4_t back = { .11f, .16f, .19f, (ordinal % 2 ? .55f : .30f) * fade };
+	if (!cg_uiStyle.integer) {
+		if (team == TEAM_AXIS) Vector4Set(back, .31f, .12f, .12f, (ordinal % 2 ? .48f : .65f)*fade);
+		if (team == TEAM_ALLIES) Vector4Set(back, .12f, .20f, .31f, (ordinal % 2 ? .48f : .65f)*fade);
+	}
 	if (local) Vector4Set(back, .45f, .34f, .15f, .65f * fade);
 	CG_FillRect(col.x, y, col.width, pitch - .5f, back);
 
@@ -331,23 +338,7 @@ static void drawRosterRow(const rosterColumn_t &col, float y, float pitch, int o
 	           ping, font, col.end()-col.ping(), true);
 }
 
-static void drawTeamSummary(float x, float y, float w, team_t team, float fade) {
-	vec4_t muted = { .75f, .79f, .82f, fade };
-	CG_FillRect(x, y, w, 20, clrUiBar);
-	CG_FillRect(x, y, 2, 20, rosterAccent(team));
-	const int players = cg.teamPlayers[team];
-	const bool spec = team == TEAM_SPECTATOR;
-	const char *label = spec ? va("%s  %d", rosterTeamName(team), players)
-		: va("%s  [%d]    %d %s", rosterTeamName(team), cg.teamScores[team-TEAM_AXIS],
-		     players, CG_TranslateString("PLAYERS"));
-	rosterText(x+5,y+13,.22f,label,colorWhite,&cgs.media.scoreboardFont,w*.64f);
-	if (spec) return;
-	if (cgs.gametype == GT_WOLF_LMS) {
-		if (cg.teamFirstBlood == team)
-			rosterText(x+w*.66f,y+13,.18f,CG_TranslateString("FIRST BLOOD"),muted,
-			           &cgs.media.scoreboardFont,w*.34f-4,true);
-		return;
-	}
+static void teamPing(team_t team, float &average, float &deviation) {
 	int n = 0, total = 0;
 	float sumSquares = 0;
 	for (int i = 0; i < cg.numScores; ++i) {
@@ -357,15 +348,36 @@ static void drawTeamSummary(float x, float y, float w, team_t team, float fade) 
 		sumSquares += s.ping*s.ping;
 		++n;
 	}
-	const float avg = n ? (float)total/n : 0;
-	const float variance = n ? sumSquares/n - avg*avg : 0;
-	rosterText(x+w*.65f,y+13,.18f,va("AVG %.0f\xb1%.0f ms",avg,variance > 0 ? sqrt(variance) : 0.0),
-	           muted,&cgs.media.scoreboardFont,w*.35f-4,true);
+	average = n ? (float)total/n : 0;
+	const float variance = n ? sumSquares/n - average*average : 0;
+	deviation = variance > 0 ? sqrt(variance) : 0.f;
 }
 
-static void drawRoster(float x, float top, float w, float bottom, float fade) {
-	score_t *rows[MAX_CLIENTS];
-	const int count = collectRoster(rows);
+static void drawTeamSummary(float x, float y, float w, team_t team, float fade) {
+	fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.scoreboardFont : &cgs.media.limboFont1;
+	vec4_t muted = { .75f, .79f, .82f, fade };
+	CG_FillRect(x, y, w, 20, cg_uiStyle.integer ? clrUiBar : classicBar);
+	CG_FillRect(x, y, 2, 20, rosterAccent(team));
+	const int players = cg.teamPlayers[team];
+	const bool spec = team == TEAM_SPECTATOR;
+	const char *label = spec ? va("%s  %d", rosterTeamName(team), players)
+		: va("%s  [%d]    %d %s", rosterTeamName(team), cg.teamScores[team-TEAM_AXIS],
+		     players, CG_TranslateString("PLAYERS"));
+	rosterText(x+5,y+13,.22f,label,colorWhite,font,spec ? w-9 : w*.64f-10);
+	if (spec) return;
+	if (cgs.gametype == GT_WOLF_LMS) {
+		if (cg.teamFirstBlood == team)
+			rosterText(x+w*.66f,y+13,.18f,CG_TranslateString("FIRST BLOOD"),muted,
+			           font,w*.34f-4,true);
+		return;
+	}
+	float avg, deviation;
+	teamPing(team, avg, deviation);
+	rosterText(x+w*.65f,y+13,.18f,va("AVG %.0f\xb1%.0f ms",avg,deviation),
+	           muted,font,w*.35f-4,true);
+}
+
+static void drawRoster(float x, float top, float w, float bottom, float fade, score_t *const *rows, int count) {
 	const float gap = 6;
 	const float summaryWidth = (w-2*gap)/3;
 	for (int team = TEAM_AXIS; team <= TEAM_SPECTATOR; ++team)
@@ -399,6 +411,432 @@ static void drawRoster(float x, float top, float w, float bottom, float fade) {
 			drawRosterRow(col,y,pitch,i-cuts[c],rows[i],fade);
 			y += pitch;
 		}
+	}
+}
+
+#define SCORE_CHAR_WIDTH	6	// SMALLCHAR_WIDTH * 0.7
+#define SCORE_CHAR_HEIGHT	11	// SMALLCHAR_HEIGHT * 0.7
+
+#define HEADER_CHAR_WIDTH	7	// SMALLCHAR_WIDTH * 0.85
+#define HEADER_CHAR_HEIGHT	14	// SMALLCHAR_HEIGHT * 0.85
+
+#define INFO_FLAG_WIDTH			14
+#define INFO_PLAYER_WIDTH		126
+#define INFO_SCORE_WIDTH		56
+#define INFO_XP_WIDTH			36
+#define INFO_KD_WIDTH			40
+#define INFO_CLASS_WIDTH		14
+#define INFO_LATENCY_WIDTH		36
+#define INFO_SPACING			3	// gap between flag, class, and name
+#define INFO_RIGHT_PAD			5	// right padding after last column
+#define INFO_TOTAL_WIDTH		(INFO_FLAG_WIDTH + INFO_SPACING + INFO_CLASS_WIDTH + INFO_SPACING + INFO_PLAYER_WIDTH + INFO_KD_WIDTH + INFO_XP_WIDTH + INFO_LATENCY_WIDTH + INFO_RIGHT_PAD)
+
+static int drawClassicMatchHeader(int x, int y, int width, bool compact) {
+	const char *s;
+
+	int msec, mins, seconds, tens; // JPW NERVE
+	vec4_t tclr =	{ 0.6f,		0.6f,		0.6f,		1.0f };
+
+	if (cg.snap->ps.pm_type == PM_INTERMISSION) {
+		const int winner = atoi(Info_ValueForKey(CG_ConfigString(CS_MULTI_MAPWINNER), "winner"));
+		const float scale = compact ? .32f : 1.f;
+		if (winner != -1) {
+			const bool allies = winner != 0;
+			qhandle_t flag = trap_R_RegisterShaderNoMip(allies ? "ui/assets/portraits/allies_win_flag.tga" : "ui/assets/portraits/axis_win_flag.tga");
+			qhandle_t team = trap_R_RegisterShaderNoMip(allies ? "ui/assets/portraits/text_allies.tga" : "ui/assets/portraits/text_axis.tga");
+			qhandle_t win = trap_R_RegisterShaderNoMip("ui/assets/portraits/text_win.tga");
+			const float center = 320 + cgs.wideXoffset;
+			CG_DrawPic(center - 220*scale, y, 210*scale, 136*scale, flag);
+			CG_DrawPic(center + 5*scale, y, 210*scale, 136*scale, flag);
+			CG_DrawPic(center - 180*scale, y + 40*scale, 127*scale, 64*scale, team);
+			CG_DrawPic(center + 45*scale, y + 40*scale, 127*scale, 64*scale, win);
+		}
+		return y + int(160*scale);
+	}
+	{
+		int reinfSeconds = 0;
+		int totalTimelimit = 0;
+
+		CG_FillRect( x-5, y-2, width+5, 42, classicBack );
+		CG_FillRect( x-5, y-2, width+5, 42, classicBar );
+		CG_DrawRect_FixedBorder( x-5, y-2, width+5, 42, 1, colorBlack );
+
+		{
+			const char *info = CG_ConfigString(CS_SERVERINFO);
+			const char *serverName = Info_ValueForKey(info, "sv_hostname");
+			int playerCount = 0;
+			int maxClients = atoi(Info_ValueForKey(info, "sv_maxclients"));
+
+			for (int i = 0; i < MAX_CLIENTS; i++) {
+				if (cgs.clientinfo[i].infoValid) {
+					playerCount++;
+				}
+			}
+
+			if (serverName && serverName[0]) {
+				int centX = (width / 2) - (CG_Text_Width_Ext( serverName, 0.18f, 0, &cgs.media.limboFont1 ) / 2);
+				CG_Text_Paint_Ext( x + centX, y + 11, 0.18f, 0.18f, tclr, serverName, 0, 0, 0, &cgs.media.limboFont1 );
+			}
+
+			s = va( "^9PLAYERS: ^d%i/%i", playerCount, maxClients );
+			CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( s, 0.18f, 0, &cgs.media.limboFont1 ), y + 11, 0.18f, 0.18f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		}
+
+		y += 19;
+
+		if( cgs.timelimit > 0.0f ) {
+			msec = int( ( cgs.timelimit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime ) );
+			totalTimelimit = int(cgs.timelimit);
+
+			seconds = msec / 1000;
+			mins = seconds / 60;
+			seconds -= mins * 60;
+			tens = seconds / 10;
+			seconds -= tens * 10;
+		} else {
+			msec = mins = tens = seconds = 0;
+		}
+
+		if( cgs.gamestate != GS_PLAYING ) {
+			s = va("^9%s ^dWARMUP", CG_TranslateString("MISSION TIME:"));
+		} else if ( msec < 0 && cgs.timelimit > 0.0f ) {
+			if ( cgs.gamestate == GS_WAITING_FOR_PLAYERS )
+				s = va( "^9%s ^dGAME STOPPED", CG_TranslateString( "MISSION TIME:" ) );
+			else
+				s = va( "^9%s ^dSUDDEN DEATH", CG_TranslateString( "MISSION TIME:" ) );
+		} else {
+			if (totalTimelimit > 0) {
+				s = va( "^9%s ^d%i:%i%i^7/^9%i:00", CG_TranslateString( "MISSION TIME:" ), mins, tens, seconds, totalTimelimit );
+			} else {
+				s = va( "^9%s ^d%i:%i%i", CG_TranslateString( "MISSION TIME:" ), mins, tens, seconds );
+			}
+		}
+
+		CG_Text_Paint_Ext( x, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+
+		{
+			char mapUpper[64];
+			Q_strncpyz(mapUpper, cgs.rawmapname, sizeof(mapUpper));
+			Q_strupr(mapUpper);
+			s = va( "^9MAP: ^d%s", mapUpper );
+			int centX = (width / 2) - (CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.limboFont1 ) / 2);
+			CG_Text_Paint_Ext( x + centX, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		}
+
+		if( cgs.gametype != GT_WOLF_LMS ) {
+			if(cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS || cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES) {
+				reinfSeconds = CG_CalculateReinfTime( qfalse );
+			}
+
+			if (reinfSeconds > 0) {
+				s = va( "^9REINFORCE TIME: ^d%d", reinfSeconds );
+			} else {
+				s = va( "^9REINFORCE TIME: ^d--" );
+			}
+			CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.limboFont1 ), y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		}
+
+		if ( cgs.gametype == GT_WOLF_STOPWATCH ) {
+
+		} else if( cgs.gametype == GT_WOLF_LMS ) {
+			int w;
+			s = va( "%s %i  %s %i-%i", CG_TranslateString( "ROUND" ), cgs.currentRound + 1, CG_TranslateString( "SCORE" ), cg.teamWonRounds[1], cg.teamWonRounds[0] );
+			w = CG_Text_Width_Ext( s, 0.2f, 0, &cgs.media.limboFont1 );
+
+			CG_Text_Paint_Ext( x + width - 5 - w, y + 13, 0.2f, 0.2f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		}
+
+		y += SMALLCHAR_HEIGHT * 2;
+	}
+
+	return y;
+}
+
+static void drawClassicPlayer(int x, int y, const score_t *score, float fade) {
+	int maxchars, offset;
+	int i, j;
+	float tempx;
+	vec4_t hcolor;
+	clientInfo_t *ci;
+	char buf[64];
+
+	if ( y + SMALLCHAR_HEIGHT >= 470 )
+		return;
+
+	ci = &cgs.clientinfo[score->client];
+
+	if ( score->client == cg.snap->ps.clientNum ) {
+		tempx = x;
+		int totalWidth = INFO_TOTAL_WIDTH;
+
+		hcolor[3] = fade * 0.3;
+		VectorSet( hcolor, .5f, .5f, .2f );			// DARK-YELLOW
+
+		CG_FillRect( tempx - 3, y + 1, totalWidth + 3, SMALLCHAR_HEIGHT - 1, hcolor );
+	}
+
+	tempx = x;
+
+	VectorSet( hcolor, 1, 1, 1 );
+	hcolor[3] = fade;
+
+	maxchars = 21;
+	offset = 0;
+
+	if (cg_countryflags.integer && score->ping != -1 && score->ping != 999) {
+		CG_DrawFlag(tempx + 1, y + 1, fade, score->client);
+	}
+	tempx += INFO_FLAG_WIDTH + INFO_SPACING;
+
+	const int viewer = cg.snap->ps.persistant[PERS_TEAM];
+	const bool showClass = ci->team != TEAM_SPECTATOR &&
+		(viewer == TEAM_SPECTATOR || viewer == ci->team || CG_mvMergedClientLocate(score->client));
+	int playerWidth = INFO_PLAYER_WIDTH;
+	if (showClass) {
+		if (score->playerClass >= PC_SOLDIER && score->playerClass < NUM_PLAYER_CLASSES) {
+			trap_R_SetColor(hcolor);
+			CG_DrawPic(tempx + 1, y + 1, 14, 14, cgs.media.limboClassButtons[score->playerClass]);
+			trap_R_SetColor(NULL);
+		}
+		tempx += INFO_CLASS_WIDTH + INFO_SPACING;
+	} else {
+		playerWidth += INFO_CLASS_WIDTH + INFO_SPACING;
+		maxchars += (INFO_CLASS_WIDTH + INFO_SPACING) / SCORE_CHAR_WIDTH;
+	}
+	const qhandle_t status = rosterStatus(ci, score);
+	if (status) {
+		CG_DrawPic(tempx, y + 1, 14, 14, status);
+		offset = 14;
+		tempx += offset;
+		maxchars -= 2;
+	}
+
+	{
+		int nameYOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
+		CG_DrawStringExt( int(tempx), nameYOff, ci->name, hcolor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, maxchars );
+		maxchars -= CG_DrawStrlen( ci->name );
+
+		buf[0] = '\0';
+		for( i = 0; i < SK_NUM_SKILLS; i++ ) {
+			for( j = 0; j < ci->medals[i]; j++ )
+				Q_strcat( buf, sizeof(buf), va( "^%c%c", COLOR_RED + i, skillNames[i][0] ) );
+		}
+		maxchars--;
+		if (maxchars > 0)
+			CG_DrawStringExt( int(tempx + (BG_drawStrlen(ci->name) * SCORE_CHAR_WIDTH + SCORE_CHAR_WIDTH)), nameYOff, buf, hcolor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, maxchars );
+	}
+
+	tempx += playerWidth - offset;
+
+	if ( score->ping < 0 || (ci->team == TEAM_SPECTATOR && ci->shoutcaster)) {
+
+		const char *s;
+		int w, totalwidth;
+
+		totalwidth = INFO_KD_WIDTH + INFO_XP_WIDTH + INFO_LATENCY_WIDTH - 8;
+
+		s = CG_TranslateString( (ci->team == TEAM_SPECTATOR && ci->shoutcaster)?"^3SHOUTCASTER":"^2CONNECTING" );
+		w = CG_DrawStrlen( s ) * SCORE_CHAR_WIDTH;
+
+		{
+			int sYOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
+			vec4_t sColor = { 1.0f, 1.0f, 1.0f, fade };
+			CG_DrawStringExt( int(tempx + totalwidth - w), sYOff, s, sColor, qfalse, qfalse, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		}
+		return;
+	}
+
+	if( cg_gameType.integer == GT_WOLF_LMS ) {
+
+		CG_DrawSmallString( int(tempx), y, va( "%5i", score->score ), fade );
+		tempx += INFO_SCORE_WIDTH;
+	} else {
+
+		vec4_t killColor = { 0.2f, 0.8f, 0.2f, fade };
+		vec4_t slashColor = { 1.0f, 1.0f, 1.0f, fade };
+		vec4_t deathColor = { 0.9f, 0.2f, 0.2f, fade };
+		char killStr[16], deathStr[16];
+		int killWidth;
+		int slashPos = int(tempx) + INFO_KD_WIDTH / 2 - SCORE_CHAR_WIDTH / 2;
+		int yOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
+
+		Com_sprintf(killStr, sizeof(killStr), "%i", ci->kills);
+		Com_sprintf(deathStr, sizeof(deathStr), "%i", ci->deaths);
+
+		killWidth = CG_DrawStrlen(killStr) * SCORE_CHAR_WIDTH;
+		CG_DrawStringExt( slashPos - killWidth, yOff, killStr, killColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+
+		CG_DrawStringExt( slashPos, yOff, "/", slashColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+
+		CG_DrawStringExt( slashPos + SCORE_CHAR_WIDTH, yOff, deathStr, deathColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		tempx += INFO_KD_WIDTH;
+
+		vec4_t xpColor = { 1.0f, 1.0f, 1.0f, fade };
+		char xpStr[16];
+		Com_sprintf(xpStr, sizeof(xpStr), "%i", score->score);
+		int xpWidth = CG_DrawStrlen(xpStr) * SCORE_CHAR_WIDTH;
+		CG_DrawStringExt( int(tempx + INFO_XP_WIDTH - xpWidth), yOff, xpStr, xpColor, qfalse, qfalse, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+		tempx += INFO_XP_WIDTH;
+	}
+
+	if (ci->botSkill > 0) {
+
+		vec4_t botColor = { 0.7f, 0.7f, 0.7f, fade };
+		int yOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
+		int botW = CG_DrawStrlen("BOT") * SCORE_CHAR_WIDTH;
+		CG_DrawStringExt( int(tempx + INFO_LATENCY_WIDTH - botW), yOff, "BOT", botColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+	} else {
+
+		vec4_t pingColor;
+		int yOff = y + (SMALLCHAR_HEIGHT - SCORE_CHAR_HEIGHT) / 2;
+		char pingStr[16];
+		int pingW;
+		if (score->ping < PING_THRESHOLD_GOOD) {
+			VectorCopy(clrPingGreen, pingColor);
+		} else if (score->ping < PING_THRESHOLD_AVERAGE) {
+			VectorCopy(clrPingYellow, pingColor);
+		} else {
+			VectorCopy(clrPingRed, pingColor);
+		}
+		pingColor[3] = fade;
+		Com_sprintf(pingStr, sizeof(pingStr), "%i", score->ping);
+		pingW = CG_DrawStrlen(pingStr) * SCORE_CHAR_WIDTH;
+		CG_DrawStringExt( int(tempx + INFO_LATENCY_WIDTH - pingW), yOff, pingStr, pingColor, qfalse, qtrue, SCORE_CHAR_WIDTH, SCORE_CHAR_HEIGHT, 0 );
+	}
+	tempx += INFO_LATENCY_WIDTH;
+}
+
+static void drawClassicTeam(int x, int y, team_t team, float fade, int maxrows) {
+	vec4_t hcolor;
+	float tempx;
+	int width;
+	int i;
+
+	vec4_t tclr = { 0.6f, 0.6f, 0.6f, 1.0f };
+	float avgPing, pingStdDev;
+	teamPing(team, avgPing, pingStdDev);
+	width = INFO_TOTAL_WIDTH;
+
+	CG_FillRect( x-5, y-4, width+5, 23, classicBack );
+	CG_FillRect( x-5, y-4, width+5, 23, classicBar );
+
+	CG_DrawRect_FixedBorder( x-5, y-4, width+5, 23, 1, colorBlack );
+
+	if( cg_gameType.integer == GT_WOLF_LMS ) {
+		char *s;
+		if ( team == TEAM_AXIS ) {
+			s = va( "^1%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			s = va( "%s ^3%s", s, cg.teamFirstBlood == TEAM_AXIS ? CG_TranslateString("FIRST BLOOD") : "" );
+
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAxisRed, s, 0, 0, 0, &cgs.media.limboFont1 );
+		} else if ( team == TEAM_ALLIES ) {
+			s = va( "^d%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			s = va( "%s ^3%s", s, cg.teamFirstBlood == TEAM_ALLIES ? CG_TranslateString("FIRST BLOOD") : "" );
+
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAlliesBlue, s, 0, 0, 0, &cgs.media.limboFont1 );
+		}
+	} else {
+		const char *avgStr;
+		const char *teamStr;
+		if ( team == TEAM_AXIS ) {
+			teamStr = va( "^1%s [%d] (%d %s)", CG_TranslateString( "AXIS" ), cg.teamScores[0], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAxisRed, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
+		} else if ( team == TEAM_ALLIES ) {
+			teamStr = va( "^d%s [%d] (%d %s)", CG_TranslateString( "ALLIES" ), cg.teamScores[1], cg.teamPlayers[team], CG_TranslateString("PLAYERS") );
+			CG_Text_Paint_Ext( x, y + 11, 0.2f, 0.2f, clrAlliesBlue, teamStr, 0, 0, 0, &cgs.media.limboFont1 );
+		}
+
+		avgStr = va( "^9AVG Ping: %.0f\xb1%.0fms", avgPing, pingStdDev );
+		CG_Text_Paint_Ext( x + width - 5 - CG_Text_Width_Ext( avgStr, 0.18f, 0, &cgs.media.limboFont1 ), y + 11, 0.18f, 0.18f, tclr, avgStr, 0, 0, 0, &cgs.media.limboFont1 );
+	}
+
+	y += SMALLCHAR_HEIGHT;
+
+	tempx = x;
+
+	CG_FillRect( x-5, y, width+5, 18, classicBack );
+	trap_R_SetColor( colorBlack );
+	CG_DrawBottom_NoScale( x-5, y, width+5, 18, 1 );
+	trap_R_SetColor( NULL );
+
+	{
+		vec4_t hdrColor = { 1.0f, 1.0f, 1.0f, fade };
+		int hdrYOff = y + (SMALLCHAR_HEIGHT - HEADER_CHAR_HEIGHT) / 2;
+		int hdrOff;
+		CG_DrawStringExt( int(tempx), hdrYOff, CG_TranslateString( "Name" ), hdrColor, qfalse, qfalse, HEADER_CHAR_WIDTH, HEADER_CHAR_HEIGHT, 0 );
+		tempx += INFO_FLAG_WIDTH + INFO_SPACING + INFO_CLASS_WIDTH + INFO_SPACING + INFO_PLAYER_WIDTH;
+
+		if( cgs.gametype == GT_WOLF_LMS ) {
+			hdrOff = (INFO_SCORE_WIDTH - CG_DrawStrlen( CG_TranslateString( "Score" ) ) * HEADER_CHAR_WIDTH) / 2;
+			CG_DrawStringExt( int(tempx + hdrOff), hdrYOff, CG_TranslateString( "Score" ), hdrColor, qfalse, qfalse, HEADER_CHAR_WIDTH, HEADER_CHAR_HEIGHT, 0 );
+			tempx += INFO_SCORE_WIDTH;
+		} else {
+			hdrOff = (INFO_KD_WIDTH - CG_DrawStrlen("K/D") * HEADER_CHAR_WIDTH) / 2;
+			CG_DrawStringExt( int(tempx + hdrOff), hdrYOff, "K/D", hdrColor, qfalse, qfalse, HEADER_CHAR_WIDTH, HEADER_CHAR_HEIGHT, 0 );
+			tempx += INFO_KD_WIDTH;
+
+			hdrOff = INFO_XP_WIDTH - CG_DrawStrlen( CG_TranslateString( "XP" ) ) * HEADER_CHAR_WIDTH;
+			CG_DrawStringExt( int(tempx + hdrOff), hdrYOff, CG_TranslateString( "XP" ), hdrColor, qfalse, qfalse, HEADER_CHAR_WIDTH, HEADER_CHAR_HEIGHT, 0 );
+			tempx += INFO_XP_WIDTH;
+		}
+
+		hdrOff = INFO_LATENCY_WIDTH - CG_DrawStrlen( CG_TranslateString( "Ping" ) ) * HEADER_CHAR_WIDTH;
+		CG_DrawStringExt( int(tempx + hdrOff), hdrYOff, CG_TranslateString( "Ping" ), hdrColor, qfalse, qfalse, HEADER_CHAR_WIDTH, HEADER_CHAR_HEIGHT, 0 );
+		tempx += INFO_LATENCY_WIDTH;
+	}
+
+	y += SMALLCHAR_HEIGHT + 2;
+
+	const int firstRow = y;
+	for (int row = 0; row < maxrows; ++row) {
+		const bool odd = row % 2 != 0;
+		if (team == TEAM_ALLIES) Vector4Set(hcolor, odd ? .078f : .118f, odd ? .137f : .196f, odd ? .235f : .314f, fade*.6f);
+		else Vector4Set(hcolor, odd ? .235f : .314f, odd ? .078f : .118f, odd ? .078f : .118f, fade*.6f);
+		CG_FillRect(x-5, y, width+5, SMALLCHAR_HEIGHT, hcolor);
+		trap_R_SetColor(colorBlack);
+		CG_DrawBottom_NoScale(x-5, y, width+5, SMALLCHAR_HEIGHT, 1);
+		trap_R_SetColor(NULL);
+		y += SMALLCHAR_HEIGHT;
+	}
+	y = firstRow - 1;
+	for (i = 0; i < cg.numScores; ++i) {
+		if (rosterTeam(&cg.scores[i]) == team) {
+			drawClassicPlayer(x, y, &cg.scores[i], fade);
+			y += SMALLCHAR_HEIGHT;
+		}
+	}
+	y += SMALLCHAR_HEIGHT;
+	int spectator = 0;
+	for (i = 0; i < cg.numScores; ++i) {
+		if (rosterTeam(&cg.scores[i]) != TEAM_SPECTATOR) continue;
+		if ((spectator++ % 2) != team - TEAM_AXIS) continue;
+		drawClassicPlayer(x, y, &cg.scores[i], fade);
+		y += SMALLCHAR_HEIGHT;
+	}
+}
+
+static void drawClassicScoreboard(float fade, bool debrief, score_t *const *rows, int count) {
+	const int gap = 20;
+	const int width = 2*INFO_TOTAL_WIDTH + gap;
+	const int x = (640-width)/2 + cgs.wideXoffset;
+	const int bottom = debrief ? 359 : 470;
+	const bool stopwatch = debrief && cgs.gametype == GT_WOLF_STOPWATCH;
+	const int maxRows = debrief ? (stopwatch ? 8 : 9) : 22;
+	const int spectators = cg.teamPlayers[TEAM_SPECTATOR];
+	const int extraRows = spectators ? 1 + (spectators+1)/2 : 0;
+	const bool compact = max(cg.teamPlayers[TEAM_AXIS], cg.teamPlayers[TEAM_ALLIES]) + extraRows > maxRows;
+
+	vec4_t background = { 0, 0, 0, .7f*fade };
+	vec4_t border = { .3f, .3f, .3f, .8f*fade };
+	CG_FillRect(x-10, 0, width+15, 480, background);
+	CG_DrawRect_FixedBorder(x-10, 0, width+15, 480, 2, border);
+	int y = drawClassicMatchHeader(x, 10, width, compact);
+	if (stopwatch) y = WM_DrawInfoLine(x, compact ? y : 155, fade);
+	if (compact) {
+		drawRoster(x, y, width, bottom-3, fade, rows, count);
+	} else {
+		drawClassicTeam(x, y, TEAM_AXIS, fade, maxRows);
+		drawClassicTeam(x+INFO_TOTAL_WIDTH+gap, y, TEAM_ALLIES, fade, maxRows);
 	}
 }
 
@@ -488,6 +926,18 @@ qboolean CG_DrawScoreboard( void ) {
  		fade = fadeColor[3];
 	}
 
+	// Sort scores by kills if double-tab was activated
+	if ( cg.scoresSortByKills && cg.numScores > 0 ) {
+		qsort( cg.scores, cg.numScores, sizeof(score_t), CG_SortByKills );
+	}
+
+	score_t *rows[MAX_CLIENTS];
+	const int count = collectRoster(rows);
+	if (!cg_uiStyle.integer) {
+		drawClassicScoreboard(fade, debrief, rows, count);
+		return qtrue;
+	}
+
 	// Grow the sheet vertically as the roster fills. Intermission leaves
 	// the chat and ready controls below y=360 accessible.
 	const int top = debrief ? 0 : (cg.numScores > 22 ? 0 : 48);
@@ -497,13 +947,10 @@ qboolean CG_DrawScoreboard( void ) {
 
 	y = drawMatchHeader(x,top+8,width,fade);
 
-	// Sort scores by kills if double-tab was activated
-	if ( cg.scoresSortByKills && cg.numScores > 0 ) {
-		qsort( cg.scores, cg.numScores, sizeof(score_t), CG_SortByKills );
-	}
+
 
 	if (cgs.gametype == GT_WOLF_STOPWATCH && cg.snap->ps.pm_type == PM_INTERMISSION)
 		y = WM_DrawInfoLine(x,y,fade);
-	drawRoster(x,y,width,bottom-10,fade);
+	drawRoster(x,y,width,bottom-10,fade,rows,count);
 	return qtrue;
 }

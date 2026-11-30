@@ -55,12 +55,18 @@ static void CG_ParseHudColor( vec4_t out, const char *cvarString, const float *f
 
 void CG_GetHudBackgroundColor( vec4_t out ) {
 	static const vec4_t defaultBg = { .06f, .09f, .12f, .88f };
-	CG_ParseHudColor( out, cg_hudBackgroundColor.string, defaultBg );
+	static const vec4_t original = { .16f, .2f, .17f, .8f };
+	const char *color = cg_hudBackgroundColor.string;
+	if (!strcmp(color, cg_uiStyle.integer ? ".16 .2 .17 .8" : ".06 .09 .12 .88")) color = "";
+	CG_ParseHudColor(out, color, cg_uiStyle.integer ? defaultBg : original);
 }
 
 void CG_GetHudBorderColor( vec4_t out ) {
 	static const vec4_t defaultBorder = { .62f, .51f, .32f, .7f };
-	CG_ParseHudColor( out, cg_hudBorderColor.string, defaultBorder );
+	static const vec4_t original = { .5f, .5f, .5f, .5f };
+	const char *color = cg_hudBorderColor.string;
+	if (!strcmp(color, cg_uiStyle.integer ? ".5 .5 .5 .5" : ".62 .51 .32 .7")) color = "";
+	CG_ParseHudColor(out, color, cg_uiStyle.integer ? defaultBorder : original);
 }
 
 void CG_Text_SetActiveFont( int font ) {
@@ -979,7 +985,7 @@ static void CG_DrawTeamInfo( void ) {
 	vec4_t		hcolor;
 	int		chatHeight;
 	float	alphapercent;
-	float lineHeight = 11.f;
+	const float lineHeight = cg_uiStyle.integer ? 11.f : 9.f;
 
 	int chatWidth = (int)Ccg_WideX(SCREEN_WIDTH) - CHATLOC_X - 100 + 10;
 
@@ -1007,26 +1013,36 @@ static void CG_DrawTeamInfo( void ) {
 			}
 
 			const char *message = cgs.teamChatMsgs[i % chatHeight];
-			const float textWidth = CG_Text_Width_Ext(message, .2f, 0, &cgs.media.limboFont2);
-			const float width = min(float(chatWidth), textWidth + 20.f);
 			const float top = CHATLOC_Y - (cgs.teamChatPos - i) * lineHeight;
-			vec4_t surface, edge;
-			CG_GetHudBackgroundColor(surface);
-			CG_GetHudBorderColor(edge);
-			surface[3] *= alphapercent;
-			edge[3] *= alphapercent;
-			CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
-			CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
+			float textScale = .2f;
+			if (cg_uiStyle.integer) {
+				const float ink = CG_Text_Width_Ext(message, textScale, 0, &cgs.media.limboFont2);
+				const float width = min(float(chatWidth), ink + 20.f);
+				vec4_t surface, edge;
+				CG_GetHudBackgroundColor(surface);
+				CG_GetHudBorderColor(edge);
+				surface[3] *= alphapercent;
+				edge[3] *= alphapercent;
+				CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
+				CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
+				if (ink > width - 18) textScale *= (width - 18) / ink;
+			} else {
+				const int team = cg.snap->ps.persistant[PERS_TEAM];
+				Vector4Set(hcolor, team == TEAM_AXIS, team != TEAM_AXIS && team != TEAM_ALLIES,
+				           team == TEAM_ALLIES, .33f * alphapercent);
+				trap_R_SetColor(hcolor);
+				CG_DrawPic(CHATLOC_X, top, chatWidth, lineHeight, cgs.media.teamStatusBar);
+			}
 			hcolor[0] = hcolor[1] = hcolor[2] = 1.0;
 			hcolor[3] = alphapercent;
 			trap_R_SetColor( hcolor );
 
             // Jaybird - team flags/icons
             if (cgs.teamChatMsgIcons[i % chatHeight] >= 0) {
-                CG_DrawPic( CHATLOC_X + 2, CHATLOC_Y + 1 - (cgs.teamChatPos - i)*lineHeight, 10, 8, cgs.teamChatMsgIcons[i % chatHeight]);
+                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), CHATLOC_Y + 1 - (cgs.teamChatPos - i)*lineHeight, 10, 8, cgs.teamChatMsgIcons[i % chatHeight]);
             }
 
-			CG_Text_Paint_Ext( CHATLOC_TEXT_X + 10, CHATLOC_Y - (cgs.teamChatPos - i - 1) * lineHeight - 1, textWidth > width - 18 ? .2f * (width - 18) / textWidth : .2f, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
+			CG_Text_Paint_Ext( CHATLOC_TEXT_X + 10, CHATLOC_Y - (cgs.teamChatPos - i - 1) * lineHeight - 1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
 		}
 	}
 }
@@ -3265,7 +3281,12 @@ static void CG_DrawCrosshairNames( void ) {
 CG_DrawSpectator
 =================
 */
-static void drawHudHint(float x, float y, const char *text, vec4_t color) {
+static void drawHudHint(float x, float y, const char *text, vec4_t color,
+                        int limit = 80, qboolean forceColor = qtrue, qboolean shadow = qtrue) {
+	if (!cg_uiStyle.integer) {
+		CG_DrawStringExt(int(x), int(y), text, color, forceColor, shadow, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, limit);
+		return;
+	}
 	const float height = 12.f;
 	const float maxWidth = Ccg_WideX(SCREEN_WIDTH) * .68f;
 	const float ink = CG_Text_Width_Ext(text, .21f, 0, &cgs.media.limboFont2);
@@ -3280,6 +3301,10 @@ static void drawHudHint(float x, float y, const char *text, vec4_t color) {
 }
 
 static void CG_DrawSpectator(void) {
+	if (!cg_uiStyle.integer) {
+		CG_DrawBigString((Ccg_WideX(SCREEN_WIDTH) / 2) - 9 * 8, 440, CG_TranslateString("SPECTATOR"), 1.f);
+		return;
+	}
 	CG_Text_Paint_Centred_Ext(Ccg_WideX(SCREEN_WIDTH) * .5f, 452, .30f, .30f, colorWhite,
 	                         CG_TranslateString("SPECTATOR"), 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
 }
@@ -3424,14 +3449,14 @@ static void CG_DrawVote(void) {
 			} else {
 				s = va( CG_TranslateString( "YES(%s):%i, NO(%s):%i" ), str1, cgs.voteYes, str2, cgs.voteNo );
 			}
-			drawHudHint(8, 214, s, color);
+			drawHudHint(8, 214, s, color, 60);
 			return;
 		} else {
 			s = va( CG_TranslateString( "YOU VOTED ON: %s" ), cgs.voteString);
 			drawHudHint(8, 200, s, color);
 
 			s = va( CG_TranslateString( "Y:%i, N:%i" ), cgs.voteYes, cgs.voteNo );
-			drawHudHint(8, 214, s, color);
+			drawHudHint(8, 214, s, color, 20);
 			return;
 		}
 	}
@@ -3519,25 +3544,25 @@ static void CG_DrawVote(void) {
 	if( cgs.invitationEndTime > cg.time && cgs.invitationClient < 0 ) {
 		if( cgs.invitationClient == -1 ) {
 			s = "Your invitation has been submitted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -2 ) {
 			s = "Your invitation was rejected";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -3 ) {
 			s = "Your invitation was accepted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -4 ) {
 			s = "Your invitation reply has been sent";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
@@ -3666,20 +3691,20 @@ static void CG_DrawSpectatorMessage( void ) {
 		str2 = "ESCAPE";
 	}
 	str = va( CG_TranslateString( "Press %s to open Limbo Menu" ), str2 );
-    drawHudHint(8, 154, str, colorWhite);
+    drawHudHint(8, 154, str, colorWhite, 0);
 
 	str2 = BindingFromName( "+attack" );
 	str = va( CG_TranslateString( "Press %s to follow next player" ), str2 );
-	drawHudHint(8, 166, str, colorWhite);
+	drawHudHint(8, 166, str, colorWhite, 0);
 
 	str2 = BindingFromName( "+attack2" );
 	str = va( CG_TranslateString( "Press %s to follow previous player" ), str2 );
-	drawHudHint(8, 178, str, colorWhite);
+	drawHudHint(8, 178, str, colorWhite, 0);
 
 #ifdef MV_SUPPORT
 	str2 = BindingFromName( "mvactivate" );
 	str = va( CG_TranslateString( "- Press %s to %s multiview mode" ), str2, ((cg.mvTotalClients > 0) ? "disable" : "activate") );
-	drawHudHint(x, y, str, colorWhite);
+	drawHudHint(x, y, str, colorWhite, 0);
 	y += TINYCHAR_HEIGHT;
 #endif
 }
@@ -3752,7 +3777,7 @@ static void CG_DrawLimboMessage( void ) {
 
 	// JPW NERVE
 	str = (ps->persistant[PERS_RESPAWNS_LEFT] == 0) ? CG_TranslateString("^7No more reinforcements this round.") : va(CG_TranslateString("^7Reinforcements deploy in ^3%d ^7seconds."), CG_CalculateReinfTime( qfalse ));
-    drawHudHint(INFOTEXT_STARTX, y, str, colorWhite);
+    drawHudHint(INFOTEXT_STARTX, y, str, colorWhite, 80, qfalse);
 	y += 12;
 	// jpw
 
@@ -3795,7 +3820,7 @@ static qboolean CG_DrawFollow(void)
 				sprintf(deploytime, CG_TranslateString("^7Deploying in ^3%d ^7seconds"), CG_CalculateReinfTime(qfalse));
 			}
 
-			drawHudHint(INFOTEXT_STARTX, 118, deploytime, colorWhite);
+			drawHudHint(INFOTEXT_STARTX, 118, deploytime, colorWhite, 80, qfalse);
 		}
 
 		// Don't display if you're following yourself
@@ -3805,7 +3830,7 @@ static qboolean CG_DrawFollow(void)
 					cgs.clientinfo[cg.snap->ps.clientNum].name,
 					BG_ClassnameForNumber(cgs.clientinfo[cg.snap->ps.clientNum].cls));
 
-			drawHudHint(INFOTEXT_STARTX, 130, deploytime, colorWhite);
+			drawHudHint(INFOTEXT_STARTX, 130, deploytime, colorWhite, 80, qfalse);
 		}
 	} else {
 		CG_DrawStringExt( INFOTEXT_STARTX, 118, va("^7Following %s %s ^7[%s]",
@@ -5214,7 +5239,19 @@ static void CG_DrawPlayerStatusHead( void ) {
 }
 
 // All four meters use the same continuous track. The shaded edge follows the fill.
-static void drawStatusGauge(const rectDef_t *rect, float fraction, const float *fill, const float *track) {
+static void statusGaugeTrack(vec4_t track, float classicAlpha) {
+	if (cg_uiStyle.integer) CG_GetHudBackgroundColor(track);
+	else Vector4Set(track, 1.f, 1.f, 1.f, classicAlpha);
+}
+
+static void drawStatusGauge(const rectDef_t *rect, float fraction, float *fill, const float *track, bool charge = false) {
+	if (!cg_uiStyle.integer) {
+		const int flags = charge ? (1 | 4 | 16) : (1 | 4 | 16 | 64);
+		CG_FilledBar(rect->x, rect->y + rect->h * .1f, rect->w, rect->h * .84f, fill, NULL, track, fraction, flags);
+		trap_R_SetColor(NULL);
+		CG_DrawPic(rect->x, rect->y, rect->w, rect->h, cgs.media.hudSprintBar);
+		return;
+	}
 	const float width = rect->w * .50f;
 	const float height = rect->h * .84f;
 	const float x = rect->x + (rect->w - width) * .5f;
@@ -5233,12 +5270,12 @@ static void drawStatusGauge(const rectDef_t *rect, float fraction, const float *
 
 static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
 	vec4_t bgcolour;
-	CG_GetHudBackgroundColor(bgcolour);
+	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour;
 	float frac;
 
 	CG_ColorForHealth( colour );
-	colour[3] = .88f;
+	colour[3] = cg_uiStyle.integer ? .88f : .5f;
 
 	if( cgs.clientinfo[ cg.snap->ps.clientNum ].cls == PC_MEDIC && !cgs.sv_customClassMaxHP ) {
 		frac = cg.snap->ps.stats[STAT_HEALTH] / ( (float) cg.snap->ps.stats[STAT_MAX_HEALTH] * 1.12f );
@@ -5258,7 +5295,7 @@ static void CG_DrawBreathBar( rectDef_t *rect )
 	float frac = (float)(cg.waterundertime - cg.time) / (float)HOLDBREATHTIME;
 
 	vec4_t bgcolour;
-	CG_GetHudBackgroundColor(bgcolour);
+	statusGaugeTrack(bgcolour, .3f);
     vec4_t bgcolour2 =  { 1.f,  0.0f, 0.0f, 0.5f };
     vec4_t clrMid =     { 1.f,  1.f,  1.f,  0.5f };
 	vec4_t clrHigh =    { 0.0f,	0.5f, 1.0f, 0.5f };
@@ -5280,9 +5317,10 @@ static void CG_DrawBreathBar( rectDef_t *rect )
 
 static void CG_DrawStaminaBar( rectDef_t *rect ) {
 	vec4_t bgcolour;
-	CG_GetHudBackgroundColor(bgcolour);
+	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour =		{	.34f, .79f, .64f, .9f	};
 	vec4_t colourlow =	{	1.0f,	0.1f,	0.1f,	0.5f	};
+	if (!cg_uiStyle.integer) Vector4Set(colour, .1f, 1.f, .1f, .5f);
 	vec_t* color = colour;
 	float frac = cg.pmext.sprintTime / (float)SPRINTTIME;
 
@@ -5314,7 +5352,7 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 	float barFrac, chargeTime;
 
 	vec4_t bgcolor;
-	CG_GetHudBackgroundColor(bgcolor);
+	statusGaugeTrack(bgcolor, .25f);
 	vec4_t	color;
 
 	// Draw power bar
@@ -5339,7 +5377,7 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 	color[1] = color[2] = barFrac;
 	color[3] = 0.25 + barFrac*0.5;
 
-	drawStatusGauge(rect, barFrac, color, bgcolor);
+	drawStatusGauge(rect, barFrac, color, bgcolor, true);
 
 	trap_R_SetColor( NULL );
 
@@ -6279,28 +6317,8 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 //	}
 
 	// Jaybird - just a note, this is the movie rendering part of the limbo panel.  It needs to be drawn on a 640x480 grid (at least for now)
-	if ( cg.showGameView ) {
- 		float x, y, w, h;
-		x = CG_LimboPanel_Left();
- 		y = LIMBO_3D_Y;
- 		w = LIMBO_3D_W;
- 		h = LIMBO_3D_H;
-
-		CG_RestrictScreenWidth(true);	// no-op with fixed SCREEN_WIDTH, kept for clarity
- 		CG_AdjustFrom640( &x, &y, &w, &h );
-		CG_RestrictScreenWidth(false);	// no-op with fixed SCREEN_WIDTH, kept for clarity
-
- 		cg.refdef_current->x = int(x);
- 		cg.refdef_current->y = int(y);
- 		cg.refdef_current->width = int(w);
- 		cg.refdef_current->height = int(h);
-
- 		CG_Letterbox( (LIMBO_3D_W/(float)640)*100, (LIMBO_3D_H/(float)480)*100, qfalse );
-
-		// the limbopanel objective camera is always rendered at a 4:3 aspectratio (ETLegacy)
-		if( !Ccg_Is43Screen() ) {
-			cg.refdef_current->width = int( cg.refdef_current->width * cgs.r43da );
-		}
+	if (cg.showGameView) {
+		CG_LimboPanel_SetCameraViewport(*cg.refdef_current);
 	}
 
 	CG_ShakeCamera();		// NERVE - SMF

@@ -24,28 +24,28 @@ qhandle_t	bg_mappic;
 
 panel_button_text_t missiondescriptionTxt = {
 	0.2f, 0.2f,
-	{ .88f, .92f, .95f, 1.f },
+	{ 0.0f, 0.0f, 0.0f, 1.f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t missiondescriptionHeaderTxt = {
 	0.2f, 0.2f,
-	{ 1.f, .71f, .25f, 1.f },
+	{ 0.0f, 0.0f, 0.0f, 0.8f },
 	 0,ITEM_ALIGN_CENTER,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t campaignpheaderTxt = {
 	0.2f, 0.2f,
-	{ 1.f, .71f, .25f, 1.f },
+	{ 1.0f, 1.0f, 1.0f, 0.6f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
 
 panel_button_text_t campaignpTxt = {
 	0.30f, 0.30f,
-	{ 1.f, .71f, .25f, 1.f },
+	{ 1.0f, 1.0f, 1.0f, 0.6f },
 	0, 0,
 	&bg_loadscreenfont2,
 };
@@ -70,7 +70,7 @@ panel_button_t loadScreenMap = {
 };
 
 panel_button_t loadScreenBack = {
-	"gfx/xmod_ui/panel",
+	"gfx/loading/camp_side",
 	NULL,
 	{ 440, 0, 200, 480 },
 	{ 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -286,23 +286,95 @@ static void drawServerRules(const char *info, float top)
                         atoi(Info_ValueForKey(info, "g_maxlives")));
     const char *heavy = Info_ValueForKey(info, "g_heavyWeaponRestriction");
     const bool restricted = *heavy && atoi(heavy) != 100;
-    const struct { const char *label; qhandle_t icon; bool enabled; } rules[] = {
-        { "Friendly fire", bg_filter_ff, atoi(Info_ValueForKey(info, "g_friendlyfire")) != 0 },
-        { "Anti-lag", bg_filter_al, atoi(Info_ValueForKey(info, "g_antilag")) != 0 },
-        { "Team balance", bg_filter_bt, atoi(Info_ValueForKey(info, "g_balancedteams")) != 0 },
-        { "Limited lives", bg_filter_lv, lives },
-        { "Weapon limits", bg_filter_hw, restricted },
-        { "PunkBuster", bg_filter_pb, atoi(Info_ValueForKey(info, "sv_punkbuster")) != 0 }
+    const struct { const char *label; qhandle_t icon; int classicX; bool enabled; } rules[] = {
+        { "Friendly fire", bg_filter_ff, 461, atoi(Info_ValueForKey(info, "g_friendlyfire")) != 0 },
+        { "Anti-lag", bg_filter_al, 575, atoi(Info_ValueForKey(info, "g_antilag")) != 0 },
+        { "Team balance", bg_filter_bt, 604, atoi(Info_ValueForKey(info, "g_balancedteams")) != 0 },
+        { "Limited lives", bg_filter_lv, 489, lives },
+        { "Weapon limits", bg_filter_hw, 546, restricted },
+        { "PunkBuster", bg_filter_pb, 518, atoi(Info_ValueForKey(info, "sv_punkbuster")) != 0 }
     };
     int slot = 0;
     for (const auto &rule : rules) {
         if (!rule.enabled) continue;
+        if (!cg_uiStyle.integer) {
+            CG_DrawPic(cgs.wideXoffset + rule.classicX, 417, 16, 16, rule.icon);
+            continue;
+        }
         const float x = 526 + (slot % 3) * 96;
         const float y = top + (slot / 3) * 15;
         CG_DrawPic(panelX(x), panelY(y), 13 * panelScale(), 13 * panelScale(), rule.icon);
         TCE_ModernText(x + 16, y + 11, .16f, 77, tceModernMuted, rule.label, 0);
         ++slot;
     }
+}
+
+static void drawClassicLoadPanel(const char *info) {
+    CG_FillRect(-10, -10, Ccg_WideX(SCREEN_WIDTH) + 20, 490, colorBlack);
+    BG_PanelButtonsRender(loadpanelButtons);
+    const float center = 540 + cgs.wideXoffset;
+    if (*info) {
+        vec4_t tint = { 1.f, 1.f, 1.f, .6f };
+        CG_Text_Paint_Centred_Ext(center, 322, .22f, .22f, tint, XMOD_titlex, 0, 0, 0, &bg_loadscreenfont1);
+        const char *host = Info_ValueForKey(info, "sv_hostname");
+        CG_Text_Paint_Centred_Ext(center, 340, .2f, .2f, colorWhite, *host ? host : "ETHost", 0, 26, 0, &bg_loadscreenfont2);
+        for (int i = 0; i < MAX_MOTDLINES; ++i) {
+            const char *line = CG_ConfigString(CS_CUSTMOTD + i);
+            if (!*line) break;
+            CG_Text_Paint_Centred_Ext(center, 354 + 10 * i, .2f, .2f, colorWhite, line, 0, 26, 0, &bg_loadscreenfont2);
+        }
+        drawServerRules(info, 417);
+    }
+    if (!*cgs.rawmapname) return;
+    const float x = 16 + cgs.wideXoffset;
+    trap_R_SetColor(colorBlack);
+    CG_DrawPic(x + 1, 3, 192, 144, bg_mappic);
+    trap_R_SetColor(NULL);
+    CG_DrawPic(x, 2, 192, 144, bg_mappic);
+    CG_DrawPic(x + 80, 8, 20, 20, bg_pin);
+}
+
+static void drawModernLoadPanel(const char *buffer) {
+    const bool campaign = cgs.gametype == GT_WOLF_CAMPAIGN && cgs.campaignInfoLoaded;
+    const char *title = cgs.rawmapname;
+    if (cgs.arenaInfoLoaded && *cgs.arenaData.longname)
+        title = cgs.arenaData.longname;
+    else if (campaign && cgs.currentCampaignMap >= 0 && cgs.currentCampaignMap < cgs.campaignData.mapCount &&
+             *cgs.campaignData.arenas[cgs.currentCampaignMap].longname)
+        title = cgs.campaignData.arenas[cgs.currentCampaignMap].longname;
+    char heading[MAX_STRING_CHARS];
+    if (*cgs.rawmapname && Q_stricmp(title, cgs.rawmapname))
+        Com_sprintf(heading, sizeof(heading), "%s   /   %s", XMOD_title, cgs.rawmapname);
+    else
+        Q_strncpyz(heading, XMOD_title, sizeof(heading));
+    TCE_LoadHeader(heading, *title ? title : "Preparing mission");
+    TCE_LoadMaps(bg_mappic);
+    drawMissionList(campaign, title);
+
+    TCE_ModernPanel(24, 300, 475, 167, .96f);
+    TCE_ModernText(38, 322, .19f, 446, tceModernAmber, "MISSION BRIEFING", 1);
+    const char *description = campaign ? DC->descriptionForCampaign() :
+                              cgs.gametype == GT_WOLF_LMS ? cgs.arenaData.lmsdescription : cgs.arenaData.description;
+    char mission[MAX_STRING_CHARS];
+    Q_strncpyz(mission, description ? description : "", sizeof(mission));
+    for (char *ch = mission; *ch; ++ch) if (*ch == '*') *ch = '\n';
+    TCE_ModernParagraph(38, 343, .22f, 446, 14, 9, tceModernWhite, mission);
+
+    TCE_ModernPanel(509, 300, 319, 167, .96f);
+    TCE_ModernText(526, 320, .18f, 66, tceModernAmber, "SERVER", 1);
+    const char *host = Info_ValueForKey(buffer, "sv_hostname");
+    TCE_ModernText(586, 320, .22f, 226, tceModernWhite, *host ? host : "ETHost", 1);
+    int line = 0;
+    for (int i = 0; i < MAX_MOTDLINES; ++i) {
+        const char *motd = CG_ConfigString(CS_CUSTMOTD + i);
+        if (*motd) TCE_ModernText(526, 334 + line++ * 10.5f, .17f, 286, tceModernMuted, motd, 0);
+    }
+    drawServerRules(buffer, 338 + line * 9.f);
+    int used = 0, expected = 0;
+    trap_GetHunkData(&used, &expected);
+    const float progress = TCE_ModernProgress(used, expected);
+    TCE_LoadMeter(*cg.infoScreenText ? cg.infoScreenText : "Loading game assets", progress,
+                  progress < 0 ? "Preparing assets" : va("%d%%", int(progress * 100)));
 }
 
 void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
@@ -321,11 +393,10 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 
 	inside = qtrue;
 
+	registerLoadPanelFonts(cg_uiStyle.integer != 0);
 	if( !bg_loadscreeninited ) {
 		trap_Cvar_Set( "ui_connecting", "0" );
 
-		DC->registerFont( "tce2_ui/Barlow-SemiBold", 28, &bg_loadscreenfont1 );
-		DC->registerFont( "tce2_ui/Barlow-Regular", 24, &bg_loadscreenfont2 );
 
 		bg_axispin =	DC->registerShaderNoMip( "gfx/loading/pin_axis" );
 		bg_alliedpin =	DC->registerShaderNoMip( "gfx/loading/pin_allied" );
@@ -349,49 +420,13 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 		bg_loadscreeninited = qtrue;
 	}
 
-	const bool campaign = cgs.gametype == GT_WOLF_CAMPAIGN && cgs.campaignInfoLoaded;
-    const char *title = cgs.rawmapname;
-    if (cgs.arenaInfoLoaded && *cgs.arenaData.longname)
-        title = cgs.arenaData.longname;
-    else if (campaign && cgs.currentCampaignMap >= 0 && cgs.currentCampaignMap < cgs.campaignData.mapCount &&
-             *cgs.campaignData.arenas[cgs.currentCampaignMap].longname)
-        title = cgs.campaignData.arenas[cgs.currentCampaignMap].longname;
-    char heading[MAX_STRING_CHARS];
-    if (*cgs.rawmapname && Q_stricmp(title, cgs.rawmapname))
-        Com_sprintf(heading, sizeof(heading), "%s   /   %s", XMOD_title, cgs.rawmapname);
-    else
-        Q_strncpyz(heading, XMOD_title, sizeof(heading));
-    TCE_LoadHeader(heading, *title ? title : "Preparing mission");
-    if (!bg_mappic && *cgs.rawmapname)
-        bg_mappic = DC->registerShaderNoMip(va("levelshots/%s", cgs.rawmapname));
-    TCE_LoadMaps(bg_mappic);
-    drawMissionList(campaign, title);
-
-    TCE_ModernPanel(24, 300, 475, 167, .96f);
-    TCE_ModernText(38, 322, .19f, 446, tceModernAmber, "MISSION BRIEFING", 1);
-    const char *description = campaign ? DC->descriptionForCampaign() :
-                              cgs.gametype == GT_WOLF_LMS ? cgs.arenaData.lmsdescription : cgs.arenaData.description;
-    char mission[MAX_STRING_CHARS];
-    Q_strncpyz(mission, description ? description : "", sizeof(mission));
-    for (char *ch = mission; *ch; ++ch) if (*ch == '*') *ch = '\n';
-    TCE_ModernParagraph(38, 343, .22f, 446, 14, 9, tceModernWhite, mission);
-
-    TCE_ModernPanel(509, 300, 319, 167, .96f);
     DC->getConfigString(CS_SERVERINFO, buffer, sizeof(buffer));
-    TCE_ModernText(526, 320, .18f, 66, tceModernAmber, "SERVER", 1);
-    const char *host = Info_ValueForKey(buffer, "sv_hostname");
-    TCE_ModernText(586, 320, .22f, 226, tceModernWhite, *host ? host : "ETHost", 1);
-    int line = 0;
-    for (int i = 0; i < MAX_MOTDLINES; ++i) {
-        const char *motd = CG_ConfigString(CS_CUSTMOTD + i);
-        if (*motd) TCE_ModernText(526, 334 + line++ * 10.5f, .17f, 286, tceModernMuted, motd, 0);
+    if (!bg_mappic && *cgs.rawmapname) {
+        bg_mappic = DC->registerShaderNoMip(va("levelshots/%s", cgs.rawmapname));
+        if (!bg_mappic) bg_mappic = DC->registerShaderNoMip("levelshots/unknownmap");
     }
-    drawServerRules(buffer, 338 + line * 9.f);
-    int used = 0, expected = 0;
-    trap_GetHunkData(&used, &expected);
-    const float progress = TCE_ModernProgress(used, expected);
-    TCE_LoadMeter(*cg.infoScreenText ? cg.infoScreenText : "Loading game assets", progress,
-                  progress < 0 ? "Preparing assets" : va("%d%%", int(progress * 100)));
+    if (cg_uiStyle.integer) drawModernLoadPanel(buffer);
+    else drawClassicLoadPanel(buffer);
     if (interactive) DC->drawHandlePic(DC->cursorx,DC->cursory,32,32,DC->Assets.cursor);
 
 	if( forcerefresh ) {

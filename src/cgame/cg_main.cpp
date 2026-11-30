@@ -303,6 +303,8 @@ vmCvar_t	cg_pmsounds;
 vmCvar_t	cg_obituaryLocation;
 vmCvar_t	cg_obituaryFilter;
 vmCvar_t	cg_watermarkOpacity;
+vmCvar_t cg_uiStyle;
+vmCvar_t cg_limboLayout;
 vmCvar_t	cg_althud;
 vmCvar_t	cg_jaymiscflags;
 vmCvar_t	cg_pmblock;
@@ -574,6 +576,8 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_obituaryLocation,	"cg_obituaryLocation",	"0",	CVAR_ARCHIVE },
 	{ &cg_obituaryFilter,	"cg_obituaryFilter",	"0",	CVAR_ARCHIVE },
 	{ &cg_watermarkOpacity,	"cg_watermarkOpacity",	"1.0",	CVAR_ARCHIVE },
+	{ &cg_uiStyle, "cg_uiStyle", "1", CVAR_ARCHIVE },
+	{ &cg_limboLayout, "cg_limboLayout", "1", CVAR_ARCHIVE },
 	{ &cg_althud,			"cg_althud",			"1",	CVAR_ARCHIVE },
 	{ &cg_pmblock,			"cg_pmblock",			"0",	CVAR_ARCHIVE },
 	{ &cg_jaymiscflags,		"cg_jaymiscflags",		"0",	CVAR_USERINFO|CVAR_ROM },
@@ -723,6 +727,15 @@ void CG_RegisterCvars( void ) {
 	cvarsLoaded = qtrue;
 }
 
+static void CG_RegisterStyleFonts() {
+	const bool modern = cg_uiStyle.integer != 0;
+	const char *heading = modern ? "tce2_ui/BarlowCondensed-SemiBold" : "ariblk";
+	const char *body = modern ? "tce2_ui/Barlow-SemiBold" : "courbd";
+	trap_R_RegisterFont(heading, 27, &cgs.media.limboFont1);
+	trap_R_RegisterFont(heading, 16, &cgs.media.limboFont1_lo);
+	trap_R_RegisterFont(body, 30, &cgs.media.limboFont2);
+}
+
 /*
 =================
 CG_UpdateCvars
@@ -752,6 +765,11 @@ void CG_UpdateCvars( void ) {
                     needClientFlagsUpdated = true;
                 }
 
+                else if (cv->vmCvar == &cg_uiStyle) {
+                    CG_RegisterStyleFonts();
+                    if (cgDC.registerShaderNoMip)
+                        UI_CacheControlShaders(&cgDC, cg_uiStyle.integer != 0);
+                }
                 else if(cv->vmCvar == &cg_crosshairColor || cv->vmCvar == &cg_crosshairAlpha) {
                     BG_setCrosshair(cg_crosshairColor.string, cg.xhairColor, cg_crosshairAlpha.value, "cg_crosshairColor");
                 }
@@ -2173,9 +2191,7 @@ static void CG_RegisterGraphics( void ) {
 
 	trap_R_RegisterFont( "ariblk", 27, &cgs.media.hudAmmoFont );
 	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.scoreboardFont );
-	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.limboFont1 );
-	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 16, &cgs.media.limboFont1_lo );
-	trap_R_RegisterFont( "tce2_ui/Barlow-SemiBold", 30, &cgs.media.limboFont2 );
+	CG_RegisterStyleFonts();
 
 	cgs.media.medal_back =				trap_R_RegisterShaderNoMip( "gfx/limbo/medal_back" );
 
@@ -2963,14 +2979,7 @@ void CG_AssetCache() {
 	cgDC.Assets.fxPic[4] = trap_R_RegisterShaderNoMip( ART_FX_BLUE );
 	cgDC.Assets.fxPic[5] = trap_R_RegisterShaderNoMip( ART_FX_CYAN );
 	cgDC.Assets.fxPic[6] = trap_R_RegisterShaderNoMip( ART_FX_WHITE );
-	cgDC.Assets.scrollBar = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR );
-	cgDC.Assets.scrollBarArrowDown = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWDOWN );
-	cgDC.Assets.scrollBarArrowUp = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWUP );
-	cgDC.Assets.scrollBarArrowLeft = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWLEFT );
-	cgDC.Assets.scrollBarArrowRight = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWRIGHT );
-	cgDC.Assets.scrollBarThumb = trap_R_RegisterShaderNoMip( ASSET_SCROLL_THUMB );
-	cgDC.Assets.sliderBar = trap_R_RegisterShaderNoMip( ASSET_SLIDER_BAR );
-	cgDC.Assets.sliderThumb = trap_R_RegisterShaderNoMip( ASSET_SLIDER_THUMB );
+	UI_CacheControlShaders(&cgDC, cg_uiStyle.integer != 0);
 }
 
 

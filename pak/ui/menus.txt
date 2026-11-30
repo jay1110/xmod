@@ -1,33 +1,39 @@
+#ifdef XMOD_MODERN_UI
+#define THEMED_MENU( CLASSIC, MODERN ) loadMenu { MODERN }
+#else
+#define THEMED_MENU( CLASSIC, MODERN ) loadMenu { CLASSIC }
+#endif
+
 // menu defs
 // 
 {	
-	loadMenu { "ui/global.menu" }	
-	loadMenu { "ui/main.menu" }
-	loadMenu { "ui/profile.menu" }
+	THEMED_MENU( "ui/global.menu", "ui/modern/global.menu" )
+	THEMED_MENU( "ui/main.menu", "ui/modern/main.menu" )
+	THEMED_MENU( "ui/profile.menu", "ui/modern/profile.menu" )
 	loadMenu { "ui/profile_create.menu" }
 	loadMenu { "ui/profile_create_initial.menu" }
 	loadMenu { "ui/profile_rename.menu" }
 	loadMenu { "ui/profile_delete.menu" }
 	loadMenu { "ui/profile_delete_error.menu" }
 	loadMenu { "ui/profile_create_error.menu" }
-	loadMenu { "ui/playonline.menu" }
+	THEMED_MENU( "ui/playonline.menu", "ui/modern/playonline.menu" )
 	loadMenu { "ui/playonline_connecttoip.menu" }
-	loadMenu { "ui/playonline_serverinfo.menu" }
+	THEMED_MENU( "ui/playonline_serverinfo.menu", "ui/modern/playonline_serverinfo.menu" )
 	loadMenu { "ui/playonline_disablepb.menu" }
 	loadMenu { "ui/playonline_enablepb.menu" }
-	loadMenu { "ui/hostgame.menu" }
+	THEMED_MENU( "ui/hostgame.menu", "ui/modern/hostgame.menu" )
 	loadMenu { "ui/hostgame_advanced.menu" }
 	loadMenu { "ui/hostgame_advanced_default.menu" }
 	loadMenu { "ui/hostgame_dedicated_warning.menu" }
-	loadMenu { "ui/mods.menu" } // fretn (rain) adding mods menu
-	loadMenu { "ui/viewreplay.menu" }
+	THEMED_MENU( "ui/mods.menu", "ui/modern/mods.menu" ) // fretn (rain) adding mods menu
+	THEMED_MENU( "ui/viewreplay.menu", "ui/modern/viewreplay.menu" )
 	loadMenu { "ui/viewreplay_delete.menu" }
-	loadMenu { "ui/options.menu" }
-	loadMenu { "ui/options_customise_game.menu" }
-	loadMenu { "ui/options_customise_hud.menu" }
-	loadMenu { "ui/options_controls.menu" }
+	THEMED_MENU( "ui/options.menu", "ui/modern/options.menu" )
+	THEMED_MENU( "ui/options_customise_game.menu", "ui/modern/options_customise_game.menu" )
+	THEMED_MENU( "ui/options_customise_hud.menu", "ui/modern/options_customise_hud.menu" )
+	THEMED_MENU( "ui/options_controls.menu", "ui/modern/options_controls.menu" )
 	loadMenu { "ui/options_controls_default.menu" }
-	loadMenu { "ui/options_system.menu" }
+	THEMED_MENU( "ui/options_system.menu", "ui/modern/options_system.menu" )
 	loadMenu { "ui/options_system_gamma.menu" }
 	loadMenu { "ui/credits_splashdamage.menu" }
 	loadMenu { "ui/credits_idsoftware.menu" }
@@ -51,37 +57,37 @@
 	loadMenu { "ui/rec_restart.menu" }
 
 	// quickchats
-	loadMenu { "ui/wm_quickmessage.menu" }
-	loadMenu { "ui/wm_quickmessageAlt.menu" }
-	loadMenu { "ui/wm_ftquickmessage.menu" }
-	loadMenu { "ui/wm_ftquickmessageAlt.menu" }
+	THEMED_MENU( "ui/wm_quickmessage.menu", "ui/modern/wm_quickmessage.menu" )
+	THEMED_MENU( "ui/wm_quickmessageAlt.menu", "ui/modern/wm_quickmessageAlt.menu" )
+	THEMED_MENU( "ui/wm_ftquickmessage.menu", "ui/modern/wm_ftquickmessage.menu" )
+	THEMED_MENU( "ui/wm_ftquickmessageAlt.menu", "ui/modern/wm_ftquickmessageAlt.menu" )
 
 	// ingame
-	loadMenu { "ui/ingame_main.menu" }
-	loadMenu { "ui/ingame_vote.menu" }
+	THEMED_MENU( "ui/ingame_main.menu", "ui/modern/ingame_main.menu" )
+	THEMED_MENU( "ui/ingame_vote.menu", "ui/modern/ingame_vote.menu" )
 	loadMenu { "ui/ingame_vote_disabled.menu" }
-	loadMenu { "ui/ingame_vote_misc.menu" }
-	loadMenu { "ui/ingame_vote_misc_refrcon.menu" }
-	loadMenu { "ui/ingame_vote_map.menu" }
-	loadMenu { "ui/ingame_vote_players.menu" }
-	loadMenu { "ui/ingame_vote_players_warn.menu" }
-	loadMenu { "ui/ingame_serverinfo.menu" }
+	THEMED_MENU( "ui/ingame_vote_misc.menu", "ui/modern/ingame_vote_misc.menu" )
+	THEMED_MENU( "ui/ingame_vote_misc_refrcon.menu", "ui/modern/ingame_vote_misc_refrcon.menu" )
+	THEMED_MENU( "ui/ingame_vote_map.menu", "ui/modern/ingame_vote_map.menu" )
+	THEMED_MENU( "ui/ingame_vote_players.menu", "ui/modern/ingame_vote_players.menu" )
+	THEMED_MENU( "ui/ingame_vote_players_warn.menu", "ui/modern/ingame_vote_players_warn.menu" )
+	THEMED_MENU( "ui/ingame_serverinfo.menu", "ui/modern/ingame_serverinfo.menu" )
 	loadMenu { "ui/ingame_disconnect.menu" }
-	loadMenu { "ui/ingame_messagemode.menu" }
+	THEMED_MENU( "ui/ingame_messagemode.menu", "ui/modern/ingame_messagemode.menu" )
 	loadMenu { "ui/ingame_tapout.menu" }
 	loadMenu { "ui/ingame_tapoutlms.menu" }
 
 	// xmod
-	loadMenu { "ui/xmod_options.menu" }
-	loadMenu { "ui/xmod_sound.menu" }
-	loadMenu { "ui/xmod_display.menu" }
-	loadMenu { "ui/xmod_misc.menu" }
-	loadMenu { "ui/ingame_vote_generic.menu" }
-	loadMenu { "ui/ingame_privatemessage.menu" }
-	loadMenu { "ui/credits_xmod.menu" }
+	THEMED_MENU( "ui/xmod_options.menu", "ui/modern/xmod_options.menu" )
+	THEMED_MENU( "ui/xmod_sound.menu", "ui/modern/xmod_sound.menu" )
+	THEMED_MENU( "ui/xmod_display.menu", "ui/modern/xmod_display.menu" )
+	THEMED_MENU( "ui/xmod_misc.menu", "ui/modern/xmod_misc.menu" )
+	THEMED_MENU( "ui/ingame_vote_generic.menu", "ui/modern/ingame_vote_generic.menu" )
+	THEMED_MENU( "ui/ingame_privatemessage.menu", "ui/modern/ingame_privatemessage.menu" )
+	THEMED_MENU( "ui/credits_xmod.menu", "ui/modern/credits_xmod.menu" )
 	loadMenu { "ui/credits_jaymod.menu" }
-	loadMenu { "ui/xmod_adminchat.menu" }
-	loadMenu { "ui/xmod_devserver.menu" }
-	loadMenu { "ui/xmod_discord.menu" }
-	loadMenu { "ui/xmod_website.menu" }
+	THEMED_MENU( "ui/xmod_adminchat.menu", "ui/modern/xmod_adminchat.menu" )
+	THEMED_MENU( "ui/xmod_devserver.menu", "ui/modern/xmod_devserver.menu" )
+	THEMED_MENU( "ui/xmod_discord.menu", "ui/modern/xmod_discord.menu" )
+	THEMED_MENU( "ui/xmod_website.menu", "ui/modern/xmod_website.menu" )
 }

@@ -43,40 +43,41 @@ menuDef
 
 // Subwindows //
 
-#define SUBWINDOW_WIDTH 396
-#define SUBWINDOW_HEIGHT 106
+#define SUBWINDOW_WIDTH		320
+#define SUBWINDOW_HEIGHT	64
 #define SUBWINDOW_X			.5*(WINDOW_WIDTH-SUBWINDOW_WIDTH)
 #define SUBWINDOW_Y			.5*(WINDOW_HEIGHT-SUBWINDOW_HEIGHT)
 
 	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "PRIVATE MESSAGE" )
 
+	// EDITFIELDLEFT( SUBWINDOW_X+4, SUBWINDOW_Y+16, (SUBWINDOW_WIDTH)-8, 10, "Say:", .2, 8, "cg_messageText", 128, 32 )
 
 	itemDef {
 		name		"efleftbackSay:"
 		group		GROUP_NAME
-		rect		$evalfloat(SUBWINDOW_X+6) $evalfloat(SUBWINDOW_Y+22) $evalfloat(SUBWINDOW_WIDTH-12) 18
+		rect		$evalfloat((SUBWINDOW_X+4)+24+6) $evalfloat(SUBWINDOW_Y+16) $evalfloat((SUBWINDOW_WIDTH)-8-24-6) $evalfloat(10)
 		style		WINDOW_STYLE_FILLED
-		backcolor	.10 .14 .19 .96
+		backcolor	.5 .5 .5 .2
 		visible		1
 		decoration
 	}
-	EDITFIELDLEFT( SUBWINDOW_X+10, SUBWINDOW_Y+22, (SUBWINDOW_WIDTH)-20, 17,
-		"Say:", .23, 12, "cg_messageText" onEsc { close ingame_privatemessage }, 95, 95, "Enter text here - press ESCAPE twice to cancel" )
+	EDITFIELDLEFT( SUBWINDOW_X+4, SUBWINDOW_Y+16, (SUBWINDOW_WIDTH)-12, 10,
+		"Say:", .2, 8, "cg_messageText" onEsc { close ingame_privatemessage }, 95, 95, "Enter text here - press ESCAPE twice to cancel" )
 
 	itemDef {
 		name		"efleftbackTo:"
 		group		GROUP_NAME
-		rect		$evalfloat(SUBWINDOW_X+6) $evalfloat(SUBWINDOW_Y+46) $evalfloat(SUBWINDOW_WIDTH-12) 18
+		rect		$evalfloat((SUBWINDOW_X+4)+24+6) $evalfloat(SUBWINDOW_Y+28) $evalfloat((SUBWINDOW_WIDTH)-8-24-6) $evalfloat(10)
 		style		WINDOW_STYLE_FILLED
-		backcolor	.10 .14 .19 .96
+		backcolor	.5 .5 .5 .2
 		visible		1
 		decoration
 	}
-	EDITFIELDLEFT( SUBWINDOW_X+10, SUBWINDOW_Y+46, (SUBWINDOW_WIDTH)-20, 17,
-		"To: ", .23, 12, "cg_messageRcpt" onEsc { close ingame_privatemessage }, 36, 36, "Enter the player slot or partial name of the person to PM" )
+	EDITFIELDLEFT( SUBWINDOW_X+4, SUBWINDOW_Y+28, (SUBWINDOW_WIDTH)-12, 10,
+		"To: ", .2, 8, "cg_messageRcpt" onEsc { close ingame_privatemessage }, 36, 36, "Enter the player slot or partial name of the person to PM" )
 
-	BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-29, .5*(SUBWINDOW_WIDTH-18), 23,
+	BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24, .5*(SUBWINDOW_WIDTH-18), 18,
 		"CANCEL", .3, 14, close ingame_privatemessage ; )
-	BUTTON( SUBWINDOW_X+6+.5*(SUBWINDOW_WIDTH-18)+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-29, .5*(SUBWINDOW_WIDTH-18), 23,
+	BUTTON( SUBWINDOW_X+6+.5*(SUBWINDOW_WIDTH-18)+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24, .5*(SUBWINDOW_WIDTH-18), 18,
 		"SEND", .3, 14, close ingame_privatemessage ; exec privateSend ; )
 }

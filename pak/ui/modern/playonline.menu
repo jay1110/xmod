@@ -1,0 +1,551 @@
+#include "ui/menudef.h"
+
+// Defines //
+
+#define WINDOW_X 0
+#define WINDOW_Y 0
+#define WINDOW_WIDTH 640
+#define WINDOW_HEIGHT 480
+#define GROUP_NAME		"grpPlayOnline"
+
+// Macros //
+
+#include "ui/menumacros.h"
+
+// System Menu //
+
+menuDef {
+	name		"playonline"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen {
+		conditionalScript cl_punkbuster 0
+			( "hide bttn_pbenable ; show bttn_pbdisable" )
+			( "show bttn_pbenable ; hide bttn_pbdisable" )
+
+		// sort by servername ?
+		conditionalScript serversort_0 2
+			( "setitemcolor grpColumns backcolor 0 0 0 0 ; setitemcolor grpTabs backcolor .1 .1 .1 .3 ; setitemcolor grpTabs forecolor .84 .88 .92 1 ; setitemcolor serverColumn backcolor .15 .22 .29 .8 ; setitemcolor serverColumnTab backcolor .15 .22 .29 .8 ; setitemcolor serverColumnTab forecolor .9 .9 .9 1" )
+			( "clearFocus" )
+
+		// sort by mapname ?
+		conditionalScript serversort_1 2
+			( "setitemcolor grpColumns backcolor 0 0 0 0 ; setitemcolor grpTabs backcolor .1 .1 .1 .3 ; setitemcolor grpTabs forecolor .84 .88 .92 1 ; setitemcolor mapColumn backcolor .15 .22 .29 .8 ; setitemcolor mapColumnTab backcolor .15 .22 .29 .8 ; setitemcolor mapColumnTab forecolor .9 .9 .9 1" )
+			( "clearFocus" )
+
+		// sort by playercount ?
+		conditionalScript serversort_2 2
+			( "setitemcolor grpColumns backcolor 0 0 0 0 ; setitemcolor grpTabs backcolor .1 .1 .1 .3 ; setitemcolor grpTabs forecolor .84 .88 .92 1 ;	setitemcolor playerColumn backcolor .15 .22 .29 .8 ; setitemcolor playerColumnTab backcolor .15 .22 .29 .8 ; setitemcolor playerColumnTab forecolor .9 .9 .9 1" )
+			( "clearFocus" )
+
+		// sort by gametype ?
+		conditionalScript serversort_3 2
+			( "setitemcolor grpColumns backcolor 0 0 0 0 ; setitemcolor grpTabs backcolor .1 .1 .1 .3 ; setitemcolor grpTabs forecolor .84 .88 .92 1 ; setitemcolor gametypeColumn backcolor .15 .22 .29 .8 ; setitemcolor gametypeColumnTab backcolor .15 .22 .29 .8 ; setitemcolor gametypeColumnTab forecolor .9 .9 .9 1" )
+			( "clearFocus" )
+
+		// sort by ping ?
+		conditionalScript serversort_4 2
+			( "setitemcolor grpColumns backcolor 0 0 0 0 ; setitemcolor grpTabs backcolor .1 .1 .1 .3 ; setitemcolor grpTabs forecolor .84 .88 .92 1 ; setitemcolor pingColumn backcolor .15 .22 .29 .8 ; setitemcolor pingColumnTab backcolor .15 .22 .29 .8 ; setitemcolor pingColumnTab forecolor .9 .9 .9 1" )
+			( "clearFocus" )
+
+		clearCvar ui_filterdescription
+	}
+
+	onESC {
+		uiScript closeJoin ;
+		close playonline ;
+		open main
+	}
+
+//	onClose {
+//		close backgroundmusic_server ;
+//		open backgroundmusic
+//	}
+
+// Window //
+
+	WINDOW( "PLAY ONLINE", 146 )
+
+// Subwindows //
+
+#define BROWSER_X 164
+#define BROWSER_W 464
+
+// Filters //
+
+
+
+	SUBWINDOW( BROWSER_X, 36, 290, 90, "MESSAGE OF THE DAY" )
+	itemDef {
+		name			"messageOfTheDay"
+		group			GROUP_NAME
+		rect			174 58 270 52
+		ownerDraw		UI_SERVERMOTD
+		textfont		UI_FONT_COURBD_21
+		textstyle		ITEM_TEXTSTYLE_NORMAL
+		textscale		.2
+		textalignx		4
+		textaligny		8
+		forecolor		.84 .88 .92 1
+		visible			1
+		decoration
+	}
+
+	SUBWINDOW( 8, 36, 148, 397, "FILTERS" )
+
+	MULTIACTIONLEFT( 14, 54, 136, 18, "Source:", .2, 8, "ui_netSource", cvarFloatList { "Local" 0 "Internet" 1 "Favorites" 2 }, uiScript UpdateFilter, "Choose the type of game servers to display from Internet, local and the favorites list" )
+	MULTIACTIONLEFT( 14, 74, 136, 18, "Game Type:", .2, 8, "ui_joinGameType", cvarFloatList { "All" -1 "Objective" 2 "Stopwatch" 3 "Campaign" 4 "Last Man Standing" 5 }, uiScript RefreshFilter, "Displays only game servers offering this Game Type" )
+
+	LABEL( 34, 99, 110, 12, "Empty / Full", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonEmptyFull"
+		rect		16 99 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_emptyfull"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 110, 114, 15, .20, 11, "ui_browserShowEmptyOrFull", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Empty and Full Servers", "Includes or excludes empty and full servers from the server list"  )
+
+	LABEL( 34, 130, 110, 12, "Password", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonPassword"
+		rect		16 130 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_pass"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 141, 114, 15, .20, 11, "ui_browserShowPasswordProtected", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Password Protected Servers", "Includes or excludes password protected servers from the server list" )
+
+	LABEL( 34, 161, 110, 12, "Friendly Fire", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonFriendlyFire"
+		rect		16 161 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_ff"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 172, 114, 15, .20, 11, "ui_browserShowFriendlyFire", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Servers with Friendly Fire", "Includes or excludes servers where team mates can damage each other from the server list"  )
+
+	LABEL( 34, 192, 110, 12, "Max Lives", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonMaxLives"
+		rect		16 192 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_lives"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 203, 114, 15, .20, 11, "ui_browserShowMaxlives", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Servers with Max Lives", "Includes or excludes servers that limit the number of player lives per match from the server list" )
+
+	LABEL( 34, 223, 110, 12, "Weapon Restrictions", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonWeapRestrict"
+		rect		16 223 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_weap"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 234, 114, 15, .20, 11, "ui_browserShowWeaponsRestricted", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Servers with Weapon Restrictions", "Includes or excludes servers that limit the number of available heavy weapons from the server list" )
+
+	LABEL( 34, 254, 110, 12, "PunkBuster", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonPunkBuster"
+		rect		16 254 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_pb"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 265, 114, 15, .20, 11, "ui_browserShowPunkBuster", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting PunkBuster Servers", "Includes or excludes Punk Buster servers from the server list" )
+
+	LABEL( 34, 285, 110, 12, "Anti-Lag", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonAntilag"
+		rect		16 285 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_antilag"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 296, 114, 15, .20, 11, "ui_browserShowAntilag", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Anti-Lag Servers", "Includes or excludes servers with support for modem players from the server list" )
+
+	LABEL( 34, 316, 110, 12, "Team Balance", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonTeamBalance"
+		rect		16 316 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_balance"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 327, 114, 15, .20, 11, "ui_browserShowTeamBalanced", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting Servers with Force Team Balance", "Includes or excludes servers that enforce balanced teams from the server list" )
+
+	LABEL( 34, 347, 110, 12, "Xmod Servers", .20, ITEM_ALIGN_LEFT, 0, 9 )
+	itemDef {
+		name		"filtericonXmodOnly"
+		rect		16 347 13 13
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/icon_xmod"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	TRICHECKBOXACTIONMULTI( 33, 358, 114, 15, .20, 11, "ui_browserShowXmodOnly", cvarFloatList { "Filter Disabled" 0 "Only show..." 1 "Don't show..." 2 }, uiScript RefreshFilter ; setcvar ui_filterdescription "Filter affecting servers running Xmod", "Includes or excludes servers that run Xmod" )
+
+
+
+	SUBWINDOW( 462, 36, 166, 90, "PREVIEW" )
+	itemDef {
+		name		"mapPreview"
+		group		GROUP_NAME
+		rect		498 52 94 71
+		style		WINDOW_STYLE_FILLED
+		ownerdraw	UI_NETMAPPREVIEW
+		backcolor	0 0 0 .5
+		border		WINDOW_BORDER_FULL
+		bordercolor	.1 .1 .1 .2
+		visible		1
+		decoration
+	}
+
+// Server Browser //
+
+	SUBWINDOW( BROWSER_X, 132, BROWSER_W, 301, "SERVER BROWSER" )
+
+	#define COLUMN_HEIGHT 248
+#define SERVERNAME_WIDTH 132
+#define MAPNAME_WIDTH 77
+#define PLAYERS_WIDTH 48
+#define GAMETYPE_WIDTH 52
+#define PING_WIDTH 32
+#define SETTINGS_WIDTH 80
+#define FAVORITE_WIDTH 16
+
+	itemDef {
+		name		"serverColumnTab"
+		group		"grpTabs"
+		rect		168 149 $evalfloat(SERVERNAME_WIDTH+1) 16
+		type		ITEM_TYPE_BUTTON
+		text		"SERVER NAME"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		tooltip		"Click here to sort by Server Name"
+
+		action {
+			setitemcolor "grpColumns" backcolor 0 0 0 0;
+			setitemcolor "grpTabs" backcolor .1 .1 .1 .3 ;
+			setitemcolor "grpTabs" forecolor .84 .88 .92 1 ;
+			setitemcolor "serverColumn" backcolor .15 .22 .29 .8 ;
+			setitemcolor "serverColumnTab" backcolor .15 .22 .29 .8 ;
+			setitemcolor "serverColumnTab" forecolor .9 .9 .9 1 ;
+			uiScript ServerSort 0
+		}
+	}
+
+	itemDef {
+		name		"serverColumn"
+		group		"grpColumns"
+		rect		168 166 $evalfloat(SERVERNAME_WIDTH+1) COLUMN_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 0
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"mapColumnTab"
+		group		"grpTabs"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH) 149 $evalfloat(MAPNAME_WIDTH+1) 16
+		type		ITEM_TYPE_BUTTON
+		text		"MAP NAME"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		tooltip		"Click here to sort by Campaign or Map name"
+
+		action {
+			setitemcolor "grpColumns" backcolor 0 0 0 0;
+			setitemcolor "grpTabs" backcolor .1 .1 .1 .3 ;
+			setitemcolor "grpTabs" forecolor .84 .88 .92 1 ;
+			setitemcolor "mapColumn" backcolor .15 .22 .29 .8 ;
+			setitemcolor "mapColumnTab" backcolor .15 .22 .29 .8 ;
+			setitemcolor "mapColumnTab" forecolor .9 .9 .9 1 ;
+			uiScript ServerSort 1
+		}
+	}
+
+	itemDef {
+		name		"mapColumn"
+		group		"grpColumns"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH) 166 $evalfloat(MAPNAME_WIDTH+1) COLUMN_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 0
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"playerColumnTab"
+		group		"grpTabs"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH) 149 $evalfloat(PLAYERS_WIDTH+1) 16
+		type		ITEM_TYPE_BUTTON
+		text		"#PLRS"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		tooltip		"Click here to sort by Player Count"
+
+		action {
+			setitemcolor "grpColumns" backcolor 0 0 0 0;
+			setitemcolor "grpTabs" backcolor .1 .1 .1 .3 ;
+			setitemcolor "grpTabs" forecolor .84 .88 .92 1 ;
+			setitemcolor "playerColumn" backcolor .15 .22 .29 .8 ;
+			setitemcolor "playerColumnTab" backcolor .15 .22 .29 .8 ;
+			setitemcolor "playerColumnTab" forecolor .9 .9 .9 1 ;
+			uiScript ServerSort 2
+		}
+	}
+
+	itemDef {
+		name		"playerColumn"
+		group		"grpColumns"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH) 166 $evalfloat(PLAYERS_WIDTH+1) COLUMN_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 0
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"gametypeColumnTab"
+		group		"grpTabs"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH) 149 $evalfloat(GAMETYPE_WIDTH+1) 16
+		type		ITEM_TYPE_BUTTON
+		text		"TYPE"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		tooltip		"Click here to sort by Game Type"
+
+		action {
+			setitemcolor "grpColumns" backcolor 0 0 0 0;
+			setitemcolor "grpTabs" backcolor .1 .1 .1 .3 ;
+			setitemcolor "grpTabs" forecolor .84 .88 .92 1 ;
+			setitemcolor "gametypeColumn" backcolor .15 .22 .29 .8 ;
+			setitemcolor "gametypeColumnTab" backcolor .15 .22 .29 .8 ;
+			setitemcolor "gametypeColumnTab" forecolor .9 .9 .9 1 ;
+			uiScript ServerSort 3
+		}
+	}
+
+	itemDef {
+		name		"gametypeColumn"
+		group		"grpColumns"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH) 166 $evalfloat(GAMETYPE_WIDTH+1) COLUMN_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 0
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"pingColumnTab"
+		group		"grpTabs"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH) 149 $evalfloat(PING_WIDTH+1) 16
+		type		ITEM_TYPE_BUTTON
+		text		"PING"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		tooltip		"Click here to sort by Ping"
+
+		action {
+			setitemcolor "grpColumns" backcolor 0 0 0 0;
+			setitemcolor "grpTabs" backcolor .1 .1 .1 .3 ;
+			setitemcolor "grpTabs" forecolor .84 .88 .92 1 ;
+			setitemcolor "pingColumn" backcolor .15 .22 .29 .8 ;
+			setitemcolor "pingColumnTab" backcolor .15 .22 .29 .8 ;
+			setitemcolor "pingColumnTab" forecolor .9 .9 .9 1 ;
+			uiScript ServerSort 4
+		}
+	}
+
+	itemDef {
+		name		"pingColumn"
+		group		"grpColumns"
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH) 166 $evalfloat(PING_WIDTH+1) COLUMN_HEIGHT
+		style		WINDOW_STYLE_FILLED
+		backcolor	0 0 0 0
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"filtersColumnTab"
+		group		GROUP_NAME
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH+PING_WIDTH) 149 $evalfloat(SETTINGS_WIDTH+1) 16
+		type		ITEM_TYPE_TEXT
+		text		"SETTINGS"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"filtersColumn"
+		group		GROUP_NAME
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH+PING_WIDTH) 166 $evalfloat(SETTINGS_WIDTH+1) COLUMN_HEIGHT
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"favouritesColumnTab"
+		group		GROUP_NAME
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH+PING_WIDTH+SETTINGS_WIDTH) 149 $evalfloat(12+16+1) 16
+		type		ITEM_TYPE_TEXT
+		text		"FAV"
+		textfont	UI_FONT_ARIBLK_27
+		textscale	.19
+		textalignx	4
+		textaligny	12
+		style		WINDOW_STYLE_FILLED
+		backcolor	.1 .1 .1 .3
+		forecolor	.84 .88 .92 1
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	itemDef {
+		name		"favouritesColumn"
+		group		GROUP_NAME
+		rect		$evalfloat(BROWSER_X+4+SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH+PING_WIDTH+SETTINGS_WIDTH) 166 12 COLUMN_HEIGHT
+		border		WINDOW_BORDER_FULL
+		bordercolor	.20 .27 .33 .55
+		visible		1
+		decoration
+	}
+
+	// Server List
+
+	itemDef {
+		name			"serverList"
+		group			GROUP_NAME
+		rect			168 166 $evalfloat(BROWSER_W-8) $evalfloat(COLUMN_HEIGHT)
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textstyle		ITEM_TEXTSTYLE_NORMAL
+		textscale		.2
+		textaligny		-3
+		forecolor		.84 .88 .92 1
+		outlinecolor	.5 .5 .5 .4
+		feeder			FEEDER_SERVERS
+		elementtype		LISTBOX_TEXT
+		elementwidth	$evalfloat(BROWSER_W-8)
+		elementheight	16
+		columns			7	0 SERVERNAME_WIDTH 39
+							$evalfloat(SERVERNAME_WIDTH) MAPNAME_WIDTH 13
+							$evalfloat(SERVERNAME_WIDTH+MAPNAME_WIDTH) PLAYERS_WIDTH 10
+							$evalfloat(SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH) GAMETYPE_WIDTH 10
+							$evalfloat(SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH) PING_WIDTH 4
+							$evalfloat(SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH+PING_WIDTH) SETTINGS_WIDTH 5
+							$evalfloat(SERVERNAME_WIDTH+MAPNAME_WIDTH+PLAYERS_WIDTH+GAMETYPE_WIDTH+PING_WIDTH+SETTINGS_WIDTH) FAVORITE_WIDTH 1
+		visible			1
+
+		doubleClick {
+
+			uiScript JoinServer
+		}
+
+		onEnter {
+
+			uiScript JoinServer
+		}
+	}
+
+	// Status bar
+
+
+
+	// Browser actions
+	BUTTON( 8, 439, 88, 26, "BACK", .24, 17, close playonline ; open main )
+	BUTTON( 102, 439, 90, 26, "REFRESH LIST", .24, 17, uiScript RefreshServers )
+	BUTTON( 198, 439, 95, 26, "CONNECT TO IP", .24, 17, clearFocus ; open playonline_connecttoip )
+	BUTTON( 299, 439, 86, 26, "SERVER INFO", .24, 17, clearFocus ; open playonline_serverinfo )
+	NAMEDBUTTON( "bttn_pbenable", 391, 439, 116, 26, "ENABLE PUNKBUSTER", .22, 17, clearFocus ; open playonline_enablepb )
+	NAMEDBUTTON( "bttn_pbdisable", 391, 439, 116, 26, "DISABLE PUNKBUSTER", .22, 17, clearFocus ; open playonline_disablepb )
+	BUTTON( 513, 439, 115, 26, "JOIN SERVER", .27, 17, uiScript JoinServer )
+}
