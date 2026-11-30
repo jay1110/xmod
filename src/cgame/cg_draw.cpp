@@ -5213,20 +5213,22 @@ static void CG_DrawPlayerStatusHead( void ) {
 //	CG_DrawKeyHint( &headHintRect, "openlimbomenu" );
 }
 
-// A common segmented scale keeps health, sprint, oxygen and charge comparable.
+// All four meters use the same continuous track. The shaded edge follows the fill.
 static void drawStatusGauge(const rectDef_t *rect, float fraction, const float *fill, const float *track) {
-	const float x = rect->x + 2;
+	const float width = rect->w * .50f;
+	const float height = rect->h * .84f;
+	const float x = rect->x + (rect->w - width) * .5f;
 	const float y = rect->y + rect->h * .10f;
-	const float h = rect->h * .84f;
-	const float w = rect->w - 4;
-	vec4_t edge;
-	CG_GetHudBorderColor(edge);
-	CG_FillRect(x - 1, y - 1, w + 2, h + 2, edge);
-	CG_FillRect(x, y, w, h, track);
-	float value = Com_Clamp(0.f, 1.f, fraction) * h;
-	CG_FillRect(x, y + h - value, w, value, fill);
-	for (int tick = 1; tick < 4; ++tick)
-		CG_FillRect(x, y + tick * h / 4.f, w, 1, track);
+	vec4_t rim;
+	CG_GetHudBorderColor(rim);
+	CG_FillRect(x - 1, y - 1, width + 2, height + 2, rim);
+	CG_FillRect(x, y, width, height, track);
+
+	const float filled = Com_Clamp(0.f, 1.f, fraction) * height;
+	if (filled > 0.f) {
+		vec4_t shade = { fill[0] * .60f, fill[1] * .60f, fill[2] * .60f, fill[3] };
+		CG_FillRectGradient(x, y + height - filled, width, filled, fill, shade, 0);
+	}
 }
 
 static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
@@ -5478,13 +5480,6 @@ static void CG_DrawPlayerStatus( void ) {
 
 	ps = &cg.snap->ps;
 	
-	// The weapon and its ammunition share one sightline at the right edge.
-	vec4_t ammoPanel, ammoEdge;
-	CG_GetHudBackgroundColor(ammoPanel);
-	CG_GetHudBorderColor(ammoEdge);
-	float right = Ccg_WideX(SCREEN_WIDTH) - 19;
-	CG_FillRect(right - 68, SCREEN_HEIGHT - 57, 68, 52, ammoPanel);
-	CG_FillRect(right - 68, SCREEN_HEIGHT - 57, 68, 1, ammoEdge);
 	// Draw weapon icon and overheat bar
 	rect.x = Ccg_WideX(SCREEN_WIDTH) - 82;
 	rect.y = SCREEN_HEIGHT - 56;
@@ -5498,18 +5493,24 @@ static void CG_DrawPlayerStatus( void ) {
 		CG_DrawPlayerWeaponIcon(&rect, (ws != WSTATE_IDLE) ? qtrue : qfalse, ITEM_ALIGN_RIGHT, ((ws == WSTATE_SWITCH) ? &colorWhite : (ws == WSTATE_FIRE) ? &colorRed : &colorYellow));
 	}
 
-	// Draw ammo
+	// Xmod displays the second pistol first for akimbo, and omits the reserve
+	// (or the entire counter) for equipment that does not use it.
 	CG_PlayerAmmoValue(&value, &value2, &value3);
-	if (value3 >= 0) Com_sprintf(buffer, sizeof(buffer), "%i|%i/%i", value3, value, value2);
-	else if (value2 >= 0) Com_sprintf(buffer, sizeof(buffer), "%i/%i", value, value2);
-	else if (value >= 0) Com_sprintf(buffer, sizeof(buffer), "%i", value);
-	else buffer[0] = '\0';
+	if (value3 >= 0) {
+		Com_sprintf(buffer, sizeof(buffer), "%i|%i/%i", value3, value, value2);
+	} else if (value2 >= 0) {
+		Com_sprintf(buffer, sizeof(buffer), "%i/%i", value, value2);
+	} else if (value >= 0) {
+		Com_sprintf(buffer, sizeof(buffer), "%i", value);
+	} else {
+		buffer[0] = '\0';
+	}
 	if (buffer[0]) {
-		float scale = .27f;
-		int width = CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.limboFont1);
-		if (width > 63) scale *= 63.f / width;
-		CG_Text_Paint_Ext(right - 3 - CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.limboFont1),
-		                  SCREEN_HEIGHT - 9, scale, .27f, colorWhite, buffer, 0, 0, 0, &cgs.media.limboFont1);
+		const float scale = .25f;
+		float right = Ccg_WideX(SCREEN_WIDTH) - 22;
+		float width = CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.hudAmmoFont);
+		CG_Text_Paint_Ext(right - width, SCREEN_HEIGHT - 10, scale, scale, colorWhite,
+		                  buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.hudAmmoFont);
 	}
 
 // ==
@@ -6280,13 +6281,10 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 	// Jaybird - just a note, this is the movie rendering part of the limbo panel.  It needs to be drawn on a 640x480 grid (at least for now)
 	if ( cg.showGameView ) {
  		float x, y, w, h;
- 		x = LIMBO_3D_X;
+		x = CG_LimboPanel_Left();
  		y = LIMBO_3D_Y;
  		w = LIMBO_3D_W;
  		h = LIMBO_3D_H;
-
-		// the limbopanel is horizontally centered (ETLegacy widescreen)
-		x += cgs.wideXoffset;
 
 		CG_RestrictScreenWidth(true);	// no-op with fixed SCREEN_WIDTH, kept for clarity
  		CG_AdjustFrom640( &x, &y, &w, &h );

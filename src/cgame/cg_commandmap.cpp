@@ -718,6 +718,12 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 	int customimage = 0;
 	oidInfo_t* oidInfo = NULL;
 
+	// Command map and automap draw the same entity at different sizes.
+	if (!scissor) {
+		mEnt->transformed[0] = (mEnt->x - cg.mapcoordsMins[0]) * cg.mapcoordsScale[0] * w;
+		mEnt->transformed[1] = (mEnt->y - cg.mapcoordsMins[1]) * cg.mapcoordsScale[1] * h;
+	}
+
 	switch( mEnt->type ) {
 	case ME_PLAYER_DISGUISED:
 	case ME_PLAYER_REVIVE:
@@ -1152,7 +1158,7 @@ int CG_DrawSpawnPointInfo( int px, int py, int pw, int ph, qboolean draw, mapSci
 
 		if( cgs.ccLayers ) {
 			if( CG_CurLayerForZ( (int)cg.spawnCoords[i][2] ) != cgs.ccSelectedLayer )
-				break;
+				continue;
 		}
 
 		if( scissor ) {
@@ -1696,7 +1702,7 @@ qboolean CG_CommandCentreLayersClick( void ) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-qboolean CG_CommandCentreSpawnPointClick( void ) {
+qboolean CG_CommandCentreSpawnPointClick(const rectDef_t &map) {
 	int i;
 	vec2_t point;
 
@@ -1716,8 +1722,10 @@ qboolean CG_CommandCentreSpawnPointClick( void ) {
                 continue;
 		}
 
-		point[0] = cgs.wideXoffset + cg.spawnCoords[i][0];
-		point[1] = cg.spawnCoords[i][1];
+		point[0] = map.x + (cg.spawnCoordsUntransformed[i][0] - cg.mapcoordsMins[0]) * cg.mapcoordsScale[0] * map.w;
+		point[1] = map.y + (cg.spawnCoordsUntransformed[i][1] - cg.mapcoordsMins[1]) * cg.mapcoordsScale[1] * map.h;
+		point[0] -= FLAGSIZE_NORMAL * cgs.ccZoomFactor * (39.f / 128.f);
+		point[1] += FLAGSIZE_NORMAL * cgs.ccZoomFactor * (31.f / 128.f);
 
 		if( BG_RectContainsPoint( point[0] - FLAGSIZE_NORMAL*0.5f, point[1] - FLAGSIZE_NORMAL*0.5f, FLAGSIZE_NORMAL, FLAGSIZE_NORMAL, cgDC.cursorx, cgDC.cursory ) ) {
 			trap_SendConsoleCommand( va( "setspawnpt %i\n", i ) );

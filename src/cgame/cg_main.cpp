@@ -2171,6 +2171,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.ccskillPics[SK_HEAVY_WEAPONS]                            = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_soldier");
 	cgs.media.ccskillPics[SK_MILITARY_INTELLIGENCE_AND_SCOPED_WEAPONS] = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_covertops");
 
+	trap_R_RegisterFont( "ariblk", 27, &cgs.media.hudAmmoFont );
 	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.scoreboardFont );
 	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.limboFont1 );
 	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 16, &cgs.media.limboFont1_lo );
@@ -3139,6 +3140,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	cgs.campaignInfoLoaded = qfalse;
 	if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
 		CG_LocateCampaign();
+		if (!cgs.campaignInfoLoaded) CG_LocateArena();
 	} else if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF ) {
 		CG_LocateArena();
 	}

@@ -23,12 +23,15 @@ menuDef {
 
 	onESC {
 		close options_customise_hud ;
-		open options
+		open options_back
 	}
 
 // Window //
 
-	WINDOW( "VIEW", 94 )
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE options_customise_hud
+#define OPTIONS_INDEX 1
+#include "ui/xmod_optiontabs.h"
 
 // Subwindows //
 
@@ -90,5 +93,5 @@ menuDef {
 
 // Buttons //
 
-	BUTTON( 8, WINDOW_HEIGHT-31, 140, 23, "BACK", .3, 14, close options_customise_hud ; open options )
+	BUTTON( 8, WINDOW_HEIGHT-31, 140, 23, "BACK", .3, 14, close options_customise_hud ; open options_back )
 }

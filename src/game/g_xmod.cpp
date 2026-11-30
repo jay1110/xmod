@@ -1308,6 +1308,12 @@ Build the xmod configstring data into the provided buffers.
 Used by both G_UpdateXmodCS (broadcast) and G_SendXmodCS (per-client).
 ================
 */
+// The ET protocol replaces '%' in server command strings. Use an ASCII suffix
+// on the wire; legacy clients parsing the integer still read the same limit.
+static void G_WriteTeamLimit(char *info, const char *key, const Cvar &limit) {
+    Info_SetValueForKey(info, key, va("%d%s", limit.ivalue, BG_IsPercent(limit.svalue) ? "p" : ""));
+}
+
 static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     cs[0] = '\0';
     cs2[0] = '\0';
@@ -1334,31 +1340,19 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     Info_SetValueForKey( cs, "d", cvars::bg_wolfrof.svalue );
 
     // Class Restrictions
-    char val_buf[16];
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxEngineers.ivalue);
-    Info_SetValueForKey( cs, "e", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxMedics.ivalue);
-    Info_SetValueForKey( cs, "f", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxFieldOps.ivalue);
-    Info_SetValueForKey( cs, "g", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxCovertOps.ivalue);
-    Info_SetValueForKey( cs, "h", val_buf );
+    G_WriteTeamLimit(cs, "e", cvars::bg_maxEngineers);
+    G_WriteTeamLimit(cs, "f", cvars::bg_maxMedics);
+    G_WriteTeamLimit(cs, "g", cvars::bg_maxFieldOps);
+    G_WriteTeamLimit(cs, "h", cvars::bg_maxCovertOps);
 
-    // Weapon Restrictions
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxPanzers.ivalue);
-    Info_SetValueForKey( cs, "i", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxMG42s.ivalue);
-    Info_SetValueForKey( cs, "j", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxMortars.ivalue);
-    Info_SetValueForKey( cs, "k", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxGrenLaunchers.ivalue);
-    Info_SetValueForKey( cs, "l", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxFlamers.ivalue);
-    Info_SetValueForKey( cs, "m", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxM97s.ivalue);
-	Info_SetValueForKey( cs, "n", val_buf );
-	Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxPPSHs.ivalue);
-	Info_SetValueForKey(cs, "K", val_buf);
+    // Preserve percent limits. Info keys are case-insensitive: legacy K carries PPSh.
+    G_WriteTeamLimit(cs, "i", cvars::bg_maxPanzers);
+    G_WriteTeamLimit(cs, "j", cvars::bg_maxMG42s);
+    G_WriteTeamLimit(cs, "mt", cvars::bg_maxMortars);
+    G_WriteTeamLimit(cs, "l", cvars::bg_maxGrenLaunchers);
+    G_WriteTeamLimit(cs, "m", cvars::bg_maxFlamers);
+    G_WriteTeamLimit(cs, "n", cvars::bg_maxM97s);
+    G_WriteTeamLimit(cs, "K", cvars::bg_maxPPSHs);
 
     // Skill-5 cvars
     Info_SetValueForKey( cs, "o", cvars::bg_sk5_battle.svalue );
@@ -1388,6 +1382,7 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     Info_SetValueForKey( cs2, "A", cvars::bg_doubleJump.svalue );
     Info_SetValueForKey( cs2, "B", cvars::bg_djHeight.svalue );
     Info_SetValueForKey( cs2, "C", cvars::bg_weaponsenable.svalue );
+    Info_SetValueForKey(cs2, "knife", g_knifeonly.integer ? "1" : "0");
 
     // g_noReload and g_noCharge for bgame
     Info_SetValueForKey( cs2, "D", cvars::g_noReload.svalue );

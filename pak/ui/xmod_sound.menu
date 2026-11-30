@@ -17,14 +17,13 @@ menuDef {
 
 	onESC {
 		close xmod_sound ;
-		open xmod_options ;
+		open options_back ;
 	}
 
-	WINDOW( "XMOD / SOUND", 94 )
-	BUTTON( 360, 3, 80, 18, "DISPLAY", .23, 12, close xmod_sound ; open xmod_display )
-	LABEL( 444, 3, 80, 18, "SOUND", .24, ITEM_ALIGN_CENTER, 40, 12 )
-	itemDef { name "activePage" rect 444 21 80 2 style WINDOW_STYLE_FILLED backcolor .94 .75 .27 1 visible 1 decoration }
-	BUTTON( 528, 3, 80, 18, "MISC", .23, 12, close xmod_sound ; open xmod_misc )
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE xmod_sound
+#define OPTIONS_INDEX 5
+#include "ui/xmod_optiontabs.h"
 
 #define SUBWINDOW_WIDTH 298
 
@@ -43,5 +42,5 @@ menuDef {
 	MULTI( 324, 79, (SUBWINDOW_WIDTH)-16, 18, "^7Chat Text:",  .23, 12, "cg_noVoiceText",  cvarFloatList { "On" 0 "Off" 1 }, "Voice text on/off" )
 
 	// Back Button
-	BUTTON( 8, WINDOW_HEIGHT-32, 140, 23, "BACK", .3, 14, close xmod_sound ; open xmod_options )
+	BUTTON( 8, WINDOW_HEIGHT-32, 140, 23, "BACK", .3, 14, close xmod_sound ; open options_back )
 }

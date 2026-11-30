@@ -17,14 +17,13 @@ menuDef {
 
 	onESC {
 		close xmod_misc ;
-		open xmod_options ;
+		open options_back ;
 	}
 
-	WINDOW( "XMOD / MISC", 94 )
-	BUTTON( 360, 3, 80, 18, "DISPLAY", .23, 12, close xmod_misc ; open xmod_display )
-	BUTTON( 444, 3, 80, 18, "SOUND", .23, 12, close xmod_misc ; open xmod_sound )
-	LABEL( 528, 3, 80, 18, "MISC", .24, ITEM_ALIGN_CENTER, 40, 12 )
-	itemDef { name "activePage" rect 528 21 80 2 style WINDOW_STYLE_FILLED backcolor .94 .75 .27 1 visible 1 decoration }
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE xmod_misc
+#define OPTIONS_INDEX 6
+#include "ui/xmod_optiontabs.h"
 
 #define SUBWINDOW_WIDTH     302
 #define LEFT_X              6
@@ -84,6 +83,6 @@ menuDef {
 
 	// Buttons
 	BUTTON( 6,                          WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-20), 18, "VID_RESTART", .3, 14, close xmod_misc ; exec "vid_restart" )
-	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-20), 18, "SAVE AUTOEXEC.CFG",        .3, 14, close xmod_misc ; open xmod_options ; exec "set cl_noprint 1;writeconfig autoexec.cfg;set cl_noprint 0" )
-	BUTTON( 6+.66*(WINDOW_WIDTH-24)+12, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-10), 18, "BACK",        .3, 14, close xmod_misc ; open xmod_options )
+	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-20), 18, "SAVE AUTOEXEC.CFG",        .3, 14, close xmod_misc ; open options_back ; exec "set cl_noprint 1;writeconfig autoexec.cfg;set cl_noprint 0" )
+	BUTTON( 6+.66*(WINDOW_WIDTH-24)+12, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-10), 18, "BACK",        .3, 14, close xmod_misc ; open options_back )
 }

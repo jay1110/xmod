@@ -2029,6 +2029,12 @@ void ClientUserinfoChanged( int clientNum ) {
             client->sess.rank );
         if (len >= maxLen) len = maxLen - 1;
 
+        // Omit the reservation after the player spawns in the selected class.
+        if (client->sess.latchPlayerType != client->sess.playerType) {
+            len += snprintf(csStr + len, maxLen - len, "\\lc\\%i", client->sess.latchPlayerType);
+            if (len >= maxLen) len = maxLen - 1;
+        }
+
         // Medals: only include if not all zeros
         if (Q_stricmp( medalStr, defaultSkillMedalStr )) {
             len += snprintf( csStr + len, maxLen - len, "\\m\\%s", medalStr );
@@ -3069,8 +3075,10 @@ void ClientSpawn( gentity_t *ent, qboolean revived )
 		qboolean update = qfalse;
 
         // Check if class is full
-        if (G_IsClassDisabled( ent, ent->client->sess.latchPlayerType, true))
+        if (G_IsClassDisabled( ent, ent->client->sess.latchPlayerType, true)) {
+            if (client->sess.latchPlayerType != PC_SOLDIER) update = qtrue;
             client->sess.latchPlayerType = PC_SOLDIER;
+        }
 
 		// Jaybird - set player class for the wars
 		if( cvars::bg_sniperWar.ivalue ) {

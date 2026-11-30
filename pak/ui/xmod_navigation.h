@@ -1,3 +1,7 @@
+#ifndef NAV_TITLE_X
+#define NAV_TITLE_X 18
+#endif
+
 #define WINDOW_FUI( WINDOW_TEXT, GRADIENT_START_OFFSET ) \
 	itemDef { \
 		name		"window" \
@@ -34,7 +38,7 @@
 	itemDef { \
 		name		"windowtitle" \
 		group		GROUP_NAME \
-		rect		18 6 $evalint(WINDOW_WIDTH-36) 27 \
+		rect		NAV_TITLE_X 6 $evalint(WINDOW_WIDTH-NAV_TITLE_X-18) 27 \
 		text		WINDOW_TEXT \
 		textfont	UI_FONT_ARIBLK_27 \
 		textscale	.39 \
@@ -81,8 +85,8 @@
  \
 		action { \
 			setitemcolor "bttn"##BUTTON_TEXT forecolor 1 1 1 1 ; \
-			setitemcolor "bttn"##BUTTON_TEXT backcolor .19 .26 .33 1 \
-			setitemcolor "bttn"##BUTTON_TEXT bordercolor .94 .75 .27 1 \
+			setitemcolor "bttn"##BUTTON_TEXT backcolor .19 .26 .33 1 ; \
+			setitemcolor "bttn"##BUTTON_TEXT bordercolor .94 .75 .27 1 ; \
 			play "sound/menu/select.wav" ; \
 			BUTTON_ACTION \
 		} \
@@ -95,7 +99,7 @@
 		rect		$evalfloat(BUTTONEXT_X) $evalfloat(BUTTONEXT_Y) $evalfloat(BUTTONEXT_W) $evalfloat(BUTTONEXT_H) \
 		type		ITEM_TYPE_BUTTON \
 		text		BUTTONEXT_TEXT \
-		textfont	UI_FONT_COURBD_30 \
+		textfont	UI_FONT_ARIBLK_27 \
 		textscale	BUTTONEXT_TEXT_SCALE \
 		textalign	ITEM_ALIGN_CENTER \
 		textalignx	$evalfloat(0.5*(BUTTONEXT_W)) \
@@ -108,21 +112,21 @@
 		visible		1 \
  \
 		mouseEnter { \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT forecolor 1 1 1 1 \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT backcolor .19 .26 .33 1 \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT bordercolor .94 .75 .27 1 \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT forecolor 1 1 1 1 ; \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT backcolor .19 .26 .33 1 ; \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT bordercolor .94 .75 .27 1 ; \
 		} \
  \
 		mouseExit { \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT forecolor .84 .88 .92 1 \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT backcolor .10 .14 .19 .96 \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT bordercolor .23 .29 .35 .75 \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT forecolor .84 .88 .92 1 ; \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT backcolor .10 .14 .19 .96 ; \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT bordercolor .23 .29 .35 .75 ; \
 		} \
  \
 		action { \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT forecolor 1 1 1 1 \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT backcolor .19 .26 .33 1 \
-			setitemcolor "bttnext"##BUTTONEXT_TEXT bordercolor .94 .75 .27 1 \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT forecolor 1 1 1 1 ; \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT backcolor .19 .26 .33 1 ; \
+			setitemcolor "bttnext"##BUTTONEXT_TEXT bordercolor .94 .75 .27 1 ; \
 			play "sound/menu/select.wav" ; \
 			BUTTONEXT_ACTION \
 		} \

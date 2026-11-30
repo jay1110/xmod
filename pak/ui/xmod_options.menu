@@ -22,6 +22,8 @@ menuDef {
 	style		WINDOW_STYLE_FILLED
 
 	onOpen {
+		uiScript systemCvarsReset ;
+		setcvar ui_xmodOptionsHub 1 ;
 		// ydnar
 		conditionalscript ROldModeCheck 2
 			( "clearFocus ; open vid_confirm" )
@@ -35,16 +37,16 @@ menuDef {
 
 // Window //
 
-	WINDOW( "^dXMOD", 50 )
+	WINDOW( "XMOD OPTIONS", 50 )
 
 // Buttons //
 
-	BUTTON( 12, 42, 148, 24, "^7DISPLAY", 0.195, 15.75, close xmod_options ; open xmod_display )
-	BUTTON( 168, 42, 148, 24, "^7SOUND", 0.195, 15.75, close xmod_options ; open xmod_sound )
-	BUTTON( 324, 42, 148, 24, "^7MISC", 0.195, 15.75, close xmod_options ; open xmod_misc )
-	BUTTON( 480, 42, 148, 24, "^7CREDITS", 0.195, 15.75, close xmod_options ; open credits_xmod )
-	BUTTON( 12, 71.25, 148, 24, "^7SUPPORT", 0.195, 15.75, close xmod_options ; open xmod_website )
-	BUTTON( 168, 71.25, 148, 24, "^7Dev-Server", 0.195, 15.75, close xmod_options ; open xmod_devserver )
-	BUTTON( 324, 71.25, 148, 24, "^7Discord", 0.195, 15.75, close xmod_options ; open xmod_discord )
+	BUTTON( 12, 42, 148, 24, "DISPLAY", 0.195, 15.75, close xmod_options ; open xmod_display )
+	BUTTON( 168, 42, 148, 24, "SOUND", 0.195, 15.75, close xmod_options ; open xmod_sound )
+	BUTTON( 324, 42, 148, 24, "MISC", 0.195, 15.75, close xmod_options ; open xmod_misc )
+	BUTTON( 480, 42, 148, 24, "CREDITS", 0.195, 15.75, close xmod_options ; open credits_xmod )
+	BUTTON( 12, 71.25, 148, 24, "SUPPORT", 0.195, 15.75, close xmod_options ; open xmod_website )
+	BUTTON( 168, 71.25, 148, 24, "Dev-Server", 0.195, 15.75, close xmod_options ; open xmod_devserver )
+	BUTTON( 324, 71.25, 148, 24, "Discord", 0.195, 15.75, close xmod_options ; open xmod_discord )
 	BUTTON( 480, 71.25, 148, 24, "BACK", 0.195, 15.75, close xmod_options ; open ingame_main )
 }

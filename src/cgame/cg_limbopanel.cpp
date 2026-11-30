@@ -1026,10 +1026,8 @@ int CG_LimboPanel_TeamClassCount( int classNum ) {
 			continue;
 		}
 
-		if( classNum != -1 ) {
-			if( cgs.clientinfo[i].cls != classNum /*&& cgs.clientinfo[i]. != weap*/ ) {
-				continue;
-			}
+		if (classNum != -1 && cgs.clientinfo[i].cls != classNum && cgs.clientinfo[i].latchedClass != classNum) {
+			continue;
 		}
 
 		cnt++;
@@ -1046,6 +1044,9 @@ static bool CG_IsClassDisabled(int classNum)
     // All classes are disabled for specs :)
 	if (CG_LimboPanel_GetTeam() == TEAM_SPECTATOR)
 		return true;
+
+	if (cvars::bg_sniperWar.ivalue) return classNum != PC_COVERTOPS;
+	if (cvars::bg_panzerWar.ivalue) return classNum != PC_SOLDIER;
 
     // Soldiers are not limited
 	if (classNum == PC_SOLDIER)
@@ -1214,10 +1215,11 @@ void CG_LimboPanel_SendSetupMsg( qboolean forceteam ) {
 	const char* str;
 	team_t team;
 
-	if( forceteam ) {
-		team = CG_LimboPanel_GetTeam();
-	} else {
-		team = cgs.clientinfo[ cg.clientNum ].team;
+	team = CG_LimboPanel_GetTeam();
+	if (!forceteam && team != cgs.clientinfo[cg.clientNum].team) {
+		// Only Deploy commits a team change. Keep its loadout local until then.
+		cgs.limboLoadoutModified = qtrue;
+		return;
 	}
 
 	if( team == TEAM_SPECTATOR ) {
@@ -1529,6 +1531,9 @@ qboolean CG_LimboPanel_ObjectiveText_KeyDown( panel_button_t* button, int key ) 
 	return qfalse;
 }
 
+static int objectiveScroll, objectiveScrollMax;
+static rectDef_t objectiveScrollUp, objectiveScrollDown;
+
 void CG_LimboPanel_RenderObjectiveText( panel_button_t* button ) {
 	const char* cs;
 	char *info, *s, *p;
@@ -1589,17 +1594,32 @@ void CG_LimboPanel_RenderObjectiveText( panel_button_t* button ) {
 	for (p = buffer; *p; ++p) {
 		if (*p == '\n' || !p[1]) ++lines;
 	}
-	const float available = button->rect.h - 20;
-	const float spacing = lines > 1 && available < 10 * (lines - 1)
-		? available / (lines - 1) : 10;
-	y = button->rect.y + 12;
-	for (s = buffer; *s; s = p + 1) {
+	// Keep a fixed readable line height, including on maps with long briefings.
+	const int pageLines = (int)((button->rect.h - 18) / 10);
+	objectiveScrollMax = lines > pageLines ? lines - pageLines : 0;
+	static int lastObjective = -1, lastTeam = -1;
+	if (lastObjective != cgs.ccSelectedObjective || lastTeam != CG_LimboPanel_GetTeam()) objectiveScroll = 0;
+	lastObjective = cgs.ccSelectedObjective;
+	lastTeam = CG_LimboPanel_GetTeam();
+	if (objectiveScroll > objectiveScrollMax) objectiveScroll = objectiveScrollMax;
+	y = button->rect.y + 10;
+	int line = 0;
+	for (s = buffer; *s && line < objectiveScroll + pageLines; s = p + 1, ++line) {
 		p = strchr(s, '\n');
 		if (p) *p = '\0';
-		CG_Text_Paint_Ext(button->rect.x + 4, y, button->font->scalex, button->font->scaley,
-			button->font->colour, s, 0, 0, 0, &cgs.media.limboFont2);
+		if (line >= objectiveScroll) {
+			CG_Text_Paint_Ext(button->rect.x + 4, y, button->font->scalex, button->font->scaley,
+				button->font->colour, s, 0, 0, 0, &cgs.media.limboFont2);
+			y += 10;
+		}
 		if (!p) break;
-		y += spacing;
+	}
+	if (objectiveScrollMax) {
+		const float x = button->rect.x + (status ? 29 : 4), bottom = button->rect.y + button->rect.h;
+		objectiveScrollUp = { x, bottom - 15, 20, 14 };
+		objectiveScrollDown = { x + 23, bottom - 15, 20, 14 };
+		deployText(x + 3, bottom - 3, 17, .20f, objectiveScroll ? colorWhite : deployMuted, "-", true);
+		deployText(x + 26, bottom - 3, 17, .20f, objectiveScroll < objectiveScrollMax ? colorWhite : deployMuted, "+", true);
 	}
 
 	if( cg_gameType.integer != GT_WOLF_LMS && CG_LimboPanel_GetTeam() != TEAM_SPECTATOR ) {
@@ -1619,10 +1639,9 @@ void CG_LimboPanel_RenderObjectiveText( panel_button_t* button ) {
 		CG_Text_Paint_Ext( x, button->rect.y + button->rect.h - 2, 0.2f, 0.2f, colorWhite, ofTxt, 0, 0, 0, &cgs.media.limboFont2 );
 	}
 
-	if(status == 1) {
-		CG_DrawPic( button->rect.x + 87, button->rect.y + 8, button->rect.w - 174, button->rect.h - 8, cgs.media.ccStamps[0] );
-	} else if(status == 2) {
-		CG_DrawPic( button->rect.x + 87, button->rect.y + 8, button->rect.w - 174, button->rect.h - 8, cgs.media.ccStamps[1] );
+	if (status == 1 || status == 2) {
+		const float stamp = 22;
+		CG_DrawPic(button->rect.x + 3, button->rect.y + button->rect.h - stamp, stamp, stamp, cgs.media.ccStamps[status - 1]);
 	}
 }
 
@@ -2350,26 +2369,33 @@ void CG_LimboPanel_RenderCounter(panel_button_t *button) {
 	CG_Text_Paint_Centred_Ext(r.x+r.w*.5f,r.y+r.h*.82f,scale,scale,colorWhite,label,0,0,0,&cgs.media.limboFont2);
 }
 
-static bool showMissionMap;
-static panel_button_t pageSwitch;
 static panel_button_t *teamChoices[] = { &teamButton0, &teamButton1, &teamButton2 };
 static panel_button_t *teamCounts[] = { &teamCounter0, &teamCounter1, &teamCounter2 };
 static panel_button_t *classChoices[] = { &classButton0, &classButton1, &classButton2, &classButton3, &classButton4 };
 static panel_button_t *classCounts[] = { &classCounter0, &classCounter1, &classCounter2, &classCounter3, &classCounter4 };
 static panel_button_t *medals[] = { &medalPic0, &medalPic1, &medalPic2, &medalPic3, &medalPic4, &medalPic5, &medalPic6 };
 static panel_button_t *deploymentInputs[] = {
-	&weaponPanel, &nameEdit, &teamButton0, &teamButton1, &teamButton2, &classButton0,
-	&classButton1, &classButton2, &classButton3, &classButton4, &weaponLight1,
-	&weaponLight2, &pageSwitch, &cancelButton, &okButton, NULL
-};
-static panel_button_t *missionInputs[] = {
-	&pageSwitch, &filterButton0, &filterButton1, &filterButton2, &filterButton3, &filterButton4,
+	&nameEdit, &teamButton0, &teamButton1, &teamButton2, &classButton0, &classButton1,
+	&classButton2, &classButton3, &classButton4, &weaponLight1, &weaponLight2,
+	&filterButton0, &filterButton1, &filterButton2, &filterButton3, &filterButton4,
 	&filterButton5, &filterButton6, &filterButton7, &plusButton, &minusButton, &briefingButton,
 	&objectivePanelButtonUp, &objectivePanelButtonDown, &okButton, &cancelButton, NULL
 };
+static panel_button_t weaponChoices[MAX_WEAPS_PER_CLASS + 2];
+static panel_button_t mapLayer;
+
 static void setDeployRect(panel_button_t &button, float x, float y, float w, float h)
 {
-	button.rect.x=x; button.rect.y=y; button.rect.w=w; button.rect.h=h;
+	button.rect.x = x;
+	button.rect.y = y;
+	button.rect.w = w;
+	button.rect.h = h;
+}
+
+float CG_LimboPanel_Left()
+{
+	const float fullWidth = 640 + 2 * cgs.wideXoffset;
+	return 12 + (fullWidth > 766 ? (fullWidth - 766) * .5f : 0.f);
 }
 
 static void deploySurface(panel_button_t &button, bool selected, bool enabled = true)
@@ -2377,208 +2403,228 @@ static void deploySurface(panel_button_t &button, bool selected, bool enabled = 
 	const rectDef_t &r = button.rect;
 	const bool hover = enabled && BG_CursorInRect(&button.rect);
 	CG_FillRect(r.x, r.y, r.w, r.h, hover ? deploymentHover : selected ? deploySelected : deploymentCard);
-	CG_FillRect(r.x, r.y+r.h-1, r.w, 1, selected || hover ? deploymentAccent : deployLine);
+	CG_FillRect(r.x, r.y + r.h - 1, r.w, 1, selected || hover ? deploymentAccent : deployLine);
 }
 
 static void deployAction(panel_button_t &button, const char *label, bool primary)
 {
 	deploySurface(button, primary);
 	const rectDef_t &r = button.rect;
-	deployText(r.x+9, r.y+r.h*.65f, r.w-18, .25f, primary ? deploymentAccent : colorWhite, label, true);
+	CG_Text_Paint_Centred_Ext(r.x + r.w * .5f, r.y + r.h * .67f, .20f, .20f,
+		primary ? deploymentAccent : colorWhite, CG_TranslateString(label), 0, 0, 0, &cgs.media.limboFont1);
 }
 
-static qboolean switchDeployPage(panel_button_t *, int key)
+static void deploySection(float x, float y, float width, const char *label)
 {
-	if (key != K_MOUSE1) return qfalse;
-	showMissionMap = !showMissionMap;
-	BG_PanelButtons_SetFocusButton(NULL);
-	SOUND_SELECT;
-	return qtrue;
+	label = CG_TranslateString(label);
+	deployText(x, y, width, .20f, deploymentAccent, label, true);
+	const float start = CG_Text_Width_Ext(label, .20f, 0, &cgs.media.limboFont1) + 8;
+	if (width > start) CG_FillRect(x + start, y - 3, width - start, 1, deployLine);
+}
+
+static void drawMissionColumn(float x, float w)
+{
+	deploySection(x, 46, w, "COMMAND MAP");
+	const float mapSize = 281;
+	setDeployRect(commandmapPanel, x, 53, mapSize, mapSize);
+	CG_LimboPanel_RenderCommandMap(&commandmapPanel);
+	const float toolsX = x + mapSize + 5;
+	panel_button_t *filters[] = { &filterButton0, &filterButton1, &filterButton2, &filterButton3,
+		&filterButton4, &filterButton5, &filterButton6, &filterButton7 };
+	for (int i = 0; i < 8; ++i) {
+		setDeployRect(*filters[i], toolsX, 53 + i * 25, 22, 22);
+		CG_LimboPanel_Filter_Draw(filters[i]);
+	}
+	setDeployRect(plusButton, toolsX, 258, 22, 19);
+	setDeployRect(minusButton, toolsX, 279, 22, 19);
+	deployAction(plusButton, "+", false);
+	deployAction(minusButton, "-", false);
+	if (cgs.ccLayers > 1) {
+		setDeployRect(mapLayer, toolsX, 305, 22, 26);
+		deployAction(mapLayer, va("%d/%d", cgs.ccSelectedLayer + 1, cgs.ccLayers), false);
+	}
+
+	deploySection(x, 355, w - 53, "OBJECTIVES");
+	setDeployRect(objectivePanelButtonUp, x + w - 48, 340, 22, 19);
+	setDeployRect(objectivePanelButtonDown, x + w - 24, 340, 22, 19);
+	deployAction(objectivePanelButtonUp, "<", false);
+	deployAction(objectivePanelButtonDown, ">", false);
+	const float textX = x + LIMBO_3D_W + 7;
+	setDeployRect(objectivePanelText, textX, 361, x + w - textX, 80);
+	CG_FillRect(textX, 361, objectivePanelText.rect.w, 80, deploymentCard);
+	CG_LimboPanel_RenderObjectiveText(&objectivePanelText);
+	if (cg.limboEndCinematicTime > cg.time)
+		CG_DrawPic(x, LIMBO_3D_Y, LIMBO_3D_W, LIMBO_3D_H, cgs.media.limboRadioBroadcast);
+	if (cg_gameType.integer != GT_WOLF_LMS) {
+		setDeployRect(briefingButton, x, 425, LIMBO_3D_W, 16);
+		deployAction(briefingButton, cg.limboEndCinematicTime > cg.time ? "STOP" : "BRIEFING", false);
+	} else {
+		setDeployRect(briefingButton, x, 425, 0, 0);
+	}
+}
+
+static void drawTeamAndClass(float x, float w, bool playing)
+{
+	deploySection(x, 46, w, "TEAM");
+	qhandle_t flags[] = { cgs.media.alliedFlag, cgs.media.axisFlag, cgs.media.limboTeamButtonSpec };
+	const float tw = (w - 8) / 3;
+	for (int i = 0; i < 3; ++i) {
+		const float left = x + i * (tw + 4);
+		const bool selected = CG_LimboPanel_GetTeam() == teamOrder[i];
+		setDeployRect(*teamChoices[i], left, 53, tw, 22);
+		deploySurface(*teamChoices[i], selected);
+		CG_DrawPic(left + 4, 57, 18, 13, flags[i]);
+		deployText(left + 25, 67, tw - 43, .20f, selected ? colorWhite : deployMuted, CG_TranslateString(teamLabels[i]), true);
+		deployText(left + tw - 15, 67, 13, .19f, deployMuted, va("%d", CG_LimboPanel_RenderCounter_ValueForButton(teamCounts[i])));
+	}
+	deploySection(x, 91, w, "CLASS");
+	const float cw = (w - 12) / 5;
+	for (int i = 0; i < 5; ++i) {
+		const float left = x + i * (cw + 3);
+		const bool enabled = playing && !CG_IsClassDisabled(i);
+		const bool selected = enabled && CG_LimboPanel_GetClass() == i;
+		setDeployRect(*classChoices[i], left, 97, cw, 37);
+		deploySurface(*classChoices[i], selected, enabled);
+		vec4_t tint = { 1, 1, 1, enabled ? 1.f : .40f };
+		trap_R_SetColor(tint);
+		CG_DrawPic(left + 5, 99, 17, 17, cgs.media.limboClassButtons2[i]);
+		trap_R_SetColor(NULL);
+		deployText(left + cw - 16, 112, 13, .18f, deployMuted, va("%d",CG_LimboPanel_RenderCounter_ValueForButton(classCounts[i])));
+		deployText(left + 5, 128, cw - 10, .19f, enabled ? colorWhite : deployMuted,
+			CG_TranslateString(BG_ClassnameForNumber(i)));
+	}
+}
+
+static void drawEquipment(float x, float w, bool playing)
+{
+	deploySection(x, 151, w, "EQUIPMENT");
+	const float col = (w - 5) * .5f;
+	panel_button_t *slots[] = { &weaponLight2, &weaponLight1 };
+	for (int i = 0; i < 2; ++i) {
+		const int slot = slots[i]->data[0];
+		const float left = x + i * (col + 5);
+		setDeployRect(*slots[i], left, 157, col, 39);
+		deploySurface(*slots[i], playing && cgs.ccSelectedWeaponNumber == slot, playing);
+		const weapon_t weapon = playing ? CG_LimboPanel_GetSelectedWeaponForSlot(slot) : WP_NONE;
+		weaponType_t *type = weapon == WP_NONE ? NULL : WM_FindWeaponTypeForWeapon(weapon);
+		const float preview = col * .40f;
+		if (type && weapon != WP_KNIFE) {
+			float sw, sh, s0, t0, s1, t1;
+			qhandle_t shader;
+			CG_LimboPanel_GetWeaponCardIconData(weapon, &shader, &sw, &sh, &s0, &t0, &s1, &t1);
+			vec4_t back = { .46f, .51f, .53f, 1 };
+			CG_FillRect(left + 4, 161, preview, 29, back);
+			// Atlas tiles are 256 x 64 (128 x 64 for a single pistol).
+			// Fit each tile as a unit and sample inside its first and last texels.
+			const float tileW = 256 * sw, tileH = 64 * sh;
+			const float fit = (std::min)((preview - 4) / tileW, 25.f / tileH);
+			const float pw = tileW * fit, ph = tileH * fit;
+			const float du = (s1 - s0) / (2 * tileW), dv = (t1 - t0) / (2 * tileH);
+			CG_DrawPicST(left + 4 + (preview - pw) * .5f, 161 + (29 - ph) * .5f,
+				pw, ph, s0 + du, t0 + dv, s1 - du, t1 - dv, shader);
+		}
+		const float nameX = type && weapon != WP_KNIFE ? left + preview + 9 : left + 7;
+		deployText(nameX, 170, col - preview - 12, .17f, deployMuted,
+			CG_TranslateString(slot ? "PRIMARY" : "SIDEARM"), true);
+		deployText(nameX, 185, left + col - nameX - 4, .23f, type ? colorWhite : deployMuted,
+			type ? type->desc : playing ? CG_TranslateString("LOCKED") : "--", true);
+	}
+	if (playing) {
+		const int count = CG_LimboPanel_WeaponCount();
+		const int selected = CG_LimboPanel_GetSelectedWeaponNum();
+		const int rows = (count + 1) / 2;
+		const float step = rows > 4 ? 81.f / rows : 20;
+		for (int i = 0; i < count; ++i) {
+			const float left = x + (i % 2) * (col + 5);
+			const float y = 201 + (i / 2) * step;
+			const weapon_t weapon = CG_LimboPanel_GetWeaponForNumber(i, cgs.ccSelectedWeaponNumber, qtrue);
+			const bool locked = CG_LimboPanel_RealWeaponIsDisabled(weapon);
+			const bool active = !locked && i == selected;
+			setDeployRect(weaponChoices[i], left, y, col, step - 2);
+			deploySurface(weaponChoices[i], active, !locked);
+			if (active) CG_FillRect(left, y + 3, 2, step - 8, deploymentAccent);
+			weaponType_t *type = WM_FindWeaponTypeForWeapon(weapon);
+			if (type) deployText(left + 6, y + step * .60f, col - (locked ? 45 : 12), .21f,
+				locked ? deployMuted : colorWhite, type->desc);
+			if (locked) deployText(left + col - 36, y + step * .60f, 34, .16f, deploymentAccent, CG_TranslateString("LOCKED"), true);
+		}
+	} else {
+		deployText(x, 222, w, .22f, deployMuted, CG_TranslateString("Select a team to choose equipment."));
+	}
+	const char *labels[] = { "Shots", "Hits", "Accuracy" };
+	const int values[] = { cgs.ccWeaponShots, cgs.ccWeaponHits, CG_LimboPanel_RenderCounter_ValueForButton(&weaponStatsAccCounter) };
+	if (playing && CG_LimboPanel_GetSelectedWeapon() != WP_NONE) for (int i = 0; i < 3; ++i)
+		deployText(x + i * w / 3, 294, w / 3 - 4, .19f, deployMuted,
+			va("%s  %d%s", CG_TranslateString(labels[i]), values[i], i == 2 ? "%" : ""));
+}
+
+static void drawIdentity(float x, float w)
+{
+	deploySection(x, 315, w, "PLAYER");
+	setDeployRect(playerLimboHead, x + 2, 325, 39, 48);
+	CG_LimboPanel_RenderHead(&playerLimboHead);
+	const float inset = x + 50, inner = w - 50;
+	deployText(inset, 333, inner, .18f, deployMuted, CG_TranslateString("PLAYER NAME"), true);
+	setDeployRect(nameEdit, inset + 4, 338, inner - 8, 21);
+	CG_FillRect(inset, 337, inner, 24, deploymentCard);
+	CG_FillRect(inset, 360, inner, 1, BG_PanelButtons_GetFocusButton() == &nameEdit ? deploymentAccent : deployLine);
+	BG_PanelButton_RenderEdit(&nameEdit);
+	if (cg_gameType.integer == GT_WOLF_LMS) return;
+	deployText(inset, 376, inner, .20f, deploymentAccent, va("%d XP", cg.xp), true);
+	panel_button_t *skills[] = { &playerSkillCounter0, &playerSkillCounter1, &playerSkillCounter2 };
+	const int ids[] = { SK_BATTLE_SENSE, SK_LIGHT_WEAPONS, BG_ClassSkillForClass(CG_LimboPanel_GetClass()) };
+	const float cell = w / 3;
+	for (int i = 0; i < 3; ++i) {
+		deployText(x + i * cell, 395, cell - 8, .20f, deployMuted, CG_TranslateString(skillNames[ids[i]]));
+		setDeployRect(*skills[i], x + i * cell, 397, cell - 8, 12);
+		CG_LimboPanel_RenderCounter(skills[i]);
+	}
+	float medalX = x;
+	const char *caption = CG_TranslateString("No medals");
+	for (int i = 0; i < 7; ++i) {
+		if (!cgs.clientinfo[cg.clientNum].medals[i]) continue;
+		setDeployRect(*medals[i], medalX, 416, 15, 19);
+		CG_DrawPic(medalX, 416, 15, 19, cgs.media.medals[i]);
+		if (medalX == x) caption = CG_TranslateString("Medals");
+		if (BG_CursorInRect(&medals[i]->rect)) caption = CG_TranslateString(skillNames[i]);
+		medalX += 17;
+	}
+	deployText(medalX + (medalX > x ? 4 : 0), 430, x + w - medalX - 4, .18f, deployMuted, caption);
 }
 
 static void drawDeploymentPage()
 {
-	const float fullWidth = 640 + 2*cgs.wideXoffset;
-	const float width = fullWidth > 852 ? 852 : fullWidth;
-	const float x = (fullWidth-width)*.5f + 20;
-	const float right = fullWidth - x;
-	const float identityW = width*.248f;
-	const float choices = x+identityW+14;
-	const float choicesW = right-choices;
+	const float fullWidth = 640 + 2 * cgs.wideXoffset;
+	const float x = CG_LimboPanel_Left(), right = fullWidth - x;
+	const float missionW = 308;
+	const float loadout = x + missionW + 15, loadoutW = right - loadout;
 	const bool playing = CG_LimboPanel_GetTeam() != TEAM_SPECTATOR;
-	const bool skills = cg_gameType.integer != GT_WOLF_LMS;
-	const char *team = teamLabels[cgs.ccSelectedTeam];
-	CG_FillRect(0,0,fullWidth,480,deploymentBase);
-	deployText(x,31,identityW,.20f,deploymentAccent,"XMOD",true);
-	deployText(x,69,choicesW,.58f,colorWhite,"DEPLOYMENT MENU",true);
-	setDeployRect(pageSwitch,right-126,34,126,32);
-	deployAction(pageSwitch,"COMMAND MAP",false);
-
-	CG_FillRect(x,91,identityW,322,deploymentCard);
-	const float inset=x+12;
-	const float inner=identityW-24;
-	setDeployRect(playerLimboHead,inset,105,inner*.40f,66);
-	CG_LimboPanel_RenderHead(&playerLimboHead);
-	const float identityX=inset+inner*.40f+8;
-	deployText(identityX,120,right-identityX,.18f,deployMuted,"IDENTITY",true);
-	deployText(identityX,140,x+identityW-identityX-4,.27f,colorWhite,team,true);
-	if (playing) deployText(identityX,158,x+identityW-identityX-4,.22f,deploymentAccent,
-	                       CG_TranslateString(BG_ClassnameForNumber(CG_LimboPanel_GetClass())));
-	deployText(inset,194,inner,.19f,deployMuted,"PLAYER NAME",true);
-	setDeployRect(nameEdit,inset+5,199,inner-10,21);
-	CG_FillRect(inset,198,inner,28,deploymentBase);
-	CG_FillRect(inset,225,inner,1,BG_PanelButtons_GetFocusButton()==&nameEdit ? deploymentAccent : deployLine);
-	BG_PanelButton_RenderEdit(&nameEdit);
-	if (skills) {
-		deployText(inset,250,inner,.19f,deployMuted,"SKILLS",true);
-		panel_button_t *counters[]={ &playerSkillCounter0,&playerSkillCounter1,&playerSkillCounter2 };
-		const int skillIds[]={ SK_BATTLE_SENSE, SK_LIGHT_WEAPONS, BG_ClassSkillForClass(CG_LimboPanel_GetClass()) };
-		for (int i=0;i<3;++i) {
-			const float y=263+i*21;
-			deployText(inset,y+7,inner*.62f,.19f,colorWhite,CG_TranslateString(skillNames[skillIds[i]]));
-			setDeployRect(*counters[i],inset+inner*.66f,y-3,inner*.34f,14);
-			CG_LimboPanel_RenderCounter(counters[i]);
-		}
-		CG_FillRect(inset,330,inner,1,deployLine);
-		deployText(inset,350,inner,.22f,deploymentAccent,va("%i XP", cg.xp),true);
-		bool hasMedals=false;
-		for (int i=0;i<7;++i) {
-			setDeployRect(*medals[i],inset+i*inner/7,366,inner/7-2,23);
-			if (!cgs.clientinfo[cg.clientNum].medals[i]) continue;
-			hasMedals=true;
-			CG_DrawPic(medals[i]->rect.x,366,inner/7-2,23,cgs.media.medals[i]);
-			if (BG_CursorInRect(&medals[i]->rect))
-				deployText(inset,406,inner,.18f,deployMuted,CG_TranslateString(skillNames[i]));
-		}
-		if (!hasMedals) deployText(inset,382,inner,.18f,deployMuted,CG_TranslateString("No medals"));
-	}
-
-	deployText(choices,99,choicesW,.21f,deployMuted,"01 / TEAM",true);
-	qhandle_t flags[]={ cgs.media.alliedFlag,cgs.media.axisFlag,cgs.media.limboTeamButtonSpec };
-	float cardW=(choicesW-12)/3;
-	for (int i=0;i<3;++i) {
-		const float left=choices+i*(cardW+6);
-		const bool selected=CG_LimboPanel_GetTeam()==teamOrder[i];
-		setDeployRect(*teamChoices[i],left,108,cardW,67);
-		deploySurface(*teamChoices[i],selected);
-		CG_DrawPic(left+9,117,41,24,flags[i]);
-		deployText(left+cardW-33,136,25,.30f,selected ? deploymentAccent : colorWhite,
-		           va("%02i",CG_LimboPanel_RenderCounter_ValueForButton(teamCounts[i])));
-		deployText(left+9,163,cardW-18,.25f,selected ? colorWhite : deployMuted,teamLabels[i],true);
-	}
-
-	deployText(choices,200,choicesW,.21f,deployMuted,"02 / CLASS",true);
-	cardW=(choicesW-16)/5;
-	for (int i=0;i<5;++i) {
-		const float left=choices+i*(cardW+4);
-		const bool enabled=playing && !CG_IsClassDisabled(i);
-		const bool selected=enabled && CG_LimboPanel_GetClass()==i;
-		setDeployRect(*classChoices[i],left,208,cardW,51);
-		deploySurface(*classChoices[i],selected,enabled);
-		vec4_t tint={1,1,1,enabled ? 1.f : .42f};
-		trap_R_SetColor(tint);
-		CG_DrawPic(left+5,212,25,25,cgs.media.limboClassButtons2[i]);
-		trap_R_SetColor(NULL);
-		deployText(left+cardW-21,230,17,.18f,deployMuted,va("%d",CG_LimboPanel_RenderCounter_ValueForButton(classCounts[i])));
-		deployText(left+5,249,cardW-10,.20f,enabled ? colorWhite : deployMuted,CG_TranslateString(BG_ClassnameForNumber(i)));
-	}
-
-	deployText(choices,283,choicesW,.21f,deployMuted,"03 / GEAR",true);
-	cardW=(choicesW-6)*.5f;
-	panel_button_t *slots[]={ &weaponLight1,&weaponLight2 };
-	for (int i=0;i<2;++i) {
-		const float left=choices+i*(cardW+6);
-		const bool selected=playing && cgs.ccSelectedWeaponNumber==i;
-		setDeployRect(*slots[i],left,291,cardW,59);
-		deploySurface(*slots[i],selected,playing);
-		deployText(left+9,306,cardW-18,.18f,selected ? deploymentAccent : deployMuted,i ? "PRIMARY" : "SIDEARM",true);
-		const weapon_t weapon=playing ? CG_LimboPanel_GetSelectedWeaponForSlot(i) : WP_NONE;
-		weaponType_t *type=weapon==WP_NONE ? NULL : WM_FindWeaponTypeForWeapon(weapon);
-		if (!type) {
-			deployText(left+9,335,cardW-18,.22f,deployMuted,"--");
-			continue;
-		}
-		qhandle_t shader; float w,h,s0,t0,s1,t1;
-		CG_LimboPanel_GetWeaponCardIconData(weapon,&shader,&w,&h,&s0,&t0,&s1,&t1);
-		const float previewW=cardW*.37f;
-		vec4_t previewBack={.60f,.67f,.70f,1};
-		CG_FillRect(left+9,312,previewW,29,previewBack);
-		CG_DrawPicST(left+10,314,(previewW-2)*w,25*h,s0,t0,s1,t1,shader);
-		deployText(left+previewW+15,332,cardW-previewW-21,.24f,colorWhite,type->desc,true);
-	}
-	const int weaponCount=playing ? CG_LimboPanel_WeaponCount() : 1;
-	const float rowH=weaponCount>10 ? 290.f/(weaponCount-1) : 30;
-	setDeployRect(weaponPanel,choices,357,choicesW,rowH);
-	const char *statLabels[] = { "Shots", "Hits", "Accuracy" };
-	const int values[] = { cgs.ccWeaponShots, cgs.ccWeaponHits,
-	                       CG_LimboPanel_RenderCounter_ValueForButton(&weaponStatsAccCounter) };
-	for (int i=0;i<3;++i) {
-		deployText(choices+i*choicesW/3,407,choicesW/3-6,.20f,deployMuted,
-		           va("%s  %d%s",CG_TranslateString(statLabels[i]),values[i],i==2 ? "%" : ""));
-	}
-	deployText(x,448,identityW+100,.21f,deployMuted,cgs.rawmapname);
-	setDeployRect(cancelButton,right-215,428,96,32);
-	setDeployRect(okButton,right-111,428,111,32);
-	deployAction(cancelButton,"CANCEL",false);
-	deployAction(okButton,playing ? "DEPLOY" : "SPECTATE",true);
-	CG_LimboPanel_WeaponPanel(&weaponPanel);
-}
-
-static void drawMissionPage()
-{
-	const float offset=cgs.wideXoffset;
-	const float fullWidth=640+2*offset;
-	const float side=offset+427;
-	const float end=fullWidth-14;
-	const float width=end-side;
-	// Only the separate objective camera needs a hole in the 2D background.
-	const float camX=LIMBO_3D_X+offset, camY=LIMBO_3D_Y;
-	CG_FillRect(0,0,fullWidth,camY,deploymentBase);
-	CG_FillRect(0,camY,camX,480-camY,deploymentBase);
-	CG_FillRect(camX+LIMBO_3D_W,camY,fullWidth-camX-LIMBO_3D_W,480-camY,deploymentBase);
-	CG_FillRect(camX,camY+LIMBO_3D_H,LIMBO_3D_W,480-camY-LIMBO_3D_H,deploymentBase);
-	if (cg.limboEndCinematicTime>cg.time)
-		CG_DrawPic(camX,camY,LIMBO_3D_W,LIMBO_3D_H,cgs.media.limboRadioBroadcast);
-
-	deployText(commandmapPanel.rect.x,18,220,.28f,colorWhite,"COMMAND MAP",true);
-	CG_LimboPanel_RenderCommandMap(&commandmapPanel);
-	panel_button_t *filters[]={ &filterButton0,&filterButton1,&filterButton2,&filterButton3,&filterButton4,
-	                            &filterButton5,&filterButton6,&filterButton7 };
-	deployText(offset+7,40,50,.18f,deployMuted,"FILTERS",true);
-	for (int i=0;i<8;++i) CG_LimboPanel_Filter_Draw(filters[i]);
-	setDeployRect(plusButton,offset+12,315,32,22);
-	setDeployRect(minusButton,offset+12,341,32,22);
-	deployAction(plusButton,"+",false);
-	deployAction(minusButton,"-",false);
-	CG_FillRect(side,24,width,350,deploymentCard);
-	deployText(side+12,48,width-24,.20f,deploymentAccent,"MISSION",true);
-	deployText(side+12,78,width-24,.45f,colorWhite,
-	           cgs.arenaInfoLoaded && *cgs.arenaData.longname ? cgs.arenaData.longname : cgs.rawmapname,true);
-	CG_FillRect(side+12,94,width-24,1,deployLine);
-	deployText(side+12,119,width-24,.22f,deployMuted,"OBJECTIVES",true);
-	setDeployRect(objectivePanelText,side+9,129,width-18,170);
-	CG_LimboPanel_RenderObjectiveText(&objectivePanelText);
-	float buttonWidth=(width-32)/2;
-	setDeployRect(objectivePanelButtonUp,side+12,310,buttonWidth,25);
-	setDeployRect(objectivePanelButtonDown,side+16+buttonWidth,310,buttonWidth,25);
-	deployAction(objectivePanelButtonUp,"PREVIOUS",false);
-	deployAction(objectivePanelButtonDown,"NEXT",false);
-	if (cg_gameType.integer!=GT_WOLF_LMS) {
-		setDeployRect(briefingButton,side+12,340,width-24,25);
-		deployAction(briefingButton,cg.limboEndCinematicTime>cg.time ? "STOP BRIEFING" : "PLAY BRIEFING",false);
-	}
-	deployText(offset+16,404,250,.20f,deployMuted,"MISSION TIME",true);
-	deployText(offset+16,433,114,.38f,colorWhite,va("%02d:%02d",
-	           CG_LimboPanel_RenderCounter_ValueForButton(&mapTimeCounter2),
-	           CG_LimboPanel_RenderCounter_ValueForButton(&mapTimeCounter)));
-	deployText(offset+139,404,138,.20f,deployMuted,"REINFORCEMENTS",true);
-	deployText(offset+139,433,136,.38f,colorWhite,va("%ds",CG_LimboPanel_RenderCounter_ValueForButton(&respawnCounter)));
-	setDeployRect(pageSwitch,side,384,width,32);
-	setDeployRect(cancelButton,side,428,(width-6)*.46f,32);
-	setDeployRect(okButton,cancelButton.rect.x+cancelButton.rect.w+6,428,(width-6)*.54f,32);
-	deployAction(pageSwitch,"PLAYER SETUP",false);
-	deployAction(cancelButton,"CANCEL",false);
-	deployAction(okButton,CG_LimboPanel_GetTeam()==TEAM_SPECTATOR ? "SPECTATE" : "DEPLOY",true);
+	// Leave only the objective camera open to the rendered world.
+	CG_FillRect(0, 0, fullWidth, LIMBO_3D_Y, deploymentBase);
+	CG_FillRect(0, LIMBO_3D_Y, x, LIMBO_3D_H, deploymentBase);
+	CG_FillRect(x + LIMBO_3D_W, LIMBO_3D_Y, fullWidth - x - LIMBO_3D_W, LIMBO_3D_H, deploymentBase);
+	CG_FillRect(0, LIMBO_3D_Y + LIMBO_3D_H, fullWidth, 480 - LIMBO_3D_Y - LIMBO_3D_H, deploymentBase);
+	deployText(x, 24, missionW, .40f, colorWhite, CG_TranslateString("DEPLOYMENT"), true);
+	const char *map = cgs.rawmapname;
+	if (cgs.arenaInfoLoaded && *cgs.arenaData.longname) map = cgs.arenaData.longname;
+	else if (cgs.campaignInfoLoaded && cgs.currentCampaignMap >= 0 &&
+		cgs.currentCampaignMap < cgs.campaignData.mapCount && *cgs.campaignData.arenas[cgs.currentCampaignMap].longname)
+		map = cgs.campaignData.arenas[cgs.currentCampaignMap].longname;
+	deployText(loadout, 23, loadoutW, .31f, colorWhite, map, true);
+	CG_FillRect(x, 30, right - x, 1, deployLine);
+	drawMissionColumn(x, missionW);
+	drawTeamAndClass(loadout, loadoutW, playing);
+	drawEquipment(loadout, loadoutW, playing);
+	drawIdentity(loadout, loadoutW);
+	CG_FillRect(x, 447, right - x, 1, deployLine);
+	deployText(x, 466, 124, .21f, deployMuted, va("%s  %02d:%02d", CG_TranslateString("Mission time"),
+		CG_LimboPanel_RenderCounter_ValueForButton(&mapTimeCounter2), CG_LimboPanel_RenderCounter_ValueForButton(&mapTimeCounter)));
+	deployText(x + 132, 466, missionW - 132, .21f, deployMuted, va("%s  %ds", CG_TranslateString("Reinforcements"),
+		CG_LimboPanel_RenderCounter_ValueForButton(&respawnCounter)));
+	setDeployRect(cancelButton, right - 144, 452, 61, 21);
+	setDeployRect(okButton, right - 78, 452, 78, 21);
+	deployAction(cancelButton, "CANCEL", false);
+	deployAction(okButton, playing ? "DEPLOY" : "SPECTATE", true);
 }
 
 void CG_LimboPanel_Setup(bool opening) {
@@ -2587,10 +2633,10 @@ void CG_LimboPanel_Setup(bool opening) {
 	char buffer[256];
 
 	// The server also refreshes client info while the user is editing a loadout.
-	// Reset page, objective, name and active slot only when entering the menu.
+	// Reset objective, name and active slot only when entering the menu.
 	const bool resetView = opening || !cg.showGameView;
 	if (resetView) {
-		showMissionMap = false;
+		objectiveScroll = 0;
 		cgs.limboLoadoutModified = qfalse;
 		cgs.ccSelectedWeaponNumber = 1;
 		trap_Cvar_VariableStringBuffer("name", buffer, sizeof(buffer));
@@ -2599,33 +2645,21 @@ void CG_LimboPanel_Setup(bool opening) {
 			cgs.ccSelectedLayer = CG_CurLayerForZ((int)cg.predictedPlayerEntity.lerpOrigin[2]);
 	}
 
-	if( !cgs.limboLoadoutSelected ) {
-		bg_playerclass_t* classInfo = CG_LimboPanel_GetPlayerClass();
-
-		for( i = 0; i < MAX_WEAPS_PER_CLASS; i++ ) {
-			if( !classInfo->classWeapons[i] ) {
-				cgs.ccSelectedWeapon = 0;
-				break;
-			}
-
-			if( classInfo->classWeapons[i] == cgs.clientinfo[cg.clientNum].latchedweapon ) {
-				cgs.ccSelectedWeapon = i;
-				break;
-			}
+	if (!cgs.limboLoadoutSelected && !cgs.limboLoadoutModified) {
+		for (i = 0; i < 3; ++i) {
+			if (teamOrder[i] == ci->team) cgs.ccSelectedTeam = i;
 		}
-
-		if( cgs.ccSelectedWeapon2 >= CG_LimboPanel_WeaponCount_ForSlot( 0 ) ) {
-			cgs.ccSelectedWeapon2 = CG_LimboPanel_WeaponCount_ForSlot( 0 ) - 1;
-		}
-
-		for( i = 0; i < 3; i++ ) {
-			if( teamOrder[i] == ci->team ) {
-				cgs.ccSelectedTeam = i;
+		if (ci->team != TEAM_SPECTATOR) cgs.ccSelectedClass = ci->latchedClass;
+		for (int slot = 0; slot < 2; ++slot) {
+			const int latched = slot ? ci->latchedweapon : ci->secondaryweapon;
+			int &selected = slot ? cgs.ccSelectedWeapon : cgs.ccSelectedWeapon2;
+			selected = 0;
+			for (i = 0; i < CG_LimboPanel_WeaponCount_ForSlot(slot); ++i) {
+				if (CG_LimboPanel_GetWeaponForNumber(i, slot, qtrue) == latched) {
+					selected = i;
+					break;
+				}
 			}
-		}
-
-		if( ci->team != TEAM_SPECTATOR ) {			
-			cgs.ccSelectedClass = ci->cls;
 		}
 	}
 
@@ -2635,24 +2669,16 @@ void CG_LimboPanel_Setup(bool opening) {
 		CG_LimboPanel_RequestObjective();
 	}
 
-	if( CG_LimboPanel_WeaponIsDisabled( cgs.ccSelectedWeapon ) ) {
-		// set weapon to default if disabled
-		// NOTE classWeapons[0] must NEVER be disabled
-		cgs.ccSelectedWeapon = 0;//classinfo->classWeapons[0];
-	}
 }
 
 
 void CG_LimboPanel_Init( void ) {
-	showMissionMap = false;
-	pageSwitch.onKeyDown = switchDeployPage;
 	BG_PanelButtonsSetup( limboPanelButtons );
 	C_PanelButtonsSetup( limboPanelButtons, cgs.wideXoffset );  // widescreen offset
 }
 
 qboolean CG_LimboPanel_Draw( void ) {
-	if (showMissionMap) drawMissionPage();
-	else drawDeploymentPage();
+	drawDeploymentPage();
 
 	trap_R_SetColor( NULL );
 	CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
@@ -2679,7 +2705,17 @@ qboolean CG_LimboPanel_Draw( void ) {
 
 void CG_LimboPanel_KeyHandling( int key, qboolean down ) {
 	int b1, b2;
-	if( BG_PanelButtonsKeyEvent( key, down, showMissionMap ? missionInputs : deploymentInputs ) ) {
+	if (down && objectiveScrollMax && BG_CursorInRect(&objectivePanelText.rect)) {
+		if (key == K_MWHEELUP || (key == K_MOUSE1 && BG_CursorInRect(&objectiveScrollUp))) {
+			if (objectiveScroll > 0) --objectiveScroll;
+			return;
+		}
+		if (key == K_MWHEELDOWN || (key == K_MOUSE1 && BG_CursorInRect(&objectiveScrollDown))) {
+			if (objectiveScroll < objectiveScrollMax) ++objectiveScroll;
+			return;
+		}
+	}
+	if( BG_PanelButtonsKeyEvent( key, down, deploymentInputs ) ) {
 		return;
 	}
 
@@ -2691,8 +2727,25 @@ void CG_LimboPanel_KeyHandling( int key, qboolean down ) {
 		}
 	}
 
-	if( down && key == K_MOUSE1 && showMissionMap && BG_CursorInRect(&commandmapPanel.rect) ) {
-		if( CG_CommandCentreSpawnPointClick() ) {
+	if (down && key == K_MOUSE1) {
+		if (BG_CursorInRect(&commandmapPanel.rect)) {
+			CG_CommandCentreSpawnPointClick(commandmapPanel.rect);
+			return;
+		}
+		if (cgs.ccLayers > 1 && BG_CursorInRect(&mapLayer.rect)) {
+			cgs.ccSelectedLayer = (cgs.ccSelectedLayer + 1) % cgs.ccLayers;
+			SOUND_SELECT;
+			return;
+		}
+		if (CG_LimboPanel_GetTeam() == TEAM_SPECTATOR) return;
+		for (int i = 0; i < CG_LimboPanel_WeaponCount(); ++i) {
+			if (!BG_CursorInRect(&weaponChoices[i].rect)) continue;
+			const weapon_t weapon = CG_LimboPanel_GetWeaponForNumber(i, cgs.ccSelectedWeaponNumber, qtrue);
+			if (!CG_LimboPanel_RealWeaponIsDisabled(weapon) && i != CG_LimboPanel_GetSelectedWeaponNum()) {
+				SOUND_SELECT;
+				CG_LimboPanel_SetSelectedWeaponNum(i);
+				CG_LimboPanel_SendSetupMsg(qfalse);
+			}
 			return;
 		}
 	}
@@ -2842,6 +2895,8 @@ team_t CG_LimboPanel_GetRealTeam( void ) {
 }
 
 int CG_LimboPanel_GetClass( void ) {
+	if (cvars::bg_sniperWar.ivalue) return PC_COVERTOPS;
+	if (cvars::bg_panzerWar.ivalue) return PC_SOLDIER;
 	return cgs.ccSelectedClass;
 }
 
@@ -2878,7 +2933,7 @@ int CG_LimboPanel_WeaponCount_ForSlot( int number ) {
 			}
 		}
 
-		return cnt;
+		return cnt + (cgs.knifeOnly ? 1 : 0);
 	} else {
 		if( cgs.clientinfo[cg.clientNum].skill[SK_HEAVY_WEAPONS] >= 4 && CG_LimboPanel_GetClass() == PC_SOLDIER ) {
 			if( cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 ) {
@@ -2896,96 +2951,42 @@ int CG_LimboPanel_WeaponCount_ForSlot( int number ) {
 	}
 }
 
-int CG_LimboPanel_GetWeaponNumberForPos( int pos ) {
-	int i, cnt = 0;
-
-	if( cgs.ccSelectedWeaponNumber == 0 ) {
-		return pos;
+static weapon_t weaponAtIndex(int number, int slot)
+{
+	const int count = CG_LimboPanel_WeaponCount_ForSlot(slot);
+	if (CG_LimboPanel_GetTeam() == TEAM_SPECTATOR || number < 0 || number >= count) return WP_NONE;
+	if (slot == 1) {
+		if (cgs.knifeOnly && number + 1 == count) return WP_KNIFE;
+		const bg_playerclass_t *cls = CG_LimboPanel_GetPlayerClass();
+		// The optional Sten follows the class table for medics and engineers.
+		if (number >= MAX_WEAPS_PER_CLASS || !cls->classWeapons[number]) return WP_STEN;
+		return cls->classWeapons[number];
 	}
-
-	if( pos < 0 || pos > CG_LimboPanel_WeaponCount() ) {
-		return 0;
-	}
-
-	for( i = 0; i <= pos; i++ ) {
-		while( CG_LimboPanel_WeaponIsDisabled( i + cnt ) ) {
-			cnt++;
-		}
-	}
-
-	return pos + cnt;
+	const bool axis = CG_LimboPanel_GetTeam() == TEAM_AXIS;
+	const bool covert = CG_LimboPanel_GetClass() == PC_COVERTOPS;
+	if (number == 0) return covert ? (axis ? WP_SILENCER : WP_SILENCED_COLT) : (axis ? WP_LUGER : WP_COLT);
+	if (number == 1 && cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4)
+		return covert ? (axis ? WP_AKIMBO_SILENCEDLUGER : WP_AKIMBO_SILENCEDCOLT) : (axis ? WP_AKIMBO_LUGER : WP_AKIMBO_COLT);
+	return axis ? WP_MP40 : WP_THOMPSON;
 }
 
-weapon_t CG_LimboPanel_GetWeaponForNumber( int number, int slot, qboolean ignoreDisabled ) {
-	bg_playerclass_t* classInfo;
-	if( CG_LimboPanel_GetTeam() == TEAM_SPECTATOR ) {
-		return WP_NONE;
+static int availableWeaponIndex(int selected, int slot)
+{
+	if (!CG_LimboPanel_RealWeaponIsDisabled(weaponAtIndex(selected, slot))) return selected;
+	for (int i = 0; i < CG_LimboPanel_WeaponCount_ForSlot(slot); ++i) {
+		if (!CG_LimboPanel_RealWeaponIsDisabled(weaponAtIndex(i, slot))) return i;
 	}
-
-	classInfo = CG_LimboPanel_GetPlayerClass();
-	if( !classInfo ) {
-		return WP_NONE;
-	}
-
-	if( slot == 1 ) {
-		if( !ignoreDisabled && CG_LimboPanel_WeaponIsDisabled( number ) ) {
-			if( !number ) {
-				CG_Error( "ERROR: Class weapon 0 disabled\n" );
-				return WP_NONE;
-			} else {
-				return classInfo->classWeapons[ 0 ];
-			}
-		}
-		
-		// SBW_ENGI - Return Sten for Medics/Engineers if number exceeds normal class weapons
-		// Sten is available to both teams' Covert Ops, so it's available to both teams' Medics/Engineers
-		if (cvars::bg_weapons.ivalue & SBW_ENGI) {
-			int cls = CG_LimboPanel_GetClass();
-			// Check bounds and if this position is empty (beyond normal class weapons)
-			if ((cls == PC_MEDIC || cls == PC_ENGINEER) && 
-				number >= 0 && number < MAX_WEAPS_PER_CLASS && !classInfo->classWeapons[number]) {
-				return WP_STEN;
-			}
-		}
-		
-		return classInfo->classWeapons[ number ];
-	} else {
-		if( cgs.clientinfo[cg.clientNum].skill[SK_HEAVY_WEAPONS] >= 4 && CG_LimboPanel_GetClass() == PC_SOLDIER ) {
-			if( cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 ) {
-				if( number == 2 ) {
-					return CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_MP40 : WP_THOMPSON;
-				}
-			} else {
-				if( number == 1 ) {
-					return CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_MP40 : WP_THOMPSON;
-				}
-			}
-		}
-
-		if( cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 ) {
-			if( number >= 1 ) {
-				if( CG_LimboPanel_GetClass() == PC_COVERTOPS ) {
-					return CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_AKIMBO_SILENCEDLUGER : WP_AKIMBO_SILENCEDCOLT;
-				} else {
-					return CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_AKIMBO_LUGER : WP_AKIMBO_COLT;
-				}
-			}
-		}
-
-		if( number == 0 ) {
-			if( CG_LimboPanel_GetClass() == PC_COVERTOPS ) {
-				return CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_SILENCER : WP_SILENCED_COLT;
-			} else {
-				return CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_LUGER : WP_COLT;
-			}
-		}
-
-		return WP_NONE;
-	}
+	return -1;
 }
 
-weapon_t CG_LimboPanel_GetSelectedWeaponForSlot( int index ) {
-	return CG_LimboPanel_GetWeaponForNumber( index == 1 ? cgs.ccSelectedWeapon : cgs.ccSelectedWeapon2, index, qfalse );
+weapon_t CG_LimboPanel_GetWeaponForNumber(int number, int slot, qboolean ignoreDisabled)
+{
+	return weaponAtIndex(ignoreDisabled ? number : availableWeaponIndex(number, slot), slot);
+}
+
+weapon_t CG_LimboPanel_GetSelectedWeaponForSlot(int slot)
+{
+	return CG_LimboPanel_GetWeaponForNumber(slot == 1 ? cgs.ccSelectedWeapon : cgs.ccSelectedWeapon2, slot, qfalse);
 }
 
 void CG_LimboPanel_SetSelectedWeaponNumForSlot( int index, int number ) {
@@ -3001,15 +3002,9 @@ weapon_t CG_LimboPanel_GetSelectedWeapon( void ) {
 }
 
 int CG_LimboPanel_GetSelectedWeaponNum( void ) {
-	if( !cgs.ccSelectedWeaponNumber ) {
-		return cgs.ccSelectedWeapon2;
-	}
-
-	if( CG_LimboPanel_WeaponIsDisabled( cgs.ccSelectedWeapon ) ) {
-		CG_LimboPanel_SetSelectedWeaponNumForSlot( 0, 0 );
-	}
-
-	return cgs.ccSelectedWeapon;
+	int &selected = cgs.ccSelectedWeaponNumber ? cgs.ccSelectedWeapon : cgs.ccSelectedWeapon2;
+	selected = availableWeaponIndex(selected, cgs.ccSelectedWeaponNumber);
+	return selected;
 }
 
 void CG_LimboPanel_RequestWeaponStats( void ) {
@@ -3036,13 +3031,9 @@ void CG_LimboPanel_RequestObjective( void ) {
 
 
 void CG_LimboPanel_SetSelectedWeaponNum( int number ) {
-	if( cgs.ccSelectedWeaponNumber == 1 ) {
-		if( !CG_LimboPanel_WeaponIsDisabled( number ) ) {
-			cgs.ccSelectedWeapon = number;
-		}
-	} else {
-		cgs.ccSelectedWeapon2 = number;
-	}
+	if (CG_LimboPanel_RealWeaponIsDisabled(weaponAtIndex(number, cgs.ccSelectedWeaponNumber))) return;
+	if (cgs.ccSelectedWeaponNumber) cgs.ccSelectedWeapon = number;
+	else cgs.ccSelectedWeapon2 = number;
 
 	CG_LimboPanel_RequestWeaponStats();
 }
@@ -3097,153 +3088,40 @@ qboolean CG_IsHeavyWeapon( weapon_t weap ) {
 	return qfalse;
 }
 
-qboolean CG_LimboPanel_WeaponIsDisabled( int index ) {
-	int count, wcount;
-
-	if( CG_LimboPanel_GetTeam() == TEAM_SPECTATOR ) {
-		return qtrue;
-	}
-
-	bg_playerclass_t *classinfo = CG_LimboPanel_GetPlayerClass();
-
-	if( !CG_IsHeavyWeapon( classinfo->classWeapons[index] ) ) {
-		return qfalse;
-	}
-
-	count =		CG_LimboPanel_TeamCount( (weapon_t)-1 );
-	wcount =	CG_LimboPanel_TeamCount( classinfo->classWeapons[index] );
-
-	if( wcount >= ceil( count * cgs.weaponRestrictions ) ) {
-		return qtrue;
-	}
-
-	return qfalse;
-}
-
-qboolean CG_LimboPanel_RealWeaponIsDisabled( weapon_t weap ) {
-	int count = 0, wcount;
-    bool percent = false;
-
-    // All weapons are disabled for specs :)
-	if (CG_LimboPanel_GetTeam() == TEAM_SPECTATOR)
-		return qtrue;
-
-    // Add the rifles because they're not really heavy weapons
-	if (!CG_IsHeavyWeapon( weap ) && weap != WP_CARBINE && weap != WP_KAR98 && weap != WP_M97)
-		return qfalse;
-
-	// Jaybird - check some specific weapons
-	switch (weap) {
+qboolean CG_LimboPanel_RealWeaponIsDisabled(weapon_t weapon)
+{
+	if (weapon == WP_NONE || CG_LimboPanel_GetTeam() == TEAM_SPECTATOR) return qtrue;
+	if (cgs.knifeOnly) return weapon != WP_KNIFE ? qtrue : qfalse;
+	if (cvars::bg_sniperWar.ivalue)
+		return weapon != (CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_K43 : WP_GARAND) ? qtrue : qfalse;
+	if (cvars::bg_panzerWar.ivalue) return weapon != WP_PANZERFAUST ? qtrue : qfalse;
+	if (cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 &&
+			(weapon == WP_COLT || weapon == WP_LUGER || weapon == WP_SILENCER || weapon == WP_SILENCED_COLT)) return qtrue;
+	const Cvar *limit = NULL;
+	switch (weapon) {
 		case WP_M97:
-			if (!(cvars::bg_weaponsenable.ivalue & WPEN_M97))
-				return qtrue;
-
-			if (cvars::bg_maxM97s.ivalue < 0)
-				break;
-
-			if (cvars::bg_maxM97s.ivalue == 0)
-				return qtrue;
-
-            percent = BG_IsPercent(cvars::bg_maxM97s.svalue);
-			count = cvars::bg_maxM97s.ivalue;
+			if (!(cvars::bg_weaponsenable.ivalue & WPEN_M97)) return qtrue;
+			limit = &cvars::bg_maxM97s;
 			break;
-
 		case WP_PPSH:
-			if (!(cvars::bg_weaponsenable.ivalue & WPEN_PPSH)) {
-				return qtrue;
-			}
-
-			if (cvars::bg_maxPPSHs.ivalue < 0) {
-				break;
-			}
-
-			if (cvars::bg_maxPPSHs.ivalue == 0) {
-				return qtrue;
-			}
-
-			percent = BG_IsPercent(cvars::bg_maxPPSHs.svalue);
-			count = cvars::bg_maxPPSHs.ivalue;
+			if (!(cvars::bg_weaponsenable.ivalue & WPEN_PPSH)) return qtrue;
+			limit = &cvars::bg_maxPPSHs;
 			break;
-
 		case WP_PANZERFAUST:
-			if (cvars::bg_maxPanzers.ivalue < 0)
-				break;
-
-			if (cvars::bg_maxPanzers.ivalue == 0)
-				return qtrue;
-
-            percent = BG_IsPercent(cvars::bg_maxPanzers.svalue);
-			count = cvars::bg_maxPanzers.ivalue;
+			limit = &cvars::bg_maxPanzers;
 			break;
-
-		case WP_MOBILE_MG42:
-			if (cvars::bg_maxMG42s.ivalue < 0)
-				break;
-
-			if (cvars::bg_maxMG42s.ivalue == 0)
-				return qtrue;
-
-            percent = BG_IsPercent(cvars::bg_maxMG42s.svalue);
-			count = cvars::bg_maxMG42s.ivalue;
-			break;
-
-		case WP_FLAMETHROWER:
-			if (cvars::bg_maxFlamers.ivalue < 0)
-				break;
-
-			if (cvars::bg_maxFlamers.ivalue == 0)
-				return qtrue;
-
-            percent = BG_IsPercent(cvars::bg_maxFlamers.svalue);
-			count = cvars::bg_maxFlamers.ivalue;
-			break;
-
-		case WP_CARBINE:
+		case WP_MOBILE_MG42: limit = &cvars::bg_maxMG42s; break;
+		case WP_FLAMETHROWER: limit = &cvars::bg_maxFlamers; break;
+		case WP_MORTAR: limit = &cvars::bg_maxMortars; break;
 		case WP_KAR98:
-			if (cvars::bg_maxGrenLaunchers.ivalue < 0)
-				break;
-
-			if (cvars::bg_maxGrenLaunchers.ivalue == 0)
-				return qtrue;
-
-            percent = BG_IsPercent(cvars::bg_maxGrenLaunchers.svalue);
-			count = cvars::bg_maxGrenLaunchers.ivalue;
-			break;
-
-		case WP_MORTAR:
-			if (cvars::bg_maxMortars.ivalue < 0)
-				break;
-
-			if (cvars::bg_maxMortars.ivalue == 0)
-				return qtrue;
-
-            percent = BG_IsPercent(cvars::bg_maxMortars.svalue);
-			count = cvars::bg_maxMortars.ivalue;
-			break;
-
-		default:
-			break;
+		case WP_CARBINE: limit = &cvars::bg_maxGrenLaunchers; break;
+		default: return qfalse;
 	}
 
-	if (count) {
-		wcount = CG_LimboPanel_TeamCount( weap );
-
-        if (percent) {
-            int pcount = CG_LimboPanel_TeamCount( (weapon_t)-1 );
-
-            if (wcount >= ceil(pcount * count * 0.01f))
-                return qtrue;
-        } else {
-		    if (wcount >= count)
-			    return qtrue;
-        }
-	}
-
-	count = 	CG_LimboPanel_TeamCount( (weapon_t)-1 );
-	wcount =	CG_LimboPanel_TeamCount( weap );
-
-	if (wcount >= ceil( count * cgs.weaponRestrictions ))
-		return qtrue;
-
-	return qfalse;
+	const int players = CG_LimboPanel_TeamCount((weapon_t)-1);
+	const int used = CG_LimboPanel_TeamCount(weapon);
+	if (CG_IsHeavyWeapon(weapon) && used >= ceil(players * cgs.weaponRestrictions)) return qtrue;
+	if (!limit || limit->ivalue == -1) return qfalse;
+	const int maximum = BG_IsPercent(limit->svalue) ? (int)ceil(players * limit->ivalue * .01f) : limit->ivalue;
+	return used >= maximum ? qtrue : qfalse;
 }

@@ -1,9 +1,9 @@
 #include "ui/menudef.h"
 
 
-#define WINDOW_X		16
-#define WINDOW_Y		16
-#define WINDOW_WIDTH	608
+#define WINDOW_X		8
+#define WINDOW_Y		12
+#define WINDOW_WIDTH	624
 #define WINDOW_HEIGHT	448
 #define GROUP_NAME		"grpOptionsControls"
 
@@ -21,11 +21,14 @@ menuDef {
 	onOpen { show controlsMovement ; hide controlsCombat }
 	onESC {
 		close options_controls ;
-		open options
+		open options_back
 	}
 
 
-	WINDOW( "CONTROLS", 90 )
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE options_controls
+#define OPTIONS_INDEX 2
+#include "ui/xmod_optiontabs.h"
 
 
 	BUTTON( 8, 35, 160, 22, "MOVEMENT & INTERFACE", .23, 15, show controlsMovement ; hide controlsCombat )
@@ -116,7 +119,7 @@ SUBWINDOW( 308, 162, (SUBWINDOW_WIDTH), 195, "FIRE-TEAMS" )
 #define GROUP_NAME "grpOptionsControls"
 
 BUTTON( 6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "BACK", .3, 14,
-		close options_controls ; open options )
+		close options_controls ; open options_back )
 	BUTTON( 6+.5*(WINDOW_WIDTH-18)+6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "DEFAULT", .3, 14,
 		open options_controls_default )
 }

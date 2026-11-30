@@ -1820,6 +1820,7 @@ public:
 		}
 
 		int team = Bot_TeamGameToBot(bot->client->sess.sessionTeam);
+		const int oldClass = bot->client->sess.latchPlayerType;
 		bot->client->sess.latchPlayerType = playerClassBotToGame(_newclass);
 
 		Msg_PlayerChooseEquipment *pMsg = 0;
@@ -1844,6 +1845,9 @@ public:
 			if(!bot->client->sess.latchPlayerWeapon2 || bot->client->sess.latchPlayerType != bot->client->sess.playerType)
 				bot->client->sess.latchPlayerWeapon2 = _weaponBotToGame(_chooseSecWeap(bot, iBotClass, team));
 		}
+
+		if (bot->client->sess.latchPlayerType != oldClass)
+			ClientUserinfoChanged(bot - g_entities);
 
 		// commit suicide to ensure new class is used
 		// CS: wait until 2 seconds before next spawn

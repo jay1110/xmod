@@ -551,6 +551,7 @@ typedef struct clientInfo_s {
 	int				powerups;		// so can display quad/flag status
 	int				breathPuffTime;
 	int				cls;
+	int				latchedClass;
 	int				blinkTime;	//----(SA)	
 
 	int				handshake;
@@ -1832,6 +1833,7 @@ typedef struct {
 
 	// Gordon: new limbo stuff
 	fontInfo_t		scoreboardFont;
+	fontInfo_t		hudAmmoFont;
 	fontInfo_t		limboFont1;
 	fontInfo_t		limboFont1_lo;
 	fontInfo_t		limboFont2;	
@@ -2067,6 +2069,7 @@ typedef struct {
 	char			redTeam[MAX_QPATH];		// A team
 	char			blueTeam[MAX_QPATH];	// B team
 	float			weaponRestrictions;
+	bool            knifeOnly;
 
 	int				voteTime;
 	int				voteYes;
@@ -2643,6 +2646,7 @@ void CG_LerpColor3(vec4_t color1, vec4_t color2, vec4_t color3, vec4_t result, f
 void CG_ColorForPercent( float percent, vec4_t hcolor );
 void CG_AdjustFrom640( float *x, float *y, float *w, float *h );
 void CG_FillRect( float x, float y, float width, float height, const float *color );
+void CG_FillRectGradient( float x, float y, float width, float height, const float *color, const float *gradcolor, int gradientType );
 void CG_HorizontalPercentBar( float x, float y, float width, float height, float percent );
 void CG_DrawPic( float x, float y, float width, float height, qhandle_t hShader );
 void CG_DrawPicST( float x, float y, float width, float height, float s0, float t0, float s1, float t1, qhandle_t hShader );
@@ -3702,9 +3706,7 @@ bg_playerclass_t*	CG_LimboPanel_GetPlayerClass		( void );
 weapon_t			CG_LimboPanel_GetSelectedWeapon		( void );
 weapon_t			CG_LimboPanel_GetWeaponForNumber	( int number, int slot, qboolean ignoreDisabled );
 extWeaponStats_t	CG_LimboPanel_GetSelectedWeaponStat	( void );
-qboolean			CG_LimboPanel_WeaponIsDisabled		( int weap );
 qboolean			CG_LimboPanel_RealWeaponIsDisabled	( weapon_t weap );
-int					CG_LimboPanel_GetWeaponNumberForPos	( int pos );
 
 
 void				CG_LimboPanel_SetSelectedWeaponNumForSlot	( int index, int number );
@@ -3727,12 +3729,13 @@ void CG_InitMapEntities();
 int CG_CurLayerForZ( int z );
 void CG_DrawMap( float x, float y, float w, float h, int mEntFilter, mapScissor_t *scissor, qboolean interactive, float alpha, qboolean borderblend );
 void CG_CommandMap_DrawHighlightText( void );
-qboolean CG_CommandCentreSpawnPointClick( void );
+qboolean CG_CommandCentreSpawnPointClick(const rectDef_t &map);
+float CG_LimboPanel_Left();
 
 #define LIMBO_3D_X	287	//%	280
-#define LIMBO_3D_Y	382
-#define LIMBO_3D_W	128
-#define LIMBO_3D_H	96	//%	94
+#define LIMBO_3D_Y	361
+#define LIMBO_3D_W	84
+#define LIMBO_3D_H	63
 
 #define CC_2D_X 64
 #define CC_2D_Y 23

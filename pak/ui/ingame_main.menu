@@ -4,9 +4,9 @@
 
 #define WINDOW_X 0
 #define WINDOW_Y 0
-//#define WINDOW_WIDTH	128
 #define WINDOW_WIDTH 640
 #define WINDOW_HEIGHT 102
+#define NAV_TITLE_X 49
 #define GROUP_NAME		"grpIngameMain"
 
 // Macros //
@@ -35,12 +35,13 @@ menuDef {
 
 // Window //
 
-	WINDOW( "MAIN", 50 )
+	WINDOW( "MAIN MENU", 50 )
+	BUTTON( 14, 7, 24, 22, "X", .24, 15, close ingame_main )
 	
 // LOGO //
 	itemDef {
 		name		"logoXmod"
-		rect		580 4 27 27
+		rect		600 5 26 26
 		style		WINDOW_STYLE_SHADER
 		background	"ui/assets/xmod"
 		forecolor	1 1 1 1
@@ -48,23 +49,23 @@ menuDef {
 		decoration
 	}
 
-// Buttons //
+// Five actions per row. Voting changes with the player's authority.
+    BUTTON( 14, 41, 116, 23, "LIMBO MENU", .255, 15.5, close ingame_main ; exec "openlimbomenu" )
+    BUTTONEXT( 138, 41, 116, 23, "VOTE", .255, 15.5,
+        uiScript clientCheckVote ;
+        conditionalScript cg_ui_novote 0
+            ( "clearFocus ; open ingame_votedisabled" )
+            ( "close ingame_main ; open ingame_vote" ),
+        cvarTest "authLevel" showCVar { RL_NONE } )
+    BUTTONEXT( 138, 41, 116, 23, "REFEREE", .255, 15.5, close ingame_main ; open ingame_vote, cvarTest "authLevel" showCVar { RL_REFEREE } )
+    BUTTONEXT( 138, 41, 116, 23, "RCON", .255, 15.5, close ingame_main ; open ingame_vote, cvarTest "authLevel" showCVar { RL_RCON } )
+    BUTTON( 262, 41, 116, 23, "SERVER INFO", .255, 15.5, clearFocus ; open ingame_serverinfo )
+    BUTTON( 386, 41, 116, 23, "SCOREBOARD", .255, 15.5, close ingame_main ; exec "+scores" )
+    BUTTON( 510, 41, 116, 23, "OPTIONS", .255, 15.5, close ingame_main ; open options )
 
-	BUTTONEXT( 115, 39.75, 98, 24, "^7VOTE", 0.1725, 15.75, uiScript clientCheckVote ;
-															conditionalScript cg_ui_novote 0
-																( "clearFocus ; open ingame_votedisabled" )
-																( "close ingame_main ; open ingame_vote" ),
-															cvarTest "authLevel" showCVar { RL_NONE } )
-	BUTTONEXT( 115, 39.75, 98, 24, "^1REFEREE", 0.1725, 15.75, close ingame_main ; open ingame_vote, cvarTest "authLevel" showCVar { RL_REFEREE } )
-	BUTTONEXT( 115, 39.75, 98, 24, "^1RCON", 0.1725, 15.75, close ingame_main ; open ingame_vote, cvarTest "authLevel" showCVar { RL_RCON } )
-	BUTTON( 12, 39.75, 98, 24, "^7LIMBO MENU", 0.1725, 15.75, close ingame_main ; exec "openlimbomenu" )
-	BUTTON( 321, 39.75, 98, 24, "^7OPTIONS", 0.1725, 15.75, close ingame_main ; open options )
-	BUTTON( 12, 69, 98, 24, "^dXMOD OPTIONS ", 0.1725, 15.75, close ingame_main ; open xmod_options )
-	BUTTON( 527, 39.75, 98, 24, "^7MINIMIZE", 0.1725, 15.75, close ingame_main ; exec "minimize" )
-	BUTTON( 218, 39.75, 98, 24, "^7SERVER INFO", 0.1725, 15.75, clearFocus ; open ingame_serverinfo )
-	BUTTON( 424, 39.75, 98, 24, "^7SCORE", 0.1725, 15.75, close ingame_main ; exec "+scores" )
-	BUTTON( 115, 69, 98, 24, "^7CONSOLE", 0.1725, 15.75, close ingame_main ; exec "toggleconsole" )
-	BUTTON( 218, 69, 98, 24, "^7CLOSE MENU", 0.1725, 15.75, close ingame_main  )
-	BUTTON( 321, 69, 98, 24, "^9DISCONNECT", 0.1725, 15.75, clearFocus ; open ingame_disconnect )
-	BUTTON( 424, 69, 98, 24, "^9EXIT GAME", 0.1725, 15.75, close ingame_main ; open quit )
+    BUTTON( 14, 70, 116, 23, "XMOD OPTIONS", .255, 15.5, close ingame_main ; open xmod_options )
+    BUTTON( 138, 70, 116, 23, "CONSOLE", .255, 15.5, close ingame_main ; exec "toggleconsole" )
+    BUTTON( 262, 70, 116, 23, "MINIMIZE", .255, 15.5, close ingame_main ; exec "minimize" )
+    BUTTON( 386, 70, 116, 23, "DISCONNECT", .255, 15.5, clearFocus ; open ingame_disconnect )
+    BUTTON( 510, 70, 116, 23, "EXIT GAME", .255, 15.5, close ingame_main ; open quit )
 }

@@ -265,6 +265,12 @@ CG_ParseXmodinfo
 Jaybird
 ==================
 */
+static void CG_ReadTeamLimit(Cvar &limit, const char *wire) {
+	const size_t length = strlen(wire);
+	if (length && wire[length - 1] == 'p') limit.set(va("%d%%", atoi(wire)));
+	else limit.set(wire);
+}
+
 void CG_ParseXmodinfo( void) {
     const char* const info = cgs.rpcsXmodinfo;
 
@@ -292,19 +298,20 @@ void CG_ParseXmodinfo( void) {
     cvars::bg_wolfrof.set        ( Info_ValueForKey( info, "d" ));
 
     // Class Restrictions
-    cvars::bg_maxEngineers.set ( Info_ValueForKey( info, "e" ));
-   	cvars::bg_maxMedics.set    ( Info_ValueForKey( info, "f" ));
-   	cvars::bg_maxFieldOps.set  ( Info_ValueForKey( info, "g" ));
-   	cvars::bg_maxCovertOps.set ( Info_ValueForKey( info, "h" ));
+    CG_ReadTeamLimit(cvars::bg_maxEngineers, Info_ValueForKey( info, "e" ));
+	CG_ReadTeamLimit(cvars::bg_maxMedics, Info_ValueForKey( info, "f" ));
+	CG_ReadTeamLimit(cvars::bg_maxFieldOps, Info_ValueForKey( info, "g" ));
+	CG_ReadTeamLimit(cvars::bg_maxCovertOps, Info_ValueForKey( info, "h" ));
 
 	// Max weapons
-	cvars::bg_maxPanzers.set       ( Info_ValueForKey( info, "i" ));
-	cvars::bg_maxMG42s.set         ( Info_ValueForKey( info, "j" ));
-	cvars::bg_maxMortars.set       ( Info_ValueForKey( info, "k" ));
-	cvars::bg_maxGrenLaunchers.set ( Info_ValueForKey( info, "l" ));
-	cvars::bg_maxFlamers.set       ( Info_ValueForKey( info, "m" ));
-	cvars::bg_maxM97s.set          ( Info_ValueForKey( info, "n" ));
-	cvars::bg_maxPPSHs.set         ( Info_ValueForKey( info, "K" ));
+	CG_ReadTeamLimit(cvars::bg_maxPanzers, Info_ValueForKey( info, "i" ));
+	CG_ReadTeamLimit(cvars::bg_maxMG42s, Info_ValueForKey( info, "j" ));
+	const char *mortarLimit = Info_ValueForKey(info, "mt");
+	CG_ReadTeamLimit(cvars::bg_maxMortars, *mortarLimit ? mortarLimit : Info_ValueForKey(info, "k"));
+	CG_ReadTeamLimit(cvars::bg_maxGrenLaunchers, Info_ValueForKey( info, "l" ));
+	CG_ReadTeamLimit(cvars::bg_maxFlamers, Info_ValueForKey( info, "m" ));
+	CG_ReadTeamLimit(cvars::bg_maxM97s, Info_ValueForKey( info, "n" ));
+	CG_ReadTeamLimit(cvars::bg_maxPPSHs, Info_ValueForKey( info, "K" ));
 
     // Skill-5 cvar propagation.
     cvars::bg_sk5_battle.set    ( Info_ValueForKey( info, "o" ));
@@ -342,6 +349,7 @@ void CG_ParseXmodinfo2( void) {
     cvars::bg_doubleJump.set      ( Info_ValueForKey( info, "A" ));
     cvars::bg_djHeight.set        ( Info_ValueForKey( info, "B" ));
     cvars::bg_weaponsenable.set   ( Info_ValueForKey( info, "C" ));
+    cgs.knifeOnly = atoi(Info_ValueForKey(info, "knife")) != 0;
 
     // g_noReload and g_noCharge synced for bgame
     cvars::g_noReload.set         ( Info_ValueForKey( info, "D" ));

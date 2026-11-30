@@ -2,7 +2,7 @@
 
 ## English
 
-Updated: 2026-10-15 · Unreleased
+Updated: 2026-11-30 · Unreleased
 
 - **Fixed:**
   - Restored authenticated admin levels from SQLite across map changes and module reloads; new connections cannot inherit another player's session.
@@ -29,7 +29,9 @@ Updated: 2026-10-15 · Unreleased
   - Both bombs can be thrown on either team after `/give all`.
   - Fixed Limbo and intermission panels drifting after map changes.
   - Fireteam data is correctly reset and reloaded after `vid_restart`.
-  - Corrected the PPSH graphic in the Limbo menu.
+  - Corrected the PPSH weapon card and centered weapon previews at their original proportions.
+  - Limbo locks unavailable weapons and respects reserved class slots and percentage limits.
+  - Restored the selected primary and sidearm after a video restart, including the optional Sten and akimbo pistols.
   - Applied custom weapon settings consistently on the server and client, including zero values and disabled flags.
   - Reapplied forced cvars continuously and after client restarts, with a visible notice showing corrected values.
   - Preserved chat text and special characters; limited JXAC bulk traffic and adapted UDP screenshot chunks to engine limits.
@@ -37,8 +39,10 @@ Updated: 2026-10-15 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Restyled connection and loading screens. Rebuilt deployment, server browsing, setup, radio menus and match reports in the TCE2 style. Added direct tabs for standings, mission and player stats.
-  - Show all 64 players on one scoreboard, including spectators. Aligned the HUD, fireteam roster and weapon statistics with the new menus.
+  - Separated the levelshot and campaign map on the loading screen. Grouped server rules beside a shorter progress bar and widened the mission briefing.
+  - Fit the command map, objectives and loadout on one Limbo screen. The pause menu has two rows. Settings tabs retain pending changes when switching pages.
+  - Restyled server browsing, radio menus and match reports. Standings, mission and player stats have direct tabs.
+  - Show all 64 players on one scoreboard, including spectators. Restyled the fireteam roster and weapon stats. The HUD uses continuous gauges and the original ammo readout over the game world.
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.
@@ -72,7 +76,7 @@ Updated: 2026-10-15 · Unreleased
 
 ## Deutsch
 
-Stand: 15.10.2026 · Noch nicht veröffentlicht
+Stand: 30.11.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
   - Bestätigte Adminlevel nach Mapwechseln und Modulneuladungen aus SQLite wiederhergestellt; neue Verbindungen übernehmen keine fremde Sitzung.
@@ -99,7 +103,9 @@ Stand: 15.10.2026 · Noch nicht veröffentlicht
   - Beide Bomben nach `/give all` unabhängig vom Team verwendbar.
   - Verschieben von Limbo- und Intermission-Panels bei Mapwechseln behoben.
   - Fireteam-Daten nach `vid_restart` korrekt zurückgesetzt und neu geladen.
-  - Fehlerhafte PPSH-Grafik im Limbo-Menü korrigiert.
+  - PPSH-Waffenkarte korrigiert und Waffenvorschauen mit ihren ursprünglichen Proportionen zentriert.
+  - Limbo sperrt nicht verfügbare Waffen und berücksichtigt reservierte Klassenplätze sowie prozentuale Limits.
+  - Primärwaffe und Seitenwaffe nach einem Grafikneustart wiederhergestellt, einschließlich optionaler Sten und Akimbo-Pistolen.
   - Eigene Waffeneinstellungen auf Server und Client durchgängig angewendet, einschließlich Nullwerten und deaktivierten Flags.
   - Erzwungene Cvars laufend und nach Client-Neustarts durchgesetzt, mit sichtbarer Meldung der korrigierten Werte.
   - Chattext und Sonderzeichen erhalten; JXAC-Massendaten gedrosselt und UDP-Screenshot-Blöcke an Engine-Grenzen angepasst.
@@ -107,8 +113,10 @@ Stand: 15.10.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
 
 - **Modified:**
-  - Verbindungs- und Ladebildschirm neu gestaltet. Limbo, Serverbrowser, Einstellungen, Funkmenüs und Spielauswertung im TCE2-Stil neu gestaltet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
-  - Alle 64 Spieler einschließlich Zuschauer auf einem Scoreboard sichtbar. HUD, Fireteam-Liste und Waffenstatistik an die neuen Menüs angepasst.
+  - Ladebildschirm mit getrenntem Mapbild und Kampagnenkarte, mehr Platz fürs Briefing und Serverregeln neben dem kürzeren Ladebalken.
+  - Kommandokarte, Ziele und Ausrüstung auf einer Limbo-Seite. Das ESC-Menü hat zwei Reihen. Beim Reiterwechsel bleiben ausstehende Einstellungen erhalten.
+  - Serverbrowser, Funkmenüs und Spielauswertung überarbeitet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
+  - Alle 64 Spieler einschließlich Zuschauer auf einem Scoreboard sichtbar. Fireteam-Liste und Waffenstatistik überarbeitet. Das HUD zeigt durchgehende Balken und die ursprüngliche Munitionsanzeige direkt über der Spielwelt.
   - JXAC versucht vor bestätigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
   - Bearbeitbare Antirush-Regeln neben den Servermodulen statt in der PK3 ausgeliefert.

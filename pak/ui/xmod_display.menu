@@ -17,14 +17,13 @@ menuDef {
 
 	onESC {
 		close xmod_display ;
-		open xmod_options ;
+		open options_back ;
 	}
 
-	WINDOW( "XMOD / DISPLAY", 94 )
-	LABEL( 360, 3, 80, 18, "DISPLAY", .24, ITEM_ALIGN_CENTER, 40, 12 )
-	itemDef { name "activePage" rect 360 21 80 2 style WINDOW_STYLE_FILLED backcolor .94 .75 .27 1 visible 1 decoration }
-	BUTTON( 444, 3, 80, 18, "SOUND", .23, 12, close xmod_display ; open xmod_sound )
-	BUTTON( 528, 3, 80, 18, "MISC", .23, 12, close xmod_display ; open xmod_misc )
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE xmod_display
+#define OPTIONS_INDEX 4
+#include "ui/xmod_optiontabs.h"
 
 #define SUBWINDOW_WIDTH     302
 #define LEFT_X              6
@@ -100,5 +99,5 @@ menuDef {
 	YESNO(  RIGHT_X+2, 328, (SUBWINDOW_WIDTH)-4, 10, "^7Auto Select FT Buddies:", .2, 8, "cg_FTAutoSelect",     "Auto-select fireteam buddies" )
 
 	// Back Button
-	BUTTON( 6, 378, 140, 18, "BACK", .3, 14, close xmod_display ; open xmod_options )
+	BUTTON( 6, 378, 140, 18, "BACK", .3, 14, close xmod_display ; open options_back )
 }

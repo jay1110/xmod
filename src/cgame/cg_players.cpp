@@ -178,6 +178,8 @@ void CG_NewClientInfo( int clientNum ) {
 	// class
 	v = Info_ValueForKey( configstring, "c" );
 	newInfo.cls = atoi( v );
+	v = Info_ValueForKey( configstring, "lc" );
+	newInfo.latchedClass = *v ? atoi(v) : newInfo.cls;
 
 	// rank
 	v = Info_ValueForKey( configstring, "r" );

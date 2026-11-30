@@ -822,7 +822,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 	}
 
 	if( setweapons ) {
-		G_SetClientWeapons( ent, w1, w2, qfalse );
+		G_SetClientWeapons( ent, w1, w2 );
 	}
 
 	// get and distribute relevent paramters
@@ -1306,7 +1306,7 @@ qboolean G_IsWeaponDisabled( gentity_t* ent, weapon_t weapon, qboolean quiet ) {
 	return qfalse;
 }
 
-void G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2, qboolean updateclient ) {
+qboolean G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2 ) {
 	qboolean changed = qfalse;
 
 	if( ent->client->sess.latchPlayerWeapon2 != w2 ) {
@@ -1326,9 +1326,7 @@ void G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2, qboolean upda
 		}		
 	}
 
-	if( updateclient && changed ) {
-		ClientUserinfoChanged( ent-g_entities );
-	}
+	return changed;
 }
 
 
@@ -1374,17 +1372,16 @@ void Cmd_Team_f( gentity_t *ent, unsigned int dwCommand, qboolean fValue ) {
 	w =		(weapon_t)atoi( weap );
 	w2 =	(weapon_t)atoi( weap2 );
 
+	const int oldClass = ent->client->sess.latchPlayerType;
 	ent->client->sess.latchPlayerType =	atoi( ptype );
 	if( ent->client->sess.latchPlayerType < PC_SOLDIER || ent->client->sess.latchPlayerType > PC_COVERTOPS ) {
 		ent->client->sess.latchPlayerType = PC_SOLDIER;
 	}
 
-	if( ent->client->sess.latchPlayerType < PC_SOLDIER || ent->client->sess.latchPlayerType > PC_COVERTOPS ) {
-		ent->client->sess.latchPlayerType = PC_SOLDIER;
-	}
-
 	if( !SetTeam( ent, s, qfalse, w, w2, qtrue ) ) {
-		G_SetClientWeapons( ent, w, w2, qtrue );
+		const qboolean weaponsChanged = G_SetClientWeapons(ent, w, w2);
+		if (weaponsChanged || oldClass != ent->client->sess.latchPlayerType)
+			ClientUserinfoChanged(ent - g_entities);
 	}
 }
 
@@ -1395,7 +1392,10 @@ void Cmd_ResetSetup_f( gentity_t* ent ) {
 		return;
 	}
 
-	ent->client->sess.latchPlayerType =		ent->client->sess.playerType;
+	if (ent->client->sess.latchPlayerType != ent->client->sess.playerType) {
+		ent->client->sess.latchPlayerType = ent->client->sess.playerType;
+		changed = qtrue;
+	}
 	
 	if( ent->client->sess.latchPlayerWeapon != ent->client->sess.playerWeapon ) {
 		ent->client->sess.latchPlayerWeapon = ent->client->sess.playerWeapon;

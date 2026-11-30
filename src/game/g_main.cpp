@@ -593,7 +593,7 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_alliedmaxlives, "g_alliedmaxlives", "0", CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },		// Xian
 	{ &g_axismaxlives, "g_axismaxlives", "0", CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },			// Xian
 	{ &g_fastres, "g_fastres", "0", CVAR_ARCHIVE, 0, qtrue, qtrue },							// Xian - Fast Medic Resing
-	{ &g_knifeonly, "g_knifeonly", "0", 0, 0, qtrue },											// Xian - Fast Medic Resing
+	{ &g_knifeonly, "g_knifeonly", "0", CVAR_XMODINFO, 0, qtrue },											// Xian - Fast Medic Resing
 	{ &g_enforcemaxlives, "g_enforcemaxlives", "1", CVAR_ARCHIVE, 0, qtrue },					// Xian - Gestapo enforce maxlives stuff by temp banning
 
 	{ &g_developer, "developer", "0", CVAR_TEMP, 0, qfalse },

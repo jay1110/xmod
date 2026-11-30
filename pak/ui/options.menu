@@ -1,48 +1,31 @@
-#include "ui/menudef.h"
-
-// Defines //
-
-#define WINDOW_X 0
-#define WINDOW_Y 0
-#define WINDOW_WIDTH 640
-#define WINDOW_HEIGHT 78
-#define GROUP_NAME		"grpOptions"
-
-// Macros //
-
-#include "ui/xmod_navigation.h"
-
-// Options Menu //
+// Entry points are also used by the stock video and control dialogs.
+menuDef {
+    name "options"
+    visible 0
+    onOpen {
+        uiScript systemCvarsReset ;
+        setcvar ui_xmodOptionsHub 0 ;
+        close options ;
+        open options_customise_game
+    }
+}
 
 menuDef {
-	name		"options"
-	visible		0
-	fullscreen	0
-	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
-	style		WINDOW_STYLE_FILLED
-
-	onESC {
-		close options ;
+    name "options_back"
+    visible 0
+    onOpen {
+        // Get fills ui_r_mode, and Reset/Apply clear it. Cancel once when
+        // leaving the settings group, regardless of the last tab visited.
+        conditionalScript ui_r_mode 1
+            ( "uiScript vidReset ; uiScript systemCvarsReset" )
+            ( "clearFocus" ) ;
+        close options_back ;
+        conditionalScript ui_xmodOptionsHub 0
+            ( "open xmod_options" )
 #ifdef FUI
-		open main
+            ( "open main" )
 #else
-		open ingame_main
-#endif // FUI
-	}
-
-// Window //
-
-	WINDOW( "OPTIONS", 94 )
-
-// Buttons //
-
-	BUTTON( 18, 42, 93, 24, "GAME", 0.195, 15.75, close options ; open options_customise_game )
-	BUTTON( 120, 42, 93, 24, "VIEW", 0.195, 15.75, close options ; open options_customise_hud )
-	BUTTON( 222, 42, 93, 24, "CONTROLS", 0.195, 15.75, close options ; open options_controls )
-	BUTTON( 324, 42, 93, 24, "SYSTEM", 0.195, 15.75, close options ; open options_system )
-#ifdef FUI
-	BUTTON( 528, 42, 93, 24, "BACK", 0.195, 15.75, close options ; open main )
-#else
-	BUTTON( 528, 42, 93, 24, "BACK", 0.195, 15.75, close options ; open ingame_main )
-#endif // FUI
+            ( "open ingame_main" )
+#endif
+    }
 }
