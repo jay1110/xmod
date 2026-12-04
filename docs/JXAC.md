@@ -266,8 +266,10 @@ separate confirmed cheat detection.
 | Setting | Default file | Purpose |
 | --- | --- | --- |
 | `jxac_forceCvarFile` | `jxac/jxac_forcecvar.cfg` | Forced values or allowed ranges |
+| `jxac_cvarFile` | `jxac/jxac_cvars.cfg` | Optional numeric fallback corrections, one `name,expected,tolerance` per line |
 | `jxac_cheatCvarFile` | `jxac/jxac_cvarscan.cfg` | Known cheat cvar rules |
 | `jxac_cheatDbFile` | `jxac/jxac_cheats.cfg` | Legacy module/name signature rules |
+| `jxac_cheatFile` | `jxac/jxac_cheats.cfg` | Older name for the signature path, used while `jxac_cheatDbFile` has its default value |
 | `jxac_md5File` | `jxac/jxac_md5.cfg` | MD5 denylist with screenshot-first GAMEHACK responses |
 
 Forced rules use `forcecvar name value`, `sv_cvar name EQ value`, or
@@ -287,17 +289,38 @@ restrictions such as `r_fullbright 0`. Known cheat-cvar signatures in
 `jxac/jxac_cvarscan.cfg` retain their configured actions. ET's near-plane value
 is documented in the [original renderer source](https://github.com/id-Software/Enemy-Territory/blob/master/src/renderer/tr_init.c#L940).
 
-Disabling `jxac_checkCvars` removes built-in restrictions already sent to clients;
-explicit rules from the server's forcecvar configuration remain active.
+An entry such as `cg_fov,100,10` accepts 90 through 110 inclusive. Explicit
+forcecvar rules take precedence over numeric fallback entries. Fallback entries
+override the built-in range of the same name. Disabling `jxac_checkCvars`
+clears distributed fallback restrictions and keeps explicit forcecvar rules active.
 
 Legacy signatures keep their existing SHA1 representation and configured
 `log`, `none`, `kick` or `ban` action. MD5 belongs in `jxac_md5.cfg`; do not paste it into
 the legacy SHA1 field. The legacy representation is retained for compatibility
 and is not interchangeable with a standard external SHA1 utility.
 
-Full cvar descriptions and generated defaults are included in the cvar reference
-and release `xmod.cfg`. `jxac_cvarFile` is a legacy placeholder; use the current
-forced-cvar and cheat-cvar files above.
+### Optional cvar presence scan
+
+Set `jxac_cvarScan 1` and add a line such as `example_marker,log` to
+`jxac_cheatCvarFile`. Run `!jxac_reload` after editing. The updated cgame
+reports whether the requested cvar has a nonempty value. A client without
+this capability can stay connected. After ten seconds without a matching
+response, the server schedules a new cycle.
+
+| Setting | Default | Effect per player |
+| --- | ---: | --- |
+| `jxac_cvarScanWait` | 10000 ms | Wait before the first rule after entering the game, enabling the scan or reloading a valid rule list |
+| `jxac_cvarScanDelay` | 750 ms | Wait after a reply before requesting the next rule |
+| `jxac_cvarScanInterval` | 300000 ms | Wait after the end of a cycle before starting the next one |
+| `jxac_cvarScanMaxWarnings` | 1 | Warnings shared by all explicit kick/ban rules during one connection. At 1, the first match warns and the next match triggers the configured action. At 0, the first match triggers it. |
+
+Rules with action `log` record the match immediately. Rules with action
+`none` ignore it. Reloading retains the connection's warning count and discards
+pending replies from the previous rules. Names covered by a forced or numeric
+correction rule are excluded from presence sanctions.
+
+`jxac_checkSpeedhack` is reserved for compatibility. Xmod currently ships
+no speed detector controlled by this switch.
 
 ## Admin commands and logs
 
@@ -305,13 +328,15 @@ forced-cvar and cheat-cvar files above.
 | --- | --- |
 | `!jxac_reload` | Reload local rules and recheck cached MD5 reports |
 | `!jxac_status [player]` | Display JXAC activity, active MD5 rules, modules and reported memory scan state |
-| `!jxac_screenshot <player> [quality]` | Request a player's screenshot |
+| `!ss <player> [quality]` | Request a player's screenshot |
 | `!jxac_screenshotall [quality]` | Request screenshots from connected players |
 
 Each command uses its own normal admin permission. Standard `!kick` and `!ban`
 remain available for manual moderation. Relative log paths are resolved below
 `fs_homepath/fs_game`; the default is `jxac/jxac.log`. Screenshot storage defaults
-to `jxac/screenshots/`.
+to `jxac/screenshots/`. `jxac_screenshotQuality` sets the default quality
+for manual and automatic evidence requests (1–100, default 85). An explicit
+quality in an admin command overrides it for that request.
 
 Screenshot requests, heartbeats and reports communicate with the game server.
 Screenshot transport can use the server TCP endpoint, with reliable-command
@@ -468,3 +493,22 @@ ohne Kick oder Bann. Der Spieler sieht Cvar sowie alten und neuen Wert;
 vorgemerkte Rendererwerte werden beim nächsten `vid_restart` wirksam.
 `jxac_checkCvars 0` entfernt bereits übertragene Standardgrenzen, während
 ausdrückliche Regeln aus der Forcecvar-Konfiguration aktiv bleiben.
+
+`jxac_cvarFile` liest zusätzliche numerische Grenzen aus `jxac/jxac_cvars.cfg`.
+Eine Zeile wie `cg_fov,100,10` erlaubt 90 bis 110 einschließlich. Explizite
+Forcecvar-Regeln haben Vorrang. `jxac_cheatFile` dient als älterer Name für die
+Signaturdatei, solange `jxac_cheatDbFile` auf dem Standardpfad steht.
+
+Bei aktivem `jxac_cvarScan` steuert `jxac_cvarScanWait` die Wartezeit bis zur
+ersten Abfrage (10000 ms), `jxac_cvarScanDelay` den Abstand nach einer Antwort
+(750 ms) und `jxac_cvarScanInterval` die Pause zwischen Durchläufen (300000 ms).
+Der aktualisierte Client meldet nur, ob die angefragte Cvar einen Wert hat.
+Fehlt die Antwort, endet der Durchlauf nach zehn Sekunden ohne Sanktion.
+`jxac_cvarScanMaxWarnings 1` warnt beim ersten Treffer einer Kick-/Bann-Regel
+und führt beim nächsten Treffer die zugehörige Aktion aus. 0 wirkt sofort.
+Der Zähler gilt pro Verbindung, auch nach `!jxac_reload`. Regeln mit `log`
+oder `none` verbrauchen keine Warnung. Normale Korrekturregeln haben Vorrang.
+
+`!ss <Spieler> [Qualität]` und `!jxac_screenshotall [Qualität]` verwenden wie
+automatische Beweisbilder `jxac_screenshotQuality` (1–100, Standard 85).
+Ein Qualitätsargument gilt nur für die jeweilige Anforderung.

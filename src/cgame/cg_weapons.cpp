@@ -581,6 +581,10 @@ CG_RocketTrail
 ==========================
 */
 void CG_RocketTrail( centity_t *ent, const weaponInfo_t *wi ) {
+	if (!cg_trailparticles.integer) {
+		ent->trailTime = cg.time;
+		return;
+	}
 	int		step;
 	vec3_t	origin, lastPos;
 	int		contents;
@@ -741,6 +745,10 @@ CG_GrenadeTrail
 ==========================
 */
 static void CG_GrenadeTrail( centity_t *ent, const weaponInfo_t *wi ) {
+	if (!cg_trailparticles.integer) {
+		ent->trailTime = cg.time;
+		return;
+	}
 	int		step;
 	vec3_t	origin, lastPos;
 	int		contents;
@@ -5008,6 +5016,7 @@ CG_AddSparks
 =================
 */
 void CG_AddSparks( vec3_t origin, vec3_t dir, int speed, int duration, int count, float randScale ) {
+	if (!cg_impactparticles.integer) return;
 	localEntity_t	*le;
 	refEntity_t		*re;
 	vec3_t	velocity;
@@ -5048,6 +5057,7 @@ CG_AddBulletParticles
 =================
 */
 void CG_AddBulletParticles( vec3_t origin, vec3_t dir, int speed, int duration, int count, float randScale ) {
+	if (!cg_impactparticles.integer) return;
 //	localEntity_t	*le;
 //	refEntity_t		*re;
 	vec3_t	velocity, pos;
@@ -5104,6 +5114,7 @@ CG_AddDirtBulletParticles
 =================
 */
 void CG_AddDirtBulletParticles( vec3_t origin, vec3_t dir, int speed, int duration, int count, float randScale, float width, float height, float alpha, qhandle_t shader) {
+	if (!cg_impactparticles.integer) return;
 	vec3_t	velocity, pos;
 	int	i;
 
@@ -6196,17 +6207,12 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 				}
 			}
 
-			// if not flesh, then do a moving tracer
-			if ( flesh ) {
-				// draw a tracer
-				if ( random() < cg_tracerChance.value ) {
-					CG_Tracer( start, end, 0 );
-				}
-			} else {	// (not flesh)
-				if(otherEntNum2 >=0 && otherEntNum2 != ENTITYNUM_NONE) {
-					CG_SpawnTracer( otherEntNum2, start, end );
-				} else {
-					CG_SpawnTracer( sourceEntityNum, start, end );
+			const int shooter = otherEntNum2 >= 0 && otherEntNum2 != ENTITYNUM_NONE ? otherEntNum2 : sourceEntityNum;
+			if (cg_tracers.integer == 1 || (cg_tracers.integer == 2 && shooter != cg.snap->ps.clientNum)) {
+				if (!flesh) {
+					CG_SpawnTracer(shooter, start, end);
+				} else if (random() < cg_tracerChance.value) {
+					CG_Tracer(start, end, 0);
 				}
 			}
 		}

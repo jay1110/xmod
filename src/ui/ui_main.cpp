@@ -5523,9 +5523,12 @@ static int UI_MapCountByGameType(qboolean singlePlayer) {
 			}
 		}
 	} else {
+		int supported = game >= 0 && game < GT_MAX_GAME_TYPE ? 1 << game : 0;
+		if (game == GT_WOLF_MAPVOTE || game == GT_WOLF_TDM || game == GT_WOLF_DM)
+			supported |= 1 << GT_WOLF;
 		for (i = 0; i < uiInfo.mapCount; i++) {
 			uiInfo.mapList[i].active = qfalse;
-			if ( uiInfo.mapList[i].typeBits & (1 << game)) {
+			if (uiInfo.mapList[i].typeBits & supported) {
 				if (singlePlayer) {
 					continue;
 				}
@@ -7285,6 +7288,20 @@ static void UI_ParseGameInfo(const char *teamFile) {
 //		}
 
 	}
+
+	// The engine's gameinfo lists the stock modes. Keep descriptions supplied by custom packs.
+	const gameTypeInfo extra[] = {
+		{ "Map Voting", "MapVote", GT_WOLF_MAPVOTE, "Play the map objectives, then vote for the next map during intermission." },
+		{ "Team Deathmatch", "TDM", GT_WOLF_TDM, "Score points for your team. The server sets the target and scoring rules." },
+		{ "Deathmatch", "DM", GT_WOLF_DM, "Every player competes for individual frags." },
+	};
+	for (const gameTypeInfo &mode : extra) {
+		bool present = false;
+		for (int i = 0; i < uiInfo.numGameTypes; ++i)
+			if (uiInfo.gameTypes[i].gtEnum == mode.gtEnum) present = true;
+		if (!present && uiInfo.numGameTypes < MAX_GAMETYPES)
+			uiInfo.gameTypes[uiInfo.numGameTypes++] = mode;
+	}
 }
 
 static void UI_Pause(qboolean b) {
@@ -8461,6 +8478,17 @@ cvarTable_t		cvarTable[] = {
 
 
 	{ &g_gameType,	"g_gameType",	"4", CVAR_SERVERINFO | CVAR_LATCH },
+	{ NULL, "cg_tracers", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_smokeparticles", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_impactparticles", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_trailparticles", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_woundedNames", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_locations", "3", CVAR_ARCHIVE },
+	{ NULL, "cg_FTAutoSelect", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_tkSounds", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_goatSound", "3", CVAR_ARCHIVE },
+	{ NULL, "cg_shoveSounds", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_drawSpectatorNames", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_drawBuddies", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_drawRoundTimer", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_showblood", "1", CVAR_ARCHIVE },

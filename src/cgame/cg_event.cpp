@@ -225,6 +225,19 @@ static void CG_Obituary( entityState_t *ent ) {
 		ca = &cgs.clientinfo[attacker];
 	}
 
+	const bool teamKill = cgs.gametype != GT_WOLF_DM && ca && ca->team == ci->team;
+	if (ca && attacker != target) {
+		const int knife = mod == MOD_KNIFE ? 1 : mod == MOD_THROWING_KNIFE ? 2 : 0;
+		if ((cg_goatSound.integer & knife) &&
+		    (attacker == cg.snap->ps.clientNum || target == cg.snap->ps.clientNum)) {
+			trap_S_StartLocalSound(cgs.media.goat, CHAN_AUTO);
+		}
+		if (cg_tkSounds.integer && teamKill && (ci->team == TEAM_AXIS || ci->team == TEAM_ALLIES) &&
+		    mod != MOD_SWITCHTEAM && mod != MOD_SWAP_PLACES && mod != MOD_REFLECTED_FF) {
+			trap_S_StartLocalSound(cgs.media.hitsound_ftorso, CHAN_AUTO);
+		}
+	}
+
 	// Jaybird - Obituary Filter
 	if( cg_obituaryFilter.integer == 2)
 		return;
@@ -372,7 +385,7 @@ static void CG_Obituary( entityState_t *ent ) {
 		char	*s;
 
 		// Only show centerprint for team kills and swap places
-		if ( ci->team == ca->team ) {
+		if (teamKill) {
 			if (mod == MOD_SWAP_PLACES) {
 				s = va("%s %s", CG_TranslateString( "You swapped places with" ), targetName );
 				CG_PriorityCenterPrint( s, int(SCREEN_HEIGHT * 0.75f), int(BIGCHAR_WIDTH * 0.6f), 1 );
@@ -407,10 +420,6 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = "was stabbed by";
 			message2 = "'s knife";
 
-			// OSP - goat luvin
-			if( attacker == cg.snap->ps.clientNum || target == cg.snap->ps.clientNum ) {
-				trap_S_StartSound( cg.snap->ps.origin, cg.snap->ps.clientNum, CHAN_AUTO, cgs.media.goat );
-			}
 			break;
 
 		case MOD_AKIMBO_COLT:
@@ -627,7 +636,7 @@ static void CG_Obituary( entityState_t *ent ) {
 		}
 		} // end of else block for custom kill message check
 
-		if( ci->team == ca->team ) {
+		if (teamKill) {
 			teamkill = "^1TEAM KILL: ^7";
 			flags = 2;
 		}
@@ -2584,12 +2593,12 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 	case EV_BULLET_HIT_WALL:
 		DEBUGNAME("EV_BULLET_HIT_WALL");
 		ByteToDir( es->eventParm, dir );
-		CG_Bullet( es->pos.trBase, es->otherEntityNum, dir, qfalse, ENTITYNUM_WORLD, es->otherEntityNum2, es->origin2[0], 0 );
+		CG_Bullet( es->pos.trBase, es->otherEntityNum, dir, qfalse, ENTITYNUM_WORLD, ENTITYNUM_NONE, es->origin2[0], 0 );
 		break;
 
 	case EV_BULLET_HIT_FLESH:
 		DEBUGNAME("EV_BULLET_HIT_FLESH");
-		CG_Bullet( es->pos.trBase, es->otherEntityNum, dir, qtrue, es->eventParm, es->otherEntityNum2, 0, 0);
+		CG_Bullet( es->pos.trBase, es->otherEntityNum, dir, qtrue, es->eventParm, ENTITYNUM_NONE, 0, 0);
 		break;
 
 	case EV_POPUPBOOK:
@@ -2601,6 +2610,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		DEBUGNAME("EV_GENERAL_SOUND");
 		// Ridah, check for a sound script
 		s = CG_ConfigString( CS_SOUNDS + es->eventParm );
+		if (!cg_shoveSounds.integer && !Q_stricmp(s, "sound/xmod/push.wav")) break;
 		if( !strstr( s, ".wav" ) ) {
 			if( CG_SoundPlaySoundScript( s, NULL, es->number, qfalse ) ) {
 				break;

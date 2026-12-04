@@ -4,6 +4,7 @@
 
 namespace {
 xmod::MapRecords roundRecords;
+bool recordsClearedThisRound = false;
 
 bool DatabaseReady() {
     return xmod::g_database && xmod::g_database->isOpened();
@@ -43,6 +44,7 @@ void RecordLine(int clientNum, qboolean announce, const char* label, int value,
 void G_InitMapRecords() {
     // This must also run when the VM stays loaded across a map restart.
     roundRecords = xmod::MapRecords();
+    recordsClearedThisRound = false;
     if (!g_mapRecords.integer || !DatabaseReady() || !*level.rawmapname) return;
 
     // Preserve existing map.db spree records when enabling the SQLite feature.
@@ -61,7 +63,7 @@ void G_InitMapRecords() {
 }
 
 void G_TrackMapRecords(gentity_t* ent) {
-    if (!g_mapRecords.integer || cvars::gameState.ivalue != GS_PLAYING ||
+    if (!g_mapRecords.integer || recordsClearedThisRound || cvars::gameState.ivalue != GS_PLAYING ||
         !ent || !ent->client || ent->client->pers.connected != CON_CONNECTED ||
         (ent->client->sess.sessionTeam != TEAM_AXIS && ent->client->sess.sessionTeam != TEAM_ALLIES)) return;
 
@@ -78,10 +80,15 @@ void G_TrackMapRecords(gentity_t* ent) {
         roundRecords.fragPlayer = cl->pers.netname;
         roundRecords.fragDate = time(NULL);
     }
+    if (cl->pers.roundAwards.reviveSpree > roundRecords.reviveRecord) {
+        roundRecords.reviveRecord = cl->pers.roundAwards.reviveSpree;
+        roundRecords.revivePlayer = cl->pers.netname;
+        roundRecords.reviveDate = time(NULL);
+    }
 }
 
 void G_SaveMapRecords(qboolean announce) {
-    if (!g_mapRecords.integer || !DatabaseReady() || !*level.rawmapname) return;
+    if (!g_mapRecords.integer || recordsClearedThisRound || !DatabaseReady() || !*level.rawmapname) return;
     int changed;
     if (!xmod::g_database->updateMapRecords(level.rawmapname, roundRecords, changed)) {
         G_Printf("[MapRecords] Records for %s could not be saved\n", level.rawmapname);
@@ -94,6 +101,8 @@ void G_SaveMapRecords(qboolean announce) {
         RecordLine(-1, qtrue, "Spree", stored.spreeRecord, stored.spreePlayer, stored.spreeDate, (changed & 1) != 0);
     if (stored.fragRecord > 0)
         RecordLine(-1, qtrue, "Frag", stored.fragRecord, stored.fragPlayer, stored.fragDate, (changed & 2) != 0);
+    if (stored.reviveRecord > 0)
+        RecordLine(-1, qtrue, "Revive Spree", stored.reviveRecord, stored.revivePlayer, stored.reviveDate, (changed & 4) != 0);
 }
 
 void G_PrintMapRecords(int clientNum) {
@@ -109,4 +118,14 @@ void G_PrintMapRecords(int clientNum) {
     PrintLine(clientNum, va("^3Records for ^7%s", level.rawmapname));
     RecordLine(clientNum, qfalse, "Spree", stored.spreeRecord, stored.spreePlayer, stored.spreeDate, false);
     RecordLine(clientNum, qfalse, "Frag", stored.fragRecord, stored.fragPlayer, stored.fragDate, false);
+    RecordLine(clientNum, qfalse, "Revive Spree", stored.reviveRecord, stored.revivePlayer, stored.reviveDate, false);
+}
+
+bool G_ClearMapRecords(const char* mapName) {
+    if (!g_mapRecords.integer || !DatabaseReady() || !xmod::g_database->clearMapRecords(mapName)) return false;
+    if (!mapName || !Q_stricmp(mapName, level.rawmapname)) {
+        roundRecords = xmod::MapRecords();
+        recordsClearedThisRound = true;
+    }
+    return true;
 }

@@ -46,6 +46,9 @@ set g_ammoFireDelayNudge "0"
 // adjusts the next-shot delay for weapons in milliseconds.
 set g_ammoNextDelayNudge "0"
 
+// Milliseconds before a dropped ammo pack starts sinking (5000-60000, otherwise 30000).
+set g_ammoPackSinkDelay "30000"
+
 // set time interval between ammo-pack cabinet respawns.
 set g_ammoRechargeTime "60000"
 
@@ -135,6 +138,9 @@ set g_covertops "0"
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_covertopsChargeTime "30000"
 
+// Minimum milliseconds spent crouching before the player may stand up. 0 disables the delay.
+set g_crouchStandDelay "0"
+
 // controls weapon damage modifications.
 set g_damageweapons "0"
 
@@ -158,6 +164,12 @@ set g_disableComplaints "0"
 
 // set double jump height multiplier.
 set g_djHeight "1.4"
+
+// Individual frags needed to win. Zero disables the frag limit. The regular timelimit still applies.
+set g_DMFragLimit "25"
+
+// Add 1 for health on kill, 2 for regeneration, 4 to block /kill, 8 for spectator overlays, 16 for a grenade on death, 32 to block binocular artillery, 64 to remove health cabinets, 128 to remove ammo cabinets, 256 for landmines, 512 for poison mines, 1024 for poison gas, 2048 for tripmines, 4096 for satchels, 8192 for faction bombs, 16384 for map voting.
+set g_DMOptions "0"
 
 // toggle double jump.
 set g_doubleJump "0"
@@ -192,11 +204,17 @@ set g_engineerChargeTime "30000"
 // set bitflags for engineer behavior.
 set g_engineers "0"
 
+// Map names omitted from intermission voting, for example :oasis:radar:.
+set g_excludedMaps ""
+
 // enables fast player revives.
 set g_fastres "0"
 
 // awards a kill to on attacker if their victim suicides.
 set g_fear "0"
+
+// Rejected support requests: -1 keeps legacy Xmod charging, 0 spends the charge, bit 2 refunds all, bit 4 refunds half.
+set g_fieldOps "-1"
 
 // filters players joining the server.
 set g_filterBan "1"
@@ -216,7 +234,7 @@ set g_forcerespawn "0"
 // set bitflags for friendly fire behavior.
 set g_friendlyFire "1"
 
-// set general mode of gameplay.
+// 2 = Objective, 3 = Stopwatch, 4 = Campaign, 5 = LMS, 6 = Objective with map voting, 7 = Team Deathmatch, 8 = Free-for-all Deathmatch.
 // Latched: takes effect after restart / Wirksam nach Neustart.
 // Starter choice / Startvorgabe; registered default / Quellcode-Default: "4"
 set g_gametype "2"
@@ -366,12 +384,15 @@ set g_LTChargeTime "40000"
 // Optional directory for per-map cfg files; empty disables per-map overrides.
 set g_mapConfigs ""
 
-// 0 = off; 1 = SQLite map records. Commands: !records and !stats.
+// 0 = off, 1 = SQLite kill spree, frag and revive spree records. View with /records or !records. Admins can use !delrecords.
 set g_mapRecords "1"
 
 // Loose map-script directory; the starter selects the supplied mapscripts folder.
 // Starter choice / Startvorgabe; registered default / Quellcode-Default: ""
 set g_mapScriptDirectory "mapscripts"
+
+// Add bits: 1 = prefer older maps on ties, 2 = require ballot participation for early ready, 4 = rank up to three maps (3/2/1), 8 = keep VFS order.
+set g_mapVoteFlags "0"
 
 // sets the maximum number of players that can be in the game at one time.
 // Latched: takes effect after restart / Wirksam nach Neustart.
@@ -385,6 +406,9 @@ set g_maxlives "0"
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_maxlivesRespawnPenalty "0"
 
+// Maximum candidates per map vote (0 to 64). Set 0 to use normal rotation.
+set g_maxMapsVotedFor "6"
+
 // set amount of time for medic to recharge.
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_medicChargeTime "45000"
@@ -395,7 +419,13 @@ set g_medics "0"
 // set self-healing delay for medic in milliseconds.
 set g_medicSelfHealDelay "0"
 
+// Milliseconds before a dropped health pack starts sinking (5000-60000, otherwise 30000).
+set g_medPackSinkDelay "30000"
+
 set g_minGameClients "8"
+
+// Exclude maps played this many map-voting rounds ago or more recently. -1 permits immediate repeats.
+set g_minMapAge "3"
 
 // set various bitflags.
 set g_misc "0"
@@ -442,6 +472,9 @@ set g_playDead "0"
 // enables the use of poison syringes.
 set g_poisonSyringes "0"
 
+// Use a narrower contact area for standing or crouching players. 0 keeps the classic radius.
+set g_preciseLandmineTrigger "0"
+
 // enables private messaging.
 set g_privateMessages "0"
 
@@ -463,6 +496,9 @@ set g_revenge "0"
 
 // controls revive spree announcement options.
 set g_reviveSpreeOptions "1"
+
+// Give all classes their team's rifle and rifle-grenade launcher on spawn. 0 = off, 1 = on.
+set g_rifleGrenadeWar "0"
 
 // enables persistent stats across all the maps in a campaign.
 set g_saveCampaignStats "1"
@@ -538,6 +574,21 @@ set g_spectatorNames "1"
 
 // set player baseline speed.
 set g_speed "320"
+
+// Minimum milliseconds spent standing after rising before the player may crouch again. 0 disables the delay.
+set g_standCrouchDelay "0"
+
+// Seconds before the same player may remount a tank MG after voluntarily leaving it. 0 disables the delay.
+set g_tankMountDelay "0"
+
+// Team points for completing a map objective that would normally end the round. Zero disables the bonus.
+set g_TDMObjBonus "100"
+
+// Add 1 for frag scoring (default: skill points), 2 to block /kill, 4 to block binocular artillery, 8 for map voting, 16 for a timed round.
+set g_TDMOptions "0"
+
+// Team score needed to win. Zero disables the score limit.
+set g_TDMScore "500"
 
 // sets the delay in seconds before a player can switch teams again.
 set g_teamChangeDelay "0"
@@ -647,6 +698,12 @@ set match_timeoutlength "180"
 // enable/disable damage during warmup.
 set match_warmupDamage "1"
 
+// Seconds a team waits after a plane is dispatched, including a later pilot abort. 0 uses only the existing support capacity.
+set team_airstrikeTime "0"
+
+// Seconds a team waits after a successful artillery call. 0 uses only the existing support capacity.
+set team_artyTime "0"
+
 // sets the maximum number of artillery or airstrikes per minute.
 set team_maxArtillery "6"
 
@@ -688,11 +745,16 @@ set team_maxplayers "0"
 
 set team_maxPPSHs "-1"
 
+// Soldier slots per team. -1 is unlimited, 0 disables the class, and e.g. 25% allows a quarter of the team (rounded up).
+set team_maxSoldiers "-1"
+
 // sets the maximum number of tripmines per team.
 set team_maxTripmines "3"
 
 // enable/disable arbitrary control of teams.
 set team_nocontrols "1"
+
+set vote_allow_antilag "1"
 
 // enable/disable balanced teams.
 set vote_allow_balancedteams "1"
@@ -727,8 +789,12 @@ set vote_allow_mutespecs "1"
 // enable/disable muting.
 set vote_allow_muting "1"
 
+set vote_allow_nextcampaign "1"
+
 // enable/disable nextmap.
 set vote_allow_nextmap "1"
+
+set vote_allow_poll "1"
 
 // enable/disable pub.
 set vote_allow_pub "1"
@@ -736,14 +802,24 @@ set vote_allow_pub "1"
 // enable/disable referee.
 set vote_allow_referee "0"
 
+set vote_allow_restartcampaign "1"
+
+set vote_allow_shuffleteams "1"
+
+set vote_allow_shuffleteams_norestart "1"
+
 // enable/disable shuffleteamsxp.
 set vote_allow_shuffleteamsxp "1"
 
 // allows players to call a vote to start the match.
 set vote_allow_startmatch "1"
 
+set vote_allow_surrender "1"
+
 // enable/disable swapteams.
 set vote_allow_swapteams "1"
+
+set vote_allow_swapteamsrestart "1"
 
 // enable/disable timelimit.
 set vote_allow_timelimit "0"
@@ -795,19 +871,19 @@ set jxac_cheatCvarFile "jxac/jxac_cvarscan.cfg"
 // sets the configuration file containing the cheat signature database for JXAC module scanning.
 set jxac_cheatDbFile "jxac/jxac_cheats.cfg"
 
-// sets the configuration file containing cheat signature definitions for JXAC detection.
+// sets the legacy signature file while jxac_cheatDbFile uses its default path.
 set jxac_cheatFile "jxac/jxac_cheats.cfg"
 
 // enables built-in client CVAR range checks and correction.
 set jxac_checkCvars "1"
 
-// enables JXAC speedhack detection.
+// is reserved for compatibility with existing server configurations.
 set jxac_checkSpeedhack "0"
 
 // enables JXAC wallhack detection.
 set jxac_checkWallhack "1"
 
-// Optional legacy JXAC cvar-list file. See JXAC.md for current rule files.
+// Optional numeric corrections (name,expected,tolerance) with jxac_checkCvars 1. Reload with !jxac_reload.
 set jxac_cvarFile "jxac/jxac_cvars.cfg"
 
 // enables JXAC CVAR scanning to detect cheat CVARs injected by external programs.

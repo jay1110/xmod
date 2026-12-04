@@ -277,7 +277,7 @@ static void CG_EntityEffects( centity_t *cent ) {
 	}
 
 	// ydnar: overheating is a special effect
-	if( (cent->currentState.eFlags & EF_OVERHEATING) == EF_OVERHEATING )
+	if( cg_smokeparticles.integer && (cent->currentState.eFlags & EF_OVERHEATING) )
 	{
 		if( cent->overheatTime < (cg.time - 3000) )
 			cent->overheatTime = cg.time;

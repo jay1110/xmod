@@ -6463,6 +6463,19 @@ qboolean ItemParse_cvarFloatList( itemDef_t *item, int handle ) {
 		}
 
 		if (*token.string == '}') {
+			if (item->cvar && !Q_stricmp(item->cvar, "ui_netGameType")) {
+				const struct { int value; const char *name; } modes[] = {
+					{ GT_WOLF_MAPVOTE, "Map Voting" }, { GT_WOLF_TDM, "Team Deathmatch" }, { GT_WOLF_DM, "Deathmatch" }
+				};
+				for (const auto &mode : modes) {
+					int index = 0;
+					while (index < multiPtr->count && multiPtr->cvarValue[index] != mode.value) ++index;
+					if (index == multiPtr->count && index < MAX_MULTI_CVARS) {
+						multiPtr->cvarList[index] = mode.name;
+						multiPtr->cvarValue[multiPtr->count++] = mode.value;
+					}
+				}
+			}
 			return qtrue;
 		}
 

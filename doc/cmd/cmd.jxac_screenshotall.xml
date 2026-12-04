@@ -21,7 +21,8 @@
 <title>Description</title>
 <para>
     <command>jxac_screenshotall</command>
-    Request screenshot from all connected players (JXAC).
+    requests a screenshot from all connected players. The optional quality is
+    1 through 100. Omitting it uses jxac_screenshotQuality.
 </para>
 </refsection>
 

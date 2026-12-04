@@ -221,6 +221,17 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 		return qtrue;
 	}
 	
+    if (!Q_stricmp(cmd, "jxac_scan_result")) {
+        if (trap_Argc() == 3) {
+            char ticket[32], flag[32];
+            trap_Argv(1, ticket, sizeof(ticket));
+            trap_Argv(2, flag, sizeof(flag));
+            if (!strcmp(flag, "0") || !strcmp(flag, "1"))
+                jxac::Server::handleCheatCvarResponse(clientNum, ticket, flag[0] == '1');
+        }
+        return qtrue;
+    }
+
 	// Handle JXAC CVAR response
 	if (Q_stricmp(cmd, "jxac_cvar_resp") == 0) {
 		char cvarName[64];

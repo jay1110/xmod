@@ -29,7 +29,10 @@
 <title>Description</title>
 <para>
     <command>jxac_cvarScanMaxWarnings</command>
-    sets the maximum number of CVAR scan warnings before a player is kicked or banned.
+    sets how many matching kick or ban rules produce a warning before enforcement.
+    With the default of 1, the first match warns and the second applies its rule.
+    With 0, the first match applies its rule. The count resets on disconnect.
+    Rules with action log or none do not consume warnings.
 </para>
 </refsection>
 

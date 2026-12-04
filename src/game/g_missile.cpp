@@ -400,11 +400,8 @@ void G_ExplodeMissile( gentity_t *ent ) {
 	}
 
 	if( ent->s.weapon == WP_SMOKE_MARKER && ent->active ) {
-		if( ent->s.teamNum == TEAM_AXIS ) {
-			level.numActiveAirstrikes[0]--;
-		} else {
-			level.numActiveAirstrikes[1]--;
-		}
+		level.numActiveAirstrikes[ent->supportTeam - TEAM_AXIS]--;
+		ent->active = qfalse;
 	}
 
 	etype = ent->s.eType;
@@ -1805,7 +1802,7 @@ void G_TripMineThink(gentity_t* ent) {
 		}
 
 		// ENGI_TRIPMINE_NO_ACTIVATE: Teammates don't activate tripmines
-		if (!skip && (g_engineers.integer & ENGI_TRIPMINE_NO_ACTIVATE)) {
+		if (!skip && g_gametype.integer != GT_WOLF_DM && (g_engineers.integer & ENGI_TRIPMINE_NO_ACTIVATE)) {
 			team_t mineTeam = G_LandmineTeam(ent);
 			team_t playerTeam = traceEnt->client->sess.sessionTeam;
 			
@@ -1853,12 +1850,23 @@ qboolean sEntWillTriggerMine(gentity_t *ent, gentity_t *mine)
 		vec3_t dist;
 
 		// Jaybird - disable friendly mine tripping
-		if ((g_engineers.integer & ENGI_FRIENDLYMINES) && ent->client->sess.sessionTeam == mine->s.teamNum && mine->parent != ent )
+		if (g_gametype.integer != GT_WOLF_DM && (g_engineers.integer & ENGI_FRIENDLYMINES) && ent->client->sess.sessionTeam == mine->s.teamNum && mine->parent != ent )
 			return qfalse;
 
 		// ENGI_LANDMINE_NO_SELF: Players don't trigger their own landmines
 		if ((g_engineers.integer & ENGI_LANDMINE_NO_SELF) && mine->parent == ent)
 			return qfalse;
+
+		if (g_preciseLandmineTrigger.integer && !mine->s.onFireStart &&
+		    !(ent->client->ps.eFlags & (EF_DEAD | EF_PRONE | EF_PLAYDEAD))) {
+			// Test against the authored bounds offset, including asymmetric mine models.
+			for (int axis = 0; axis < 3; ++axis) {
+				const double delta = static_cast<double>(mine->r.currentOrigin[axis]) -
+				    mine->r.mins[axis] - mine->r.maxs[axis] - ent->r.currentOrigin[axis];
+				if (!(fabs(delta) < (axis == 2 ? 45.0 : 24.0))) return qfalse;
+			}
+			return qtrue;
+		}
 
 		VectorSubtract(mine->r.currentOrigin, ent->r.currentOrigin, dist);
 		// have to be within the trigger distance AND on the ground -- if we jump over a mine, we don't set it off
@@ -2011,7 +2019,7 @@ qboolean G_LandmineSnapshotCallback( int entityNum, int clientNum ) {
 
 	// Jaybird - Shoutcaster capability
 	// Do not let people following a SC see mines
-	if( clEnt->client->sess.sessionTeam == TEAM_SPECTATOR && clEnt->client->sess.shoutcaster && clEnt->client->sess.spectatorState != SPECTATOR_FOLLOW ) {
+	if( clEnt->client->sess.sessionTeam == TEAM_SPECTATOR && G_HasShoutcasterView(clEnt->client) && clEnt->client->sess.spectatorState != SPECTATOR_FOLLOW ) {
 		return qtrue;
 	}
 

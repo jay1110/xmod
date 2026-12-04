@@ -1,5 +1,6 @@
 #include <bgame/impl.h>
 #include <game/g_antirush.h>
+#include <game/g_mapvote.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_lua.h>
 #include <bgame/xm_auth_shared.h>
@@ -123,6 +124,29 @@ vec3_t	playerMins = {-18, -18, -24};
 vec3_t	playerMaxs = {18, 18, 48};
 // done.
 
+static void SetPlayerStartDirection( gentity_t *ent ) {
+	ent->enemy = G_PickTarget( ent->target );
+	if ( ent->enemy ) {
+		vec3_t dir;
+		VectorSubtract( ent->enemy->s.origin, ent->s.origin, dir );
+		vectoangles( dir, ent->s.angles );
+	}
+}
+
+void G_ResolveDeathmatchStartTargets( void ) {
+	for ( int i = MAX_CLIENTS; i < level.num_entities; ++i ) {
+		gentity_t *ent = &g_entities[i];
+		if ( !ent->inuse || !ent->target || ent->enemy || !ent->classname ) {
+			continue;
+		}
+		// info_player_start is registered as info_player_deathmatch at spawn.
+		if ( !Q_stricmp( ent->classname, "info_player_deathmatch" ) ||
+		     !Q_stricmp( ent->classname, "info_player_checkpoint" ) ) {
+			SetPlayerStartDirection( ent );
+		}
+	}
+}
+
 /*QUAKED info_player_deathmatch (1 0 1) (-18 -18 -24) (18 18 48)
 potential spawning position for deathmatch games.
 Targets will be fired when someone spawns in on them.
@@ -132,7 +156,6 @@ If the start position is targeting an entity, the players camera will start out 
 */
 void SP_info_player_deathmatch( gentity_t *ent ) {
 	int		i;
-	vec3_t	dir;
 
 	G_SpawnInt( "nobots", "0", &i);
 	if ( i ) {
@@ -143,13 +166,13 @@ void SP_info_player_deathmatch( gentity_t *ent ) {
 		ent->flags |= FL_NO_HUMANS;
 	}
 
-	ent->enemy = G_PickTarget( ent->target );
-	if(ent->enemy)
-	{
-		VectorSubtract( ent->enemy->s.origin, ent->s.origin, dir );
-		vectoangles( dir, ent->s.angles );
+	// Retry a forward reference once the BSP and its DM script have spawned.
+	if ( g_gametype.integer == GT_WOLF_DM && level.spawning && ent->target &&
+	     !G_FindByTargetname( NULL, ent->target ) ) {
+		ent->enemy = NULL;
+		return;
 	}
-
+	SetPlayerStartDirection( ent );
 }
 
 //----(SA) added
@@ -683,7 +706,10 @@ void limbo( gentity_t *ent, qboolean makeCorpse )
 		for( i = 0; i < level.numConnectedClients; i++ ) {
 			gclient_t *cl = &level.clients[level.sortedClients[i]];
 
-			if( cl->sess.spectatorClient != (ent - g_entities) )
+			// Active players can still have a previous follow target in this slot.
+			if (cl->pers.connected != CON_CONNECTED || cl->sess.spectatorState != SPECTATOR_FOLLOW ||
+			    (cl->sess.sessionTeam != TEAM_SPECTATOR && !(cl->ps.pm_flags & PMF_LIMBO)) ||
+			    cl->sess.spectatorClient != ent - g_entities)
 				continue;
 
 			if (cl->ps.pm_flags & PMF_LIMBO) {
@@ -744,7 +770,7 @@ void respawn( gentity_t *ent ) {
 	ent->client->ps.pm_flags &= ~PMF_LIMBO; // JPW NERVE turns off limbo
 
 	// DHM - Nerve :: Decrease the number of respawns left
-	if( g_gametype.integer != GT_WOLF_LMS ) {
+	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 		if( ent->client->ps.persistant[PERS_RESPAWNS_LEFT] > 0 && cvars::gameState.ivalue == GS_PLAYING ) {
 			if( g_maxlives.integer > 0 ) {
 				ent->client->ps.persistant[PERS_RESPAWNS_LEFT]--;
@@ -912,6 +938,23 @@ static void AddExtraSpawnAmmo( gclient_t *client, weapon_t weaponNum)
 }
 
 qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo, int ammoclip, qboolean setcurrent ) {
+	if (g_gametype.integer == GT_WOLF_DM) {
+		int required = 0;
+		switch (weapon) {
+		case WP_DYNAMITE: case WP_MEDIC_SYRINGE: case WP_MEDKIT:
+		case WP_AMMO: case WP_SMOKE_MARKER: case WP_SMOKE_BOMB:
+			return qfalse;
+		case WP_PLIERS: required = 256 | 512 | 2048; break;
+		case WP_LANDMINE: case WP_LANDMINE_BBETTY: required = 256; break;
+		case WP_LANDMINE_PGAS: required = 512; break;
+		case WP_POISON_GAS: required = 1024; break;
+		case WP_TRIPMINE: required = 2048; break;
+		case WP_SATCHEL: case WP_SATCHEL_DET: required = 4096; break;
+		case WP_BOMB: case WP_BOMB_ALLIES: required = 8192; break;
+		default: break;
+		}
+		if (required && !(g_DMOptions.integer & required)) return qfalse;
+	}
     if ((weapon == WP_BOMB && client->sess.sessionTeam != TEAM_AXIS) ||
         (weapon == WP_BOMB_ALLIES && client->sess.sessionTeam != TEAM_ALLIES)) {
         return qfalse;
@@ -923,7 +966,7 @@ qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo, int am
 		client->ps.weapon = weapon;
 
 	// skill handling
-	AddExtraSpawnAmmo( client, weapon );
+	if (!cvars::bg_rifleGrenadeWar.ivalue) AddExtraSpawnAmmo( client, weapon );
 
 	Bot_Event_AddWeapon(client->ps.clientNum, Bot_WeaponGameToBot(weapon));
 
@@ -1626,6 +1669,13 @@ void SetWolfSpawnWeapons( gclient_t *client )
 
 	client->ps.weaponstate = WEAPON_READY;
 
+    if (cvars::bg_rifleGrenadeWar.ivalue) {
+        const weapon_t rifle = BG_RifleWarWeapon(client->sess.sessionTeam, false);
+        const weapon_t launcher = BG_RifleWarWeapon(client->sess.sessionTeam, true);
+        AddWeaponToPlayer(client, rifle, 500, 10, qtrue);
+        AddWeaponToPlayer(client, launcher, 500, GetAmmoTableData(launcher)->defaultStartingClip, qfalse);
+        return;
+    }
 	if( g_knifeonly.integer ) {
 		switch(pc) {
 		case PC_MEDIC:
@@ -2004,10 +2054,6 @@ void ClientUserinfoChanged( int clientNum ) {
 
     client->ps.stats[STAT_MAX_HEALTH] = client->pers.maxHealth;
 
-    // check for custom character
-    s = Info_ValueForKey( userinfo, "ch" );
-    (void)s;
-
     // To communicate it to cgame
     client->ps.stats[ STAT_PLAYER_CLASS ] = client->sess.playerType;
     // Gordon: Not needed any more as it's in clientinfo?
@@ -2029,9 +2075,12 @@ void ClientUserinfoChanged( int clientNum ) {
             client->sess.rank );
         if (len >= maxLen) len = maxLen - 1;
 
-        // Omit the reservation after the player spawns in the selected class.
         if (client->sess.latchPlayerType != client->sess.playerType) {
             len += snprintf(csStr + len, maxLen - len, "\\lc\\%i", client->sess.latchPlayerType);
+            if (len >= maxLen) len = maxLen - 1;
+        }
+        if (IsBot(ent) && client->pers.botScriptName[0] && *Info_ValueForKey(userinfo, "ch") && client->pers.characterIndex >= 0) {
+            len += snprintf(csStr + len, maxLen - len, "\\ch\\%i", client->pers.characterIndex);
             if (len >= maxLen) len = maxLen - 1;
         }
 
@@ -2078,8 +2127,8 @@ void ClientUserinfoChanged( int clientNum ) {
             len += snprintf( csStr + len, maxLen - len, "\\ref\\%i", client->sess.referee );
             if (len >= maxLen) len = maxLen - 1;
         }
-        if (client->sess.shoutcaster) {
-            len += snprintf( csStr + len, maxLen - len, "\\sc\\%i", client->sess.shoutcaster );
+        if (G_HasShoutcasterView(client)) {
+            len += snprintf( csStr + len, maxLen - len, "\\sc\\%i", client->sess.shoutcaster ? client->sess.shoutcaster : 1 );
             if (len >= maxLen) len = maxLen - 1;
         }
         if (client->sess.uci) {
@@ -2202,6 +2251,13 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 
 	if (!Info_Validate(userinfo)) {
 		outmsg = "Your client is providing invalidate user information.";
+		return true;
+	}
+	// A bot summoned by a map belongs to that instance of the map. The next
+	// script (including a warmup restart) issues its own spawn requests.
+	const bool mapScriptBot = isBot && !Q_stricmp(Info_ValueForKey(userinfo, "xmodMapBot"), "1");
+	if (mapScriptBot && !firstTime) {
+		outmsg = "Map script bot finished";
 		return true;
 	}
 
@@ -2355,7 +2411,7 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 	}
 
 	// Max lives check
-	if( g_gametype.integer != GT_WOLF_LMS ) {
+	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 		if( g_enforcemaxlives.integer && (g_maxlives.integer > 0 || g_axismaxlives.integer > 0 || g_alliedmaxlives.integer > 0) ) {
 
 			// Check by GUID
@@ -2493,6 +2549,13 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 		ent->s.number = clientNum;
 		ent->r.svFlags |= SVF_BOT;
 		ent->inuse = qtrue;
+		Q_strncpyz(client->pers.botScriptName, mapScriptBot ? Info_ValueForKey(userinfo, "scriptName") : "",
+		           sizeof(client->pers.botScriptName));
+		if (client->pers.botScriptName[0]) {
+			ent->scriptName = client->pers.botScriptName;
+			ent->aiName = ent->scriptName;
+			if (!Q_stricmp(Info_ValueForKey(userinfo, "pow"), "yes")) ent->r.svFlags |= SVF_POW;
+		}
 
 		// Auto-authenticate bots since they can't respond to guid_request
 		// This prevents authentication timeouts and related issues
@@ -2643,6 +2706,7 @@ void ClientBegin( int clientNum )
 	// ClientConnect marks map loads/restarts as CON_CONNECTING. Team changes
 	// call ClientBegin directly while the client is already CON_CONNECTED.
 	const bool enteringMap = client->pers.connected == CON_CONNECTING;
+	if (client->sess.sessionTeam != level.voteInfo.surrenderTeam) G_SurrenderRemoveClient(clientNum);
 
 	if ( ent->r.linked ) {
 		trap_UnlinkEntity( ent );
@@ -2674,7 +2738,7 @@ void ClientBegin( int clientNum )
 	memset( &client->ps, 0, sizeof( client->ps ) );
 	client->ps.eFlags = flags;
 	client->ps.persistant[PERS_SPAWN_COUNT] = spawn_count;
-	client->ps.persistant[PERS_RESPAWNS_LEFT] = lives_left;
+	client->ps.persistant[PERS_RESPAWNS_LEFT] = g_gametype.integer == GT_WOLF_DM ? -1 : lives_left;
 
 
 	client->pers.complaintClient = -1;
@@ -2695,7 +2759,7 @@ void ClientBegin( int clientNum )
 	ClientSpawn( ent, qfalse );
 
 	// Xian -- Changed below for team independant maxlives
-	if( g_gametype.integer != GT_WOLF_LMS ) {
+	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 		if( ( client->sess.sessionTeam == TEAM_AXIS || client->sess.sessionTeam == TEAM_ALLIES ) ) {
 
 			if( !client->maxlivescalced ) {
@@ -2736,14 +2800,14 @@ void ClientBegin( int clientNum )
 	// Team changes wait for a reinforcement wave. The first spawn after a map
 	// load/restart must stay alive, even if loading took longer than the engine's
 	// initial frames. Omni-bot continues to manage its own initial spawns.
-	if(!enteringMap && !(ent->r.svFlags & SVF_BOT) && client->sess.sessionTeam != TEAM_SPECTATOR && (level.time - level.startTime > FRAMETIME * GAME_INIT_FRAMES) ) {
+	if(!enteringMap && g_gametype.integer != GT_WOLF_DM && !(ent->r.svFlags & SVF_BOT) && client->sess.sessionTeam != TEAM_SPECTATOR && (level.time - level.startTime > FRAMETIME * GAME_INIT_FRAMES) ) {
 		ent->health = 0;
 		ent->r.contents = CONTENTS_CORPSE;
 
 		client->ps.pm_type = PM_DEAD;
 		client->ps.stats[STAT_HEALTH] = 0;
 
-		if( g_gametype.integer != GT_WOLF_LMS ) {
+		if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 			if( g_maxlives.integer > 0 ) {
 				client->ps.persistant[PERS_RESPAWNS_LEFT]++;
 			}
@@ -2783,7 +2847,7 @@ void ClientBegin( int clientNum )
 	}
 
 	// Xian - Check for maxlives enforcement
-	if( g_gametype.integer != GT_WOLF_LMS ) {
+	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 		if ( g_enforcemaxlives.integer == 1 && (g_maxlives.integer > 0 || g_axismaxlives.integer > 0 || g_alliedmaxlives.integer > 0)) {
 			char *value;
 			char userinfo[MAX_INFO_STRING];
@@ -2830,10 +2894,9 @@ gentity_t *SelectSpawnPointFromList( char *list, vec3_t spawn_origin, vec3_t spa
 	numValid = 0;
 
 	pStr = list;
-	while((token = COM_Parse( &pStr )) != NULL && token[0]) {
-		trav = g_entities + level.maxclients;
+	while(numValid < MAX_SPAWNPOINTFROMLIST_POINTS && (token = COM_Parse( &pStr )) != NULL && token[0]) {
+		trav = NULL;
 		while((trav = G_FindByTargetname(trav, token)) != NULL) {
-			if (!spawnPoint) spawnPoint = trav;
 			if (!SpotWouldTelefrag( trav )) {
 				valid[numValid++] = trav->s.number;
 				if (numValid >= MAX_SPAWNPOINTFROMLIST_POINTS) {
@@ -2902,6 +2965,18 @@ void ClientSpawn( gentity_t *ent, qboolean revived )
 
 	const int index = ent - g_entities;
 	gclient_t* const client = ent->client;
+    const int requestedClass = client->sess.latchPlayerType;
+    if (!cvars::bg_rifleGrenadeWar.ivalue && cvars::bg_sniperWar.ivalue && cvars::bg_panzerWar.ivalue)
+        trap_Cvar_Set("g_panzerWar", "0");
+    if (!revived && (client->sess.sessionTeam == TEAM_AXIS || client->sess.sessionTeam == TEAM_ALLIES)) {
+        const int chosen = G_AvailableClass(ent, client->sess.sessionTeam, client->sess.latchPlayerType);
+        if (chosen < 0) {
+            trap_SendServerCommand(index, "cp \"All classes on this team are full or disabled.\"");
+            SetTeam(ent, "spectator", qtrue, WP_NONE, WP_NONE, qfalse);
+            return;
+        }
+        client->sess.latchPlayerType = chosen;
+    }
     antirush::clientReset(index);
 
 	G_UpdateSpawnCounts();
@@ -2926,20 +3001,24 @@ void ClientSpawn( gentity_t *ent, qboolean revived )
 		//if( client->sess.sessionTeam == TEAM_SPECTATOR || client->sess.sessionTeam == TEAM_FREE ) {
 		if( client->sess.sessionTeam != TEAM_AXIS && client->sess.sessionTeam != TEAM_ALLIES ) {
 			spawnPoint = SelectSpectatorSpawnPoint( spawn_origin, spawn_angles );
-		} else {
-			// RF, if we have requested a specific spawn point, use it (fixme: what if this will place us inside another character?)
-/*			spawnPoint = NULL;
-			trap_GetUserinfo( ent->s.number, userinfo, sizeof(userinfo) );
-			if( (str = Info_ValueForKey( userinfo, "spawnPoint" )) != NULL && str[0] ) {
-				spawnPoint = SelectSpawnPointFromList( str, spawn_origin, spawn_angles );
-				if (!spawnPoint) {
-					G_Printf( "WARNING: unable to find spawn point \"%s\" for bot \"%s\"\n", str, ent->aiName );
-				}
+		} else if (g_gametype.integer == GT_WOLF_DM) {
+			spawnPoint = SelectFreeForAllSpawnPoint(ent, spawn_origin, spawn_angles);
+			if (!spawnPoint) {
+				trap_SendServerCommand(index, "print \"No usable Deathmatch spawn on this map.\\n\"");
+				SetTeam(ent, "spectator", qtrue, WP_NONE, WP_NONE, qfalse);
+				return;
 			}
-			//
-			if( !spawnPoint ) {*/
+		} else {
+			spawnPoint = NULL;
+			if (IsBot(ent) && client->pers.botScriptName[0]) {
+				char userinfo[MAX_INFO_STRING];
+				trap_GetUserinfo(index, userinfo, sizeof(userinfo));
+				char *points = Info_ValueForKey(userinfo, "spawnPoint");
+				if (*points) spawnPoint = SelectSpawnPointFromList(points, spawn_origin, spawn_angles);
+			}
+			if (!spawnPoint) {
 				spawnPoint = SelectCTFSpawnPoint( client->sess.sessionTeam, client->pers.teamState.state, spawn_origin, spawn_angles, client->sess.spawnObjectiveIndex );
-//			}
+			}
 		}
 	}
 
@@ -3072,49 +3151,36 @@ void ClientSpawn( gentity_t *ent, qboolean revived )
 
 	// DHM - Nerve :: Add appropriate weapons
 	if ( !revived ) {
-		qboolean update = qfalse;
+        qboolean update = (requestedClass != client->sess.latchPlayerType ||
+            client->sess.playerType != client->sess.latchPlayerType) ? qtrue : qfalse;
+        client->sess.playerType = client->sess.latchPlayerType;
 
-        // Check if class is full
-        if (G_IsClassDisabled( ent, ent->client->sess.latchPlayerType, true)) {
-            if (client->sess.latchPlayerType != PC_SOLDIER) update = qtrue;
-            client->sess.latchPlayerType = PC_SOLDIER;
-        }
-
-		// Jaybird - set player class for the wars
-		if( cvars::bg_sniperWar.ivalue ) {
-			if( cvars::bg_panzerWar.ivalue )
-				trap_Cvar_Set("g_panzerWar","0");
-			client->sess.playerType = PC_COVERTOPS;
-		}		
-		else if( cvars::bg_panzerWar.ivalue ) {
-			if( cvars::bg_sniperWar.ivalue )
-				trap_Cvar_Set("g_sniperWar","0");
-			client->sess.playerType = PC_SOLDIER;
-		}
-		else {
-			if( client->sess.playerType != client->sess.latchPlayerType )
+        if (cvars::bg_rifleGrenadeWar.ivalue && client->sess.sessionTeam != TEAM_SPECTATOR) {
+            const weapon_t rifle = BG_RifleWarWeapon(client->sess.sessionTeam, false);
+            const weapon_t launcher = BG_RifleWarWeapon(client->sess.sessionTeam, true);
+            if (client->sess.playerWeapon != rifle || client->sess.playerWeapon2 != launcher) update = qtrue;
+            client->sess.playerWeapon = rifle;
+            client->sess.playerWeapon2 = launcher;
+        } else {
+			if( G_IsWeaponDisabled( ent, (weapon_t)client->sess.latchPlayerWeapon, qtrue ) ) {
+	            bg_playerclass_t* classInfo = BG_PlayerClassForPlayerState( &ent->client->ps );
+				client->sess.latchPlayerWeapon = classInfo->classWeapons[0];
 				update = qtrue;
-			client->sess.playerType = client->sess.latchPlayerType;
-		}
+			}
 
-		if( G_IsWeaponDisabled( ent, (weapon_t)client->sess.latchPlayerWeapon, qtrue ) ) {
-            bg_playerclass_t* classInfo = BG_PlayerClassForPlayerState( &ent->client->ps );
-			client->sess.latchPlayerWeapon = classInfo->classWeapons[0];
-			update = qtrue;
-		}
+			if( client->sess.playerWeapon != client->sess.latchPlayerWeapon ) {
+				client->sess.playerWeapon = client->sess.latchPlayerWeapon;
+				update = qtrue;
+			}
 
-		if( client->sess.playerWeapon != client->sess.latchPlayerWeapon ) {
-			client->sess.playerWeapon = client->sess.latchPlayerWeapon;
-			update = qtrue;
-		}
+			if( G_IsWeaponDisabled( ent, (weapon_t)client->sess.playerWeapon, qtrue ) ) {
+	            bg_playerclass_t* classInfo = BG_PlayerClassForPlayerState( &ent->client->ps );
+				client->sess.playerWeapon = classInfo->classWeapons[0];
+				update = qtrue;
+			}
 
-		if( G_IsWeaponDisabled( ent, (weapon_t)client->sess.playerWeapon, qtrue ) ) {
-            bg_playerclass_t* classInfo = BG_PlayerClassForPlayerState( &ent->client->ps );
-			client->sess.playerWeapon = classInfo->classWeapons[0];
-			update = qtrue;
-		}
-
-		client->sess.playerWeapon2 = client->sess.latchPlayerWeapon2;
+			client->sess.playerWeapon2 = client->sess.latchPlayerWeapon2;
+        }
 
 		if( update ) {
 			ClientUserinfoChanged( index );
@@ -3305,6 +3371,8 @@ server system housekeeping.
 ============
 */
 void ClientDisconnect( int clientNum ) {
+    G_SurrenderRemoveClient(clientNum);
+    mapvote::disconnect(clientNum);
     antirush::clientReset(clientNum);
 
 	gentity_t	*ent;
@@ -3440,6 +3508,11 @@ void ClientDisconnect( int clientNum ) {
 
 	// Call Lua et_ClientDisconnect callback
 	G_LuaHook_ClientDisconnect(clientNum);
+	if (IsBot(ent) && ent->client->pers.botScriptName[0]) {
+		ent->scriptName = NULL;
+		ent->aiName = NULL;
+		ent->r.svFlags &= ~SVF_POW;
+	}
 
     // Jaybird - moved this here as the rest of this
     // function relies on client structure being sane.

@@ -7,21 +7,39 @@
 
 <refnamediv>
     <refname>levdelete</refname>
-    <refpurpose>Remove the admin level specified by </refpurpose>
+    <refpurpose>Remove a custom admin level and migrate its users.</refpurpose>
 </refnamediv>
 
 <refsynopsisdiv>
     <cmdsynopsis>
         <command>!levdelete</command>
-        <arg><replaceable>MIGRATE_LEVEL</replaceable></arg>
+        <arg choice="req"><replaceable>LEVEL</replaceable></arg>
+        <arg choice="opt"><replaceable>MIGRATE_LEVEL</replaceable></arg>
     </cmdsynopsis>
 </refsynopsisdiv>
 
 <refsection>
 <title>Description</title>
 <para>
-    <command>levdelete</command>
-    Remove the admin level specified by 
+    Move accounts on <replaceable>LEVEL</replaceable> to
+    <replaceable>MIGRATE_LEVEL</replaceable> in SQLite and remove the source
+    definition from <filename>level.db</filename>. The default destination is
+    level 0. Both arguments accept an existing level number or an unambiguous
+    level name. The destination must differ from the source. An admin can
+    migrate only from and to levels at or below their own.
+</para>
+<para>
+    Authenticated players receive the destination privileges immediately.
+    The success message counts the SQLite accounts moved, including offline
+    players. The previous definitions are backed up in
+    <filename>level.db.bak</filename>. If the final file replacement fails
+    after the accounts have moved, the source level remains defined and the
+    command reports how many users were migrated. Fix the file error and repeat
+    the command to finish removing the definition.
+</para>
+<para>
+    Example: <command>!levdelete 4 3</command> moves accounts with level 4
+    to level 3 and removes level 4.
 </para>
 </refsection>
 

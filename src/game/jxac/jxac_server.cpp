@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <bgame/impl.h>
 #include <bgame/jxac_common.h>
 #include <bgame/jxac_memory_rules.h>
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <cfloat>
 #include <climits>
+#include <sstream>
 
 namespace jxac {
 
@@ -245,6 +247,16 @@ struct ForcedCvar {
 };
 
 static std::vector<ForcedCvar> forcedCvars;
+static std::vector<ForcedCvar> legacyLimits;
+
+// Ordinary correction policies take precedence over a presence rule for the same name.
+static bool correctionCvar(const char* name) {
+    for (const auto& rule : forcedCvars) if (!Q_stricmp(name, rule.name)) return true;
+    for (const auto& rule : legacyLimits) if (!Q_stricmp(name, rule.name)) return true;
+    for (const auto& rule : protectedCvars) if (!Q_stricmp(name, rule.name)) return true;
+    return false;
+}
+
 static int pendingForcedCvar[MAX_CLIENTS];
 static bool forcedCvarsEnabled;
 static bool builtinCvarChecksEnabled;
@@ -291,9 +303,33 @@ struct CheatSignature {
 
 static std::vector<CheatSignature> cheatSignatures;
 
-// Time tracking for periodic cheat CVAR scanning (every 120 seconds)
-#define JXAC_CHEAT_CVAR_SCAN_INTERVAL 120000
-static int lastCheatCvarScanTime = 0;
+// One outstanding presence query per connection. Only the matching reply
+// advances a rule. Ordinary graphics-cvar reports use a different channel.
+enum class ScanPhase { First, Awaiting, Next, Repeat };
+struct CvarScan {
+    ScanPhase phase = ScanPhase::First;
+    int since = 0;
+    size_t index = 0;
+    bool begun = false;
+    int ticket = 0;
+    int warnings = 0;
+
+    void restart() {
+        phase = ScanPhase::First;
+        since = level.time;
+        index = 0;
+        ticket = 0;
+    }
+};
+static CvarScan cvarScans[MAX_CLIENTS];
+static bool cvarScanEnabled;
+static int nextScanTicket;
+
+static const char* signatureConfigPath() {
+    const char* current = cvar::objects::g_jxacCheatDbFile.svalue;
+    const char* legacy = cvar::objects::g_jxacCheatFile.svalue;
+    return !strcmp(current, "jxac/jxac_cheats.cfg") && *legacy ? legacy : current;
+}
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -353,8 +389,12 @@ void Server::init() {
     memset( screenshotLastProgress, 0, sizeof( screenshotLastProgress ) );
     memset( screenshotsThisHour, 0, sizeof( screenshotsThisHour ) );
     memset( hourStartTime, 0, sizeof( hourStartTime ) );
-    lastCvarCheckTime = lastForcedCvarCheckTime = lastCheatCvarScanTime = level.time;
+    lastCvarCheckTime = lastForcedCvarCheckTime = level.time;
+    cvarScanEnabled = cvar::objects::g_jxacEnable.ivalue && cvar::objects::g_jxacCvarScan.ivalue;
+    for (auto& scan : cvarScans) scan = CvarScan();
     
+    cheatCvars.clear();
+    legacyLimits.clear();
     // Load CVAR config file (if exists)
     loadCvarConfig( cvar::objects::g_jxacCvarFile.svalue );
     
@@ -365,7 +405,7 @@ void Server::init() {
     loadCheatCvarConfig( cvar::objects::g_jxacCheatCvarFile.svalue );
     
     // Load cheat signature database
-    loadCheatDatabase( cvar::objects::g_jxacCheatDbFile.svalue );
+    loadCheatDatabase(signatureConfigPath());
     loadMd5Config( cvar::objects::g_jxacMd5File.svalue );
     
     // Start TCP server on same port as game server (net_port)
@@ -440,6 +480,11 @@ void Server::frame() {
         for (int i = 0; i < level.maxclients; ++i)
             if (activeHuman(i)) queueForcedCvars(i);
     }
+    const bool scanEnabled = enabled && cvar::objects::g_jxacCvarScan.ivalue;
+    if (scanEnabled != cvarScanEnabled) {
+        cvarScanEnabled = scanEnabled;
+        for (auto& scan : cvarScans) scan.restart();
+    }
     if ( !initialized || !cvar::objects::g_jxacEnable.ivalue ) {
         return;
     }
@@ -506,21 +551,9 @@ void Server::frame() {
         }
     }
     
-    // Periodic cheat CVAR scanning (every 120 seconds)
-    if ( cvar::objects::g_jxacCvarScan.ivalue && level.time - lastCheatCvarScanTime > JXAC_CHEAT_CVAR_SCAN_INTERVAL ) {
-        lastCheatCvarScanTime = level.time;
-        
-        // Request cheat CVAR scan from all connected players
-        for ( int i = 0; i < level.maxclients; i++ ) {
-            gentity_t* ent = &g_entities[i];
-            if ( ent->client && ent->client->pers.connected == CON_CONNECTED ) {
-                // Skip bots
-                if ( ent->r.svFlags & SVF_BOT ) {
-                    continue;
-                }
-                requestCheatCvarScan( i );
-            }
-        }
+    if (cvarScanEnabled && !cheatCvars.empty()) {
+        for (int i = 0; i < level.maxclients; ++i)
+            if (activeHuman(i)) requestCheatCvarScan(i);
     }
 }
 
@@ -579,6 +612,8 @@ void Server::clientDisconnect( int clientNum ) {
     // Clear player data
     memset( pd, 0, sizeof( jxacPlayerData_t ) );
     currentCvarBatch[clientNum] = currentForcedCvarOffset[clientNum] = 0;
+    cvarScans[clientNum] = CvarScan();
+    cvarScans[clientNum].restart();
     pendingForcedCvar[clientNum] = -1;
     lastScreenshotTime[clientNum] = screenshotLastProgress[clientNum] = 0;
     screenshotsThisHour[clientNum] = hourStartTime[clientNum] = 0;
@@ -603,6 +638,10 @@ void Server::clientBegin( int clientNum, bool cgameRestart ) {
     
     // Start the response window after loading, including cgame-only restarts.
     // This does not reset pending screenshot deadlines or violation history.
+    if (!cvarScans[clientNum].begun && activeHuman(clientNum)) {
+        cvarScans[clientNum].restart();
+        cvarScans[clientNum].begun = true;
+    }
     playerData[clientNum].lastHeartbeat = level.time;
     playerData[clientNum].violationReported[JXAC_VIOLATION_NO_RESPONSE] = qfalse;
     playerData[clientNum].status |= JXAC_STATUS_CONNECTED;
@@ -625,6 +664,10 @@ void Server::clientBegin( int clientNum, bool cgameRestart ) {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+
+int Server::screenshotQuality() {
+    return Com_Clamp(JXAC_SS_QUALITY_MIN, JXAC_SS_QUALITY_MAX, cvar::objects::g_jxacScreenshotQuality.ivalue);
+}
 
 void Server::requestScreenshot( int clientNum, int quality, const char* reason ) {
     if ( !initialized || !cvar::objects::g_jxacEnable.ivalue ) {
@@ -676,6 +719,7 @@ void Server::requestScreenshot( int clientNum, int quality, const char* reason )
         return;
     }
     
+    if (quality == -1) quality = screenshotQuality();
     // Clamp quality
     if ( quality < JXAC_SS_QUALITY_MIN ) quality = JXAC_SS_QUALITY_MIN;
     if ( quality > JXAC_SS_QUALITY_MAX ) quality = JXAC_SS_QUALITY_MAX;
@@ -893,26 +937,18 @@ void Server::requestCvarCheck( int clientNum ) {
         return;
     }
     
-    // Get current batch for this client
-    int batch = currentCvarBatch[clientNum];
-    const char** cvarList = NULL;
-    
-    switch ( batch ) {
-        case 0: cvarList = cvarBatch1; break;
-        case 1: cvarList = cvarBatch2; break;
-        case 2: cvarList = cvarBatch3; break;
-        case 3: cvarList = cvarBatch4; break;
-        default: batch = 0; cvarList = cvarBatch1; break;
+    const char** const builtInBatches[] = { cvarBatch1, cvarBatch2, cvarBatch3, cvarBatch4 };
+    const int batchCount = 4 + (static_cast<int>(legacyLimits.size()) + FORCED_CVAR_BATCH_SIZE - 1) / FORCED_CVAR_BATCH_SIZE;
+    int batch = currentCvarBatch[clientNum] % batchCount;
+    if (batch < 4) {
+        for (const char** names = builtInBatches[batch]; *names; ++names)
+            trap_SendServerCommand(clientNum, va("jxac_cvar_req %s", *names));
+    } else {
+        const size_t start = (batch - 4) * FORCED_CVAR_BATCH_SIZE;
+        for (size_t i = start; i < legacyLimits.size() && i < start + FORCED_CVAR_BATCH_SIZE; ++i)
+            trap_SendServerCommand(clientNum, va("jxac_cvar_req %s", legacyLimits[i].name));
     }
-    
-    // Send all CVARs in current batch
-    while ( *cvarList ) {
-        trap_SendServerCommand( clientNum, va("jxac_cvar_req %s", *cvarList) );
-        cvarList++;
-    }
-    
-    // Rotate to next batch
-    currentCvarBatch[clientNum] = (batch + 1) % 4;
+    currentCvarBatch[clientNum] = (batch + 1) % batchCount;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -980,21 +1016,22 @@ void Server::handleCvarResponse( int clientNum, const char* cvarName, const char
     // Explicit administrator rules still run above and resend required values.
     if (!value[0]) return;
     
-    // Check against protected CVARs list
-    for ( int i = 0; protectedCvars[i].name[0] != '\0'; i++ ) {
-        if ( Q_stricmp( protectedCvars[i].name, cvarName ) == 0 ) {
-            const ProtectedCvar& rule = protectedCvars[i];
-            double actual;
-            if (!XmodCvarNumber(value, actual) || actual < rule.minimum || actual > rule.maximum) {
-                // Graphics presets and renderer differences are settings to
-                // correct, not cheat evidence. Use the same persistent client
-                // policy (with a visible notice) as explicit forcecvar rules.
-                // Known cheat-cvar signatures retain their separate actions.
-                trap_SendServerCommand(clientNum, va("fcr \"%s\" %.9g %.9g",
-                    rule.name, rule.minimum, rule.maximum));
-            }
-            
-            break;
+    // A configured numeric fallback supersedes the corresponding built-in.
+    auto correctRange = [&](const char* name, double lo, double hi) {
+        double actual;
+        if (!XmodCvarNumber(value, actual) || actual < lo || actual > hi)
+            trap_SendServerCommand(clientNum, va("fcr \"%s\" %.9g %.9g", name, lo, hi));
+    };
+    for (const auto& rule : legacyLimits) {
+        if (!Q_stricmp(rule.name, cvarName)) {
+            correctRange(rule.name, rule.minValue, rule.maxValue);
+            return;
+        }
+    }
+    for (const auto& rule : protectedCvars) {
+        if (rule.name[0] && !Q_stricmp(rule.name, cvarName)) {
+            correctRange(rule.name, rule.minimum, rule.maximum);
+            return;
         }
     }
 }
@@ -1116,7 +1153,7 @@ void Server::beginEvidence(int clientNum, bool ban, const char* reason, const ch
     pd->scheduledScreenshot = qfalse;
     // Reuse an upload already in progress. Otherwise request immediately, once
     // per connection, independently of manual screenshot rate limits/delays.
-    if (!pd->screenshotPending) sendScreenshotRequest(clientNum, JXAC_SS_QUALITY_DEFAULT);
+    if (!pd->screenshotPending) sendScreenshotRequest(clientNum, screenshotQuality());
     logAction(clientNum, action.identity.name,
         ban ? "Cheat detected: awaiting screenshot before permanent ban" : "Cheat detected: awaiting screenshot before kick");
 }
@@ -1555,22 +1592,6 @@ void Server::checkTimeouts() {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void Server::loadCvarConfig( const char* filename ) {
-    if ( !filename || filename[0] == '\0' ) {
-        Com_Printf( "JXAC: No CVAR config file specified\n" );
-        return;
-    }
-    
-    Com_Printf( "JXAC: Loading CVAR config from %s\n", filename );
-    
-    // TODO: Implement config file parsing
-    // File format: cvar_name,expected_value,tolerance
-    // Example: r_fullbright,0,0
-    // For now, using hardcoded CVARs in protectedCvars array
-    
-    Com_Printf( "JXAC: CVAR config loading not yet implemented - using defaults\n" );
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 
 bool Server::reloadConfig() {
@@ -1587,7 +1608,7 @@ bool Server::reloadConfig() {
     loadCheatCvarConfig( cvar::objects::g_jxacCheatCvarFile.svalue );
     
     // Reload cheat signature database
-    loadCheatDatabase( cvar::objects::g_jxacCheatDbFile.svalue );
+    loadCheatDatabase(signatureConfigPath());
     const bool md5Loaded = loadMd5Config( cvar::objects::g_jxacMd5File.svalue );
     
     Com_Printf( "JXAC: Configuration reload complete\n" );
@@ -1685,109 +1706,171 @@ void Server::checkForcedCvar( int clientNum, const char* cvarName, const char* v
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void Server::loadCheatCvarConfig( const char* filename ) {
-    if ( !filename || filename[0] == '\0' ) {
-        Com_Printf( "JXAC: No cheat CVAR config file specified\n" );
-        return;
+// Rule files with an invalid line preserve the last valid policy. An
+// intentionally empty file clears it. All paths go through the engine VFS.
+static bool readRuleFile(const char* filename, std::string& text) {
+    fileHandle_t file = 0;
+    if (!filename || !*filename) return true;
+    const int length = trap_FS_FOpenFile(filename, &file, FS_READ);
+    if (!file || length < 0 || length > 1024 * 1024) {
+        if (file) trap_FS_FCloseFile(file);
+        Com_Printf("JXAC: Cannot read %s. Previous rules retained.\n", filename);
+        return false;
     }
-    
-    fileHandle_t f;
-    int len = trap_FS_FOpenFile( filename, &f, FS_READ );
-    
-    if ( !f || len <= 0 ) {
-        Com_Printf( "JXAC: Failed to load cheat CVAR config: %s\n", filename );
-        return;
+    text.resize(length);
+    if (length) trap_FS_Read(&text[0], length, file);
+    trap_FS_FCloseFile(file);
+    if (text.find('\0') != std::string::npos) {
+        Com_Printf("JXAC: Incomplete or binary rule file %s. Previous rules retained.\n", filename);
+        return false;
     }
-    
-    cheatCvars.clear();
-    
-    char* buffer = (char*)malloc( len + 1 );
-    if ( !buffer ) {
-        Com_Printf( "JXAC: Failed to allocate memory for cheat CVAR config\n" );
-        trap_FS_FCloseFile( f );
-        return;
-    }
-    
-    trap_FS_Read( buffer, len, f );
-    buffer[len] = '\0';
-    trap_FS_FCloseFile( f );
-    
-    // Parse line by line (format: cvar_name,action)
-    char* line = strtok( buffer, "\n" );
-    while ( line ) {
-        while ( *line == ' ' || *line == '\t' ) line++;
-        if ( *line == '/' || *line == '\0' ) {
-            line = strtok( NULL, "\n" );
-            continue;
-        }
-        
-        CheatCvar ccvar;
-        memset( &ccvar, 0, sizeof( ccvar ) );
-        
-        if ( sscanf( line, "%63[^,],%15s", ccvar.name, ccvar.action ) == 2 ) {
-            cheatCvars.push_back( ccvar );
-        }
-        
-        line = strtok( NULL, "\n" );
-    }
-    
-    free( buffer );
-    Com_Printf( "JXAC: Loaded %d cheat CVARs from %s\n", (int)cheatCvars.size(), filename );
+    if (text.compare(0, 3, "\xef\xbb\xbf") == 0) text.erase(0, 3);
+    return true;
 }
 
-///////////////////////////////////////////////////////////////////////////////
-
-void Server::requestCheatCvarScan( int clientNum ) {
-    if ( clientNum < 0 || clientNum >= MAX_CLIENTS ) {
-        return;
-    }
-    
-    gentity_t* ent = &g_entities[clientNum];
-    if ( !ent->client || ent->client->pers.connected != CON_CONNECTED ) {
-        return;
-    }
-    
-    // Skip bots
-    if ( ent->r.svFlags & SVF_BOT ) {
-        return;
-    }
-    
-    // Send all cheat CVAR names to client for scanning
-    for ( const auto& ccvar : cheatCvars ) {
-        trap_SendServerCommand( clientNum, va( "jxac_cvar_req %s", ccvar.name ) );
-    }
+static std::string trimField(const std::string& value) {
+    const size_t first = value.find_first_not_of(" \t\r");
+    if (first == std::string::npos) return "";
+    return value.substr(first, value.find_last_not_of(" \t\r") - first + 1);
 }
 
-///////////////////////////////////////////////////////////////////////////////
+static bool nextRuleLine(std::istream& stream, std::string& line, int& number) {
+    while (std::getline(stream, line)) {
+        ++number;
+        line = trimField(line.substr(0, line.find("//")));
+        if (!line.empty() && line[0] != '#') return true;
+    }
+    return false;
+}
 
-void Server::handleCheatCvarResponse( int clientNum, const char* cvarName, const char* value ) {
-    if ( !activeHuman(clientNum) || !cvarName || !value || evidence[clientNum].finished ) {
-        return;
-    }
-    
-    // If CVAR exists and is not empty/null, it's a cheat CVAR
-    if ( !value || value[0] == '\0' ) {
-        return; // CVAR doesn't exist - OK
-    }
-    
-    for ( const auto& ccvar : cheatCvars ) {
-        if ( Q_stricmp( ccvar.name, cvarName ) == 0 ) {
-            char details[256];
-            Com_sprintf( details, sizeof( details ), 
-                       "Cheat CVAR detected: '%s' = '%s'", cvarName, value );
-            
-            if ( Q_stricmp( ccvar.action, "ban" ) == 0 ) {
-                if (!evidence[clientNum].pending) recordViolation( clientNum, JXAC_VIOLATION_TAMPER, details );
-                beginEvidence(clientNum, true, "Cheat CVAR detected", details);
-            } else if ( Q_stricmp( ccvar.action, "kick" ) == 0 ) {
-                if (!evidence[clientNum].pending) recordViolation( clientNum, JXAC_VIOLATION_TAMPER, details );
-                beginEvidence(clientNum, false, "Cheat CVAR detected", details);
-            } else if ( Q_stricmp( ccvar.action, "none" ) != 0 ) {
-                recordViolation( clientNum, JXAC_VIOLATION_TAMPER, details );
-            }
+void Server::loadCvarConfig(const char* filename) {
+    std::string text;
+    if (!readRuleFile(filename, text)) return;
+    std::istringstream input(text);
+    std::vector<ForcedCvar> parsed;
+    std::string line;
+    int number = 0;
+    while (nextRuleLine(input, line, number)) {
+        const size_t first = line.find(',');
+        const size_t second = first == std::string::npos ? first : line.find(',', first + 1);
+        const std::string name = trimField(line.substr(0, first));
+        double expected, tolerance;
+        if (second == std::string::npos || !XmodCvarNameValid(name) || parsed.size() >= 256 ||
+            !XmodCvarNumber(trimField(line.substr(first + 1, second - first - 1)), expected) ||
+            !XmodCvarNumber(trimField(line.substr(second + 1)), tolerance) || tolerance < 0 ||
+            expected < -FLT_MAX || expected > FLT_MAX || tolerance > FLT_MAX ||
+            expected - tolerance < -FLT_MAX || expected + tolerance > FLT_MAX) {
+            Com_Printf("JXAC: Invalid numeric CVAR rule in %s line %d. Previous rules retained.\n", filename, number);
             return;
         }
+        ForcedCvar rule = {};
+        Q_strncpyz(rule.name, name.c_str(), sizeof(rule.name));
+        rule.isRange = true;
+        rule.minValue = static_cast<float>(expected - tolerance);
+        rule.maxValue = static_cast<float>(expected + tolerance);
+        auto same = std::find_if(parsed.begin(), parsed.end(), [&](const ForcedCvar& old) { return !Q_stricmp(old.name, rule.name); });
+        if (same == parsed.end()) parsed.push_back(rule);
+        else *same = rule;
     }
+    legacyLimits.swap(parsed);
+    for (int i = 0; i < level.maxclients; ++i)
+        if (activeHuman(i)) queueForcedCvars(i);
+    Com_Printf("JXAC: Loaded %d optional numeric CVAR limits.\n", (int)legacyLimits.size());
+}
+
+void Server::loadCheatCvarConfig(const char* filename) {
+    std::string text;
+    if (!readRuleFile(filename, text)) return;
+    std::istringstream input(text);
+    std::vector<CheatCvar> parsed;
+    std::string line;
+    int number = 0;
+    while (nextRuleLine(input, line, number)) {
+        const auto comma = line.find(',');
+        const std::string name = trimField(line.substr(0, comma));
+        const std::string action = comma == std::string::npos ? "" : trimField(line.substr(comma + 1));
+        if (!XmodCvarNameValid(name) || parsed.size() >= 512 ||
+            (Q_stricmp(action.c_str(), "none") && Q_stricmp(action.c_str(), "log") &&
+             Q_stricmp(action.c_str(), "kick") && Q_stricmp(action.c_str(), "ban"))) {
+            Com_Printf("JXAC: Invalid CVAR scan rule in %s line %d. Previous rules retained.\n", filename, number);
+            return;
+        }
+        CheatCvar rule = {};
+        Q_strncpyz(rule.name, name.c_str(), sizeof(rule.name));
+        Q_strncpyz(rule.action, action.c_str(), sizeof(rule.action));
+        for (const auto& previous : parsed) {
+            if (!Q_stricmp(previous.name, rule.name)) {
+                Com_Printf("JXAC: Duplicate CVAR scan rule in %s line %d. Previous rules retained.\n", filename, number);
+                return;
+            }
+        }
+        parsed.push_back(rule);
+    }
+    cheatCvars.swap(parsed);
+    for (auto& scan : cvarScans) scan.restart();
+    Com_Printf("JXAC: Loaded %d CVAR scan rules.\n", (int)cheatCvars.size());
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
+void Server::requestCheatCvarScan(int clientNum) {
+    CvarScan& scan = cvarScans[clientNum];
+    if (!scan.begun || evidence[clientNum].pending || evidence[clientNum].finished) return;
+    if (level.time < scan.since) scan.restart();
+    const int64_t elapsed = static_cast<int64_t>(level.time) - scan.since;
+    int wait;
+    switch (scan.phase) {
+        case ScanPhase::First: wait = cvar::objects::g_jxacCvarScanWait.ivalue; break;
+        case ScanPhase::Next: wait = cvar::objects::g_jxacCvarScanDelay.ivalue; break;
+        case ScanPhase::Repeat: wait = cvar::objects::g_jxacCvarScanInterval.ivalue; break;
+        case ScanPhase::Awaiting:
+            if (elapsed >= 10000) {
+                // Incomplete transport or an older client is never a rule hit.
+                scan.phase = ScanPhase::Repeat;
+                scan.index = 0;
+                scan.ticket = 0;
+                scan.since = level.time;
+            }
+            return;
+    }
+    if (elapsed < wait) return;
+    nextScanTicket = nextScanTicket == INT_MAX ? 1 : nextScanTicket + 1;
+    scan.ticket = nextScanTicket;
+    scan.since = level.time;
+    scan.phase = ScanPhase::Awaiting;
+    trap_SendServerCommand(clientNum, va("jxac_scan_cvar %d %s", scan.ticket, cheatCvars[scan.index].name));
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
+void Server::handleCheatCvarResponse(int clientNum, const char* ticket, bool present) {
+    if (!activeHuman(clientNum) || !cvar::objects::g_jxacCvarScan.ivalue || !ticket ||
+        evidence[clientNum].pending || evidence[clientNum].finished) return;
+    CvarScan& scan = cvarScans[clientNum];
+    if (scan.phase != ScanPhase::Awaiting || scan.index >= cheatCvars.size() ||
+        strcmp(ticket, va("%d", scan.ticket))) return;
+
+    const CheatCvar& rule = cheatCvars[scan.index++];
+    scan.phase = scan.index < cheatCvars.size() ? ScanPhase::Next : ScanPhase::Repeat;
+    if (scan.phase == ScanPhase::Repeat) scan.index = 0;
+    scan.since = level.time;
+    scan.ticket = 0;
+    if (!present || correctionCvar(rule.name) || !Q_stricmp(rule.action, "none")) return;
+    char details[192];
+    Com_sprintf(details, sizeof(details), "Configured CVAR '%s' is present", rule.name);
+    if (!Q_stricmp(rule.action, "log")) {
+        recordViolation(clientNum, JXAC_VIOLATION_TAMPER, details);
+        return;
+    }
+    const int maximum = cvar::objects::g_jxacCvarScanMaxWarnings.ivalue;
+    if (scan.warnings < maximum) {
+        ++scan.warnings;
+        trap_SendServerCommand(clientNum, va("cpm \"^3[JXAC] Warning %d/%d: server rule disallows %s.\"", scan.warnings, maximum, rule.name));
+        logAction(clientNum, g_clients[clientNum].pers.netname, va("Warning %d/%d: %s", scan.warnings, maximum, details));
+        return;
+    }
+    recordViolation(clientNum, JXAC_VIOLATION_TAMPER, details);
+    beginEvidence(clientNum, !Q_stricmp(rule.action, "ban"), "Cheat CVAR detected", details);
 }
 
 ///////////////////////////////////////////////////////////////////////////////

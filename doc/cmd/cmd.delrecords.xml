@@ -1,0 +1,13 @@
+<refentry id="cmd.delrecords">
+<refmeta><refentrytitle>delrecords</refentrytitle><manvolnum>1</manvolnum></refmeta>
+<refnamediv><refname>delrecords</refname><refpurpose>clear saved map records</refpurpose></refnamediv>
+<refsynopsisdiv><cmdsynopsis><command>!delrecords</command>
+<arg choice="req"><replaceable>MAP_NAME</replaceable> | DELETEALL</arg>
+</cmdsynopsis></refsynopsisdiv>
+<refsection><title>Description</title>
+<para>Requires the delrecords admin permission and enabled SQLite map records.
+Use a map name to clear its kill spree, frag and revive spree records, or the
+literal DELETEALL to clear records for every map. If the current map is cleared,
+tracking starts again next round. Old map.db records cannot restore cleared scores.</para>
+</refsection>
+</refentry>

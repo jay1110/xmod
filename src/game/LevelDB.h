@@ -10,6 +10,7 @@ public:
 private:
     mapLEVEL_t _mapLEVEL; // memory-map for all records
     bool _canSave;
+    bool _hasNewLevels;
     string _loadedPath;
     string _lastGoodContents;
 
@@ -18,17 +19,19 @@ public:
     ~LevelDB();
 
     void load();
-    void save();
+    bool save();
 
     Level& fetchByKey  ( int, string&, bool = false );
     Level& fetchByKey  ( const string&, string&, bool = false );
     Level& fetchByName ( const string&, string& );
-    uint32 remove      ( Level&, const Level& );
+    bool remove(int from, int to, int& migrated, string& error);
 
     const mapLEVEL_t& mapLEVEL;
 
 private:
     int toKey( const string& );
+    bool stageSave(int omittedLevel, string& contents);
+    bool publishSave(string& contents, int count);
 };
 
 ///////////////////////////////////////////////////////////////////////////////

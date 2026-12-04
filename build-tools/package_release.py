@@ -138,10 +138,12 @@ def main():
         assert archive.testzip() is None
         assert "xmod/server.cfg" in archive.namelist() and "xmod/xmod.cfg" in archive.namelist()
         assert archive.read("xmod/server-private.cfg") == blank_private
+        assert archive.read("xmod/votes.db") == (ROOT / "pkg/votes.db.sample").read_bytes()
         assert "xmod/antirush/antirush.cfg" in archive.namelist()
         assert archive.read("xmod/jxac/jxac_md5.cfg") == (ROOT / "pkg/jxac/jxac_md5.cfg").read_bytes()
         assert sum(name.startswith("xmod/antirush/maps/") for name in archive.namelist()) == 30
-        assert not any(name.startswith("xmod/vpn/") or name.endswith((".sqlite", ".db", ".log", ".cache", ".bak")) for name in archive.namelist())
+        assert not any(name.startswith("xmod/vpn/") or name.endswith((".sqlite", ".db", ".log", ".cache", ".bak"))
+                       for name in archive.namelist() if name != "xmod/votes.db")
     print(f"Verified {archive_path}: {len(modules)} modules; server.cfg, xmod.cfg, blank server-private.cfg and 30 loose Antirush map presets")
 
 

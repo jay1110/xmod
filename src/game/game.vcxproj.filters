@@ -405,12 +405,16 @@
     <ClCompile Include="g_cmds.cpp" />
     <ClCompile Include="g_cmds_ext.cpp" />
     <ClCompile Include="g_combat.cpp" />
+    <ClCompile Include="g_deathmatch.cpp" />
     <ClCompile Include="g_config.cpp" />
+    <ClCompile Include="g_customvote.cpp" />
     <ClCompile Include="g_fireteams.cpp" />
     <ClCompile Include="g_items.cpp" />
     <ClCompile Include="g_killingspree.cpp" />
     <ClCompile Include="g_lua.cpp" />
     <ClCompile Include="g_main.cpp" />
+    <ClCompile Include="g_mapvote.cpp" />
+    <ClCompile Include="g_mapvote_pool.cpp" />
     <ClCompile Include="g_match.cpp" />
     <ClCompile Include="g_mem.cpp" />
     <ClCompile Include="g_misc.cpp" />
@@ -847,8 +851,11 @@
     </ClInclude>
     <ClInclude Include="etpro_mdx.h" />
     <ClInclude Include="etpro_mdx_lut.h" />
+    <ClInclude Include="g_customvote.h" />
     <ClInclude Include="g_local.h" />
     <ClInclude Include="g_lua.h" />
+    <ClInclude Include="g_mapvote.h" />
+    <ClInclude Include="g_mapvote_pool.h" />
     <ClInclude Include="g_molotov.h" />
     <ClInclude Include="g_public.h" />
     <ClInclude Include="g_team.h" />

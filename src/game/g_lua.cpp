@@ -2547,11 +2547,15 @@ static int _et_G_NextMap(lua_State* L)
     return 0;
 }
 
-// et.G_SetWinner(team) - Set the winning team
+qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params);
+
+// et.G_SetWinner(et.TEAM_AXIS | et.TEAM_ALLIES | et.TEAM_FREE)
 static int _et_G_SetWinner(lua_State* L)
 {
-    int team = (int)luaL_checkinteger(L, 1);
-    trap_SetConfigstring(CS_MULTI_INFO, va("%d", team));
+    const int team = (int)luaL_checkinteger(L, 1);
+    if (team != TEAM_AXIS && team != TEAM_ALLIES && team != TEAM_FREE)
+        return luaL_argerror(L, 1, "expected TEAM_AXIS, TEAM_ALLIES or TEAM_FREE");
+    G_ScriptAction_SetWinner(NULL, va("%d", team == TEAM_FREE ? -1 : team - TEAM_AXIS));
     return 0;
 }
 

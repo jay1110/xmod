@@ -5114,6 +5114,10 @@ g_constructible_stats_t g_constructible_classes[NUM_CONSTRUCTIBLE_CLASSES] = {
 };
 
 void SP_func_constructible( gentity_t *ent ) {
+	if (g_gametype.integer == GT_WOLF_DM) {
+		G_FreeEntity(ent);
+		return;
+	}
 	int		/*health, wait, */i;
 //	char	*s;
 

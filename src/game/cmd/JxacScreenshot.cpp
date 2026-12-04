@@ -31,7 +31,7 @@ JxacScreenshot::doExecute( Context& txt )
         return PA_ERROR;
 
     // Get quality parameter (optional)
-    int quality = JXAC_SS_QUALITY_DEFAULT;
+    int quality = jxac::Server::screenshotQuality();
     if (txt._args.size() > 2) {
         quality = atoi( txt._args[2].c_str() );
         if (quality < JXAC_SS_QUALITY_MIN || quality > JXAC_SS_QUALITY_MAX) {

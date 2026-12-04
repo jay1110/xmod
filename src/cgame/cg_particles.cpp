@@ -1101,6 +1101,7 @@ void CG_ParticleSnow (qhandle_t pshader, vec3_t origin, vec3_t origin2, int turb
 
 void CG_ParticleBubble (qhandle_t pshader, vec3_t origin, vec3_t origin2, int turb, float range, int snum)
 {
+	if (!cg_trailparticles.integer) return;
 	cparticle_t	*p;
 	float		randsize;
 
@@ -1162,6 +1163,7 @@ void CG_ParticleBubble (qhandle_t pshader, vec3_t origin, vec3_t origin2, int tu
 
 void CG_ParticleSmoke (qhandle_t pshader, centity_t *cent)
 {
+	if (!cg_smokeparticles.integer) return;
 
 	// using cent->density = enttime
 	//		 cent->frame = startfade
@@ -1603,6 +1605,7 @@ void	CG_SnowLink (centity_t *cent, qboolean particleOn)
 }
 
 void CG_ParticleImpactSmokePuffExtended (qhandle_t pshader, vec3_t origin, int lifetime, int vel, int acc, int maxroll, float alpha, float size) {
+	if (!cg_smokeparticles.integer) return;
 	cparticle_t	*p;
 
 	if (!pshader)
@@ -2117,6 +2120,7 @@ void CG_ParticleBloodCloudZombie (centity_t *cent, vec3_t origin, vec3_t dir)
 
 void CG_ParticleSparks (vec3_t org, vec3_t vel, int duration, float x, float y, float speed)
 {
+	if (!cg_impactparticles.integer) return;
 	cparticle_t	*p;
 
 	if (!free_particles)
@@ -2165,6 +2169,7 @@ void CG_ParticleSparks (vec3_t org, vec3_t vel, int duration, float x, float y, 
 
 void CG_ParticleDust (centity_t *cent, vec3_t origin, vec3_t dir)
 {
+	if (!cg_smokeparticles.integer) return;
 	float	length;
 	float	dist;
 	float	crittersize;

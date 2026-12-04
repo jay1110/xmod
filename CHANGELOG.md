@@ -2,9 +2,19 @@
 
 ## English
 
-Updated: 2026-11-30 · Unreleased
+Updated: 2026-12-04 · Unreleased
 
 - **Fixed:**
+  - Map scripts can create entities and change their class after map startup.
+  - Fixed a Linux server build error caused by conflicting `min` and `max` macros.
+  - `!levdelete` migrates online and offline accounts to the target level and updates permissions immediately.
+  - Fixed active players being moved to spectator when a former camera target died.
+  - Fixed Deathmatch script syntax on SP Delivery TE, V2 Base and Warbell.
+  - Restored the loading-door switch sounds and timed alarm on SP Delivery TE.
+  - Removed the truck crate collision barrier when Supply starts in Deathmatch.
+  - Fixed missing Deathmatch camera targets on Caen, Caen2 and Braundorf B4, including Braundorf's end-of-round view.
+  - Connected ten display and sound settings, including tracers, team locations and spectator names. Fixed speedometer units and peak speeds.
+  - Applied JXAC scan timing, warning limits and the configured screenshot quality.
   - Restored authenticated admin levels from SQLite across map changes and module reloads; new connections cannot inherit another player's session.
   - Saved final session data and XP before closing SQLite during map shutdown.
   - Prevented delayed first spawns after warmup or map restarts from forcing players into another respawn wave.
@@ -57,6 +67,17 @@ Updated: 2026-11-30 · Unreleased
 - **Added:**
   - Switch between Classic Xmod and Modern from the main or pause menu. The game remembers the choice.
   - Five Modern Limbo layouts with larger command maps and compact loadouts. Voting has tabs for maps, players and other settings.
+  - Map scripts can spawn and remove individual Omni-bots by script name. Maps can define bot markers for sniping, defense and mine placement.
+  - Classic and Modern Limbo show Soldier limits and Rifle-Grenade-War loadouts for all five classes.
+  - Added separate airstrike and artillery cooldowns, charge refunds and health/ammo pack lifetimes.
+  - Added optional precise mine contact, per-weapon headshot minimum and multiplier, crouch/stand delays and a tank MG remount delay.
+  - Maps can remove spawn protection on contact with `trigger_removeProtection`.
+  - Classic and Modern intermission map voting with previews, live totals, optional ranked ballots and persistent map history (`g_gametype 6`).
+  - Team Deathmatch with XP or frag scoring, objective bonuses, score HUD and team results in both UI styles (`g_gametype 7`).
+  - Free-for-all Deathmatch with individual frags, independent spawns and ranked standings in both UI styles (`g_gametype 8`).
+  - Bundled 20 N!tmod Deathmatch map scripts, including all 22 green spawn points on Rail Gun.
+  - Public votes for surrender, campaign control, team shuffle/swap, anti-lag and polls. Custom votes load from the server’s editable `votes.db`.
+  - Documented the Xmod and N!tmod feature comparison, original binary evidence and implementation roadmap.
   - Local MD5 cheat denylist with filename-independent GAMEHACK detection and `!jxac_reload`, without a masterserver.
   - Bounded Windows memory checks for a compound, source-derived CCHookReloaded fingerprint, including eligible unlisted allocations.
   - Nitmod-style renderer tamper checks with restart-safe, single-report handling.
@@ -72,16 +93,26 @@ Updated: 2026-11-30 · Unreleased
   - Local Linux 32/64-bit builds on Windows without WSL.
   - Updated Windows, Linux 32/64-bit and WASM32 builds; rebuilt Windows x86/x64 test DLLs and matching PK3 for 2.0.5.
   - Gitignore rules for the test environment, local tests, screenshots, logs and cheat samples.
-  - `/records`, `!records` and `!stats`, with SQLite map records controlled by `g_mapRecords` (default: 1).
+  - `/records`, `!records` and `!stats`, with SQLite records for kill sprees, frags and revive sprees (`g_mapRecords`, default 1). Admins can clear records with `!delrecords`.
 
 - **Removed:**
   - Obsolete bomb models replaced by the new models.
 
 ## Deutsch
 
-Stand: 30.11.2026 · Noch nicht veröffentlicht
+Stand: 04.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
+  - Buildfehler des Linux-Servers durch kollidierende `min`- und `max`-Makros behoben.
+  - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und übernimmt die Rechte sofort.
+  - Aktive Spieler bleiben im Spiel, wenn ein zuvor mit der Zuschauerkamera verfolgter Spieler stirbt.
+  - Syntaxfehler in den Deathmatch-Kartenskripten für SP Delivery TE, V2 Base und Warbell behoben.
+  - Auf SP Delivery TE funktionieren die Hebelgeräusche und der zeitgesteuerte Alarm der Ladetore wieder.
+  - Die unsichtbare Sperre der Lkw-Ladung wird beim Deathmatch-Start auf Supply entfernt.
+  - Fehlende Deathmatch-Kameraziele auf Caen, Caen2 und Braundorf B4 behoben, einschließlich der Ansicht zum Rundenende auf Braundorf.
+  - Zehn Anzeige- und Soundoptionen angebunden, darunter Leuchtspuren, Teampositionen und Zuschauernamen. Einheiten und Spitzenwerte des Tachos korrigiert.
+  - JXAC berücksichtigt Prüfzeiten, Warngrenze und eingestellte Screenshot-Qualität.
   - Bestätigte Adminlevel nach Mapwechseln und Modulneuladungen aus SQLite wiederhergestellt; neue Verbindungen übernehmen keine fremde Sitzung.
   - Abschließende Sitzungsdaten und XP beim Mapende vor dem Schließen von SQLite gespeichert.
   - Verspätete erste Spawns nach Warmup oder Map-Restarts schicken Spieler nicht mehr in eine zusätzliche Respawn-Welle.
@@ -134,6 +165,17 @@ Stand: 30.11.2026 · Noch nicht veröffentlicht
 - **Added:**
   - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
   - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.
+  - Kartenskripte können einzelne Omni-bots per Skriptname erzeugen und entfernen. Karten können Botziele für Scharfschützen, Verteidigung und Minenlegen festlegen.
+  - Klassisches und modernes Limbo zeigen Soldier-Limits und die Gewehrgranaten-Ausrüstung für alle fünf Klassen.
+  - Separate Wartezeiten für Luftangriffe und Artillerie, Ladungserstattung und Lebensdauer für Gesundheits- und Munitionspakete ergänzt.
+  - Präzisen Minenkontakt, Kopftreffer-Minimum und -Faktor je Waffe sowie Wartezeiten für Haltungswechsel und erneutes Besteigen des Tank-MG ergänzt.
+  - Karten können den Spawnschutz bei Berührung von `trigger_removeProtection` aufheben.
+  - Kartenwahl am Rundenende in beiden UI-Stilen mit Vorschau, Live-Stimmenstand, optionaler Rangwahl und dauerhaftem Kartenverlauf (`g_gametype 6`).
+  - Team Deathmatch mit XP- oder Fragwertung, Zielboni, Punkteanzeige und Teamergebnis in beiden UI-Stilen (`g_gametype 7`).
+  - Free-for-all Deathmatch mit eigener Fragwertung, unabhängigen Spawns und Rangliste in beiden UI-Stilen (`g_gametype 8`).
+  - 20 N!tmod-Kartenskripte für Deathmatch mitgeliefert, einschließlich aller 22 grünen Spawnpunkte auf Rail Gun.
+  - Öffentliche Votes für Teamaufgabe, Kampagnen, Teammischung/-tausch, Antilag und Umfragen. Eigene Votes lädt der Server aus der editierbaren `votes.db`.
+  - Funktionsvergleich Xmod/N!tmod mit Belegen aus den Originalmodulen und priorisiertem Umsetzungsplan dokumentiert.
   - Lokale MD5-Cheatliste mit dateinamenunabhängiger GAMEHACK-Erkennung und `!jxac_reload`, ohne Masterserver.
   - Begrenzte Windows-Speicherprüfung für einen kombinierten, aus dem Quellcode abgeleiteten CCHookReloaded-Fingerabdruck ergänzt, auch in passenden nicht gelisteten Speicherblöcken.
   - Render-Manipulationsprüfung nach Nitmod-Vorbild mit sauberem Neustart und einmaliger Meldung.
@@ -149,7 +191,7 @@ Stand: 30.11.2026 · Noch nicht veröffentlicht
   - Lokale Linux-32-/64-Bit-Builds unter Windows ohne WSL.
   - Aktualisierte Windows-, Linux-32-/64-Bit- und WASM32-Builds; Windows-x86/x64-Test-DLLs und passende PK3 für 2.0.5 neu gebaut.
   - Gitignore-Regeln für Testumgebung, lokale Tests, Screenshots, Logs und Cheat-Dateien.
-  - `/records`, `!records` und `!stats` mit SQLite-Maprekorden über `g_mapRecords` (Standard: 1).
+  - `/records`, `!records` und `!stats` mit SQLite-Rekorden für Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins können Rekorde mit `!delrecords` löschen.
 
 - **Removed:**
   - Alte, ersetzte Bombenmodelle.

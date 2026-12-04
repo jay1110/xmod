@@ -10,7 +10,7 @@
 qboolean G_SpawnStringExt( const char *key, const char *defaultString, char **out, const char* file, int line ) {
 	int		i;
 
-	if ( !level.spawning ) {
+	if ( !level.spawning && !level.scriptSpawnVars ) {
 		*out = (char *)defaultString;
 		// Gordon: 26/11/02: re-enabling
 		// see InitMover
@@ -137,6 +137,7 @@ field_t fields[] = {
 
 	//----(SA) additional ai field
 	{"skin",		FOFS(aiSkin),		F_LSTRING},
+	{"aiTeam",		FOFS(aiTeam),		F_INT},
 	
 	//----(SA) done
 
@@ -198,6 +199,7 @@ typedef struct {
 void SP_info_player_start (gentity_t *ent);
 void SP_info_player_checkpoint (gentity_t *ent);
 void SP_info_player_deathmatch (gentity_t *ent);
+void G_ResolveDeathmatchStartTargets( void );
 void SP_info_player_intermission (gentity_t *ent);
 void SP_info_firstplace(gentity_t *ent);
 void SP_info_secondplace(gentity_t *ent);
@@ -233,6 +235,7 @@ void SP_trigger_multiple (gentity_t *ent);
 void SP_trigger_push (gentity_t *ent);
 void SP_trigger_teleport (gentity_t *ent);
 void SP_trigger_hurt (gentity_t *ent);
+void SP_trigger_removeProtection( gentity_t *ent );
 
 void SP_trigger_heal(gentity_t *ent);	// xkan,	9/17/2002
 void SP_trigger_ammo(gentity_t *ent);	// xkan,	9/17/2002
@@ -306,6 +309,7 @@ void SP_team_CTF_redplayer( gentity_t *ent );
 void SP_team_CTF_blueplayer( gentity_t *ent );
 
 void SP_team_CTF_redspawn( gentity_t *ent );
+void SP_team_CTF_greenspawn( gentity_t *ent );
 void SP_team_CTF_bluespawn( gentity_t *ent );
 
 // JPW NERVE for multiplayer spawnpoint selection
@@ -327,7 +331,6 @@ void SP_ai_zombie( gentity_t *ent );
 void SP_ai_warzombie( gentity_t *ent );
 void SP_ai_femzombie( gentity_t *ent );
 void SP_ai_undead( gentity_t *ent );
-void SP_ai_marker( gentity_t *ent );
 void SP_ai_effect( gentity_t *ent );
 void SP_ai_trigger( gentity_t *ent );
 void SP_ai_venom( gentity_t *ent );
@@ -434,17 +437,14 @@ void SP_trigger_deathCheck (gentity_t *ent);
 void SP_misc_spawner (gentity_t *ent);
 void SP_props_decor_Scale (gentity_t *ent);
 
+void SP_ai_marker( gentity_t *ent );
 void SP_bot_landminespot_spot( gentity_t *ent );
 void SP_bot_sniper_spot( gentity_t *ent );
 void SP_bot_attractor( gentity_t *ent );
 void SP_bot_seek_cover_spot( gentity_t *ent );
 void SP_bot_seek_cover_sequence( gentity_t *ent );
 void SP_bot_axis_seek_cover_spot( gentity_t *ent );
-void SP_bot_jump_source( gentity_t *ent );
-void SP_bot_jump_dest( gentity_t *ent );
 void SP_bot_landmine_area( gentity_t *ent );
-
-void SP_ai_marker( gentity_t *ent );
 
 void SP_func_fakebrush( gentity_t *ent );
 
@@ -502,6 +502,7 @@ spawn_t	spawns[] = {
 	{"trigger_push", SP_trigger_push},
 	{"trigger_teleport", SP_trigger_teleport},
 	{"trigger_hurt", SP_trigger_hurt},
+	{"trigger_removeProtection", SP_trigger_removeProtection},
 
 	//---- (SA) Wolf triggers
 	{"trigger_concussive_dust", SP_trigger_concussive_dust}, // JPW NERVE
@@ -598,11 +599,24 @@ spawn_t	spawns[] = {
 	{"team_CTF_blueplayer", SP_team_CTF_blueplayer},
 
 	{"team_CTF_redspawn", SP_team_CTF_redspawn},
+	{"team_CTF_greenspawn", SP_team_CTF_greenspawn},
 	{"team_CTF_bluespawn", SP_team_CTF_bluespawn},
 
 	{"team_WOLF_objective", SP_team_WOLF_objective},
 
 	{"team_WOLF_checkpoint", SP_team_WOLF_checkpoint},
+
+	{"ai_marker", SP_ai_marker},
+	{"bot_attractor", SP_bot_attractor},
+	{"bot_sniper_spot", SP_bot_sniper_spot},
+	{"bot_landminespot_spot", SP_bot_landminespot_spot},
+	{"bot_landmine_area", SP_bot_landmine_area},
+	{"bot_seek_cover_spot", SP_bot_seek_cover_spot},
+	{"bot_axis_seek_cover_spot", SP_bot_axis_seek_cover_spot},
+	{"bot_seek_cover_sequence", SP_bot_seek_cover_sequence},
+	// BSPC consumes these when compiling navigation. They have no runtime entity.
+	{"bot_jump_source", G_FreeEntity},
+	{"bot_jump_dest", G_FreeEntity},
 
 	{"target_smoke", SP_target_smoke},
 
@@ -834,7 +848,7 @@ void G_SpawnGEntityFromSpawnVars( void ) {
 	}
 
 	// check for "notteam" / "notfree" flags
-	G_SpawnInt( "notteam", "0", &i );
+	G_SpawnInt( g_gametype.integer == GT_WOLF_DM ? "notfree" : "notteam", "0", &i );
 	if ( i ) {
 		G_FreeEntity( ent );
 		return;
@@ -1047,6 +1061,9 @@ void G_SpawnEntitiesFromString( void ) {
 
 	G_Printf( "Disable spawning!\n" );
 	level.spawning = qfalse;			// any future calls to G_Spawn*() will be errors
+	if ( g_gametype.integer == GT_WOLF_DM ) {
+		G_ResolveDeathmatchStartTargets();
+	}
 }
 
 /*
@@ -1071,7 +1088,7 @@ void G_SpawnGEntityFromSpawnVarsLink( void ) {
 	}
 
 	// check for "notteam" / "notfree" flags
-	G_SpawnInt( "notteam", "0", &i );
+	G_SpawnInt( g_gametype.integer == GT_WOLF_DM ? "notfree" : "notteam", "0", &i );
 	if ( i ) {
 		G_FreeEntity( ent );
 		return;
@@ -1107,5 +1124,6 @@ void G_SpawnGEntityFromSpawnVarsLink( void ) {
 		G_FreeEntity( ent );
 	}
 
-	trap_LinkEntity( ent );
+	// A mode-specific spawn function may have discarded the entity.
+	if (ent->inuse) trap_LinkEntity(ent);
 }

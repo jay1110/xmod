@@ -37,6 +37,17 @@ bool IsBot(gentity_t *e);
 
 void Bot_Interface_ConsoleCommand();
 
+struct MapScriptBot {
+	char name[MAX_NETNAME];
+	char scriptName[MAX_NETNAME];
+	char spawnPoints[256];
+	char character[MAX_QPATH];
+	int team, playerClass, skill;
+	bool prisoner;
+};
+void Bot_QueueMapScriptBot(const MapScriptBot &bot);
+void Bot_RemoveMapScriptBot(const char *scriptName);
+
 qboolean Bot_Util_AllowPush(int weaponId);
 qboolean Bot_Util_CheckForSuicide(gentity_t *ent);
 const char *_GetEntityName(gentity_t *_ent);
@@ -94,6 +105,7 @@ void Bot_AddDynamiteGoal(gentity_t *_ent, int _team, const char *_tag);
 void Bot_AddFallenTeammateGoals(gentity_t *_teammate, int _team);
 void AddDeferredGoal(gentity_t *ent);
 void UpdateGoalEntity(gentity_t *oldent, gentity_t *newent);
+void Bot_UpdateMapMarkerGoal(gentity_t *ent);
 void GetEntityCenter( gentity_t *ent, vec3_t pos );
 
 #endif

@@ -33,6 +33,10 @@ NextMap::doExecute( Context& txt )
             break;
 
         default:
+            if (g_gametype.integer == GT_WOLF_TDM) {
+                G_EndTDMRound("!nextmap.");
+                break;
+            }
             G_Script_ScriptEvent( level.gameManager, "trigger", "timelimit_hit" );
             LogExit( "!nextmap." );
             break;

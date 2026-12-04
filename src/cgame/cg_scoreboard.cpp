@@ -185,6 +185,7 @@ static void rosterText(float x, float baseline, float scale, const char *label,
 
 // Match information occupies two lines so the full roster gets the remaining height.
 static int drawMatchHeader(int x, int y, int width, float fade) {
+	if (cgs.gametype == GT_WOLF_TDM) return CG_DrawTDMHeading(x,y,width,fade);
 	vec4_t title = { .97f, .97f, .95f, fade };
 	vec4_t muted = { .79f, .83f, .86f, fade };
 	vec4_t accent = { .89f, .69f, .32f, fade };
@@ -432,6 +433,7 @@ static void drawRoster(float x, float top, float w, float bottom, float fade, sc
 #define INFO_TOTAL_WIDTH		(INFO_FLAG_WIDTH + INFO_SPACING + INFO_CLASS_WIDTH + INFO_SPACING + INFO_PLAYER_WIDTH + INFO_KD_WIDTH + INFO_XP_WIDTH + INFO_LATENCY_WIDTH + INFO_RIGHT_PAD)
 
 static int drawClassicMatchHeader(int x, int y, int width, bool compact) {
+	if (cgs.gametype == GT_WOLF_TDM) return CG_DrawTDMHeading(x,y,width,1.f);
 	const char *s;
 
 	int msec, mins, seconds, tens; // JPW NERVE
@@ -924,6 +926,11 @@ qboolean CG_DrawScoreboard( void ) {
 			return qfalse;
 		}
  		fade = fadeColor[3];
+	}
+
+	if (cgs.gametype == GT_WOLF_DM) {
+		CG_DrawDeathmatchStandings(fade);
+		return qtrue;
 	}
 
 	// Sort scores by kills if double-tab was activated

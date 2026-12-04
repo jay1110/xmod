@@ -378,7 +378,7 @@ void hurt_touch( gentity_t *self, gentity_t *other, trace_t *trace ) {
 		self->touch = NULL;
 }
 
-void hurt_think (gentity_t *ent)
+static void TriggerLifetimeThink( gentity_t *ent )
 {
 	ent->nextthink = level.time + FRAMETIME;
 
@@ -387,19 +387,54 @@ void hurt_think (gentity_t *ent)
 
 }
 
-void hurt_use( gentity_t *self, gentity_t *other, gentity_t *activator ) {
-	if(self->touch) {
-		self->touch = NULL;
-	} else {
-		self->touch = hurt_touch;
-	}
-
+static void StartTriggerLifetime( gentity_t *self ) {
 	if (self->delay)
 	{
 		self->nextthink = level.time + 50;
-		self->think = hurt_think;
+		self->think = TriggerLifetimeThink;
 		self->wait = level.time + (self->delay * 1000);
 	}
+}
+
+void hurt_use( gentity_t *self, gentity_t *other, gentity_t *activator ) {
+	self->touch = self->touch ? NULL : hurt_touch;
+	StartTriggerLifetime( self );
+}
+
+static void RemoveProtectionTouch( gentity_t *self, gentity_t *other, trace_t *trace ) {
+	if ( !other->client || self->timestamp > level.time ) {
+		return;
+	}
+	other->client->ps.powerups[PW_INVULNERABLE] = 0;
+	self->timestamp = level.time + ((self->spawnflags & 16) ? 1000 : FRAMETIME);
+	if ( self->spawnflags & 32 ) {
+		self->touch = NULL;
+	}
+}
+
+static void RemoveProtectionUse( gentity_t *self, gentity_t *other, gentity_t *activator ) {
+	self->touch = self->touch ? NULL : RemoveProtectionTouch;
+	StartTriggerLifetime( self );
+}
+
+/*QUAKED trigger_removeProtection (.5 .5 .5) ? START_OFF - - - SLOW ONCE
+Clears the touching player's spawn shield. SLOW sets the shared contact interval
+to one second. ONCE disables contact until the trigger is used again.
+"life" sets the lifetime in seconds starting at the most recent use (0 = permanent).
+*/
+void SP_trigger_removeProtection( gentity_t *self ) {
+	if ( !self->model || !*self->model ) {
+		G_Printf( "trigger_removeProtection requires a brush model\n" );
+		G_FreeEntity( self );
+		return;
+	}
+	InitTrigger( self );
+	G_SpawnFloat( "life", "0", &self->delay );
+	self->use = RemoveProtectionUse;
+	if ( !(self->spawnflags & 1) ) {
+		self->touch = RemoveProtectionTouch;
+	}
+	trap_LinkEntity( self );
 }
 
 /*
@@ -558,6 +593,10 @@ void trigger_heal_think(gentity_t* self) {
 void trigger_heal_setup(gentity_t* self) {
 	self->target_ent = G_FindByTargetname( &g_entities[MAX_CLIENTS - 1], self->target );
 	if(!self->target_ent) {
+		if (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 64)) {
+			G_FreeEntity(self);
+			return;
+		}
 		G_Error( "trigger_heal failed to find target: %s\n", self->target );
 	}
 
@@ -576,6 +615,10 @@ SP_misc_cabinet_health
 /*QUAKED misc_cabinet_health (.5 .5 .5) (-20 -20 0) (20 20 60)
 */
 void SP_misc_cabinet_health( gentity_t* self ) {	
+	if (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 64)) {
+		G_FreeEntity(self);
+		return;
+	}
 	VectorSet (self->r.mins, -20, -20, 0);
 	VectorSet (self->r.maxs, 20, 20, 60);
 
@@ -754,6 +797,10 @@ void trigger_ammo_think(gentity_t* self) {
 void trigger_ammo_setup(gentity_t* self) {
 	self->target_ent = G_FindByTargetname( &g_entities[MAX_CLIENTS - 1], self->target );
 	if(!self->target_ent) {
+		if (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 128)) {
+			G_FreeEntity(self);
+			return;
+		}
 		G_Error( "trigger_ammo failed to find target: %s\n", self->target );
 	}
 
@@ -771,6 +818,10 @@ SP_misc_cabinet_supply
 /*QUAKED misc_cabinet_supply (.5 .5 .5) (-20 -20 0) (20 20 60)
 */
 void SP_misc_cabinet_supply( gentity_t* self ) {	
+	if (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 128)) {
+		G_FreeEntity(self);
+		return;
+	}
 	VectorSet (self->r.mins, -20, -20, 0);
 	VectorSet (self->r.maxs, 20, 20, 60);
 
@@ -1224,6 +1275,11 @@ void Think_SetupObjectiveInfo( gentity_t *ent ) {
 	ent->target_ent = G_FindByTargetname( &g_entities[MAX_CLIENTS - 1], ent->target );
 
 	if( !ent->target_ent ) {
+		// Its constructible can be absent in Deathmatch.
+		if (g_gametype.integer == GT_WOLF_DM) {
+			G_FreeEntity(ent);
+			return;
+		}
 		G_Error ("'trigger_objective_info' has a missing target '%s'\n", ent->target );
 	}
 

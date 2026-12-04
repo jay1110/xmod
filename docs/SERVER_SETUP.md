@@ -67,6 +67,62 @@ Existing explicit absolute log paths remain supported. Legacy paths beginning
 with the current mod folder, such as `xmod/admin.log`, are normalized to avoid
 an extra nested `xmod` directory.
 
+### Map voting and public votes
+
+Set `g_gametype 6` before loading an Objective map. During intermission, players and spectators can open **Map Vote**, choose a map and change their ballot. The default offers six maps and excludes the current map and the last three rounds. The server stores history in the configured Xmod SQLite database. Keep a working `nextmap` for rounds with no valid winner.
+
+| Setting | Effect |
+| --- | --- |
+| `g_maxMapsVotedFor` | Candidate limit, 0 to 64. Zero follows normal rotation. |
+| `g_minMapAge` | Exclude maps with age at or below this value. The current map is age 0. Use -1 to allow repeats. |
+| `g_excludedMaps` | Exclude map names, e.g. `:oasis:radar:`. |
+| `g_mapVoteFlags` | Add 1 to prefer older maps on a tie, 2 to require ballot participation for early readiness, 4 for three ranked choices (3/2/1 points), 8 to keep filesystem order. Default 0. |
+
+Xmod reads installed map names and arena metadata to build the list. When resolving a vote it checks the winning BSP and its worldspawn. A broken or incorrectly labelled map can appear in the list. If it wins, Xmod tries the next map with votes and then the configured rotation.
+
+During play, use `/callvote poll <question>`, `antilag 0|1`, `surrender`, `nextcampaign`, `restartcampaign`, `shuffleteams`, `shuffleteams_norestart` or `swapteamsrestart`. Each has a matching `vote_allow_<name>` switch. Surrender only counts members of the initiating team. Campaign votes require campaign mode. Passing `swapteams` or `shuffleteams_norestart` keeps the round running. The existing `shuffleteamsxp` balances by XP.
+
+Edit the loose `xmod/votes.db` text file to define custom votes. Each section starts with `**********`. Set `name`, `message` and a fixed server console command in `exec`. Optional fields are `help`, `passtext` and `levels` (exact authenticated admin levels, e.g. `0 2 4`). Use `!dbload` to reload. Players can use `/callvote maprecords ?` to see help for the supplied example.
+
+### Team Deathmatch and Free-for-all
+
+Set the game type before loading the map. For a team match to 30 frags on Oasis, run `g_gametype 7`, `g_TDMOptions 1`, `g_TDMScore 30`, `g_TDMObjBonus 0`, then `map oasis`. By default, teams compete to 500 points from skill XP. Completing a map-winning objective awards 100 extra points and play continues until a limit is reached. Players can use `/tdminfo`.
+
+For Free-for-all, run `g_gametype 8`, `g_DMFragLimit 25`, then `map oasis`. Every other player is an opponent, including players in the same uniform. A kill scores one frag. Suicide and environmental deaths cost one. The scoreboard ranks by frags. A tie at the time limit ends in a draw. Players can use `/dminfo`.
+
+| Setting | Values to add together |
+| --- | --- |
+| `g_TDMOptions` (default 0) | 1 score by frags, 2 disable `/kill`, 4 disable binocular artillery, 8 enable map voting, 16 use the map time limit. |
+| `g_DMOptions` (default 0) | 1 restore up to 20 HP per kill, 2 enable regeneration, 4 disable `/kill`, 8 enable spectator overlays, 16 drop a grenade on death to an opponent, 32 disable binocular artillery, 64 remove health cabinets, 128 remove ammunition cabinets, 16384 enable map voting. |
+| Additional `g_DMOptions` equipment | 256 allow landmines and Bouncing Betties, 512 poison mines, 1024 poison gas, 2048 tripmines, 4096 satchels, 8192 faction bombs. Existing class, skill and server equipment rules also apply. |
+
+Set the score or frag limit to 0 to disable that limit. Cabinet changes take effect on map load. For a custom FFA layout, place `<map>_dm.script` in the configured `g_mapScriptDirectory` or in `maps/`. Without a DM script, Xmod uses the available spawn entities from the BSP and checks them against map geometry. Players can spawn in either faction’s starting area. Maps with no usable position keep the player in spectator mode.
+
+The Xmod PK3 includes 20 N!tmod Deathmatch scripts under `maps/`. A script with the same name in `g_mapScriptDirectory` takes precedence. The map BSP must also be installed.
+
+### Map triggers and bots
+
+Use the brush entity `trigger_removeProtection` to end spawn protection when a player enters an area. It preserves the player's health. The trigger normally accepts one contact every 100 ms across all players. Add spawnflags `1` to start disabled, `16` for a one-second interval and `32` to disable the trigger after one contact. Using the entity toggles it. The optional `life` value removes it that many seconds after its most recent use.
+
+Inside a map event, `spawnbot /name Scout /scriptName patrol /team axis /class engineer` requests an Axis engineer. Use `removebot patrol` to remove one bot with that script name or cancel a pending request. Bots requested during map startup join once Omni-bot is ready. A server with bots disabled can run the same script. `/spawnpoint` accepts named team starts for Objective play. Free-for-all uses its Deathmatch starts. `/character` selects a player character file and `/pow yes` sets prisoner status. `/skill` sets the userinfo value. The Omni-bot profile controls AI difficulty.
+
+`bot_sniper_spot`, `bot_attractor` and `bot_landmine_area` mark sniping positions, defense positions and mine areas for Omni-bot. A mine area defaults to `count 2`. A value of zero disables the goal. Omni-bot chooses the placement within its navigation rules and does not guarantee a spread of the specified number of mines across the brush. Green Deathmatch starts use `team_CTF_greenspawn`. A map can create markers after a `wait` in the same way it creates them at startup. `bot_jump_source` and `bot_jump_dest` are navigation compiler inputs. A linked `bot_seek_cover_sequence` sends `cover_start` and `cover_end` to the bot script. The bot script controls how its team uses these cover positions. A mine-spotting marker stores its target position for the game. Omni-bot 0.93 has no dedicated mine-spotting goal.
+
+### Classes, equipment and movement
+
+| Setting | Default | Effect |
+| --- | ---: | --- |
+| `team_maxSoldiers` | `-1` | Soldier slots per team. Use `0` to disable, a positive number for a fixed limit, or `25%` for a percentage rounded up. Both the current class and a class reserved for the next spawn occupy a slot. The player selecting a class is excluded from their own count. |
+| `team_airstrikeTime`, `team_artyTime` | `0` | Separate cooldowns in seconds for each team. Airstrike time starts when the plane is dispatched, including a later pilot abort. Artillery time starts when the strike is accepted. `team_maxArtillery` still limits shared support capacity. |
+| `g_fieldOps` | `-1` | Charge after a rejected support request. `-1` retains Xmod’s existing rules, `0` spends the charge, bit `2` refunds the full cost and bit `4` refunds half. A full refund takes precedence if both bits are set. |
+| `g_medPackSinkDelay`, `g_ammoPackSinkDelay` | `30000` | Time in milliseconds before a dropped pack starts sinking. Each accepts 5000–60000 inclusive. Values outside that range use 30000. |
+| `g_preciseLandmineTrigger` | `0` | `1` enables narrow horizontal contact for standing and crouching players. Prone, dead and playing-dead players use the classic contact test. The existing team and owner rules still apply. |
+| `g_crouchStandDelay`, `g_standCrouchDelay` | `0` | Minimum time in milliseconds spent crouching before rising and standing after rising before crouching again. The client predicts these delays. |
+| `g_tankMountDelay` | `0` | Seconds before the same player may use a tank MG again after voluntarily leaving it. |
+| `g_rifleGrenadeWar` | `0` | `1` equips every class with a knife, the team rifle and its grenade launcher. In Limbo, Axis see the K43 (`WP_KAR98`) with the GPG40. Allies see the M1 Garand (`WP_CARBINE`) with the M7. |
+
+In the `both` or `both_altweap` section of a custom weapon script, `minHeadshotDamage` sets the minimum headshot damage and `headshotRatio` multiplies the base damage. Xmod takes the larger result before applying distance or helmet adjustments. For example, a base hit of 20 with `minHeadshotDamage 50` and `headshotRatio 3.5` does 70 before adjustments. Omitted or zero values use 50 and 2 respectively. The existing `headshotWeapon` setting still controls eligibility.
+
 ## Deutsch
 
 ### Installation
@@ -104,3 +160,59 @@ in den verlinkten Anleitungen beschrieben.
 `admin.log` und `jxac/jxac.log` liegen relativ zu `<fs_homepath>/<fs_game>`.
 Explizite absolute Pfade funktionieren weiterhin. Ein alter führender
 Mod-Ordner wie `xmod/admin.log` erzeugt keinen zusätzlichen `xmod`-Unterordner.
+
+### Kartenwahl und öffentliche Abstimmungen
+
+Vor dem Laden einer Objective-Karte `g_gametype 6` setzen. Spieler und Zuschauer können am Rundenende **Map Vote** öffnen und ihre Wahl ändern. Standardmäßig gibt es bis zu sechs Kandidaten. Die aktuelle Karte und die letzten drei Runden sind gesperrt. Der Verlauf steht in der konfigurierten SQLite-Datenbank. Ein gültiges `nextmap` dient als Rückfall, wenn keine Karte gewinnt.
+
+| Einstellung | Wirkung |
+| --- | --- |
+| `g_maxMapsVotedFor` | Höchstens 0 bis 64 Kandidaten. Bei 0 läuft die normale Rotation. |
+| `g_minMapAge` | Karten bis einschließlich dieses Alters auslassen. Die aktuelle Karte hat Alter 0. Mit -1 sind direkte Wiederholungen erlaubt. |
+| `g_excludedMaps` | Kartennamen ausschließen, beispielsweise `:oasis:radar:`. |
+| `g_mapVoteFlags` | Werte addieren. 1 bevorzugt ältere Karten bei Gleichstand, 2 verlangt Wahlbeteiligung für das vorzeitige Rundenende per Ready, 4 erlaubt drei Rangplätze (3/2/1 Punkte), 8 erhält die Dateisystemreihenfolge. Standard 0. |
+
+Xmod ermittelt die Auswahl aus installierten Kartennamen und Arena-Metadaten. Bei der Auswertung prüft es BSP und Worldspawn der gewählten Karte. Eine beschädigte oder falsch deklarierte Karte kann in der Liste stehen. Gewinnt sie, versucht Xmod die nächste Karte mit Stimmen und anschließend die konfigurierte Rotation.
+
+Während des Spiels stehen `/callvote poll <Frage>`, `antilag 0|1`, `surrender`, `nextcampaign`, `restartcampaign`, `shuffleteams`, `shuffleteams_norestart` und `swapteamsrestart` zur Verfügung. Jeder Befehl hat einen Schalter `vote_allow_<Name>`. Bei Aufgabe stimmen nur Mitglieder des aufgebenden Teams ab. Die Kampagnenbefehle setzen den Kampagnenmodus voraus. Bei `swapteams` und `shuffleteams_norestart` läuft die Runde weiter. Das bestehende `shuffleteamsxp` teilt nach XP ein.
+
+Eigene Abstimmungen stehen in der losen Textdatei `xmod/votes.db`. Jeder Abschnitt beginnt mit `**********` und enthält `name`, `message` und unter `exec` einen festen Konsolenbefehl. Optional sind `help`, `passtext` und `levels` (exakt zugelassene authentifizierte Adminlevel, etwa `0 2 4`). `!dbload` lädt die Regeln neu. Die Hilfe zum mitgelieferten Beispiel zeigt `/callvote maprecords ?`.
+
+### Team Deathmatch und Free-for-all
+
+Den Spieltyp vor dem Laden der Karte setzen. Für ein Teamspiel bis 30 Frags auf Oasis nacheinander `g_gametype 7`, `g_TDMOptions 1`, `g_TDMScore 30`, `g_TDMObjBonus 0` und `map oasis` eingeben. Standardmäßig spielen die Teams bis 500 Punkte aus Skill-XP. Ein normalerweise siegbringendes Kartenziel gibt 100 Bonuspunkte. Die Runde läuft bis zum Erreichen eines Limits weiter. Spieler sehen die Regeln mit `/tdminfo`.
+
+Für Free-for-all `g_gametype 8`, `g_DMFragLimit 25` und anschließend `map oasis` eingeben. Jeder andere Spieler ist ein Gegner, auch bei gleicher Uniform. Ein Abschuss zählt einen Frag. Suizide und Tode durch die Umgebung kosten einen Frag. Das Scoreboard sortiert nach Frags. Bei Gleichstand am Zeitlimit endet die Runde unentschieden. Die Regeln zeigt `/dminfo`.
+
+| Einstellung | Werte zum Addieren |
+| --- | --- |
+| `g_TDMOptions` (Standard 0) | 1 nach Frags werten, 2 `/kill` sperren, 4 Fernglas-Artillerie sperren, 8 Kartenwahl aktivieren, 16 Zeitlimit der Karte verwenden. |
+| `g_DMOptions` (Standard 0) | 1 bis zu 20 HP pro Abschuss heilen, 2 Regeneration aktivieren, 4 `/kill` sperren, 8 Zuschaueranzeigen aktivieren, 16 bei Tod durch einen Gegner eine Granate fallen lassen, 32 Fernglas-Artillerie sperren, 64 Gesundheitsschränke entfernen, 128 Munitionsschränke entfernen, 16384 Kartenwahl aktivieren. |
+| Weitere Ausrüstung über `g_DMOptions` | 256 Landminen und Bouncing Betties erlauben, 512 Giftminen, 1024 Giftgas, 2048 Stolperminen, 4096 Sprengladungen, 8192 Teambomben. Die bestehenden Klassen-, Skill- und Serverregeln gelten weiterhin. |
+
+Ein Punkt- oder Fraglimit von 0 schaltet das jeweilige Limit aus. Änderungen an Schränken gelten ab dem nächsten Kartenstart. Für eigene FFA-Spawns kann `<karte>_dm.script` im konfigurierten `g_mapScriptDirectory` oder unter `maps/` liegen. Ohne DM-Skript prüft Xmod die Spawnpunkte aus der BSP gegen die Kartengeometrie. Beide Uniformen können in beiden Startgebieten spawnen. Findet die Karte keinen benutzbaren Spawn, bleibt der Spieler Zuschauer.
+
+Die Xmod-PK3 enthält 20 N!tmod-Kartenskripte für Deathmatch unter `maps/`. Ein gleichnamiges Skript in `g_mapScriptDirectory` hat Vorrang. Die BSP-Datei der jeweiligen Karte muss ebenfalls installiert sein.
+
+### Kartentrigger und Bots
+
+Die Brush-Entität `trigger_removeProtection` beendet den Spawnschutz, wenn ein Spieler den Bereich betritt. Seine Gesundheit bleibt dabei erhalten. Der Trigger reagiert standardmäßig alle 100 ms auf einen Kontakt. Dieses Intervall gilt für alle Spieler gemeinsam. Die Spawnflags lassen sich addieren. Mit `1` startet der Trigger ausgeschaltet, mit `16` beträgt das Intervall eine Sekunde, mit `32` schaltet er sich nach einem Kontakt ab. Eine Aktivierung per `use` schaltet ihn um. Der optionale Wert `life` gibt an, wie viele Sekunden nach der letzten Aktivierung der Trigger entfernt wird.
+
+In einem Kartenereignis fordert `spawnbot /name Scout /scriptName patrol /team axis /class engineer` einen Axis-Pionier an. `removebot patrol` entfernt einen Bot mit diesem Skriptnamen oder storniert eine ausstehende Anforderung. Beim Kartenstart angeforderte Bots treten bei, sobald Omni-bot bereit ist. Dasselbe Skript läuft auch bei ausgeschalteten Bots. `/spawnpoint` akzeptiert benannte Team-Startpunkte im Objective-Modus. Free-for-all verwendet seine Deathmatch-Startpunkte. `/character` wählt eine Charakterdatei aus, `/pow yes` setzt den Gefangenenstatus. `/skill` setzt den Userinfo-Wert des Bots. Die KI-Spielstärke steuert das Omni-bot-Profil.
+
+`bot_sniper_spot`, `bot_attractor` und `bot_landmine_area` kennzeichnen Scharfschützenpositionen, Verteidigungspositionen und Minenbereiche für Omni-bot. Ein Minenbereich hat standardmäßig `count 2`. Der Wert null deaktiviert das Ziel. Omni-bot bestimmt die Platzierung nach seinen Navigationsregeln. Die Verteilung einer bestimmten Minenzahl über die gesamte Brush ist nicht garantiert. Grüne Deathmatch-Startpunkte verwenden `team_CTF_greenspawn`. Karten können Marker auch nach einem `wait` erzeugen. `bot_jump_source` und `bot_jump_dest` dienen dem Navigationscompiler. Eine verknüpfte `bot_seek_cover_sequence` meldet `cover_start` und `cover_end` an das Botskript. Dieses steuert, wie das Team die Deckungspositionen nutzt. Ein Marker für die Minensuche speichert die Zielposition für das Spiel. Omni-bot 0.93 hat dafür kein eigenes Botziel.
+
+### Klassen, Ausrüstung und Bewegung
+
+| Einstellung | Standard | Wirkung |
+| --- | ---: | --- |
+| `team_maxSoldiers` | `-1` | Soldier-Plätze je Team. `0` sperrt die Klasse, eine positive Zahl legt die Obergrenze fest, `25%` erlaubt ein aufgerundetes Viertel des Teams. Die aktuelle und die für den nächsten Spawn vorgemerkte Klasse belegen jeweils einen Platz. Der auswählende Spieler zählt sich selbst nicht mit. |
+| `team_airstrikeTime`, `team_artyTime` | `0` | Separate Wartezeiten in Sekunden je Team. Beim Luftangriff beginnt die Zeit mit der Flugfreigabe und läuft auch bei einem späteren Pilotenabbruch weiter. Bei Artillerie beginnt sie mit der Annahme des Auftrags. `team_maxArtillery` begrenzt weiterhin die gemeinsame Kapazität. |
+| `g_fieldOps` | `-1` | Ladung bei abgelehnter Unterstützung. `-1` erhält die bisherigen Xmod-Regeln, `0` verbraucht die Ladung, Bit `2` erstattet die vollen Kosten und Bit `4` die Hälfte. Sind beide Bits gesetzt, gilt die volle Erstattung. |
+| `g_medPackSinkDelay`, `g_ammoPackSinkDelay` | `30000` | Millisekunden, bis ein abgeworfenes Paket zu sinken beginnt. Gültig sind jeweils 5000 bis einschließlich 60000. Außerhalb dieses Bereichs gelten 30000. |
+| `g_preciseLandmineTrigger` | `0` | `1` aktiviert den engeren horizontalen Kontakt für stehende und geduckte Spieler. Für liegende, tote und totgestellte Spieler gilt der bisherige Kontakttest. Die Team- und Besitzerregeln gelten weiterhin. |
+| `g_crouchStandDelay`, `g_standCrouchDelay` | `0` | Mindestzeit in Millisekunden in der Hocke vor dem Aufstehen bzw. im Stand nach dem Aufstehen vor dem erneuten Ducken. Der Client berücksichtigt die Zeiten bei der Bewegungsvorhersage. |
+| `g_tankMountDelay` | `0` | Sekunden, bis derselbe Spieler nach freiwilligem Absteigen wieder ein Tank-MG bedienen darf. |
+| `g_rifleGrenadeWar` | `0` | `1` gibt jeder Klasse Messer, Teamgewehr und Gewehrgranatwerfer. Im Limbo sieht Axis das K43 (`WP_KAR98`) mit GPG40 und Allies das M1 Garand (`WP_CARBINE`) mit M7. |
+
+In `both` oder `both_altweap` eines eigenen Waffenskripts legt `minHeadshotDamage` den Mindestschaden eines Kopftreffers fest. `headshotRatio` multipliziert den Grundschaden. Xmod verwendet den größeren Wert und berücksichtigt danach Entfernung und Helm. Bei Grundschaden 20, `minHeadshotDamage 50` und `headshotRatio 3.5` ergibt das 70 vor Abzügen. Fehlende Werte oder `0` verwenden die Standardwerte 50 und 2. Die bestehende Einstellung `headshotWeapon` regelt weiterhin, welche Waffen Kopftreffer verursachen.

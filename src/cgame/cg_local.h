@@ -1269,6 +1269,8 @@ typedef struct {
 
     // Speed
     float lastSpeed;
+    float maxSpeed;
+    int speedClient;
     int speedTime;
 
     // Auto rate
@@ -2060,6 +2062,9 @@ typedef struct {
 
 	// parsed from serverinfo
 	gametype_t		gametype;
+	int tdmLimit, tdmFlags, tdmBonus;
+	int dmLimit, dmFlags, dmWinner, dmWinnerFrags;
+	char dmWinnerName[MAX_NAME_LENGTH];
 	int				antilag;
 
 	float			timelimit;				// NERVE - SMF - made this a float
@@ -2468,6 +2473,7 @@ extern vmCvar_t			cg_crosshairAlphaAlt;
 extern vmCvar_t			cg_crosshairColor;
 extern vmCvar_t			cg_crosshairColorAlt;
 extern vmCvar_t			cg_crosshairPulse;
+extern vmCvar_t cg_TDMScorePos;
 extern vmCvar_t			cg_drawReinforcementTime;
 extern vmCvar_t			cg_drawWeaponIconFlash;
 extern vmCvar_t			cg_muzzleFlash;
@@ -2535,6 +2541,17 @@ extern	vmCvar_t		cg_muzzleFlash;
 extern  vmCvar_t        cg_mapZoom;
 
 extern  vmCvar_t         cg_locationMode;
+extern vmCvar_t cg_tracers;
+extern vmCvar_t cg_smokeparticles;
+extern vmCvar_t cg_impactparticles;
+extern vmCvar_t cg_trailparticles;
+extern vmCvar_t cg_woundedNames;
+extern vmCvar_t cg_locations;
+extern vmCvar_t cg_FTAutoSelect;
+extern vmCvar_t cg_tkSounds;
+extern vmCvar_t cg_goatSound;
+extern vmCvar_t cg_shoveSounds;
+extern vmCvar_t cg_drawSpectatorNames;
 extern  vmCvar_t         cg_locationMaxChars;
 extern  vmCvar_t         cg_locationJustify;
 
@@ -3472,6 +3489,7 @@ void CG_FitTextToWidth_SingleLine( char* instr, float scale, float w, int size);
 
 void CG_LocateCampaign( void );
 void CG_LocateArena( void );
+qboolean CG_FindArenaInfo(const char* filename, const char* mapname, arenaInfo_t* info);
 const char* CG_DescriptionForCampaign( void );
 const char* CG_NameForCampaign( void );
 void CG_CloseMenus();
@@ -3560,6 +3578,8 @@ fireteamData_t* CG_FireTeamForPosition(			int pos, int max );
 clientInfo_t*	CG_FireTeamPlayerForPosition(	int pos, int max );
 
 void CG_SortClientFireteam();
+void CG_AutoSelectFireteam();
+void CG_UpdateSpeed();
 
 void CG_DrawFireTeamOverlay( rectDef_t* rect );
 clientInfo_t* CG_SortedFireTeamPlayerForPosition(int pos, int max);
@@ -3794,6 +3814,20 @@ qboolean CG_Debriefing_ReadyButton_KeyDown( panel_button_t* button, int key );
 qboolean CG_Debriefing_QCButton_KeyDown( panel_button_t* button, int key );
 qboolean CG_Debriefing_NextButton_KeyDown( panel_button_t* button, int key );
 
+void CG_MapVote_Reset();
+bool CG_MapVote_Enabled();
+bool CG_MapVote_Request();
+void CG_ParseDeathmatchInfo(const char *info);
+void CG_DeathmatchInfo_f();
+void CG_DrawDeathmatchHUD();
+int CG_DrawTDMHeading(int x, int y, int width, float fade);
+void CG_DrawDeathmatchStandings(float fade);
+const char *CG_DeathmatchResult();
+qboolean CG_MapVote_ServerCommand(const char* cmd);
+void CG_MapVote_DrawTab(bool tabs);
+void CG_MapVote_Draw();
+bool CG_MapVote_Key(int key, bool tabs);
+void CG_PanelButtonsRender_Window_Ext(rectDef_t* r, const char* text, int align, int innerheight, float fontscale, int yofs);
 void CG_PanelButtonsRender_Button_Ext( rectDef_t* r, const char* text );
 
 void CG_Debriefing_PlayerName_Draw( panel_button_t* button );

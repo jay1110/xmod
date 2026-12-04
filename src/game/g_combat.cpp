@@ -195,8 +195,7 @@ void TossClientItems( gentity_t *self ) {
 		for (i = 0; i < g_dropHealth.integer; i++) {
 			item = BG_FindItemForClassName("item_health");
 			ent = Drop_Item(self, item, crandom() * 360, qfalse);
-			ent->think=MagicSink;
-			ent->nextthink = level.time + 30000;
+			G_SchedulePackSink(ent, g_medPackSinkDelay.integer);
 		}
 	}
 
@@ -205,8 +204,7 @@ void TossClientItems( gentity_t *self ) {
 		for (i = 0; i < g_dropAmmo.integer; i++) {
 			item = BG_FindItemForClassName("weapon_magicammo");
 			ent = Drop_Item(self, item, crandom() * 360, qfalse);
-			ent->think=MagicSink;
-			ent->nextthink = level.time + 30000;
+			G_SchedulePackSink(ent, g_ammoPackSinkDelay.integer);
 			ent->count = 1;
 			ent->s.density = 1;
 		}
@@ -502,6 +500,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	// OSP
 
 	self->client->ps.pm_type = PM_DEAD;
+	if (g_gametype.integer == GT_WOLF_DM)
+		G_DMRecordDeath(self, attacker, meansOfDeath);
 
 	G_AddEvent( self, EV_STOPSTREAMINGSOUND, 0);
 
@@ -641,7 +641,10 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 			}
 		} else {
 
-			//G_AddExperience( attacker, 1 );
+			if (g_gametype.integer == GT_WOLF_TDM && (g_TDMOptions.integer & 1) &&
+			    (self->client->sess.sessionTeam == TEAM_AXIS || self->client->sess.sessionTeam == TEAM_ALLIES)) {
+				G_AddTDMScore(attacker->client->sess.sessionTeam, 1);
+			}
 
 			// JPW NERVE -- mostly added as conveneience so we can tweak from the #defines all in one place
 			AddScore(attacker, WOLF_FRAG_BONUS);
@@ -847,9 +850,21 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	G_FadeItems( self, MOD_SATCHEL );
 
+	if (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 16) &&
+	    cvars::gameState.ivalue == GS_PLAYING && !level.intermissionQueued &&
+	    attacker && attacker->client && attacker != self && meansOfDeath != MOD_SWITCHTEAM &&
+	    meansOfDeath != MOD_FALLING && meansOfDeath != MOD_GOOMBA && meansOfDeath != MOD_UNKNOWN) {
+		vec3_t origin, velocity = {0, 0, 100};
+		VectorCopy(self->r.currentOrigin, origin);
+		origin[2] += 16;
+		fire_grenade(self, origin, velocity, self->client->sess.sessionTeam == TEAM_AXIS ? WP_GRENADE_LAUNCHER : WP_GRENADE_PINEAPPLE);
+	}
+
 	CalculateRanks();
 
-	if( killedintank /*Gordon: automatically go to limbo from tank*/ ) {
+	if (g_gametype.integer == GT_WOLF_DM) {
+		limbo(self, self->health > GIB_HEALTH && !killedintank ? qtrue : qfalse);
+	} else if( killedintank /*Gordon: automatically go to limbo from tank*/ ) {
 		limbo( self, qfalse ); // but no corpse
 	} else if (( meansOfDeath == MOD_SUICIDE || meansOfDeath == MOD_FEAR ) && cvars::gameState.ivalue == GS_PLAYING ) {
 		limbo( self, qtrue );

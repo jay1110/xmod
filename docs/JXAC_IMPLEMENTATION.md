@@ -28,7 +28,7 @@ src/
 └── game/cmd/
     ├── JxacBan.h/.cpp             # !jxac_ban command
     ├── JxacKick.h/.cpp            # !jxac_kick command
-    ├── JxacScreenshot.h/.cpp      # !jxac_screenshot command
+    ├── JxacScreenshot.h/.cpp      # !ss command
     ├── JxacScreenshotAll.h/.cpp   # !jxac_screenshotall command
     └── JxacStatus.h/.cpp          # !jxac_status command
 ```
@@ -89,7 +89,7 @@ All commands are implemented and integrated into the command registry:
 
 | Command | Implemented | Tested |
 |---------|-------------|--------|
-| `!jxac_screenshot <player> [quality]` | ✅ | ⏳ |
+| `!ss <player> [quality]` | ✅ | ⏳ |
 | `!jxac_screenshotall [quality]` | ✅ | ⏳ |
 | `!jxac_status [player]` | ✅ | ⏳ |
 | `!jxac_kick <player> [reason]` | ✅ | ⏳ |
@@ -278,7 +278,7 @@ jxac_screenshotQuality  (default: 85)             - Screenshot JPG quality (1-10
 jxac_screenshotPath     (default: "jxac/screenshots/") - Screenshot storage path
 jxac_checkCvars         (default: 1)              - Enable CVAR checking
 jxac_checkWallhack      (default: 1)              - Enable wallhack detection
-jxac_checkSpeedhack     (default: 1)              - Enable speedhack detection
+jxac_checkSpeedhack     (default: 0)              - Reserved for compatibility
 jxac_autoBan            (default: 0)              - Auto-ban on detection
 jxac_autoKick           (default: 1)              - Auto-kick on detection
 jxac_logFile            (default: "jxac/jxac.log") - Violation log path relative to fs_homepath/fs_game

@@ -8,4 +8,11 @@ public:
     Records();
 };
 
+class DelRecords : public AbstractBuiltin {
+protected:
+    PostAction doExecute(Context&);
+public:
+    DelRecords();
+};
+
 #endif

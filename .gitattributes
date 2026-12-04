@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Preserve the imported map scripts' line endings in Windows and Unix packages.
+pak/maps/*_dm.script text eol=crlf

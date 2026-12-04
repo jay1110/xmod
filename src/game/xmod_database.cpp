@@ -55,6 +55,94 @@ bool Database::executeSQLSilent(const char* sql) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+bool Database::prepareMapVote(const std::string& played, std::vector<mapvote::Candidate>& available,
+                              int minimumAge, int limit) {
+    if (!isOpen || !db || played.empty() || !executeSQL("BEGIN IMMEDIATE;")) return false;
+    // Keep an optional, damaged vote table from disabling unrelated account data.
+    bool ok = executeSQL(
+        "CREATE TABLE IF NOT EXISTS map_vote_history("
+        "map_name TEXT PRIMARY KEY COLLATE NOCASE,"
+        "last_played INTEGER NOT NULL DEFAULT -1 CHECK(last_played>=-1),"
+        "times_played INTEGER NOT NULL DEFAULT 0 CHECK(times_played>=0),"
+        "times_offered INTEGER NOT NULL DEFAULT 0 CHECK(times_offered>=0),"
+        "total_votes INTEGER NOT NULL DEFAULT 0 CHECK(total_votes>=0));") &&
+        executeSQL("UPDATE map_vote_history SET last_played=last_played+1 "
+                   "WHERE last_played>=0 AND last_played<2147483647;");
+    sqlite3_stmt* stmt = nullptr;
+    if (ok) {
+        ok = sqlite3_prepare_v2(db,
+            "INSERT INTO map_vote_history(map_name,last_played,times_played) VALUES(?1,0,1) "
+            "ON CONFLICT(map_name) DO UPDATE SET last_played=0,times_played=MIN(2147483647,times_played+1);",
+            -1, &stmt, nullptr) == SQLITE_OK &&
+            sqlite3_bind_text(stmt, 1, played.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+            sqlite3_step(stmt) == SQLITE_DONE;
+    }
+    sqlite3_finalize(stmt);
+
+    stmt = nullptr;
+    if (ok) ok = sqlite3_prepare_v2(db,
+        "SELECT last_played,times_played,total_votes FROM map_vote_history WHERE map_name=?1;",
+        -1, &stmt, nullptr) == SQLITE_OK;
+    std::vector<mapvote::Candidate> offered;
+    for (auto entry : available) {
+        if (!ok || static_cast<int>(offered.size()) >= limit) break;
+        ok = sqlite3_bind_text(stmt, 1, entry.name.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK;
+        if (!ok) break;
+        const int rc = sqlite3_step(stmt);
+        if (rc == SQLITE_ROW) {
+            entry.age = sqlite3_column_int(stmt, 0);
+            entry.timesPlayed = sqlite3_column_int(stmt, 1);
+            entry.totalVotes = sqlite3_column_int(stmt, 2);
+            for (int i = 0; i < 3; ++i) {
+                const sqlite3_int64 value = sqlite3_column_int64(stmt, i);
+                if (sqlite3_column_type(stmt, i) != SQLITE_INTEGER || value < (i == 0 ? -1 : 0) || value > 2147483647) ok = false;
+            }
+        } else if (rc != SQLITE_DONE) {
+            ok = false;
+        }
+        if (ok && (entry.age == -1 || entry.age > minimumAge)) offered.push_back(entry);
+        sqlite3_reset(stmt);
+    }
+    sqlite3_finalize(stmt);
+
+    stmt = nullptr;
+    if (ok) ok = sqlite3_prepare_v2(db,
+        "INSERT INTO map_vote_history(map_name,times_offered) VALUES(?1,1) "
+        "ON CONFLICT(map_name) DO UPDATE SET times_offered=MIN(2147483647,times_offered+1);",
+        -1, &stmt, nullptr) == SQLITE_OK;
+    for (const auto& entry : offered) {
+        if (!ok) break;
+        ok = sqlite3_bind_text(stmt, 1, entry.name.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+             sqlite3_step(stmt) == SQLITE_DONE;
+        sqlite3_reset(stmt);
+    }
+    sqlite3_finalize(stmt);
+    if (!ok || !executeSQL("COMMIT;")) {
+        executeSQL("ROLLBACK;");
+        return false;
+    }
+    available.swap(offered);
+    return true;
+}
+
+bool Database::recordMapVotes(const std::vector<mapvote::Candidate>& candidates, const std::vector<int>& scores) {
+    if (!isOpen || !db || candidates.size() != scores.size() || !executeSQL("BEGIN IMMEDIATE;")) return false;
+    sqlite3_stmt* stmt = nullptr;
+    bool ok = sqlite3_prepare_v2(db, "UPDATE map_vote_history SET total_votes=MIN(2147483647,total_votes+?1) "
+                                      "WHERE map_name=?2;", -1, &stmt, nullptr) == SQLITE_OK;
+    for (size_t i = 0; ok && i < scores.size(); ++i) {
+        if (scores[i] <= 0) continue;
+        ok = sqlite3_bind_int(stmt, 1, scores[i]) == SQLITE_OK &&
+             sqlite3_bind_text(stmt, 2, candidates[i].name.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+             sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+        sqlite3_reset(stmt);
+    }
+    sqlite3_finalize(stmt);
+    if (ok && executeSQL("COMMIT;")) return true;
+    executeSQL("ROLLBACK;");
+    return false;
+}
+
 bool Database::createTables() {
     const char* sql_users = 
         "CREATE TABLE IF NOT EXISTS users ("
@@ -109,8 +197,12 @@ bool Database::createTables() {
         "spree_date INTEGER,"
         "frag_record INTEGER DEFAULT 0,"
         "frag_player TEXT,"
-        "frag_date INTEGER DEFAULT 0"
-        ");";
+        "frag_date INTEGER DEFAULT 0,"
+        "revive_record INTEGER DEFAULT 0,"
+        "revive_player TEXT,"
+        "revive_date INTEGER DEFAULT 0"
+        ");"
+        "CREATE TABLE IF NOT EXISTS map_record_resets (map_name TEXT PRIMARY KEY COLLATE NOCASE);";
 
     const char* sql_names = 
         "CREATE TABLE IF NOT EXISTS names ("
@@ -151,10 +243,13 @@ bool Database::createTables() {
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_record INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_player TEXT;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_date INTEGER DEFAULT 0;");
+        executeSQLSilent("ALTER TABLE maps ADD COLUMN revive_record INTEGER DEFAULT 0;");
+        executeSQLSilent("ALTER TABLE maps ADD COLUMN revive_player TEXT;");
+        executeSQLSilent("ALTER TABLE maps ADD COLUMN revive_date INTEGER DEFAULT 0;");
         // Duplicate columns are expected; a failed migration must not leave the
         // database marked usable when the new fields are actually unavailable.
         result = executeSQL("SELECT nospam_expiry, nospam_last_chat FROM users LIMIT 0;") &&
-                 executeSQL("SELECT frag_record, frag_player, frag_date FROM maps LIMIT 0;");
+                 executeSQL("SELECT frag_record, frag_player, frag_date, revive_record, revive_player, revive_date FROM maps LIMIT 0;");
     }
     
     return result;
@@ -821,7 +916,8 @@ bool Database::getMapRecords(const std::string& mapName, MapRecords& records) {
     records = MapRecords();
     if (!isOpen || !db || mapName.empty()) return false;
     sqlite3_stmt* stmt = nullptr;
-    const char* sql = "SELECT spree_record, spree_player, spree_date, frag_record, frag_player, frag_date "
+    const char* sql = "SELECT spree_record, spree_player, spree_date, frag_record, frag_player, frag_date, "
+                      "revive_record, revive_player, revive_date "
                       "FROM maps WHERE map_name = ? LIMIT 1;";
     if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
     sqlite3_bind_text(stmt, 1, mapName.c_str(), -1, SQLITE_TRANSIENT);
@@ -835,6 +931,10 @@ bool Database::getMapRecords(const std::string& mapName, MapRecords& records) {
         name = (const char*)sqlite3_column_text(stmt, 4);
         records.fragPlayer = name ? name : "";
         records.fragDate = (time_t)sqlite3_column_int64(stmt, 5);
+        records.reviveRecord = sqlite3_column_int(stmt, 6);
+        name = (const char*)sqlite3_column_text(stmt, 7);
+        records.revivePlayer = name ? name : "";
+        records.reviveDate = (time_t)sqlite3_column_int64(stmt, 8);
     }
     sqlite3_finalize(stmt);
     return rc == SQLITE_ROW || rc == SQLITE_DONE;
@@ -843,7 +943,7 @@ bool Database::getMapRecords(const std::string& mapName, MapRecords& records) {
 bool Database::updateMapRecords(const std::string& mapName, const MapRecords& records, int& changed) {
     changed = 0;
     if (!isOpen || !db || mapName.empty()) return false;
-    if (records.spreeRecord <= 0 && records.fragRecord <= 0) return true;
+    if (records.spreeRecord <= 0 && records.fragRecord <= 0 && records.reviveRecord <= 0) return true;
     if (!executeSQL("BEGIN IMMEDIATE;")) return false;
     sqlite3_stmt* stmt = nullptr;
     bool ok = sqlite3_prepare_v2(db, "INSERT OR IGNORE INTO maps(map_name) VALUES(?);", -1, &stmt, nullptr) == SQLITE_OK;
@@ -852,24 +952,33 @@ bool Database::updateMapRecords(const std::string& mapName, const MapRecords& re
              sqlite3_step(stmt) == SQLITE_DONE;
     }
     sqlite3_finalize(stmt);
-    const char* sql[] = {
-        "UPDATE maps SET spree_record=?1, spree_player=?2, spree_date=?3 WHERE map_name=?4 AND COALESCE(spree_record,0)<?1;",
-        "UPDATE maps SET frag_record=?1, frag_player=?2, frag_date=?3 WHERE map_name=?4 AND COALESCE(frag_record,0)<?1;"
+    struct Update {
+        int value;
+        const std::string& holder;
+        time_t date;
+        int flag;
+        const char* sql;
     };
-    for (int i = 0; ok && i < 2; ++i) {
-        const int value = i ? records.fragRecord : records.spreeRecord;
-        if (value <= 0) continue;
-        const std::string& name = i ? records.fragPlayer : records.spreePlayer;
-        const time_t date = i ? records.fragDate : records.spreeDate;
+    const Update updates[] = {
+        {records.spreeRecord, records.spreePlayer, records.spreeDate, 1,
+         "UPDATE maps SET spree_record=?1, spree_player=?2, spree_date=?3 WHERE map_name=?4 AND COALESCE(spree_record,0)<?1;"},
+        {records.fragRecord, records.fragPlayer, records.fragDate, 2,
+         "UPDATE maps SET frag_record=?1, frag_player=?2, frag_date=?3 WHERE map_name=?4 AND COALESCE(frag_record,0)<?1;"},
+        {records.reviveRecord, records.revivePlayer, records.reviveDate, 4,
+         "UPDATE maps SET revive_record=?1, revive_player=?2, revive_date=?3 WHERE map_name=?4 AND COALESCE(revive_record,0)<?1;"}
+    };
+    for (const Update& update : updates) {
+        if (!ok) break;
+        if (update.value <= 0) continue;
         stmt = nullptr;
-        ok = sqlite3_prepare_v2(db, sql[i], -1, &stmt, nullptr) == SQLITE_OK;
+        ok = sqlite3_prepare_v2(db, update.sql, -1, &stmt, nullptr) == SQLITE_OK;
         if (ok) {
-            ok = sqlite3_bind_int(stmt, 1, value) == SQLITE_OK &&
-                 sqlite3_bind_text(stmt, 2, name.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
-                 sqlite3_bind_int64(stmt, 3, (sqlite3_int64)date) == SQLITE_OK &&
+            ok = sqlite3_bind_int(stmt, 1, update.value) == SQLITE_OK &&
+                 sqlite3_bind_text(stmt, 2, update.holder.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+                 sqlite3_bind_int64(stmt, 3, (sqlite3_int64)update.date) == SQLITE_OK &&
                  sqlite3_bind_text(stmt, 4, mapName.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
                  sqlite3_step(stmt) == SQLITE_DONE;
-            if (ok && sqlite3_changes(db)) changed |= 1 << i;
+            if (ok && sqlite3_changes(db)) changed |= update.flag;
         }
         sqlite3_finalize(stmt);
     }
@@ -881,12 +990,46 @@ bool Database::updateMapRecords(const std::string& mapName, const MapRecords& re
 
 bool Database::updateMapSpreeRecord(const std::string& mapName, int spreeRecord,
                                    const std::string& spreePlayer, time_t spreeDate) {
-    MapRecords records;
-    records.spreeRecord = spreeRecord;
-    records.spreePlayer = spreePlayer;
-    records.spreeDate = spreeDate;
-    int changed;
-    return updateMapRecords(mapName, records, changed);
+    if (!isOpen || !db || mapName.empty()) return false;
+    if (spreeRecord <= 0) return true;
+    // This entry point imports legacy map.db values. A reset must survive reloads,
+    // including DELETEALL before a previously unseen legacy map is loaded.
+    const char* sql =
+        "INSERT INTO maps(map_name, spree_record, spree_player, spree_date) "
+        "SELECT ?1,?2,?3,?4 WHERE NOT EXISTS "
+        "(SELECT 1 FROM map_record_resets WHERE map_name IN ('',?1)) "
+        "ON CONFLICT(map_name) DO UPDATE SET spree_record=?2,spree_player=?3,spree_date=?4 "
+        "WHERE COALESCE(maps.spree_record,0)<?2;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    bool ok = sqlite3_bind_text(stmt, 1, mapName.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+              sqlite3_bind_int(stmt, 2, spreeRecord) == SQLITE_OK &&
+              sqlite3_bind_text(stmt, 3, spreePlayer.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+              sqlite3_bind_int64(stmt, 4, spreeDate) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool Database::clearMapRecords(const char* mapName) {
+    if (!isOpen || !db || (mapName && !*mapName) || !executeSQL("BEGIN IMMEDIATE;")) return false;
+    const char* statements[] = {
+        "INSERT OR IGNORE INTO map_record_resets(map_name) VALUES(COALESCE(?1,''));",
+        "DELETE FROM maps WHERE ?1 IS NULL OR map_name=?1 COLLATE NOCASE;"
+    };
+    for (const char* sql : statements) {
+        sqlite3_stmt* stmt = nullptr;
+        bool ok = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK &&
+                  sqlite3_bind_text(stmt, 1, mapName, -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+                  sqlite3_step(stmt) == SQLITE_DONE;
+        sqlite3_finalize(stmt);
+        if (!ok) {
+            executeSQL("ROLLBACK;");
+            return false;
+        }
+    }
+    if (executeSQL("COMMIT;")) return true;
+    executeSQL("ROLLBACK;");
+    return false;
 }
 
 bool Database::setNospamExpiry(int userId, time_t expiry) {
@@ -1220,45 +1363,41 @@ bool Database::getOrCreateUser(const std::string& guid, const std::string& name,
 
 ///////////////////////////////////////////////////////////////////////////////
 
-int Database::migrateLevel(int fromLevel, int toLevel) {
-    if (!isOpen || !db) return 0;
+bool Database::migrateLevel(int fromLevel, int toLevel, std::vector<std::string>& migratedGuids) {
+    migratedGuids.clear();
+    if (!isOpen || !db || fromLevel == toLevel) return false;
+    if (!executeSQL("BEGIN IMMEDIATE;")) return false;
 
-    // First count how many will be affected
-    const char* countSql = "SELECT COUNT(*) FROM users WHERE level = ?;";
-    sqlite3_stmt* countStmt = nullptr;
-    
-    int rc = sqlite3_prepare_v2(db, countSql, -1, &countStmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return 0;
-    }
-
-    sqlite3_bind_int(countStmt, 1, fromLevel);
-    int count = 0;
-    if (sqlite3_step(countStmt) == SQLITE_ROW) {
-        count = sqlite3_column_int(countStmt, 0);
-    }
-    sqlite3_finalize(countStmt);
-
-    if (count == 0) {
-        return 0;
-    }
-
-    // Now update all users from oldLevel to newLevel
-    const char* sql = "UPDATE users SET level = ? WHERE level = ?;";
+    // RETURNING binds the affected identities and count to the same atomic update.
+    const char* sql = "UPDATE users SET level = ? WHERE level = ? RETURNING guid;";
     sqlite3_stmt* stmt = nullptr;
-    
-    rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return 0;
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
+    if (rc == SQLITE_OK) rc = sqlite3_bind_int(stmt, 1, toLevel);
+    if (rc == SQLITE_OK) rc = sqlite3_bind_int(stmt, 2, fromLevel);
+    std::vector<std::string> changed;
+    if (rc == SQLITE_OK) {
+        while ((rc = sqlite3_step(stmt)) == SQLITE_ROW)
+            changed.emplace_back(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0)));
     }
-
-    sqlite3_bind_int(stmt, 1, toLevel);
-    sqlite3_bind_int(stmt, 2, fromLevel);
-    
-    rc = sqlite3_step(stmt);
+    const int finished = sqlite3_finalize(stmt);
+    if (rc != SQLITE_DONE || finished != SQLITE_OK) {
+        G_Printf("SQLite: unable to migrate admin level %d to %d: %s\n", fromLevel, toLevel, sqlite3_errmsg(db));
+        executeSQL("ROLLBACK;");
+        return false;
+    }
+    // A site-specific trigger can ignore a row without returning an SQL error.
+    // Never delete its level definition while an account still references it.
+    stmt = nullptr;
+    rc = sqlite3_prepare_v2(db, "SELECT 1 FROM users WHERE level = ? LIMIT 1;", -1, &stmt, nullptr);
+    if (rc == SQLITE_OK) rc = sqlite3_bind_int(stmt, 1, fromLevel);
+    if (rc == SQLITE_OK) rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
-
-    return (rc == SQLITE_DONE) ? count : 0;
+    if (rc != SQLITE_DONE || !executeSQL("COMMIT;")) {
+        executeSQL("ROLLBACK;");
+        return false;
+    }
+    migratedGuids.swap(changed);
+    return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

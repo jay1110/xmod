@@ -955,7 +955,8 @@ tjw
 */
 qboolean G_ClassSteal(gentity_t *stealer, gentity_t *deadguy) 
 {
-	if (!g_classChange.integer)
+	if (!g_classChange.integer || cvars::bg_rifleGrenadeWar.ivalue ||
+        G_IsClassFull(stealer, stealer->client->sess.sessionTeam, BODY_CLASS(deadguy)))
 		return qfalse;
 	if (BODY_CLASS(deadguy) == stealer->client->sess.playerType)
 		return qfalse;
@@ -1339,11 +1340,18 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     Info_SetValueForKey( cs, "c", cvars::bg_weapons.svalue );
     Info_SetValueForKey( cs, "d", cvars::bg_wolfrof.svalue );
 
-    // Class Restrictions
-    G_WriteTeamLimit(cs, "e", cvars::bg_maxEngineers);
-    G_WriteTeamLimit(cs, "f", cvars::bg_maxMedics);
-    G_WriteTeamLimit(cs, "g", cvars::bg_maxFieldOps);
-    G_WriteTeamLimit(cs, "h", cvars::bg_maxCovertOps);
+    // ET clients sanitize percent signs in reliable server commands.
+    // Send integer values and mark percentage-based limits separately.
+    const cvar::Cvar *const limits[] = { &cvars::bg_maxSoldiers, &cvars::bg_maxMedics,
+        &cvars::bg_maxEngineers, &cvars::bg_maxFieldOps, &cvars::bg_maxCovertOps };
+    const char *const keys[] = { "sl", "f", "e", "g", "h" };
+    int percentMask = 0;
+    for (int c = 0; c < NUM_PLAYER_CLASSES; ++c) {
+        Info_SetValueForKey(cs, keys[c], va("%d", limits[c]->ivalue));
+        if (BG_IsPercent(limits[c]->svalue)) percentMask |= 1 << c;
+    }
+    Info_SetValueForKey(cs, "cpct", va("%d", percentMask));
+    Info_SetValueForKey(cs, "rgw", cvars::bg_rifleGrenadeWar.svalue);
 
     // Preserve percent limits. Info keys are case-insensitive: legacy K carries PPSh.
     G_WriteTeamLimit(cs, "i", cvars::bg_maxPanzers);
@@ -1381,6 +1389,8 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     // XMODINFO2 - Newer CVARs
     Info_SetValueForKey( cs2, "A", cvars::bg_doubleJump.svalue );
     Info_SetValueForKey( cs2, "B", cvars::bg_djHeight.svalue );
+    Info_SetValueForKey( cs2, "csd", va("%d", cvars::bg_crouchStandDelay.ivalue) );
+    Info_SetValueForKey( cs2, "scd", va("%d", cvars::bg_standCrouchDelay.ivalue) );
     Info_SetValueForKey( cs2, "C", cvars::bg_weaponsenable.svalue );
     Info_SetValueForKey(cs2, "knife", g_knifeonly.integer ? "1" : "0");
 

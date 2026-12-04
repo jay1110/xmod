@@ -194,6 +194,7 @@ int G_FindFreeFireteamIdent(team_t team) {
 
 // Should be the only function that ever creates a fireteam
 void G_RegisterFireteam(/*const char* name,*/ int entityNum) {
+	if (g_gametype.integer == GT_WOLF_DM) return;
 	fireteamData_t* ft;
 	gentity_t* leader;
 	int count, ident;
@@ -258,6 +259,7 @@ void G_RegisterFireteam(/*const char* name,*/ int entityNum) {
 
 // only way a client should ever join a fireteam, other than creating one
 void G_AddClientToFireteam( int entityNum, int leaderNum ) {
+	if (g_gametype.integer == GT_WOLF_DM) return;
 	fireteamData_t* ft;
 	int i;
 
@@ -623,6 +625,10 @@ fireteamData_t* G_FindFreePublicFireteam( team_t team ) {
 
 // Command handler
 void Cmd_FireTeam_MP_f( gentity_t* ent ) {
+	if (g_gametype.integer == GT_WOLF_DM) {
+		trap_SendServerCommand(ent - g_entities, "print \"Deathmatch is free for all.\n\"");
+		return;
+	}
 	char command[32];
 	int i;
 

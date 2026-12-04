@@ -97,7 +97,7 @@ menuDef {
 	SUBWINDOW( 8, 36, 148, 397, "FILTERS" )
 
 	MULTIACTIONLEFT( 14, 54, 136, 18, "Source:", .2, 8, "ui_netSource", cvarFloatList { "Local" 0 "Internet" 1 "Favorites" 2 }, uiScript UpdateFilter, "Choose the type of game servers to display from Internet, local and the favorites list" )
-	MULTIACTIONLEFT( 14, 74, 136, 18, "Game Type:", .2, 8, "ui_joinGameType", cvarFloatList { "All" -1 "Objective" 2 "Stopwatch" 3 "Campaign" 4 "Last Man Standing" 5 }, uiScript RefreshFilter, "Displays only game servers offering this Game Type" )
+	MULTIACTIONLEFT( 14, 74, 136, 18, "Game Type:", .2, 8, "ui_joinGameType", cvarFloatList { "All" -1 "Objective" 2 "Stopwatch" 3 "Campaign" 4 "Last Man Standing" 5 "Map Voting" 6 "Team Deathmatch" 7 "Deathmatch" 8 }, uiScript RefreshFilter, "Displays only game servers offering this Game Type" )
 
 	LABEL( 34, 99, 110, 12, "Empty / Full", .20, ITEM_ALIGN_LEFT, 0, 9 )
 	itemDef {

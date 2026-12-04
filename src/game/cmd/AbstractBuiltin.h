@@ -167,6 +167,7 @@ namespace builtins {
     extern Pop          pop;;
     extern PutTeam      putTeam;
     extern Records      records;
+    extern DelRecords   delRecords;
     extern Rename       rename;
     extern Reset        reset;
     extern ResetXp      resetXp;

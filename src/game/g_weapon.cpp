@@ -245,6 +245,11 @@ void MagicSink( gentity_t *self ) {
     VectorSet( self->s.pos.trDelta, 0, 0, -5 );
 }
 
+void G_SchedulePackSink(gentity_t *pack, int milliseconds) {
+	pack->think = MagicSink;
+	pack->nextthink = level.time + (milliseconds >= 5000 && milliseconds <= 60000 ? milliseconds : 30000);
+}
+
 /*
 ======================
   Weapon_Class_Special
@@ -317,9 +322,7 @@ void Weapon_Medic( gentity_t *ent ) {
 	}
 
     ent2 = LaunchItem( item, tosspos, velocity, ent->s.number );
-    ent2->think = MagicSink;
-    ent2->nextthink = level.time + 30000;
-//	ent2->timestamp = level.time + 31200;
+    G_SchedulePackSink(ent2, g_medPackSinkDelay.integer);
 
 	ent2->parent = ent; // JPW NERVE so we can score properly later
 	//ent2->count = 20;
@@ -537,9 +540,7 @@ void Weapon_MagicAmmo( gentity_t *ent )  {
 	}
 
     ent2 = LaunchItem( item, tosspos, velocity, ent->s.number );
-    ent2->think = MagicSink;
-    ent2->nextthink = level.time + 30000;
-//	ent2->timestamp = level.time + 31200;
+    G_SchedulePackSink(ent2, g_ammoPackSinkDelay.integer);
 
 	ent2->parent = ent;
 
@@ -687,7 +688,7 @@ void Weapon_Syringe(gentity_t *ent) {
 		traceEnt = &g_entities[ tr.entityNum ];
 		if (traceEnt->client != NULL) {
 
-			if ( traceEnt->client->ps.pm_type == PM_DEAD && traceEnt->client->sess.sessionTeam == ent->client->sess.sessionTeam ) {
+			if ( traceEnt->client->ps.pm_type == PM_DEAD && OnSameTeam(traceEnt, ent) ) {
 				// MISC_NODROWREVIVE - Don't allow reviving players who drowned
 				if ((cvars::bg_misc.ivalue & MISC_NODROWREVIVE) && traceEnt->deathType == MOD_WATER) {
 					trap_SendServerCommand( ent-g_entities, "cp \"Cannot revive drowned player!\n\"" );
@@ -708,6 +709,7 @@ void Weapon_Syringe(gentity_t *ent) {
                         roundAwardCounters_t& awards = ent->client->pers.roundAwards;
                         if (++awards.reviveSpree > awards.bestReviveSpree)
                             awards.bestReviveSpree = awards.reviveSpree;
+                        G_TrackMapRecords(ent);
                     }
 
 					// Multi-revive tracking
@@ -734,7 +736,7 @@ void Weapon_Syringe(gentity_t *ent) {
 			else if ( (g_medics.integer & MEDIC_NEEDLE_HEAL)
 			          && traceEnt != ent
 			          && traceEnt->client->ps.pm_type == PM_NORMAL
-			          && traceEnt->client->sess.sessionTeam == ent->client->sess.sessionTeam
+			          && OnSameTeam(traceEnt, ent)
 			          && traceEnt->health > 0
 			          && traceEnt->health < 65 )
 			{
@@ -2766,73 +2768,80 @@ void G_AirStrikeExplode( gentity_t *self ) {
 	self->nextthink = level.time + 50;
 }
 
-qboolean G_AvailableAirstrikes( gentity_t* ent ) {
-	
-	// Jaybird - Check for disabled Airstrikes
-	if (G_TeamMaxArtillery() == 0)
-		return qfalse;
-
-	if( ent->client->sess.sessionTeam == TEAM_AXIS ) {
-		if( level.axisBombCounter >= 60 * 1000 ) {
-			return qfalse;
-		}
-	} else {
-		if( level.alliedBombCounter >= 60 * 1000 ) {
-			return qfalse;
-		}
-	}
-
-	return qtrue;
+static bool ArtilleryDisabledByMode() {
+	return (g_gametype.integer == GT_WOLF_TDM && (g_TDMOptions.integer & 4)) ||
+	       (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 32));
 }
 
-/*
-========================
-G_Update_CS_Airstrikes
+bool G_SupportAvailable(int team, SupportType type) {
+	if ((team != TEAM_AXIS && team != TEAM_ALLIES) || G_TeamMaxArtillery() == 0) return false;
+	if (type == SUPPORT_ARTILLERY && ArtilleryDisabledByMode()) return false;
+	if (type == SUPPORT_AIRSTRIKE && level.numActiveAirstrikes[team - TEAM_AXIS] >= 6) return false;
+	const int shared = team == TEAM_AXIS ? level.axisBombCounter : level.alliedBombCounter;
+	const int seconds = type == SUPPORT_AIRSTRIKE ? team_airstrikeTime.integer : team_artyTime.integer;
+	return shared < 60000 && (seconds <= 0 || level.time >= level.supportReadyAt[team - TEAM_AXIS][type]);
+}
 
-Check whether team can launch airstrikes or artillery.
-Also updates config string if appropriate.
-========================
-*/
-void G_Update_CS_Airstrikes( void ) {
-	char info[MAX_INFO_STRING];
-	char newinfo[MAX_INFO_STRING];
-	int i;
- 
-	newinfo[0] = 0;
-	info[0] = 0;
+static void RecordSupport(int team, SupportType type) {
+	int &shared = team == TEAM_AXIS ? level.axisBombCounter : level.alliedBombCounter;
+	shared += 60000 / G_TeamMaxArtillery();
+	const int seconds = type == SUPPORT_AIRSTRIKE ? team_airstrikeTime.integer : team_artyTime.integer;
+	level.supportReadyAt[team - TEAM_AXIS][type] = level.time + (seconds > 0 ? 1000LL * seconds : 0);
+}
 
-	Info_SetValueForKey(newinfo, "axis", "1");
-	Info_SetValueForKey(newinfo, "allies", "1");
-
-	Info_SetValueForKey( newinfo, "enabled", va( "%d", G_TeamMaxArtillery() ));
-	for (i = TEAM_AXIS; i <= TEAM_ALLIES; i++) {
-		if (G_TeamMaxArtillery() == 0)
-			Info_SetValueForKey(newinfo, i==TEAM_AXIS?"axis":"allies", "0");
-		else if( i == TEAM_AXIS ) {
-			if( level.axisBombCounter >= 60 * 1000 ) {
-				Info_SetValueForKey(newinfo, "axis", "0");
-			}
-		} else {
-			if( level.alliedBombCounter >= 60 * 1000 ) {
-				Info_SetValueForKey(newinfo, "allies", "0");
-			}
-		}
+void G_Update_CS_Airstrikes() {
+	char info[MAX_INFO_STRING], update[MAX_INFO_STRING] = "";
+	Info_SetValueForKey(update, "enabled", va("%d", G_TeamMaxArtillery()));
+	for (int team = TEAM_AXIS; team <= TEAM_ALLIES; ++team) {
+		const bool air = G_SupportAvailable(team, SUPPORT_AIRSTRIKE);
+		const bool arty = G_SupportAvailable(team, SUPPORT_ARTILLERY);
+		Info_SetValueForKey(update, team == TEAM_AXIS ? "axis" : "allies", air || arty ? "1" : "0");
+		Info_SetValueForKey(update, team == TEAM_AXIS ? "axisAir" : "alliesAir", air ? "1" : "0");
+		Info_SetValueForKey(update, team == TEAM_AXIS ? "axisArty" : "alliesArty", arty ? "1" : "0");
 	}
-
 	trap_GetConfigstring(CS_AVAILABLESTRIKES, info, sizeof(info));
-	if (Q_stricmp(info, newinfo)) {
-		trap_SetConfigstring( CS_AVAILABLESTRIKES, newinfo );
-	}
+	if (strcmp(info, update)) trap_SetConfigstring(CS_AVAILABLESTRIKES, update);
 }
 
-void G_AddAirstrikeToCounters( gentity_t* ent ) {
-	const int max = G_TeamMaxArtillery();
+// Return the actual charge paid, including skill bonuses, for delayed marker refunds.
+static int ChargeSupport(gentity_t *caller) {
+	if (g_noCharge.integer) return 0;
+	gclient_t *cl = caller->client;
+	const int duration = level.lieutenantChargeTime[cl->sess.sessionTeam - TEAM_AXIS];
+	int &used = cl->ps.classWeaponTime;
+	if (used < level.time - duration) used = level.time - duration;
+	const int before = used;
+	if (cl->sess.skill[SK_SIGNALS] >= 5 && (cvars::bg_sk5_fdops.ivalue & SK5_FDO_CHARGE))
+		used += int(0.66f * duration * SK5G_CHARGE_FACTOR);
+	else if (cl->sess.skill[SK_SIGNALS] >= 2)
+		used += int(0.66f * duration);
+	else
+		used = level.time;
+	return used - before;
+}
 
-	if( ent->client->sess.sessionTeam == TEAM_AXIS ) {
-		level.axisBombCounter += ( 60 * 1000 / max );
-	} else {
-		level.alliedBombCounter += ( 60 * 1000 / max );
+static void RefundSupport(gentity_t *caller, int paid, bool legacyCapacityDenial) {
+	if (paid <= 0 || !caller->client || !ISONTEAM(caller)) return;
+	int options = g_fieldOps.integer;
+	if (options < 0) {
+		options = 0;
+		if (legacyCapacityDenial && (cvars::bg_weapons.ivalue & SBW_FULLBAR)) options = 2;
+		else if (legacyCapacityDenial && (cvars::bg_weapons.ivalue & SBW_HALFBAR)) options = 4;
 	}
+	if (!(options & 6)) return;
+	const int refund = (options & 2) ? paid : paid / 2;
+	int &used = caller->client->ps.classWeaponTime;
+	used -= refund;
+	const int full = level.time - level.lieutenantChargeTime[caller->client->sess.sessionTeam - TEAM_AXIS];
+	if (used < full) used = full;
+}
+
+static void RefundMarker(gentity_t *marker, bool legacyCapacityDenial) {
+	if (!marker->supportCharge) return;
+	gentity_t *payer = &g_entities[marker->supportPayer];
+	if (payer->inuse && payer->client && payer->client->pers.connectTime == marker->supportConnectTime)
+		RefundSupport(payer, marker->supportCharge, legacyCapacityDenial);
+	marker->supportCharge = 0;
 }
 
 #define NUMBOMBS 10
@@ -2871,90 +2880,21 @@ void weapon_callSecondPlane( gentity_t *ent ) {
 	ent->think = weapon_callAirStrike;
 }
 
-qboolean weapon_checkAirStrike( gentity_t *ent ) {
-	if( ent->s.teamNum == TEAM_AXIS ) {
-		level.numActiveAirstrikes[0]++;
-	} else {
-		level.numActiveAirstrikes[1]++;
+qboolean weapon_checkAirStrike(gentity_t *marker) {
+	gentity_t *caller = marker->parent;
+	const int team = marker->s.teamNum;
+	if (!caller || !caller->inuse || !caller->client || (team != TEAM_AXIS && team != TEAM_ALLIES) ||
+	    (!(g_friendlyFire.integer & FF_ENABLE) && caller->client->sess.sessionTeam == TEAM_SPECTATOR)) {
+		marker->splashDamage = 0;
+		RefundMarker(marker, false);
+		return qfalse;
 	}
-
-	// cancel the airstrike if FF off and player joined spec
-	// FIXME: this is a stupid workaround. Just store the parent team in the enitity itself and use that - no need to look up the parent
-	if (!(g_friendlyFire.integer & FF_ENABLE) && ent->parent->client && ent->parent->client->sess.sessionTeam == TEAM_SPECTATOR)
-	{
-		ent->splashDamage = 0;	// no damage
-		ent->think = G_ExplodeMissile;
-		ent->nextthink = int( level.time + crandom()*50 );
-		
-		ent->active = qfalse;
-		if( ent->s.teamNum == TEAM_AXIS ) {
-			level.numActiveAirstrikes[0]--;
-		} else {
-			level.numActiveAirstrikes[1]--; 
-		}
-		return qfalse; // do nothing, don't hurt anyone 
+	if (!G_SupportAvailable(team, SUPPORT_AIRSTRIKE)) {
+		G_SayTo(caller, caller, 2, COLOR_YELLOW, "HQ: ", "All available planes are already en-route.", true);
+		G_GlobalClientEvent(EV_AIRSTRIKEMESSAGE, 0, caller - g_entities);
+		RefundMarker(marker, true);
+		return qfalse;
 	}
-
-	if( ent->s.teamNum == TEAM_AXIS ) {
-		if( level.numActiveAirstrikes[0] > 6 || !G_AvailableAirstrikes( ent->parent ) ) {
-			G_SayTo( ent->parent, ent->parent, 2, COLOR_YELLOW, "HQ: ", "All available planes are already en-route.", true );
-
-			G_GlobalClientEvent( EV_AIRSTRIKEMESSAGE, 0, ent->parent-g_entities );
-
-			ent->active = qfalse;
-			if( ent->s.teamNum == TEAM_AXIS ) {
-				level.numActiveAirstrikes[0]--;
-			} else {
-				level.numActiveAirstrikes[1]--;
-			}
-			// g_weapons handling
-			if (cvars::bg_weapons.ivalue & SBW_FULLBAR ||
-				cvars::bg_weapons.ivalue & SBW_HALFBAR) {
-				float factor = 0;
-				if (cvars::bg_weapons.ivalue & SBW_FULLBAR)
-					factor = 1;
-				else
-					factor = 0.5f;
-				if (ent->parent->client->sess.skill[SK_SIGNALS] >= 2) {
-					ent->parent->client->ps.classWeaponTime -= int( factor * 0.66f * level.lieutenantChargeTime[ent->parent->client->sess.sessionTeam-1] );
-				}
-				else {
-					ent->parent->client->ps.classWeaponTime -= int( factor * level.lieutenantChargeTime[ent->parent->client->sess.sessionTeam-1] );
-				}
-			}
-			return qfalse;
-		}
-	} else {
-		if( level.numActiveAirstrikes[1] > 6 || !G_AvailableAirstrikes( ent->parent ) ) {
-			G_SayTo( ent->parent, ent->parent, 2, COLOR_YELLOW, "HQ: ", "All available planes are already en-route.", true );
-
-			G_GlobalClientEvent( EV_AIRSTRIKEMESSAGE, 0, ent->parent-g_entities );
-
-			ent->active = qfalse;
-			if( ent->s.teamNum == TEAM_AXIS ) {
-				level.numActiveAirstrikes[0]--;
-			} else {
-				level.numActiveAirstrikes[1]--;
-			}
-			// g_weapons handling
-			if (cvars::bg_weapons.ivalue & SBW_FULLBAR ||
-				cvars::bg_weapons.ivalue & SBW_HALFBAR) {
-				float factor = 0;
-				if (cvars::bg_weapons.ivalue & SBW_FULLBAR)
-					factor = 1;
-				else
-					factor = 0.5f;
-				if (ent->parent->client->sess.skill[SK_SIGNALS] >= 2) {
-					ent->parent->client->ps.classWeaponTime -= int( factor * 0.66f * level.lieutenantChargeTime[ent->parent->client->sess.sessionTeam-1] );
-				}
-				else {
-					ent->parent->client->ps.classWeaponTime -= int( factor * level.lieutenantChargeTime[ent->parent->client->sess.sessionTeam-1] );
-				}
-			}
-			return qfalse;
-		}
-	}
-
 	return qtrue;
 }
 
@@ -2975,9 +2915,12 @@ void weapon_callAirStrike( gentity_t *ent ) {
 	ent->think = G_ExplodeMissile;
 	ent->nextthink = int( level.time + 950 + NUMBOMBS*100 + crandom()*50 ); // 950 offset is for aircraft flyby
 
+	// A second request can arrive or a canister can change teams during the flyby delay.
+	if (!weapon_checkAirStrike(ent)) return;
+	ent->supportTeam = static_cast<team_t>(ent->s.teamNum);
+	level.numActiveAirstrikes[ent->supportTeam - TEAM_AXIS]++;
 	ent->active = qtrue;
-
-	G_AddAirstrikeToCounters( ent->parent );
+	RecordSupport(ent->supportTeam, SUPPORT_AIRSTRIKE);
 
 	{
 		gentity_t* te = G_TempEntity( ent->s.pos.trBase, EV_GLOBAL_SOUND );
@@ -2991,12 +2934,9 @@ void weapon_callAirStrike( gentity_t *ent ) {
 
 		G_GlobalClientEvent( EV_AIRSTRIKEMESSAGE, 1, ent->parent-g_entities );
 
-		if( ent->s.teamNum == TEAM_AXIS ) {
-			level.numActiveAirstrikes[0]--;
-		} else {
-			level.numActiveAirstrikes[1]--;
-		}
+		level.numActiveAirstrikes[ent->supportTeam - TEAM_AXIS]--;
 		ent->active = qfalse;
+		RefundMarker(ent, false);
 		return;
 	}
 
@@ -3194,6 +3134,7 @@ Weapon_Artillery
 ==================
 */
 void Weapon_Artillery(gentity_t *ent) {
+	if (ArtilleryDisabledByMode()) return;
 	trace_t trace;
 	int i, count;	
 	vec3_t muzzlePoint, end, bomboffset, pos, fallaxis;
@@ -3210,24 +3151,15 @@ void Weapon_Artillery(gentity_t *ent) {
 		return;
 	}
 
-	if( ent->client->sess.sessionTeam == TEAM_AXIS ) {
-		if( !G_AvailableAirstrikes( ent ) ) {
-			G_SayTo( ent, ent, 2, COLOR_YELLOW, "Fire Mission: ", "Insufficient fire support.", true );
-			ent->active = qfalse;
-
-			G_GlobalClientEvent( EV_ARTYMESSAGE, 0, ent-g_entities );
-
-			return;
-		}
-	} else {
-		if( !G_AvailableAirstrikes( ent ) ) {
-			G_SayTo( ent, ent, 2, COLOR_YELLOW, "Fire Mission: ", "Insufficient fire support.", true );
-			ent->active = qfalse;
-
-			G_GlobalClientEvent( EV_ARTYMESSAGE, 0, ent-g_entities );
-
-			return;
-		}
+	// Original Xmod charges binoculars only after acceptance. An explicit
+	// refund policy charges the request first and restores the requested share.
+	const int paid = g_fieldOps.integer >= 0 ? ChargeSupport(ent) : 0;
+	if (!G_SupportAvailable(ent->client->sess.sessionTeam, SUPPORT_ARTILLERY)) {
+		G_SayTo(ent, ent, 2, COLOR_YELLOW, "Fire Mission: ", "Insufficient fire support.", true);
+		ent->active = qfalse;
+		G_GlobalClientEvent(EV_ARTYMESSAGE, 0, ent - g_entities);
+		RefundSupport(ent, paid, false);
+		return;
 	}
 
 	AngleVectors (ent->client->ps.viewangles, __forward, __right, __up);
@@ -3238,8 +3170,10 @@ void Weapon_Artillery(gentity_t *ent) {
 	VectorMA (muzzlePoint, 8192, __forward, end);
 	trap_Trace (&trace, muzzlePoint, NULL, NULL, end, ent->s.number, MASK_SHOT);
 
-	if (trace.surfaceFlags & SURF_NOIMPACT)
+	if (trace.surfaceFlags & SURF_NOIMPACT) {
+		RefundSupport(ent, paid, false);
 		return;
+	}
 
 	VectorCopy(trace.endpos,pos);
 	VectorCopy(pos,bomboffset);
@@ -3251,10 +3185,11 @@ void Weapon_Artillery(gentity_t *ent) {
 
 		G_GlobalClientEvent( EV_ARTYMESSAGE, 1, ent-g_entities );
 
+		RefundSupport(ent, paid, false);
 		return;
 	}
 
-	G_AddAirstrikeToCounters( ent );
+	RecordSupport(ent->client->sess.sessionTeam, SUPPORT_ARTILLERY);
 
 	G_SayTo( ent, ent, 2, COLOR_YELLOW, "Fire Mission: ", "Firing for effect!", true );
 
@@ -3358,24 +3293,7 @@ void Weapon_Artillery(gentity_t *ent) {
 		VectorCopy(bomb->s.pos.trBase,bomb2->r.currentOrigin);
 	}
 
-	// g_noCharge: Skip charge consumption if enabled
-	if (!g_noCharge.integer) {
-		if( ent->client->sess.skill[SK_SIGNALS] >= 5 && (cvars::bg_sk5_fdops.ivalue & SK5_FDO_CHARGE)) {
-			if (level.time - ent->client->ps.classWeaponTime > level.lieutenantChargeTime[ent->client->sess.sessionTeam-1])
-				ent->client->ps.classWeaponTime = level.time - level.lieutenantChargeTime[ent->client->sess.sessionTeam-1];
-			
-			ent->client->ps.classWeaponTime += int( 0.66f * level.lieutenantChargeTime[ent->client->sess.sessionTeam-1] * SK5G_CHARGE_FACTOR );
-		}
-		else if( ent->client->sess.skill[SK_SIGNALS] >= 2 ) {
-			if (level.time - ent->client->ps.classWeaponTime > level.lieutenantChargeTime[ent->client->sess.sessionTeam-1])
-				ent->client->ps.classWeaponTime = level.time - level.lieutenantChargeTime[ent->client->sess.sessionTeam-1];
-			
-			ent->client->ps.classWeaponTime += int( 0.66f * level.lieutenantChargeTime[ent->client->sess.sessionTeam-1] );
-		}
-		else {
-			ent->client->ps.classWeaponTime = level.time;
-		}
-	}
+	if (g_fieldOps.integer < 0) ChargeSupport(ent);
 
 	// OSP -- weapon stats
 #ifndef DEBUG_STATS
@@ -4816,23 +4734,16 @@ void FireWeapon( gentity_t *ent ) {
 		Weapon_Engineer( ent );
 		break;
 
-	case WP_SMOKE_MARKER:
-		if( level.time - ent->client->ps.classWeaponTime > level.lieutenantChargeTime[ent->client->sess.sessionTeam-1] ) {
-			ent->client->ps.classWeaponTime = level.time - level.lieutenantChargeTime[ent->client->sess.sessionTeam-1];
-		}
-
-		// g_noCharge: Skip charge consumption if enabled
-		if (!g_noCharge.integer) {
-			if (ent->client->sess.skill[SK_SIGNALS] >= 5 && (cvars::bg_sk5_fdops.ivalue & SK5_FDO_CHARGE))
-				ent->client->ps.classWeaponTime += int( .66f * level.lieutenantChargeTime[ent->client->sess.sessionTeam-1] * SK5G_CHARGE_FACTOR );
-			else if (ent->client->sess.skill[SK_SIGNALS] >= 2)
-				ent->client->ps.classWeaponTime += int( .66f * level.lieutenantChargeTime[ent->client->sess.sessionTeam-1] );
-			else
-				ent->client->ps.classWeaponTime = level.time;
-		}
-
+	case WP_SMOKE_MARKER: {
+		const int paid = ChargeSupport(ent);
 		pFiredShot = weapon_grenadelauncher_fire(ent, WP_SMOKE_MARKER);
+		if (pFiredShot) {
+			pFiredShot->supportCharge = paid;
+			pFiredShot->supportPayer = ent->s.number;
+			pFiredShot->supportConnectTime = ent->client->pers.connectTime;
+		}
 		break;
+	}
 	// -NERVE - SMF
 	case WP_MEDIC_SYRINGE:
 		Weapon_Syringe(ent);

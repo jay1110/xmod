@@ -81,6 +81,8 @@ OnSameTeam
 ==============
 */
 qboolean OnSameTeam( gentity_t *ent1, gentity_t *ent2 ) {
+	if (g_gametype.integer == GT_WOLF_DM && ent1 != ent2)
+		return qfalse;
 	if ( !ent1->client || !ent2->client ) {
 		return qfalse;
 	}
@@ -826,12 +828,58 @@ gentity_t *SelectRandomTeamSpawnPoint( int teamstate, team_t team, int spawnObje
 
 
 
-/*
-===========
-SelectCTFSpawnPoint
+// Both factions draw from the same pool. Dedicated DM spots outrank Objective
+// starts, subject to occupancy, a ten-second reuse delay and map geometry.
+gentity_t *SelectFreeForAllSpawnPoint(gentity_t *player, vec3_t origin, vec3_t angles) {
+	extern vec3_t playerMins, playerMaxs;
+	const int forbidden = player->r.svFlags & SVF_BOT ? FL_NO_BOTS : FL_NO_HUMANS;
+	gentity_t *chosen = NULL;
+	int best = -1, count = 0;
+	for (int i = MAX_CLIENTS; i < level.num_entities; ++i) {
+		gentity_t *spot = &g_entities[i];
+		if (!spot->inuse || !spot->classname || (spot->flags & forbidden) ||
+		    spot->entstate == STATE_INVISIBLE || spot->entstate == STATE_UNDERCONSTRUCTION)
+			continue;
+		const bool green = !Q_stricmp(spot->classname, "team_CTF_greenspawn");
+		const bool team = !Q_stricmp(spot->classname, "team_CTF_redspawn") ||
+		                  !Q_stricmp(spot->classname, "team_CTF_bluespawn");
+		const bool neutral = !Q_stricmp(spot->classname, "info_player_deathmatch");
+		if (!green && !team && !neutral) continue;
+		const bool active = (spot->spawnflags & 2) != 0;
+		if (!active && (green || (team && level.scriptEntity))) continue;
 
-============
-*/
+		vec3_t start, floor;
+		VectorCopy(spot->s.origin, start);
+		start[2] += 9;
+		VectorCopy(start, floor);
+		floor[2] -= 256;
+		trace_t trace;
+		trap_TraceCapsule(&trace, start, playerMins, playerMaxs, floor, ENTITYNUM_NONE, MASK_PLAYERSOLID & ~CONTENTS_BODY);
+		if (trace.startsolid || trace.allsolid || trace.fraction == 1 || trace.plane.normal[2] < 0.7f ||
+		    (trap_PointContents(trace.endpos, ENTITYNUM_NONE) & (CONTENTS_LAVA | CONTENTS_SLIME | CONTENTS_NODROP)))
+			continue;
+
+		// Prefer a free, rested point. A small or crowded map can reuse a point.
+		const bool rested = !spot->timestamp || level.time >= spot->timestamp;
+		const int quality = (!SpotWouldTelefrag(spot) ? 16 : 0) +
+		                    (green ? 8 : 0) + (rested ? 4 : 0) + (neutral || active ? 1 : 0);
+		if (quality < best) continue;
+		if (quality > best) {
+			best = quality;
+			count = 0;
+		}
+		++count;
+		if (rand() % count == 0) chosen = spot;
+	}
+	if (chosen) {
+		chosen->timestamp = level.time + 10000;
+		VectorCopy(chosen->s.origin, origin);
+		origin[2] += 9;
+		VectorCopy(chosen->s.angles, angles);
+	}
+	return chosen;
+}
+
 gentity_t *SelectCTFSpawnPoint ( team_t team, int teamstate, vec3_t origin, vec3_t angles, int spawnObjective ) {
 	gentity_t	*spot;
 
@@ -1044,6 +1092,17 @@ void SP_team_CTF_redspawn(gentity_t *ent) {
 	VectorSet (ent->r.maxs, 16, 16, 32);
 
 	ent->think = DropToFloor;
+}
+
+/*QUAKED team_CTF_greenspawn (0 1 0) (-16 -16 -24) (16 16 32) ? INVULNERABLE STARTACTIVE
+Shared spawn for Deathmatch. Set STARTACTIVE to enable the point at map start.
+*/
+void SP_team_CTF_greenspawn(gentity_t *ent) {
+	if (g_gametype.integer != GT_WOLF_DM) {
+		G_FreeEntity(ent);
+		return;
+	}
+	SP_team_CTF_redspawn(ent);
 }
 
 // JPW NERVE edited quaked def
@@ -1641,16 +1700,23 @@ void G_swapTeams(void)
 		G_teamReset(i, qtrue);
 	}
 
-	for(i=0; i<level.numConnectedClients; i++) {
-		cl = level.clients + level.sortedClients[i];
+	// ClientBegin recalculates sortedClients. Walk the stable slots so each
+	// player changes sides exactly once during a live swap.
+	for(i=0; i<level.maxclients; i++) {
+		cl = level.clients + i;
+		if (cl->pers.connected != CON_CONNECTED) continue;
 
 		if(cl->sess.sessionTeam == TEAM_AXIS) cl->sess.sessionTeam = TEAM_ALLIES;
 		else if(cl->sess.sessionTeam == TEAM_ALLIES) cl->sess.sessionTeam = TEAM_AXIS;
 		else continue;
 
+		G_LeaveTank(&g_entities[i], qfalse);
+		G_RemoveClientFromFireteams(i, qtrue, qfalse);
+		if (g_landminetimeout.integer) G_ExplodeMines(&g_entities[i]);
+		G_FadeItems(&g_entities[i], MOD_SATCHEL);
 		G_UpdateCharacter(cl);
-		ClientUserinfoChanged(level.sortedClients[i]);
-		ClientBegin(level.sortedClients[i]);
+		ClientUserinfoChanged(i);
+		ClientBegin(i);
 	}
 
 	AP("cp \"^1Teams have been swapped!\n\"");
@@ -1696,9 +1762,9 @@ int QDECL G_SortPlayersByXPRate( const void *a, const void *b ) {
 }
  
 // Shuffle active players onto teams
-void G_shuffleTeams(void)
+void G_shuffleTeams(bool randomOrder)
 {
-	int i, cTeam;;
+	int i, cTeam;
 	int cnt = 0;
 	int	sortClients[MAX_CLIENTS];
 
@@ -1717,7 +1783,11 @@ void G_shuffleTeams(void)
 		sortClients[ cnt++ ] = level.sortedClients[ i ];
 	}
 
-	qsort( sortClients, cnt, sizeof( int ), G_SortPlayersByXPRate );
+	if (randomOrder) {
+		for (i = cnt - 1; i > 0; --i) std::swap(sortClients[i], sortClients[rand() % (i + 1)]);
+	} else {
+		qsort( sortClients, cnt, sizeof( int ), G_SortPlayersByXPRate );
+	}
 
 	for( i = 0; i < cnt; i++ ) {
 		cl = level.clients + sortClients[i];

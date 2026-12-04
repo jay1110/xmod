@@ -729,6 +729,20 @@ CG_DrawSpeed
 */
 #define   SPEED_US_TO_KPH   15.58f  
 #define   SPEED_US_TO_MPH   23.44f  
+void CG_UpdateSpeed() {
+	const float speed = VectorLength(cg.predictedPlayerState.velocity);
+	if (cg.speedClient != cg.snap->ps.clientNum) {
+		cg.speedClient = cg.snap->ps.clientNum;
+		cg.maxSpeed = 0;
+		cg.speedTime = 0;
+	}
+	if (speed > cg.maxSpeed) cg.maxSpeed = speed;
+	if (cg.time >= cg.speedTime) {
+		cg.lastSpeed = speed;
+		cg.speedTime = cg.time + cg_speedRefresh.integer;
+	}
+}
+
 static float CG_DrawSpeed( float y ) {
 	int w;
 
@@ -740,23 +754,14 @@ static float CG_DrawSpeed( float y ) {
 	CG_GetHudBackgroundColor( timerBackground );
 	CG_GetHudBorderColor( timerBorder );
 
-    if (cg.time > cg.speedTime) {
-        cg.lastSpeed = VectorLength(cg.predictedPlayerState.velocity);
-        cg.speedTime = cg.time + cg_speedRefresh.integer;
-    }
-
-    switch (cg_drawSpeed.integer) {
-    case 1:
-    default:
-        s = va("%.1f UPS", cg.lastSpeed);
-        break;
-    case 2:
-        s = va("%.1f km/hr", cg.lastSpeed / SPEED_US_TO_KPH);
-        break;
-    case 3:
-        s = va("%.1f mi/hr", cg.lastSpeed / SPEED_US_TO_MPH);
-        break;
-    }
+	const int mode = cg_drawSpeed.integer;
+	const float divisor = mode == 3 || mode == 4 ? SPEED_US_TO_KPH : mode == 5 || mode == 6 ? SPEED_US_TO_MPH : 1.f;
+	const char *unit = mode == 3 || mode == 4 ? "km/hr" : mode == 5 || mode == 6 ? "mi/hr" : "UPS";
+	if (mode == 2 || mode == 4 || mode == 6) {
+		s = va("%.1f %s (max %.1f)", cg.lastSpeed / divisor, unit, cg.maxSpeed / divisor);
+	} else {
+		s = va("%.1f %s", cg.lastSpeed / divisor, unit);
+	}
 
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
 
@@ -809,6 +814,7 @@ static float CG_DrawTimer( float y ) {
 	if (cgs.gamestate != GS_PLAYING)
 		return y;
 
+	const float limit = cgs.gametype == GT_WOLF_TDM && !(cgs.tdmFlags & 16) ? 0.f : cgs.timelimit;
 	char		*s;
 	int			w;
 	int			mins, seconds, tens;
@@ -821,10 +827,10 @@ static float CG_DrawTimer( float y ) {
 	CG_GetHudBorderColor( timerBorder );
 
 	// CHRUKER: b018 - Respawn timer shouldn't be shown in spectator mode
-	rt = (cgs.gametype != GT_WOLF_LMS && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
-							va("^F%d%s", CG_CalculateReinfTime( qfalse ), ((cgs.timelimit <= 0.0f) ? "" : " ")) : "";
+	rt = (cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
+							va("^F%d%s", CG_CalculateReinfTime( qfalse ), ((limit <= 0.0f) ? "" : " ")) : "";
 
-	msec = int( cgs.timelimit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime );
+	msec = int( limit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime );
 
 	seconds = msec / 1000;
 	mins = seconds / 60;
@@ -832,11 +838,11 @@ static float CG_DrawTimer( float y ) {
 	tens = seconds / 10;
 	seconds -= tens * 10;
 
-	if (msec < 0 && cgs.timelimit > 0.0f) {
+	if (msec < 0 && limit > 0.0f) {
 		s = va( "^N0:00" );
 		color[3] = fabs(sin(cg.time * 0.002));
 	} else {
-		if(cgs.timelimit <= 0.0f) {
+		if(limit <= 0.0f) {
 			s = va( "%s", rt);
 		} else {
 			s = va( "%s^*%i:%i%i", rt, mins, tens, seconds);
@@ -845,6 +851,7 @@ static float CG_DrawTimer( float y ) {
 		color[3] = 1.f;
 	}
 
+	if (!*s) return y;
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
@@ -894,7 +901,7 @@ static void CG_DrawUpperRight( void ) {
 	y = 20 + 100 + 32;
 
 	// CHRUKER: b008 - Round timer and respawn timer gone when cg_drawFireteamOverlay
-	if( cg_drawFireteamOverlay.integer ) {
+	if( cg_drawFireteamOverlay.integer && cgs.gametype != GT_WOLF_DM ) {
 		if(CG_IsOnFireteam( cg.clientNum )) {
 			rectDef_t rect = { 10, 10, 100, 100 };
 			CG_DrawFireTeamOverlay( &rect );
@@ -2625,6 +2632,8 @@ static void CG_DrawNoShootIcon( void ) {
 
 	if( cg.predictedPlayerState.eFlags & EF_PRONE && cg.snap->ps.weapon == WP_PANZERFAUST ) {
 		trap_R_SetColor( colorRed );
+	} else if ( cgs.gametype == GT_WOLF_DM ) {
+		return;
 	} else if ( cg.crosshairClientNoShoot 
 				// xkan, 1/6/2003 - don't shoot friend or civilian
 				|| cg.snap->ps.serverCursorHint == HINT_PLYR_NEUTRAL
@@ -2783,7 +2792,7 @@ static float CG_ScanForCrosshairEntity( float * zChange, qboolean * hitClient ) 
 
 	cent = &cg_entities[cg.crosshairClientNum];
 
-	if( cent && cent->currentState.powerups & (1 << PW_OPS_DISGUISED) ) {
+	if( cgs.gametype != GT_WOLF_DM && cent && cent->currentState.powerups & (1 << PW_OPS_DISGUISED) ) {
 		if (cgs.clientinfo[cg.crosshairClientNum].team == cgs.clientinfo[cg.clientNum].team) {
 			cg.crosshairClientNoShoot = qtrue;
 		}
@@ -3102,6 +3111,7 @@ static void CG_DrawCrosshairNames( void ) {
 
     // Handle players
     } else {
+        if (cgs.gametype == GT_WOLF_DM && cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR) return;
         // Non-teammates
         if (cgs.clientinfo[cg.crosshairClientNum].team != cgs.clientinfo[cg.snap->ps.clientNum].team ) {
             // Disguised players
@@ -3711,6 +3721,7 @@ static void CG_DrawSpectatorMessage( void ) {
 
 
 float CG_CalculateReinfTime_Float( qboolean menu ) {
+	if (cgs.gametype == GT_WOLF_DM) return 0.f;
 	team_t team; 
 	int dwDeployTime; 
 
@@ -3756,6 +3767,8 @@ static void CG_DrawLimboMessage( void ) {
 	if( cg.snap->ps.pm_flags & PMF_LIMBO || cgs.clientinfo[cg.clientNum].team == TEAM_SPECTATOR ) {
 		return;
 	}
+
+	if (cgs.gametype == GT_WOLF_DM) return;
 
 	if( cg_descriptiveText.integer ) {
 		str = CG_TranslateString( "You are wounded and waiting for a medic." );
@@ -3805,7 +3818,7 @@ static qboolean CG_DrawFollow(void)
 
 	// if in limbo, show different follow message 
 	if(cg.snap->ps.pm_flags & PMF_LIMBO) {
-		if(cgs.gametype != GT_WOLF_LMS) {
+		if(cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM) {
 			if( cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] == 0 ) {
 				if( cg.snap->ps.persistant[PERS_RESPAWNS_PENALTY] >= 0 ) {
 					int deployTime = (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS) ? cg_redlimbotime.integer : cg_bluelimbotime.integer;
@@ -4914,6 +4927,8 @@ static void CG_DrawNewCompass( void ) {
 	lastangle += anglespeed;
 	CG_DrawRotatedPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compass2Shader, lastangle );
 
+	if (cgs.gametype == GT_WOLF_DM) return;
+
     // Voice chat icons
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		centity_t *cent = &cg_entities[i];
@@ -5384,7 +5399,17 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 	// Jaybird - Colored Field Ops recharge.
 	if (cgs.clientinfo[cg.clientNum].cls == PC_FIELDOPS ) {
 		int teamNum = cgs.clientinfo[cg.snap->ps.clientNum].team;
-		if( atoi( Info_ValueForKey( CG_ConfigString( CS_AVAILABLESTRIKES ), teamNum == TEAM_AXIS ? "axis" : "allies" )) == 0 ) {
+		const char *info = CG_ConfigString(CS_AVAILABLESTRIKES);
+		const char *key = teamNum == TEAM_AXIS ? "axis" : "allies";
+		const char *available = Info_ValueForKey(info, key);
+		if (cg.snap->ps.weapon == WP_BINOCULARS || (cg.snap->ps.eFlags & EF_ZOOMING)) {
+			const char *arty = Info_ValueForKey(info, teamNum == TEAM_AXIS ? "axisArty" : "alliesArty");
+			if (*arty) available = arty;
+		} else if (cg.snap->ps.weapon == WP_SMOKE_MARKER) {
+			const char *air = Info_ValueForKey(info, teamNum == TEAM_AXIS ? "axisAir" : "alliesAir");
+			if (*air) available = air;
+		}
+		if (!atoi(available)) {
 			color[0] = color[3] = 1.f;
 			color[1] = color[2] = 0.f;
 			trap_R_SetColor( color );
@@ -5841,6 +5866,43 @@ void CG_DrawDemoRecording( void ) {
 	CG_Text_Paint_Ext( 5, cg_recording_statusline.integer, 0.2f, 0.2f, colorWhite, status, 0, 0, 0, &cgs.media.limboFont2 );
 }
 
+static void CG_DrawWoundedNames() {
+	const playerState_t &ps = cg.snap->ps;
+	const int team = ps.persistant[PERS_TEAM];
+	if (cgs.gametype == GT_WOLF_DM || !cg_woundedNames.integer || cg.demoPlayback || cg.cameraMode || cg.showGameView ||
+	    (ps.pm_flags & (PMF_FOLLOW | PMF_LIMBO)) || ps.clientNum != cg.clientNum ||
+	    (team != TEAM_AXIS && team != TEAM_ALLIES)) return;
+
+	const bool wounded = ps.stats[STAT_HEALTH] <= 0;
+	if (!wounded && ps.stats[STAT_PLAYER_CLASS] != PC_MEDIC) return;
+	for (int i = 0; i < MAX_CLIENTS; ++i) {
+		centity_t &ent = cg_entities[i];
+		const clientInfo_t &ci = cgs.clientinfo[i];
+		if (i == ps.clientNum || !ci.infoValid || ci.team != team || !ci.name[0] || !ent.currentValid ||
+		    ent.currentState.eType != ET_PLAYER || ent.currentState.clientNum != i) continue;
+		const bool targetDead = (ent.currentState.eFlags & EF_DEAD) != 0;
+		if (wounded ? (targetDead || ci.cls != PC_MEDIC) : !targetDead) continue;
+
+		vec3_t position;
+		VectorCopy(ent.lerpOrigin, position);
+		if (!wounded) {
+			float distance = Distance(position, cg.predictedPlayerState.origin);
+			if (distance < 64 || distance > 1600) continue;
+		}
+		position[2] += wounded ? 48.f : 8.f;
+		float x, y;
+		if (!CG_WorldCoordToScreenCoordFloat(position, &x, &y) ||
+		    x < 0 || x > Ccg_WideX(SCREEN_WIDTH) || y < 0 || y > SCREEN_HEIGHT) continue;
+
+		trace_t trace;
+		CG_Trace(&trace, cg.refdef.vieworg, NULL, NULL, position, ps.clientNum, MASK_SOLID);
+		if (trace.fraction < 1.f || trace.startsolid) continue;
+		float width = CG_Text_Width_Ext(ci.name, .18f, 0, &cgs.media.limboFont2);
+		CG_Text_Paint_Ext(x - width * .5f, y, .18f, .18f, colorWhite, ci.name,
+		                  0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont2);
+	}
+}
+
 /*
 =================
 CG_Draw2D
@@ -5916,6 +5978,8 @@ static void CG_Draw2D( void ) {
 
 	// don't draw center string if scoreboard is up
 	if ( !CG_DrawScoreboard() ) {
+		CG_DrawDeathmatchHUD();
+		CG_DrawWoundedNames();
 		// World-space player labels belong to the live HUD.
 		const clientInfo_t &viewer = cgs.clientinfo[cg.snap->ps.clientNum];
 		if (viewer.team == TEAM_SPECTATOR && (viewer.shoutcaster || cgs.spectatorNames)) {
@@ -6390,7 +6454,7 @@ void CG_ShoutcasterItems() {
 				CG_ShoutcasterDynamite( i );
 				break;
 			case ET_PLAYER:
-				CG_ShoutcasterPlayer( i );
+				if (cg_drawSpectatorNames.integer && i < MAX_CLIENTS) CG_ShoutcasterPlayer(i);
 				break;
 			default:
 				break;

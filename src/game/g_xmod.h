@@ -35,6 +35,8 @@ extern vmCvar_t	g_dragCorpse;
 extern vmCvar_t	g_shove;
 extern vmCvar_t	g_classChange;
 extern vmCvar_t	team_maxArtillery;
+extern vmCvar_t team_airstrikeTime, team_artyTime, g_fieldOps;
+extern vmCvar_t g_medPackSinkDelay, g_ammoPackSinkDelay;
 extern vmCvar_t g_artilleryHints;
 extern vmCvar_t g_killingSpree;
 extern vmCvar_t	g_xpSave;
@@ -86,6 +88,7 @@ extern vmCvar_t g_countryflags;
 
 // Class specific cvars
 extern vmCvar_t	g_engineers;
+extern vmCvar_t g_preciseLandmineTrigger;
 extern vmCvar_t	g_soldiers;
 
 extern vmCvar_t g_medicSelfHealDelay;
@@ -333,6 +336,8 @@ void     G_AdminChat             ( gentity_t* );
 int      G_SkillForMOD           ( int );
 void     G_TeamDamageRestriction ( gentity_t* );
 int      G_TeamMaxArtillery      ( );
+enum SupportType { SUPPORT_AIRSTRIKE, SUPPORT_ARTILLERY };
+bool G_SupportAvailable(int team, SupportType type);
 int      G_TeamMaxLandMines      ( );
 int      G_TeamMaxTripmines      ( );
 void     ThrowingKnifeTouch      ( gentity_t*, gentity_t*, trace_t* );

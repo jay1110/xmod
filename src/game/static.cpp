@@ -42,6 +42,8 @@ namespace objects {
     Cvar bg_weapons         ( "g_weapons",        "0",  CVAR_XMODINFO );
     Cvar bg_wolfrof         ( "g_wolfrof",        "0",  CVAR_XMODINFO );
 
+    Cvar bg_rifleGrenadeWar ( "g_rifleGrenadeWar", "0", CVAR_XMODINFO );
+    Cvar bg_maxSoldiers    ( "team_maxSoldiers", "-1", CVAR_XMODINFO );
     Cvar bg_maxEngineers    ( "team_maxEngineers","-1", CVAR_XMODINFO );
     Cvar bg_maxMedics       ( "team_maxMedics",   "-1", CVAR_XMODINFO );
     Cvar bg_maxFieldOps     ( "team_maxFieldOps", "-1", CVAR_XMODINFO );
@@ -76,6 +78,9 @@ namespace objects {
     Cvar bg_fixedphysicsfps    ( "g_fixedphysicsfps",     "125", CVAR_XMODINFO );
 
     Cvar bg_proneDelay         ( "g_proneDelay",          "0",   CVAR_XMODINFO );
+    Cvar bg_crouchStandDelay   ( "g_crouchStandDelay",    "0",   CVAR_ARCHIVE | CVAR_XMODINFO );
+    Cvar bg_standCrouchDelay   ( "g_standCrouchDelay",    "0",   CVAR_ARCHIVE | CVAR_XMODINFO );
+    Cvar g_tankMountDelay      ( "g_tankMountDelay",      "0",   CVAR_ARCHIVE );
 
     Cvar bg_doubleJump         ( "g_doubleJump",          "0",   CVAR_XMODINFO );
     Cvar bg_djHeight           ( "g_djHeight",            "1.4", CVAR_XMODINFO );
@@ -282,6 +287,7 @@ namespace builtins {
     PutTeam          putTeam;
     Rename           rename;
     Records          records;
+    DelRecords       delRecords;
     Reset            reset;
     ResetXp          resetXp;
     ResetmyXp        resetmyXp;

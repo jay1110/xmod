@@ -143,6 +143,8 @@ static void G_UpgradeSkill( gentity_t *ent, skillType_t skill ) {
 
 	ClientUserinfoChanged( ent-g_entities );
 
+    if (cvars::bg_rifleGrenadeWar.ivalue) return;
+
 	// Give em rightaway
 	// Jaybird - Upgrade some skills IMMEDIATELY
 	// Added akimbo upgrades immediately, and level 4 soldier thompson
@@ -238,7 +240,12 @@ void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 		va ( "%d %d %d %f" , ent->client->sess.sessionTeam , ent->client->sess.playerType , 
 			skill , oldskillpoints - ent->client->sess.skillpoints[skill] ) ) ;
 
-	level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] -= int( oldskillpoints - ent->client->sess.skillpoints[skill] );
+	if (g_gametype.integer == GT_WOLF_TDM) {
+		if (!(g_TDMOptions.integer & 1))
+			G_AddTDMScore(ent->client->sess.sessionTeam, ent->client->sess.skillpoints[skill] - oldskillpoints);
+	} else {
+		level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] -= int( oldskillpoints - ent->client->sess.skillpoints[skill] );
+	}
 	level.teamXP[ skill ][ ent->client->sess.sessionTeam - TEAM_AXIS ] -= oldskillpoints - ent->client->sess.skillpoints[skill];
 }
 
@@ -289,7 +296,12 @@ void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 
 	ent->client->sess.skillpoints[skill] += points;
 
-	level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] += int( points );
+	if (g_gametype.integer == GT_WOLF_TDM) {
+		if (!(g_TDMOptions.integer & 1))
+			G_AddTDMScore(ent->client->sess.sessionTeam, points);
+	} else {
+		level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] += int( points );
+	}
 
 	// CHRUKER: b013 - Was printing this with many many decimals
 //	G_Printf( "%s just got %.0f skill points for skill %s\n", ent->client->pers.netname, points, skillNames[skill] );

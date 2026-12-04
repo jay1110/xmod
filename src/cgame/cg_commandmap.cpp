@@ -482,6 +482,10 @@ static void CG_DrawPlayerEntity( mapEntityData_t* mEnt, float x, float y, float 
 {
     vec2_t string_pos = { 0, 0 };
 
+    if (mEnt->data < 0 || mEnt->data >= MAX_CLIENTS) return;
+    if (cgs.gametype == GT_WOLF_DM && cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR &&
+        mEnt->data != cg.clientNum) return;
+
     // Do not draw if their clientinfo is not valid
     clientInfo_t* ci = &cgs.clientinfo[mEnt->data];
 	if(!ci->infoValid) {

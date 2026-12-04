@@ -230,6 +230,15 @@ void G_RegisterPlayerClasses( void )
 			}
 		}
 	}
+
+	// Mapscripts publish all /character alternatives during entity spawning.
+	for (int i = 1; i < MAX_CHARACTERS && level.ncs[NCS_CHARACTERS + i][0]; ++i) {
+		const char *path = level.ncs[NCS_CHARACTERS + i];
+		character = BG_FindFreeCharacter(path);
+		if (!character || !G_RegisterCharacter(path, character)) {
+			G_Error("spawnbot: failed to register character '%s'\n", path);
+		}
+	}
 }
 
 /*

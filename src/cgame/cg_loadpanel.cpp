@@ -212,6 +212,10 @@ const char* CG_LoadPanel_GameTypeName( gametype_t gt ) {
 			return "Campaign";
 		case GT_WOLF_LMS:
 			return "Last Man Standing";
+		case GT_WOLF_MAPVOTE:
+			return "Map Voting";
+		case GT_WOLF_TDM: return "Team Deathmatch";
+		case GT_WOLF_DM: return "Deathmatch";
 		default:
 			break;
 	}
@@ -517,7 +521,11 @@ void CG_LoadPanel_RenderMissionDescriptionText( panel_button_t* button ) {
 
 //	DC->fillRect( button->rect.x, button->rect.y, button->rect.w, button->rect.h, colorRed );
 
-	if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
+	if (cgs.gametype == GT_WOLF_DM) {
+		cs = "Every player is an opponent. Earn frags to lead the individual standings.";
+	} else if (cgs.gametype == GT_WOLF_TDM) {
+		cs = "Score points for your team. Use /tdminfo to see the target and scoring rules.";
+	} else if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
 
 		cs = DC->descriptionForCampaign();
 		if( !cs ) {
@@ -624,7 +632,7 @@ void CG_LoadPanel_RenderCampaignPins( panel_button_t* button ) {
 	s = Info_ValueForKey( buffer, "g_gametype" );
 	gametype = atoi(s);*/
 
-	if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF ) {
+	if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF || cgs.gametype == GT_WOLF_MAPVOTE || cgs.gametype == GT_WOLF_TDM || cgs.gametype == GT_WOLF_DM ) {
 		float px, py;
 
 		if( !cgs.arenaInfoLoaded ) {

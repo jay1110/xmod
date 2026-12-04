@@ -246,6 +246,7 @@ vmCvar_t	cg_crosshairAlphaAlt;
 vmCvar_t	cg_crosshairColor;
 vmCvar_t	cg_crosshairColorAlt;
 vmCvar_t	cg_crosshairPulse;
+vmCvar_t cg_TDMScorePos;
 vmCvar_t	cg_drawReinforcementTime;
 vmCvar_t	cg_drawWeaponIconFlash;
 vmCvar_t	cg_noAmmoAutoSwitch;
@@ -318,6 +319,17 @@ vmCvar_t	cg_muzzleFlash;
 vmCvar_t    cg_mapZoom;
 
 vmCvar_t    cg_locationMode;
+vmCvar_t cg_tracers;
+vmCvar_t cg_smokeparticles;
+vmCvar_t cg_impactparticles;
+vmCvar_t cg_trailparticles;
+vmCvar_t cg_woundedNames;
+vmCvar_t cg_locations;
+vmCvar_t cg_FTAutoSelect;
+vmCvar_t cg_tkSounds;
+vmCvar_t cg_goatSound;
+vmCvar_t cg_shoveSounds;
+vmCvar_t cg_drawSpectatorNames;
 vmCvar_t    cg_locationMaxChars;
 vmCvar_t    cg_locationJustify;
 
@@ -526,6 +538,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_crosshairColor, "cg_crosshairColor", "White", CVAR_ARCHIVE },
 	{ &cg_crosshairColorAlt, "cg_crosshairColorAlt", "White", CVAR_ARCHIVE },
 	{ &cg_crosshairPulse, "cg_crosshairPulse", "1", CVAR_ARCHIVE },
+	{ &cg_TDMScorePos, "cg_TDMScorePos", "0", CVAR_ARCHIVE },
 	{ &cg_drawReinforcementTime, "cg_drawReinforcementTime", "1", CVAR_ARCHIVE },
 	{ &cg_drawWeaponIconFlash, "cg_drawWeaponIconFlash", "0", CVAR_ARCHIVE },
 	{ &cg_noAmmoAutoSwitch, "cg_noAmmoAutoSwitch", "1", CVAR_ARCHIVE },
@@ -590,6 +603,17 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_muzzleFlash,		"cg_muzzleFlash",		"1",	CVAR_ARCHIVE },
     { &cg_mapZoom,          "cg_mapZoom",           "5.159",CVAR_ARCHIVE },
 
+    { &cg_tracers, "cg_tracers", "1", CVAR_ARCHIVE },
+    { &cg_smokeparticles, "cg_smokeparticles", "1", CVAR_ARCHIVE },
+    { &cg_impactparticles, "cg_impactparticles", "1", CVAR_ARCHIVE },
+    { &cg_trailparticles, "cg_trailparticles", "1", CVAR_ARCHIVE },
+    { &cg_woundedNames, "cg_woundedNames", "1", CVAR_ARCHIVE },
+    { &cg_locations, "cg_locations", "3", CVAR_ARCHIVE },
+    { &cg_FTAutoSelect, "cg_FTAutoSelect", "1", CVAR_ARCHIVE },
+    { &cg_tkSounds, "cg_tkSounds", "1", CVAR_ARCHIVE },
+    { &cg_goatSound, "cg_goatSound", "3", CVAR_ARCHIVE },
+    { &cg_shoveSounds, "cg_shoveSounds", "1", CVAR_ARCHIVE },
+    { &cg_drawSpectatorNames, "cg_drawSpectatorNames", "1", CVAR_ARCHIVE },
     { &cg_locationMode,     "cg_locationMode",      "0",    CVAR_ARCHIVE },
     { &cg_locationMaxChars, "cg_locationMaxChars",  "25",    CVAR_ARCHIVE },
     { &cg_locationJustify,  "cg_locationJustify",   "0",    CVAR_ARCHIVE },
@@ -3150,7 +3174,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
 		CG_LocateCampaign();
 		if (!cgs.campaignInfoLoaded) CG_LocateArena();
-	} else if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF ) {
+	} else if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF || cgs.gametype == GT_WOLF_MAPVOTE || cgs.gametype == GT_WOLF_TDM || cgs.gametype == GT_WOLF_DM ) {
 		CG_LocateArena();
 	}
 

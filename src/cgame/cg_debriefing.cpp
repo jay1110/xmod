@@ -1276,11 +1276,13 @@ void CG_Debriefing_Startup( void ) {
 		trap_S_StartLocalSound( trap_S_RegisterSound( "sound/music/axis_win.wav", qtrue ), CHAN_LOCAL_SOUND );
 	}
 
-	cgs.dbMode = 0;
+	CG_MapVote_Reset();
+	cgs.dbMode = CG_MapVote_Enabled() ? 3 : 0;
 }
 
 void CG_Debriefing_Shutdown( void ) {
 	cgs.dbShowing = qfalse;
+	CG_MapVote_Reset();
 }
 
 void CG_Debriefing_InfoRequests( void ) {
@@ -1322,7 +1324,7 @@ qboolean CG_Debriefing_Draw( void ) {
 	Vector4Copy(listText, debriefPlayerHeadingSmallerFont.colour);
 	Vector4Copy(listText, debriefPlayerListFont.colour);
 	Vector4Copy(listText, debriefPlayerInfoFont.colour);
-	CG_Debriefing_InfoRequests();
+	if (!CG_MapVote_Request()) CG_Debriefing_InfoRequests();
 
 	// Keep the intermission camera visible behind the translucent panels.
 
@@ -1339,19 +1341,12 @@ qboolean CG_Debriefing_Draw( void ) {
 	switch( cgs.dbMode ) {
 		case 1:
 			BG_PanelButtonsRender( teamDebriefPanelButtons );
-			BG_PanelButtonsRender(chatPanelButtons);
-			if (cg_uiStyle.integer) BG_PanelButtonsRender(debriefTabButtons);
-
-			CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
-
+			break;
+		case 3:
+			CG_MapVote_Draw();
 			break;
 		case 0:
 			CG_DrawScoreboard();
-
-			BG_PanelButtonsRender(chatPanelButtons);
-			if (cg_uiStyle.integer) BG_PanelButtonsRender(debriefTabButtons);
-
-			CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
 			break;
 		case 2:
 			for( i = 0 ; i < MAX_CLIENTS; i++ ) {
@@ -1361,13 +1356,13 @@ qboolean CG_Debriefing_Draw( void ) {
 			qsort( cgs.dbSortedClients, MAX_CLIENTS, sizeof(int), CG_SortPlayersByXP );
 
 			BG_PanelButtonsRender( debriefPanelButtons );
-
-			BG_PanelButtonsRender(chatPanelButtons);
-			if (cg_uiStyle.integer) BG_PanelButtonsRender(debriefTabButtons);
-
-			CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
 			break;
 	}
+
+	BG_PanelButtonsRender(chatPanelButtons);
+	if (cg_uiStyle.integer) BG_PanelButtonsRender(debriefTabButtons);
+	CG_MapVote_DrawTab(cg_uiStyle.integer != 0);
+	CG_DrawPic(cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon);
 
 	CG_RestrictScreenWidth(false);	// no-op with fixed SCREEN_WIDTH, kept for clarity
 
@@ -1511,7 +1506,9 @@ void CG_DebriefingTitle_Draw( panel_button_t* button ) {
 }
 
 void CG_DebriefingXPHeader_Draw( panel_button_t* button ) {
-	if( cgs.gametype == GT_WOLF_LMS ) {
+	if (cgs.gametype == GT_WOLF_DM) {
+		BG_PanelButtonsRender_TextExt(button, "Frags");
+	} else if( cgs.gametype == GT_WOLF_LMS ) {
 		BG_PanelButtonsRender_TextExt( button, "Score" );
 	} else {
 		BG_PanelButtonsRender_TextExt( button, "XP" );
@@ -1660,6 +1657,7 @@ void CG_Debriefing_ParseWeaponStats( void ) {
 }
 
 qboolean CG_Debriefing_ServerCommand( const char* cmd ) {
+	if (CG_MapVote_ServerCommand(cmd)) return qtrue;
 	if( !Q_stricmp( cmd, "imwa" ) ) {
 		CG_Debriefing_ParseWeaponAccuracies();
 		return qtrue;
@@ -1874,6 +1872,7 @@ qboolean CG_Debriefing_Scrollbar_KeyUp( panel_button_t* button, int key ) {
 }
 
 void CG_Debriefing_KeyEvent( int key, qboolean down ) {
+	if (down && CG_MapVote_Key(key, cg_uiStyle.integer != 0)) return;
 	switch( cgs.dbMode ) {
 		case 1:
 			if( BG_PanelButtonsKeyEvent( key, down, teamDebriefPanelButtons ) ) {
@@ -1947,8 +1946,9 @@ void CG_Debriefing_PlayerXP_Draw( panel_button_t* button ) {
 	clientInfo_t* ci = CG_Debriefing_GetSelectedClientInfo();
 	float w;
 
-	w = CG_Text_Width_Ext( "XP: ", button->font->scalex, 0, button->font->font );
-	CG_Text_Paint_Ext( button->rect.x - w, button->rect.y, button->font->scalex, button->font->scaley, button->font->colour, "XP:", 0, 0, ITEM_TEXTSTYLE_SHADOWED, button->font->font );
+	const char *label = cgs.gametype == GT_WOLF_DM ? "Frags: " : "XP: ";
+	w = CG_Text_Width_Ext( label, button->font->scalex, 0, button->font->font );
+	CG_Text_Paint_Ext( button->rect.x - w, button->rect.y, button->font->scalex, button->font->scaley, button->font->colour, label, 0, 0, ITEM_TEXTSTYLE_SHADOWED, button->font->font );
 
 	CG_Text_Paint_Ext( button->rect.x, button->rect.y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->score ), 0, 0, ITEM_TEXTSTYLE_SHADOWED, button->font->font );
 }
@@ -2127,7 +2127,7 @@ qboolean CG_Debriefing_QCButton_KeyDown( panel_button_t* button, int key ) {
 
 qboolean CG_Debriefing_NextButton_KeyDown( panel_button_t* button, int key ) {
 	if( key == K_MOUSE1 ) {
-		cgs.dbMode = (cgs.dbMode + 1)%3;
+		cgs.dbMode = (cgs.dbMode + 1) % (CG_MapVote_Enabled() ? 4 : 3);
 		return qtrue;
 	}
 
@@ -2270,7 +2270,7 @@ int CG_TeamDebriefing_CalcXP( team_t team, int mapindex, int skillindex ) {
 				cnt += team == TEAM_AXIS ? cgs.tdbAxisMapsXP[ j ][ i ] : cgs.tdbAlliedMapsXP[ j ][ i ];
 			}
 		}
-	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_STOPWATCH ) {
+	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_MAPVOTE || cg_gameType.integer == GT_WOLF_TDM || cg_gameType.integer == GT_WOLF_STOPWATCH ) {
 		for( j = 0; j < SK_NUM_SKILLS; j++ ) {
 			if( skillindex != -1 && j != skillindex ) {
 				continue;
@@ -2419,7 +2419,9 @@ void CG_Debreifing2_MissionTitle_Draw( panel_button_t* button ) {
 	float x, w;
 	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
-	if( cg_gameType.integer == GT_WOLF_STOPWATCH ) {
+	if (cgs.gametype == GT_WOLF_DM || cgs.gametype == GT_WOLF_TDM) {
+		CG_PanelButtonsRender_Window_Ext(&button->rect, CG_DeathmatchResult(), 0, 18, 0.25f, 16);
+	} else if( cg_gameType.integer == GT_WOLF_STOPWATCH ) {
 		int defender, winner;
 
 		s = CG_ConfigString( CS_MULTI_INFO );
@@ -2820,7 +2822,7 @@ team_t CG_Debriefing_FindWinningTeamForPos( int pos ) {
 				return TEAM_ALLIES;
 			}
 		}
-	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_LMS ) {
+	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_MAPVOTE || cg_gameType.integer == GT_WOLF_TDM || cg_gameType.integer == GT_WOLF_LMS ) {
 		const char* s = CG_ConfigString( CS_MULTI_MAPWINNER );
 		const char* buf = Info_ValueForKey( s, "winner" );
 
@@ -2905,6 +2907,24 @@ void CG_Debriefing2TeamSkillHeaders_Draw( panel_button_t* button ) {
 	int i, j;
 	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
+	if (cgs.gametype == GT_WOLF_DM) {
+		int players = 0, spectators = 0;
+		for (int n = 0; n < cg.numScores; ++n) {
+			const auto &ci = cgs.clientinfo[cg.scores[n].client];
+			if (!ci.infoValid) continue;
+			if (ci.team == TEAM_SPECTATOR) ++spectators;
+			else ++players;
+		}
+		const char *headers[] = { "Players", "Spectators", "Frag limit", "Top frags" };
+		const int values[] = { players, spectators, cgs.dmLimit, cgs.dmWinnerFrags };
+		for (int n = 0; n < 4; ++n) {
+			const float x = button->rect.x + 8 + n * button->rect.w * .25f;
+			CG_Text_Paint_Ext(x, button->rect.y + 6, .20f, .20f, clrTxtBck, headers[n], 0, 0, 0, &cgs.media.limboFont2);
+			const char *value = n == 2 && values[n] <= 0 ? "Unlimited" : va("%d", values[n]);
+			CG_Text_Paint_Ext(x, button->rect.y + 26, .26f, .26f, colorWhite, value, 0, 0, 0, &cgs.media.limboFont2);
+		}
+		return;
+	}
 	if( cg_gameType.integer == GT_WOLF_LMS ) {
 		return;
 	}
@@ -2944,7 +2964,7 @@ void CG_Debriefing2TeamSkillXP_Draw( panel_button_t* button ) {
 	int xp, i;
 	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
-	if( cg_gameType.integer == GT_WOLF_LMS ) {
+	if (cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF_DM) {
 		return;
 	}
 

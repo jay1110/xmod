@@ -39,11 +39,23 @@
         </row>
         <row>
             <entry>2</entry>
-            <entry>show speed in km/h</entry>
+            <entry>show current and maximum speed in UPS</entry>
         </row>
         <row>
             <entry>3</entry>
+            <entry>show speed in km/h</entry>
+        </row>
+        <row>
+            <entry>4</entry>
+            <entry>show current and maximum speed in km/h</entry>
+        </row>
+        <row>
+            <entry>5</entry>
             <entry>show speed in mi/h</entry>
+        </row>
+        <row>
+            <entry>6</entry>
+            <entry>show current and maximum speed in mi/h</entry>
         </row>
     </tbody>
 </tgroup>
@@ -63,7 +75,7 @@
 <para>
     <command>cg_drawSpeed</command>
     displays the player's current movement speed on the upper-right area of the HUD.
-    A value of <literal>0</literal> hides the speed display.
+    A value of <literal>0</literal> hides the speed display. Use <command>resetMaxSpeed</command> to reset the maximum.
 </para>
 </refsection>
 

@@ -493,6 +493,9 @@ struct gentity_s {
 	int			allowteams;
 
 	int			spawnTime;
+	// Smoke marker charge belongs to its thrower even if the canister is stolen.
+	int supportCharge, supportPayer, supportConnectTime;
+	team_t supportTeam; // team whose plane is in flight
 
 	gentity_t	*dmgparent;
 
@@ -784,6 +787,7 @@ typedef struct {
 	int			lastSpawnTime;
 
 	char		botScriptName[MAX_NETNAME];
+	long long	tankMountAllowedTime;
 
 	// OSP
 	unsigned int	autoaction;			// End-of-match auto-requests
@@ -809,6 +813,7 @@ typedef struct {
 	// jaybird
 	roundAwardCounters_t roundAwards;
 	int killspreekills;
+	int dmFrags; // Individual round score, independent of skill XP and followed players.
 	int losespreekills;
 	int multikills;
 	int multikilltime;
@@ -1071,6 +1076,8 @@ typedef struct voteInfo_s {
 	int			voteNo;
 	int			numVotingClients;		// set by CalculateRanks
 	int			numVotingTeamClients[2];
+	team_t      surrenderTeam;
+	signed char surrenderVotes[MAX_CLIENTS]; // -2 ineligible, -1 no, 0 undecided, 1 yes
 	int			(*vote_fn)(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
 	char		vote_value[VOTE_MAXSTRING];	// Desired vote item setting.
 } voteInfo_t;
@@ -1125,7 +1132,8 @@ typedef struct {
 	int			numVotingTeamClients[2];
 
 	// spawn variables
-	qboolean	spawning;				// the G_Spawn*() functions are valid
+	qboolean	spawning;				// parsing the BSP entity list
+	bool		scriptSpawnVars;		// a map action supplied the current spawn keys
 	int			numSpawnVars;
 	char		*spawnVars[MAX_SPAWN_VARS][2];	// key / value pairs
 	int			numSpawnVarChars;
@@ -1252,6 +1260,7 @@ typedef struct {
 	qboolean	disableTankEnter;
 
 	int			axisBombCounter, alliedBombCounter;
+	int64_t supportReadyAt[2][2]; // team, airstrike/artillery
 	int			axisAutoSpawn, alliesAutoSpawn;
 	int			axisMG42Counter, alliesMG42Counter;
 
@@ -1434,7 +1443,8 @@ qboolean G_AllowTeamsAllowed( gentity_t *ent, gentity_t *activator );
 void	G_UseEntity( gentity_t *ent, gentity_t *other, gentity_t *activator );
 // Jaybird
 qboolean G_IsWeaponDisabled( gentity_t* ent, weapon_t weapon, qboolean quiet );
-bool G_IsClassDisabled( gentity_t* ent, int playerType, bool quiet );
+bool G_IsClassFull(gentity_t *ent, team_t team, int playerClass);
+int G_AvailableClass(gentity_t *ent, team_t team, int preferred);
 void	G_TeamCommand( team_t team, char *cmd );
 void	G_KillBox (gentity_t *ent);
 gentity_t *G_Find (gentity_t *from, int fieldofs, const char *match);
@@ -1652,6 +1662,7 @@ void Svcmd_EntityList_f();
 void FireWeapon( gentity_t *ent );
 void G_BurnMeGood( gentity_t *self, gentity_t *body, gentity_t *chunk );
 void MagicSink( gentity_t *self );
+void G_SchedulePackSink(gentity_t *pack, int milliseconds);
 
 gentity_t* G_ThrowingKnife_launch ( gentity_t&, int );
 
@@ -1857,6 +1868,22 @@ extern	vmCvar_t	g_OmniBotFlags;
 extern	vmCvar_t	g_OmniBotPlaying;
 
 extern	vmCvar_t	g_gametype;
+extern vmCvar_t g_maxMapsVotedFor;
+extern vmCvar_t g_minMapAge;
+extern vmCvar_t g_excludedMaps;
+extern vmCvar_t g_mapVoteFlags;
+extern vmCvar_t g_DMOptions;
+extern vmCvar_t g_DMFragLimit;
+void G_UpdateDMInfo(bool newRound);
+void G_DMRecordDeath(gentity_t *victim, gentity_t *attacker, int meansOfDeath);
+void G_CheckDMEnd();
+void G_PublishDMResult();
+bool G_HasShoutcasterView(const gclient_t *client);
+extern vmCvar_t g_TDMScore;
+extern vmCvar_t g_TDMOptions;
+extern vmCvar_t g_TDMObjBonus;
+void G_AddTDMScore(team_t team, double points);
+void G_EndTDMRound(const char *reason);
 
 extern	vmCvar_t	g_log;
 extern	vmCvar_t	g_dedicated;
@@ -1989,6 +2016,10 @@ extern vmCvar_t		team_nocontrols;
 extern vmCvar_t		vote_allow_comp;
 extern vmCvar_t		vote_allow_gametype;
 extern vmCvar_t		vote_allow_generic;
+extern vmCvar_t vote_allow_poll;
+extern vmCvar_t vote_allow_antilag;
+extern vmCvar_t vote_allow_nextcampaign;
+extern vmCvar_t vote_allow_restartcampaign;
 extern vmCvar_t		vote_allow_kick;
 extern vmCvar_t		vote_allow_map;
 extern vmCvar_t		vote_allow_matchreset;
@@ -1998,6 +2029,7 @@ extern vmCvar_t		vote_allow_nextmap;
 extern vmCvar_t		vote_allow_pub;
 extern vmCvar_t		vote_allow_referee;
 extern vmCvar_t		vote_allow_shuffleteamsxp;
+extern vmCvar_t vote_allow_surrender, vote_allow_shuffleteams, vote_allow_shuffleteams_norestart, vote_allow_swapteamsrestart;
 extern vmCvar_t		vote_allow_startmatch;
 extern vmCvar_t		vote_allow_swapteams;
 extern vmCvar_t		vote_allow_friendlyfire;
@@ -2618,7 +2650,7 @@ int G_blockoutTeam(gentity_t *ent, int nTeam);
 qboolean G_checkReady(void);
 qboolean G_readyMatchState(void);
 void G_removeSpecInvite(int team);
-void G_shuffleTeams(void);
+void G_shuffleTeams(bool randomOrder = false);
 void G_swapTeamLocks(void);
 void G_swapTeams(void);
 qboolean G_teamJoinCheck(int team_num, gentity_t *ent);
@@ -2652,6 +2684,9 @@ int G_Nextmap_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2,
 int G_Pub_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
 int G_Referee_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
 int G_ShuffleTeams_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
+int G_Surrender_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
+int G_SurrenderElectorate();
+void G_SurrenderRemoveClient(int slot);
 int G_StartMatch_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
 int G_SwapTeams_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);
 int G_FriendlyFire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd);

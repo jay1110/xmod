@@ -8,6 +8,7 @@
 
 #include <bgame/impl.h>
 #include <omnibot/et/g_etbot_interface.h>
+#include <string>
 
 /*
 Contains the code to handle the various commands available with an event script.
@@ -17,8 +18,90 @@ should proceed to the next item on the list.
 */
 
 void script_linkentity(gentity_t *ent);
-int G_RemoveNamedBot( char *name );
 void G_SpawnGEntityFromSpawnVarsLink( void );
+
+qboolean G_ScriptAction_SpawnBot(gentity_t *, char *params) {
+	enum { NAME, SCRIPT_NAME, TEAM, CLASS, SPAWN, SKILL, CHARACTER, POW, NUM_OPTIONS };
+	static const char *const keys[] = {
+		"/name", "/scriptName", "/team", "/class", "/spawnpoint", "/skill", "/character", "/pow",
+		"/weapon", "/respawn", "/rank", "/skills"
+	};
+	const int numKeys = sizeof(keys) / sizeof(keys[0]);
+	std::string values[NUM_OPTIONS];
+	int choices[NUM_OPTIONS] = {};
+	int option = -1;
+	char *cursor = params;
+	const char *token = COM_ParseExt(&cursor, qfalse);
+	while (*token) {
+		if (Q_stricmp(token, "or")) {
+			for (option = 0; option < numKeys; ++option) {
+				if (!Q_stricmp(token, keys[option])) break;
+			}
+		}
+		if (option < 0 || option >= numKeys) {
+			G_Printf("spawnbot: unknown option '%s'\n", token);
+			return qtrue;
+		}
+		std::string value;
+		for (token = COM_ParseExt(&cursor, qfalse); *token && token[0] != '/' && Q_stricmp(token, "or");
+		     token = COM_ParseExt(&cursor, qfalse)) {
+			if (!value.empty()) value += ' ';
+			value += token;
+		}
+		if (value.empty() || value.find_first_of("\\;\"\r\n") != std::string::npos) {
+			G_Printf("spawnbot: invalid value for %s\n", keys[option]);
+			return qtrue;
+		}
+		// ET accepts these four legacy botlib options but its multiplayer AddBot
+		// does not apply them. Equipment and skills remain under the mod's rules.
+		if (option >= NUM_OPTIONS) continue;
+		if (option == SPAWN && !values[option].empty()) {
+			values[option] += ' ';
+			values[option] += value;
+		} else if (++choices[option] == 1 || rand() % choices[option] == 0) {
+			values[option] = value;
+		}
+	}
+
+	MapScriptBot bot = {};
+	if (values[SCRIPT_NAME].empty()) values[SCRIPT_NAME] = "wolfBot";
+	if (!Q_stricmp(values[NAME].c_str(), "wolfBot")) values[NAME].clear(); // Omni-bot chooses an unused name.
+	if (values[NAME].size() >= sizeof(bot.name) || values[SCRIPT_NAME].size() >= sizeof(bot.scriptName) ||
+	    values[CHARACTER].size() >= sizeof(bot.character) || values[SPAWN].size() >= sizeof(bot.spawnPoints)) {
+		G_Printf("spawnbot: name, script name, character path or spawn list is too long\n");
+		return qtrue;
+	}
+	Q_strncpyz(bot.name, values[NAME].c_str(), sizeof(bot.name));
+	Q_strncpyz(bot.scriptName, values[SCRIPT_NAME].c_str(), sizeof(bot.scriptName));
+	Q_strncpyz(bot.spawnPoints, values[SPAWN].c_str(), sizeof(bot.spawnPoints));
+	Q_strncpyz(bot.character, values[CHARACTER].c_str(), sizeof(bot.character));
+	const char *team = values[TEAM].c_str();
+	if (!Q_stricmp(team, "axis") || !Q_stricmp(team, "red") || !Q_stricmp(team, "r")) bot.team = TEAM_AXIS;
+	else if (!Q_stricmp(team, "allies") || !Q_stricmp(team, "blue") || !Q_stricmp(team, "b")) bot.team = TEAM_ALLIES;
+	bot.playerClass = -1;
+	static const char *const classes[] = {"soldier", "medic", "engineer", "fieldops", "covertops"};
+	if (!values[CLASS].empty() && Q_stricmp(values[CLASS].c_str(), "any")) {
+		if (!Q_stricmp(values[CLASS].c_str(), "lieutenant")) values[CLASS] = "fieldops";
+		for (int i = 0; i < NUM_PLAYER_CLASSES; ++i) {
+			if (!Q_stricmp(values[CLASS].c_str(), classes[i])) bot.playerClass = i;
+		}
+		if (bot.playerClass == -1) {
+			G_Printf("spawnbot: unknown class '%s'\n", values[CLASS].c_str());
+			return qtrue;
+		}
+	}
+	bot.skill = values[SKILL].empty() ? 4 : atoi(values[SKILL].c_str());
+	bot.prisoner = !Q_stricmp(values[POW].c_str(), "yes");
+	Bot_QueueMapScriptBot(bot);
+	return qtrue;
+}
+
+qboolean G_ScriptAction_RemoveBot(gentity_t *, char *params) {
+	const char *name = COM_ParseExt(&params, qfalse);
+	if (*name) Bot_RemoveMapScriptBot(name);
+	else G_Printf("removebot: expected a bot script name\n");
+	return qtrue;
+}
 
 qboolean G_ScriptAction_SetModelFromBrushmodel( gentity_t *ent, char *params ) {
 	char	*pString, *token;
@@ -2872,6 +2955,8 @@ G_ScriptAction_SetWinner
 */
 qboolean G_ScriptAction_SetWinner( gentity_t *ent, char *params )
 {
+	if (g_gametype.integer == GT_WOLF_DM) return qtrue;
+	if (g_gametype.integer == GT_WOLF_TDM && level.intermissionQueued) return qtrue;
 	char *pString, *token;
 	char cs[MAX_STRING_CHARS];
 	int	num;
@@ -3163,10 +3248,23 @@ extern void LogExit( const char *string );
 
 qboolean G_ScriptAction_EndRound( gentity_t *ent, char *params )
 {
+	if (g_gametype.integer == GT_WOLF_DM) return qtrue;
 	if( cvars::gameState.ivalue == GS_INTERMISSION ) {
 		return qtrue;
 	}
 
+	if (g_gametype.integer == GT_WOLF_TDM) {
+		if (g_TDMObjBonus.integer > 0) {
+			char info[MAX_INFO_STRING];
+			trap_GetConfigstring(CS_MULTI_MAPWINNER, info, sizeof(info));
+			const char *winner = Info_ValueForKey(info, "winner");
+			if (!strcmp(winner, "0"))
+				G_AddTDMScore(TEAM_AXIS, g_TDMObjBonus.integer);
+			else if (!strcmp(winner, "1"))
+				G_AddTDMScore(TEAM_ALLIES, g_TDMObjBonus.integer);
+		}
+		return qtrue;
+	}
 	LogExit( "Wolf EndRound." );
 
 	return qtrue;
@@ -3706,6 +3804,7 @@ qboolean G_ScriptAction_SetBotGoalState( gentity_t *ent, char *params ) {
 				target->aiInactive &= ~(1<<TEAM_ALLIES);
 			}
 		}
+		Bot_UpdateMapMarkerGoal(target);
 	}
 
 	return qtrue;
@@ -4245,6 +4344,30 @@ set
 available fields can be found in field_t of g_spawn.c, it is quite simple to add new ones
 ===================
 */
+// A spawned entity can run another create/set in its own spawn handler. Keep
+// the caller's key pointers and their backing strings valid across that call.
+class ScriptSpawnVars {
+	bool previousScript;
+	int count, charCount;
+	char *pairs[MAX_SPAWN_VARS][2];
+	char chars[MAX_SPAWN_VARS_CHARS];
+public:
+	ScriptSpawnVars() : previousScript(level.scriptSpawnVars),
+		count(level.numSpawnVars), charCount(level.numSpawnVarChars) {
+		memcpy(pairs, level.spawnVars, count * sizeof(pairs[0]));
+		memcpy(chars, level.spawnVarChars, charCount);
+		level.numSpawnVars = level.numSpawnVarChars = 0;
+		level.scriptSpawnVars = true;
+	}
+	~ScriptSpawnVars() {
+		memcpy(level.spawnVars, pairs, count * sizeof(pairs[0]));
+		memcpy(level.spawnVarChars, chars, charCount);
+		level.numSpawnVars = count;
+		level.numSpawnVarChars = charCount;
+		level.scriptSpawnVars = previousScript;
+	}
+};
+
 qboolean etpro_ScriptAction_SetValues( gentity_t *ent, char *params ) {
 	char	*token;
 	char	*p;
@@ -4252,10 +4375,7 @@ qboolean etpro_ScriptAction_SetValues( gentity_t *ent, char *params ) {
 	int		classchanged = 0;
 	qboolean nospawn = qfalse;
 
-	// rain - reset and fill in the spawnVars info so that spawn
-	// functions can use them
-	level.numSpawnVars = 0;
-	level.numSpawnVarChars = 0;
+	ScriptSpawnVars spawnVars;
 
 	p = params;
 
@@ -4311,6 +4431,8 @@ qboolean etpro_ScriptAction_SetValues( gentity_t *ent, char *params ) {
 	if (classchanged) {
 		if( !nospawn)
 			G_CallSpawn( ent );
+		if (!ent->inuse)
+			return qtrue;
 		trap_LinkEntity( ent );
 	}
 
@@ -4343,10 +4465,7 @@ qboolean etpro_ScriptAction_Create( gentity_t *ent, char *params ) {
 	char	*p;
 	char	key[MAX_TOKEN_CHARS], value[MAX_TOKEN_CHARS];
 
-	// rain - reset and fill in the spawnVars info so that spawn
-	// functions can use them
-	level.numSpawnVars = 0;
-	level.numSpawnVarChars = 0;
+	ScriptSpawnVars spawnVars;
 
 	p = params;
 

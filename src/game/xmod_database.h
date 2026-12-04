@@ -5,6 +5,7 @@
 #include <vector>
 #include <ctime>
 #include <sqlite3.h>
+#include "g_mapvote_pool.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 // SQLite-based database for xmod authentication and user management
@@ -39,6 +40,9 @@ struct MapRecords {
     int fragRecord = 0;
     std::string fragPlayer;
     time_t fragDate = 0;
+    int reviveRecord = 0;
+    std::string revivePlayer;
+    time_t reviveDate = 0;
 };
 
 struct BanData {
@@ -107,10 +111,16 @@ public:
     // Level operations
     bool levelExists(int level);
     
+    bool prepareMapVote(const std::string& played, std::vector<mapvote::Candidate>& available,
+                        int minimumAge, int limit);
+    bool recordMapVotes(const std::vector<mapvote::Candidate>& candidates, const std::vector<int>& scores);
+
     // Map records: missing maps are returned as an empty record, not an error.
     bool getMapRecords(const std::string& mapName, MapRecords& records);
     // Atomically stores only improvements. changed: 1 = spree, 2 = frags.
     bool updateMapRecords(const std::string& mapName, const MapRecords& records, int& changed);
+    // nullptr clears all maps. Explicit resets also prevent reimport from the legacy map.db.
+    bool clearMapRecords(const char* mapName);
     bool updateMapSpreeRecord(const std::string& mapName, int spreeRecord, 
                              const std::string& spreePlayer, time_t spreeDate);
 
@@ -128,7 +138,7 @@ public:
     bool getOrCreateUser(const std::string& guid, const std::string& name, UserData& data);
     
     // Level migration
-    int migrateLevel(int fromLevel, int toLevel);
+    bool migrateLevel(int fromLevel, int toLevel, std::vector<std::string>& migratedGuids);
     
     // Migration from old userDB
     int importFromLegacyUserDB();

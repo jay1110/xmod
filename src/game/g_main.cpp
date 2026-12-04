@@ -1,5 +1,7 @@
 #include <bgame/impl.h>
 #include <game/g_antirush.h>
+#include <game/g_customvote.h>
+#include <game/g_mapvote.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <omnibot/common/BotExports.h>
 #include <game/g_lua.h>
@@ -8,6 +10,7 @@
 #include <game/g_geoip.h>
 #include <game/g_weaponscripts.h>
 #include <game/vpn_globals.h>
+#include <climits>
 
 // Forward declaration for Bot_Event_EntityCreated (defined in g_etbot_interface.cpp)
 void Bot_Event_EntityCreated(gentity_t *pEnt);
@@ -135,6 +138,10 @@ vmCvar_t		server_motd5;
 vmCvar_t		vote_allow_comp;
 vmCvar_t		vote_allow_gametype;
 vmCvar_t		vote_allow_generic;
+vmCvar_t vote_allow_poll;
+vmCvar_t vote_allow_antilag;
+vmCvar_t vote_allow_nextcampaign;
+vmCvar_t vote_allow_restartcampaign;
 vmCvar_t		vote_allow_kick;
 vmCvar_t		vote_allow_map;
 vmCvar_t		vote_allow_matchreset;
@@ -144,6 +151,7 @@ vmCvar_t		vote_allow_nextmap;
 vmCvar_t		vote_allow_pub;
 vmCvar_t		vote_allow_referee;
 vmCvar_t		vote_allow_shuffleteamsxp;
+vmCvar_t        vote_allow_surrender, vote_allow_shuffleteams, vote_allow_shuffleteams_norestart, vote_allow_swapteamsrestart;
 vmCvar_t		vote_allow_startmatch;
 vmCvar_t		vote_allow_swapteams;
 vmCvar_t		vote_allow_friendlyfire;
@@ -208,6 +216,8 @@ vmCvar_t		g_corpseDrag;
 vmCvar_t		g_shove;
 vmCvar_t		g_classChange;
 vmCvar_t		team_maxArtillery;
+vmCvar_t team_airstrikeTime, team_artyTime, g_fieldOps;
+vmCvar_t g_medPackSinkDelay, g_ammoPackSinkDelay;
 vmCvar_t		g_artilleryHints;
 vmCvar_t		g_dragCorpse;
 vmCvar_t		g_killingSpree;
@@ -265,6 +275,7 @@ vmCvar_t        sv_maxRate;
 
 // Class specific
 vmCvar_t		g_engineers;
+vmCvar_t        g_preciseLandmineTrigger;
 vmCvar_t		g_soldiers;
 
 vmCvar_t		g_medicSelfHealDelay;
@@ -323,6 +334,15 @@ vmCvar_t        g_noReload;          // Unlimited ammo, clips auto-refill
 vmCvar_t        g_noCharge;          // No charge usage
 vmCvar_t        g_instantSpawn;      // Players respawn instantly
 vmCvar_t        g_mapRecords;
+vmCvar_t        g_maxMapsVotedFor;
+vmCvar_t        g_minMapAge;
+vmCvar_t        g_excludedMaps;
+vmCvar_t        g_mapVoteFlags;
+vmCvar_t        g_DMOptions;
+vmCvar_t        g_DMFragLimit;
+vmCvar_t        g_TDMScore;
+vmCvar_t        g_TDMOptions;
+vmCvar_t        g_TDMObjBonus;
 vmCvar_t        g_instantJoinTeam;   // 1=instant spawn from spectator, 2=also from other team
 vmCvar_t        g_spawnInvulNoClip;  // Players can pass through bodies during spawn invul
 
@@ -368,6 +388,11 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_shove,				"g_shove",				"0",		CVAR_ARCHIVE },
 	{ &g_classChange,		"g_classChange",		"0",		CVAR_ARCHIVE },
 	{ &team_maxArtillery,	"team_maxArtillery",	"6",		CVAR_ARCHIVE | CVAR_XMODINFO },
+	{ &team_airstrikeTime, "team_airstrikeTime", "0", CVAR_ARCHIVE },
+	{ &team_artyTime, "team_artyTime", "0", CVAR_ARCHIVE },
+	{ &g_fieldOps, "g_fieldOps", "-1", CVAR_ARCHIVE },
+	{ &g_medPackSinkDelay, "g_medPackSinkDelay", "30000", CVAR_ARCHIVE },
+	{ &g_ammoPackSinkDelay, "g_ammoPackSinkDelay", "30000", CVAR_ARCHIVE },
 	{ &g_artilleryHints,	"g_artilleryHints",		"1",		CVAR_ARCHIVE },
 	{ &g_xpSave,			"g_xpSave",				"0",		CVAR_ARCHIVE | CVAR_LATCH },
 	{ &g_xpSaveTimeout,		"g_xpSaveTimeout",		"1h",		CVAR_ARCHIVE },
@@ -420,6 +445,7 @@ cvarTable_t		gameCvarTable[] = {
 
 	// Class specific
 	{ &g_engineers,			"g_engineers",			"0",		CVAR_ARCHIVE },
+    { &g_preciseLandmineTrigger, "g_preciseLandmineTrigger", "0", CVAR_ARCHIVE },
 	{ &g_soldiers,			"g_soldiers",			"0",		CVAR_ARCHIVE },
 
     { &g_medicSelfHealDelay, "g_medicSelfHealDelay", "0",       CVAR_ARCHIVE },
@@ -478,6 +504,15 @@ cvarTable_t		gameCvarTable[] = {
     { &g_noCharge,          "g_noCharge",           "0",        CVAR_ARCHIVE | CVAR_XMODINFO },
     { &g_instantSpawn,      "g_instantSpawn",       "0",        CVAR_ARCHIVE },
     { &g_mapRecords,        "g_mapRecords",        "1",        CVAR_ARCHIVE },
+    { &g_maxMapsVotedFor,   "g_maxMapsVotedFor",   "6",        CVAR_ARCHIVE },
+    { &g_minMapAge,         "g_minMapAge",         "3",        CVAR_ARCHIVE },
+    { &g_excludedMaps,      "g_excludedMaps",      "",         CVAR_ARCHIVE },
+    { &g_mapVoteFlags,      "g_mapVoteFlags",      "0",        CVAR_ARCHIVE },
+    { &g_DMOptions,         "g_DMOptions",         "0",        CVAR_ARCHIVE },
+    { &g_DMFragLimit,       "g_DMFragLimit",       "25",       CVAR_ARCHIVE },
+    { &g_TDMScore,          "g_TDMScore",          "500",      CVAR_ARCHIVE },
+    { &g_TDMOptions,        "g_TDMOptions",        "0",        CVAR_ARCHIVE },
+    { &g_TDMObjBonus,       "g_TDMObjBonus",       "100",      CVAR_ARCHIVE },
     { &g_instantJoinTeam,   "g_instantJoinTeam",    "0",        CVAR_ARCHIVE },
     { &g_spawnInvulNoClip,  "g_spawnInvulNoClip",   "0",        CVAR_ARCHIVE | CVAR_XMODINFO },
 
@@ -630,6 +665,10 @@ cvarTable_t		gameCvarTable[] = {
 	{ &vote_allow_comp,			"vote_allow_comp", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_gametype,		"vote_allow_gametype", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_generic,		"vote_allow_generic", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_poll, "vote_allow_poll", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_antilag, "vote_allow_antilag", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_nextcampaign, "vote_allow_nextcampaign", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_restartcampaign, "vote_allow_restartcampaign", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_kick,			"vote_allow_kick", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_map,			"vote_allow_map", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_matchreset,	"vote_allow_matchreset", "1", 0, 0, qfalse, qfalse },
@@ -639,6 +678,10 @@ cvarTable_t		gameCvarTable[] = {
 	{ &vote_allow_pub,			"vote_allow_pub", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_referee,		"vote_allow_referee", "0", 0, 0, qfalse, qfalse },
 	{ &vote_allow_shuffleteamsxp,	"vote_allow_shuffleteamsxp", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_surrender, "vote_allow_surrender", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_shuffleteams, "vote_allow_shuffleteams", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_shuffleteams_norestart, "vote_allow_shuffleteams_norestart", "1", 0, 0, qfalse, qfalse },
+	{ &vote_allow_swapteamsrestart, "vote_allow_swapteamsrestart", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_startmatch,	"vote_allow_startmatch", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_swapteams,	"vote_allow_swapteams", "1", 0, 0, qfalse, qfalse },
 	{ &vote_allow_friendlyfire,	"vote_allow_friendlyfire", "1", 0, 0, qfalse, qfalse },
@@ -717,6 +760,52 @@ void G_InitGame( int levelTime, int randomSeed, int restart );
 void G_RunFrame( int levelTime );
 void G_ShutdownGame( int restart );
 void CheckExitRules( void );
+
+static bool G_IsSingleObjectiveMap() {
+    return g_gametype.integer == GT_WOLF || g_gametype.integer == GT_WOLF_MAPVOTE ||
+           g_gametype.integer == GT_WOLF_TDM || g_gametype.integer == GT_WOLF_DM;
+}
+
+// Keep late joins and renderer restarts in sync without requiring a scoreboard request.
+static void G_UpdateTDMInfo(bool force) {
+    if (g_gametype.integer != GT_WOLF_TDM) return;
+    static int nextUpdate;
+    if (!force && level.time < nextUpdate) return;
+    const int values[] = {level.teamScores[TEAM_AXIS], level.teamScores[TEAM_ALLIES],
+                          g_TDMScore.integer, g_TDMOptions.integer, g_TDMObjBonus.integer};
+    constexpr size_t count = sizeof(values) / sizeof(values[0]);
+    static int previous[count];
+    if (!force && !memcmp(previous, values, sizeof(values))) return;
+    const char *keys[] = {"tdmAxis", "tdmAllies", "tdmLimit", "tdmFlags", "tdmBonus"};
+    char info[MAX_INFO_STRING];
+    trap_GetConfigstring(CS_MULTI_INFO, info, sizeof(info));
+    for (size_t i = 0; i < count; ++i)
+        Info_SetValueForKey(info, keys[i], va("%d", values[i]));
+    trap_SetConfigstring(CS_MULTI_INFO, info);
+    memcpy(previous, values, sizeof(values));
+    nextUpdate = level.time + 200;
+}
+
+void G_AddTDMScore(team_t team, double points) {
+    if ((team != TEAM_AXIS && team != TEAM_ALLIES) || cvars::gameState.ivalue != GS_PLAYING || level.intermissionQueued)
+        return;
+    const double total = level.teamScores[team] + points;
+    level.teamScores[team] = total >= INT_MAX ? INT_MAX : total <= INT_MIN ? INT_MIN : static_cast<int>(total);
+}
+
+void G_EndTDMRound(const char *reason) {
+    if (cvars::gameState.ivalue != GS_PLAYING || level.intermissionQueued) return;
+    const int axis = level.teamScores[TEAM_AXIS], allies = level.teamScores[TEAM_ALLIES];
+    const int winner = axis == allies ? -1 : axis > allies ? 0 : 1;
+    char info[MAX_INFO_STRING];
+    trap_GetConfigstring(CS_MULTI_MAPWINNER, info, sizeof(info));
+    Info_SetValueForKey(info, "winner", va("%d", winner));
+    trap_SetConfigstring(CS_MULTI_MAPWINNER, info);
+    G_UpdateTDMInfo(true);
+    trap_SendServerCommand(-1, va("print \"TDM: %s (%d - %d).\n\"", winner < 0 ? "Draw" :
+                                  winner == 0 ? "Axis win" : "Allies win", axis, allies));
+    LogExit(reason);
+}
 
 qboolean G_SnapshotCallback( int entityNum, int clientNum ) {
 	gentity_t* ent = &g_entities[ entityNum ];
@@ -1081,7 +1170,7 @@ void G_CheckForCursorHints( gentity_t *ent ) {
 	} else if( tr->entityNum < MAX_CLIENTS ) {
 		// Show medics a syringe if they can revive someone
 
-		if ( traceEnt->client && traceEnt->client->sess.sessionTeam == ent->client->sess.sessionTeam) {
+		if ( traceEnt->client && OnSameTeam(traceEnt, ent)) {
 			if(ps->stats[ STAT_PLAYER_CLASS ] == PC_MEDIC && 
 				traceEnt->client->ps.pm_type == PM_DEAD &&
 				!( traceEnt->client->ps.pm_flags & PMF_LIMBO)) {
@@ -1722,7 +1811,7 @@ void G_UpdateCvars( void )
 					}
 
 					if(!level.latchGametype && cvars::gameState.ivalue == GS_PLAYING && 
-					  ( ( ( g_gametype.integer == GT_WOLF || g_gametype.integer == GT_WOLF_CAMPAIGN ) && (worldspawnflags & NO_GT_WOLF)) ||	
+					  ( ( ( G_IsSingleObjectiveMap() || g_gametype.integer == GT_WOLF_CAMPAIGN ) && (worldspawnflags & NO_GT_WOLF)) ||
 					  (g_gametype.integer == GT_WOLF_STOPWATCH && (worldspawnflags & NO_STOPWATCH)) ||
 					  (g_gametype.integer == GT_WOLF_LMS && (worldspawnflags & NO_LMS)) )
 					  ) {
@@ -1756,6 +1845,14 @@ void G_UpdateCvars( void )
 						cv->vmCvar == &vote_allow_warmupdamage	|| 
 						cv->vmCvar == &vote_allow_balancedteams	|| cv->vmCvar == &vote_allow_muting			||
 						cv->vmCvar == &vote_allow_generic
+					|| cv->vmCvar == &vote_allow_poll
+					|| cv->vmCvar == &vote_allow_antilag
+					|| cv->vmCvar == &vote_allow_nextcampaign
+					|| cv->vmCvar == &vote_allow_restartcampaign
+					|| cv->vmCvar == &vote_allow_surrender
+					|| cv->vmCvar == &vote_allow_shuffleteams
+					|| cv->vmCvar == &vote_allow_shuffleteams_norestart
+					|| cv->vmCvar == &vote_allow_swapteamsrestart
 					) {
 						fVoteFlags = qtrue;
 					} else {
@@ -1995,6 +2092,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
     // Load custom admin commands
     customCommandDB.load();
+    customvote::reload(true);
 
 	// Load weapon scripts
 	G_InitWeaponScripts();
@@ -2121,7 +2219,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 		trap_SetConfigstring( CS_ROUNDSCORES2, va("%i", g_alliedwins.integer ) );
 	}
 
-	if( g_gametype.integer == GT_WOLF ) {
+	if( G_IsSingleObjectiveMap() ) {
 		//bani - #113
 		bani_clearmapxp();
 	}
@@ -2381,6 +2479,9 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// Initialize xmod SQLite database and sessions
 	xmod::initXmod();
     G_InitMapRecords();
+    mapvote::init();
+    G_UpdateTDMInfo(true);
+    G_UpdateDMInfo(true);
     antirush::init();
 
 	// Clear NCS dirty flags from init-time model/sound/shader registration.
@@ -2411,7 +2512,7 @@ void G_ShutdownGame( int restart ) {
 
 	// Arnout: gametype latching
 	if	( 
-		( ( g_gametype.integer == GT_WOLF || g_gametype.integer == GT_WOLF_CAMPAIGN ) && (g_entities[ENTITYNUM_WORLD].r.worldflags & NO_GT_WOLF)) ||
+		( ( G_IsSingleObjectiveMap() || g_gametype.integer == GT_WOLF_CAMPAIGN ) && (g_entities[ENTITYNUM_WORLD].r.worldflags & NO_GT_WOLF)) ||
 		(g_gametype.integer == GT_WOLF_STOPWATCH && (g_entities[ENTITYNUM_WORLD].r.worldflags & NO_STOPWATCH)) ||
 		(g_gametype.integer == GT_WOLF_LMS && (g_entities[ENTITYNUM_WORLD].r.worldflags & NO_LMS))		
 		) {
@@ -2572,6 +2673,11 @@ int QDECL SortRanks( const void *a, const void *b ) {
 		return -1;
 	}
 
+	if (g_gametype.integer == GT_WOLF_DM) {
+		if (ca->pers.dmFrags != cb->pers.dmFrags)
+			return ca->pers.dmFrags > cb->pers.dmFrags ? -1 : 1;
+		return *(const int *)a - *(const int *)b;
+	}
 	if( g_gametype.integer == GT_WOLF_LMS ) {
 		// then sort by score
 		if ( ca->ps.persistant[PERS_SCORE]
@@ -2748,7 +2854,8 @@ void CalculateRanks( void ) {
 	// if we are at the intermission, send the new info to everyone
 	if( cvars::gameState.ivalue == GS_INTERMISSION ) {
 		SendScoreboardMessageToAllClients();
-	} else {
+	} else if (g_gametype.integer != GT_WOLF_TDM && g_gametype.integer != GT_WOLF_DM) {
+		// Frag modes resolve after all death, XP and objective callbacks for this frame.
 		// see if it is time to end the level
 		CheckExitRules();
 	}
@@ -2922,6 +3029,7 @@ void BeginIntermission( void ) {
 
 	trap_SetConfigstring( CS_INTERMISSION_START_TIME, va( "%i", level.intermissiontime ) );
     cvars::gameState.set( GS_INTERMISSION );
+    mapvote::begin();
 
 	FindIntermissionPoint();
 
@@ -2993,7 +3101,7 @@ void ExitLevel (void) {
 		} else {
 			trap_SendConsoleCommand( EXEC_APPEND, "map_restart 0\n" );
 		}
-	} else {
+	} else if (!mapvote::queueNextMap()) {
 		trap_SendConsoleCommand( EXEC_APPEND, "vstr nextmap\n" );
 	}
 	level.changemap = NULL;
@@ -3094,6 +3202,10 @@ void LogExit( const char *string ) {
 	if ( cvars::gameState.ivalue != GS_PLAYING )
 		return;
 
+	if (g_gametype.integer == GT_WOLF_DM) {
+		if (level.intermissionQueued) return;
+		G_PublishDMResult();
+	}
 	G_LogPrintf( "Exit: %s\n", string );
 
 	level.intermissionQueued = level.time;
@@ -3292,7 +3404,7 @@ void LogExit( const char *string ) {
 			trap_Cvar_Set( "g_currentRound", va( "%i", g_currentRound.integer + 1 ) );
 			trap_Cvar_Update( &g_currentRound );
 		}
-	} else if( g_gametype.integer == GT_WOLF ) {
+	} else if( G_IsSingleObjectiveMap() ) {
 
 		//bani - #113
 		bani_storemapxp();
@@ -3353,7 +3465,7 @@ void CheckIntermissionExit( void ) {
 	// decide whether enough players are ready to exceed
 	// match_readypercent
 	// Jaybird - untied match_readypercent in favor of g_intermissionreadypercent
-	if( level.ref_allready || ( ( ready + notReady > 0 ) && 100 * ready / ( ready + notReady ) >= g_intermissionReadyPercent.value ) ) {
+	if( level.ref_allready || ( ( ready + notReady > 0 ) && 100 * ready / ( ready + notReady ) >= g_intermissionReadyPercent.value && mapvote::readyToExit() ) ) {
 		level.ref_allready = qfalse;
 		exit = qtrue;
 	} else {
@@ -3414,6 +3526,21 @@ void CheckExitRules( void ) {
 		return;
 	}
 
+	if (g_gametype.integer == GT_WOLF_TDM) {
+		if (cvars::gameState.ivalue != GS_PLAYING) return;
+		const int limit = g_TDMScore.integer;
+		if (limit > 0 && (level.teamScores[TEAM_AXIS] >= limit || level.teamScores[TEAM_ALLIES] >= limit))
+			G_EndTDMRound("TDM score limit.");
+		else if ((g_TDMOptions.integer & 16) && g_timelimit.value > 0 && !level.warmupEndTime &&
+		         level.timeCurrent - level.startTime >= g_timelimit.value * 60000.f)
+			G_EndTDMRound("TDM timelimit.");
+		return;
+	}
+
+	if (g_gametype.integer == GT_WOLF_DM) {
+		G_CheckDMEnd();
+		return;
+	}
 	if ( g_timelimit.value && !level.warmupEndTime ) {
 		// OSP
 		if((level.timeCurrent - level.startTime) >= (g_timelimit.value * 60000)) {
@@ -3588,7 +3715,12 @@ CheckVote
 void CheckVote( void ) {
 	if(!level.voteInfo.voteTime || level.voteInfo.vote_fn == NULL || level.time - level.voteInfo.voteTime < 1000) return;
 
-	if(level.time - level.voteInfo.voteTime >= VOTE_TIME) {
+	const bool surrender = level.voteInfo.vote_fn == G_Surrender_v;
+	const int teamVoters = surrender ? G_SurrenderElectorate() : 0;
+	if (surrender && !teamVoters) {
+		AP("cpm \"Surrender vote cancelled: no eligible team members remain.\n\"");
+		G_LogPrintf("Vote Cancelled: %s (empty team)\n", level.voteInfo.voteString);
+	} else if(level.time - level.voteInfo.voteTime >= VOTE_TIME) {
 		if( vote_voteBased.integer ) {
 			// Voting percentage based
 			int total;
@@ -3601,7 +3733,9 @@ void CheckVote( void ) {
 			if( pcnt < 1 )
 				pcnt = 1;
 
-			if( level.voteInfo.vote_fn == G_Kick_v ) {
+			if (surrender) {
+				total = teamVoters;
+			} else if( level.voteInfo.vote_fn == G_Kick_v ) {
 				gentity_t* other = &g_entities[ atoi( level.voteInfo.vote_value ) ];
 				if( !other->client || other->client->sess.sessionTeam == TEAM_SPECTATOR ) {
 					total = level.voteInfo.numVotingClients;
@@ -3612,7 +3746,9 @@ void CheckVote( void ) {
 				total = level.voteInfo.numVotingClients;
 			}
 
-			if( voted >= vote_minPercent.integer * total / 100 && level.voteInfo.voteYes > pcnt * voted / 100 ) {
+			const bool quorum = surrender ? 100LL * voted >= static_cast<long long>(vote_minPercent.integer) * total :
+				voted >= vote_minPercent.integer * total / 100;
+			if (quorum && level.voteInfo.voteYes > pcnt * voted / 100) {
 				// Do the action
 				AP("cpm \"^5Vote passed!\n\"");
 				G_LogPrintf("Vote Passed: %s\n", level.voteInfo.voteString);
@@ -3637,7 +3773,9 @@ void CheckVote( void ) {
 			pcnt = 1;
 		}
 
-		if( level.voteInfo.vote_fn == G_Kick_v ) {
+		if (surrender) {
+			total = teamVoters;
+		} else if( level.voteInfo.vote_fn == G_Kick_v ) {
 			gentity_t* other = &g_entities[ atoi( level.voteInfo.vote_value ) ];
 			if( !other->client || other->client->sess.sessionTeam == TEAM_SPECTATOR ) {
 				total = level.voteInfo.numVotingClients;
@@ -3666,7 +3804,8 @@ void CheckVote( void ) {
 			// Perform the passed vote
 			level.voteInfo.vote_fn(NULL, 0, NULL, NULL, qfalse);
 
-		} else if(level.voteInfo.voteNo && level.voteInfo.voteNo >= (100-pcnt)*total/100) {
+		} else if (surrender ? (total - level.voteInfo.voteNo <= pcnt * total / 100) :
+			(level.voteInfo.voteNo && level.voteInfo.voteNo >= (100-pcnt)*total/100)) {
 			// same behavior as a no response vote
 			AP(va("cpm \"^2Vote FAILED! ^3(%s)\n\"", level.voteInfo.voteString));
 			G_LogPrintf("Vote Failed: %s\n", level.voteInfo.voteString);
@@ -4221,6 +4360,9 @@ void G_RunFrame( int levelTime ) {
     G_AntiRushCheck();
 
 	// see if it is time to end the level
+	mapvote::update();
+	G_UpdateTDMInfo(false);
+	G_UpdateDMInfo(false);
 	CheckExitRules();
 
 	// update to team status?

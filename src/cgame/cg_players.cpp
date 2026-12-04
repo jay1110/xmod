@@ -1366,6 +1366,12 @@ static void CG_PlayerSprites( centity_t *cent ) {
 		return;
 	}
 
+	if (cgs.gametype == GT_WOLF_DM && cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR) {
+		if (cent->currentState.powerups & (1 << PW_INVULNERABLE))
+			CG_PlayerFloatSprite(cent, cgs.media.spawnInvincibleShader, 56);
+		return;
+	}
+
 	if ( (cent->currentState.eFlags & EF_POISON) ) {
 		if ((cent->currentState.number == cent->currentState.clientNum
 			&& cg.snap->ps.stats[ STAT_PLAYER_CLASS ] == PC_MEDIC
@@ -2906,6 +2912,8 @@ void CG_DrawPlayer_Limbo( float x, float y, float w, float h, playerInfo_t *pi, 
 }
 
 weaponType_t weaponTypes[] = {
+    { WP_GPG40, "GPG40" },
+    { WP_M7, "M7" },
 	{ WP_MP40,					"MP 40"			},
 	{ WP_THOMPSON,				"THOMPSON"		},
 	{ WP_STEN,					"STEN",			},

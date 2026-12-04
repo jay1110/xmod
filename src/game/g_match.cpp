@@ -233,7 +233,7 @@ void G_addStats(gentity_t *targ, gentity_t *attacker, int dmg_ref, int mod)
 
 	// Player team stats
 	if(g_gametype.integer >= GT_WOLF &&
-	  targ->client->sess.sessionTeam == attacker->client->sess.sessionTeam) {
+	  OnSameTeam(targ, attacker)) {
 		attacker->client->sess.team_damage += dmg;
 
 		// Jaybird - track friendly hits

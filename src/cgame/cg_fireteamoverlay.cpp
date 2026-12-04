@@ -25,13 +25,11 @@ int QDECL CG_SortFireTeam( const void *a, const void *b ) {
 	ca = &cgs.clientinfo[cna];
 	cb = &cgs.clientinfo[cnb];
 
-	// Not on our team, so shove back
-	if ( !CG_IsOnSameFireteam( cnb, cg.clientNum ) ) {
-		return -1;
-	}
-	if ( !CG_IsOnSameFireteam( cna, cg.clientNum ) ) {
-		return 1;
-	}
+	if (cna == cnb) return 0;
+	const bool memberA = CG_IsOnSameFireteam(cna, cg.clientNum) != NULL;
+	const bool memberB = CG_IsOnSameFireteam(cnb, cg.clientNum) != NULL;
+	if (memberA != memberB) return memberA ? -1 : 1;
+	if (!memberA) return cna - cnb;
 
 	// Leader comes first
 	if ( CG_IsFireTeamLeader( cna ) ) {
@@ -75,6 +73,15 @@ void CG_SortClientFireteam() {
 	}
 
 	CG_Printf( "\n" );*/
+}
+
+void CG_AutoSelectFireteam() {
+	if (!cg_FTAutoSelect.integer || !CG_IsOnFireteam(cg.clientNum)) return;
+	for (int i = 0; i < MAX_FIRETEAM_MEMBERS; ++i) {
+		clientInfo_t &member = cgs.clientinfo[sortedFireTeamClients[i]];
+		if (member.fireteamData != CG_IsOnFireteam(cg.clientNum)) break;
+		if (member.infoValid) member.selected = qtrue;
+	}
 }
 
 // Parses fireteam servercommand
@@ -309,7 +316,7 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
         origin[2] = ci->location[2];
 
         // Set up the string
-        if (locationDB.isLoaded() && (!cg_locationMode.integer || (cg_locationMode.integer & FTLOC_NAMES))) {
+        if ((cg_locations.integer & 1) && locationDB.isLoaded() && (!cg_locationMode.integer || (cg_locationMode.integer & FTLOC_NAMES))) {
             // Attempt to get the string location
             if (locationDB.getLocation(origin, s)) {
                 // Found the location
@@ -357,7 +364,7 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 	}
 
     // Some modes have fixed width
-    if (locationDB.isLoaded() && (cg_locationMode.integer == 0 || (cg_locationMode.integer & FTLOC_NAMES)) && cg_locationJustify.integer != 0 )
+    if ((cg_locations.integer & 1) && locationDB.isLoaded() && (cg_locationMode.integer == 0 || (cg_locationMode.integer & FTLOC_NAMES)) && cg_locationJustify.integer != 0 )
         extraWidth = cg_locationMaxChars.integer * 6; // char width is 6
 
     // Total width

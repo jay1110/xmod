@@ -45,6 +45,18 @@
             <entry>5</entry>
             <entry>last-man-standing</entry>
         </row>
+        <row>
+            <entry>6</entry>
+            <entry>objective with intermission map voting</entry>
+        </row>
+        <row>
+            <entry>7</entry>
+            <entry>team deathmatch</entry>
+        </row>
+        <row>
+            <entry>8</entry>
+            <entry>free-for-all deathmatch</entry>
+        </row>
     </tbody>
 </tgroup>
 </table>

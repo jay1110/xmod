@@ -2423,6 +2423,10 @@ void constructiblemarker_setup( gentity_t *ent ) {
 }
 
 void SP_misc_constructiblemarker( gentity_t *ent ) {
+	if (g_gametype.integer == GT_WOLF_DM) {
+		G_FreeEntity(ent);
+		return;
+	}
 	char	*s;
 
 	ent->s.eType = ET_CONSTRUCTIBLE_MARKER;

@@ -2,6 +2,7 @@
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/xmod_globals.h>
 #include <sstream>
+#include <climits>
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -579,10 +580,14 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
 
     if (isHeadShot) {
         if (BG_WeaponScriptValue(actor.gentity.s.weapon, WSF_HEADSHOT, headshotAllowed(mod) ? 1 : 0) != 0) {
-            if (take * 2 < 50) // head shots, all weapons, do minimum 50 points damage
-                take = 50;
-            else
-                take *= 2; // sniper rifles can do full-kill (and knock into limbo)
+            const int weapon = actor.gentity.s.weapon;
+            const int minimum = static_cast<int>(BG_WeaponScriptValue(weapon, WSF_MIN_HEADSHOT_DAMAGE, 0));
+            const float ratio = BG_WeaponScriptValue(weapon, WSF_HEADSHOT_RATIO, 0);
+            const double scaled = take * static_cast<double>(ratio > 0 ? ratio : 2);
+            const int floorDamage = minimum > 0 ? minimum : 50;
+            if (scaled <= floorDamage) take = floorDamage;
+            else if (scaled >= INT_MAX) take = INT_MAX;
+            else take = static_cast<int>(scaled);
         }
 
         if (distanceFalloff) {

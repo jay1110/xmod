@@ -32,7 +32,7 @@ menuDef {
 	MULTI( 16, 59, (SUBWINDOW_WIDTH)-16, 18, "^7Game Sound:",          .23, 12, "s_mute",             cvarFloatList { "On" 0 "Off" 1 }, "All Game Sounds" )
 	MULTI( 16, 79, (SUBWINDOW_WIDTH)-16, 18, "^7Hitsounds:",           .23, 12, "cg_hitsounds",       cvarFloatList { "Off" 0 "On" 1 }, "Enable hitsounds when you hit other players" )
 	MULTI( 16, 99, (SUBWINDOW_WIDTH)-16, 18, "^7Killing Spree Voices:", .23, 12, "cg_killspreesounds", cvarFloatList { "Off" 0 "On" 1 }, "Turn on voiceovers when people go on killing sprees" )
-	MULTI( 16, 119, (SUBWINDOW_WIDTH)-16, 18, "^7TeamKill Sounds:",     .23, 12, "cg_tkSounds",        cvarFloatList { "Off" 0 "On" 1 }, "Enable or Disable the 'TeamKiller' sound" )
+	MULTI( 16, 119, (SUBWINDOW_WIDTH)-16, 18, "^7TeamKill Sounds:",     .23, 12, "cg_tkSounds",        cvarFloatList { "Off" 0 "On" 1 }, "Play a warning sound on a teamkill" )
 	MULTI( 16, 139, (SUBWINDOW_WIDTH)-16, 18, "^7Goat Sounds:",         .23, 12, "cg_goatSound",       cvarFloatList { "Off" 0 "Stab" 1 "Throw" 2 "Stab + Throw" 3 }, "Knife kills sounds" )
 	MULTI( 16, 159, (SUBWINDOW_WIDTH)-16, 18, "^7Shove Sounds:",        .23, 12, "cg_shoveSounds",     cvarFloatList { "Off" 0 "On" 1 }, "Play shove sounds" )
 

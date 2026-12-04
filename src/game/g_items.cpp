@@ -523,6 +523,10 @@ static qboolean G_HasHeavyWeapon( gentity_t* ent ) {
 }
 
 qboolean G_CanPickupWeapon( weapon_t weapon, gentity_t* ent ) {
+    if (cvars::bg_rifleGrenadeWar.ivalue) {
+        const team_t team = ent->client->sess.sessionTeam;
+        return weapon == BG_RifleWarWeapon(team, false) || weapon == BG_RifleWarWeapon(team, true) ? qtrue : qfalse;
+    }
 	weapon_t originalWeapon = weapon;
 	
 	// g_pickAnyWeapon: Skip class restriction but still respect weapon restriction settings

@@ -5,3 +5,4 @@
 - Änderungen unter der passenden Version in `Fixed`, `Modified`, `Added` oder `Removed` einordnen. Aktuell: Xmod 2.0.5 (unveröffentlicht).
 - Nur tatsächlich umgesetzte Änderungen dokumentieren; bestehende Einträge ergänzen statt doppeln.
 - Lokale Screenshots, Logs, Testdateien und Build-Ausgaben nicht einchecken. Bereits versionierte Tests beibehalten.
+- Solange der N!tmod-Umsetzungsplan läuft, alle Planblöcke im Worktree von `feature/tce2-ui` weiterentwickeln. UI-Änderungen in Classic und Modern prüfen. Nach Abschluss des gesamten Plans den gemeinsam getesteten Stand in `master` zusammenführen.
