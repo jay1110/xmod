@@ -2,9 +2,10 @@
 
 ## English
 
-Updated: 2026-12-10 · Unreleased
+Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Lua can read and update live entity spawn fields, including rotation and target names.
   - Fixed immediate admin cancellation for timed public votes.
   - Map scripts can create entities and change their class after map startup.
   - Fixed a Linux server build error caused by conflicting `min` and `max` macros.
@@ -117,6 +118,7 @@ Updated: 2026-12-10 · Unreleased
 Stand: 04.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Lua kann Spawnfelder aktiver Entities lesen und ändern, einschließlich Drehbewegung und Zielnamen.
   - Sofortigen Abbruch zeitgesteuerter öffentlicher Abstimmungen durch Admins korrigiert.
   - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
   - Buildfehler des Linux-Servers durch kollidierende `min`- und `max`-Makros behoben.

@@ -8,6 +8,7 @@
 #include <bgame/impl.h>
 #include <bgame/surfaceflags.h>
 #include <game/g_lua.h>
+#include <game/g_spawn_fields.h>
 #include <game/xmod_globals.h>
 
 // Forward declarations for external functions
@@ -2423,19 +2424,94 @@ static int _et_playerstate_set(lua_State* L)
     return 0;
 }
 
-// et.G_GetSpawnVar(index, key) - Get spawn variable value
-static int _et_G_GetSpawnVar(lua_State* L)
+// These three Lua field names have no corresponding key in the BSP entity parser.
+static const spawnField_t *LuaSpawnField(lua_State *L)
 {
-    // Stub - spawn vars are only available during spawn
-    lua_pushnil(L);
+    static const spawnField_t aliases[] = {
+        { "name", FOFS(targetname), F_LSTRING },
+        { "baseAngle", FOFS(s.apos.trBase), F_VECTOR },
+        { "baseOrigin", FOFS(s.pos.trBase), F_VECTOR }
+    };
+    const char *name = luaL_checkstring(L, 2);
+    for (const spawnField_t &alias : aliases) {
+        if (!Q_stricmp(name, alias.name)) return &alias;
+    }
+    const spawnField_t *field = G_FindSpawnField(name);
+    if (!field) luaL_argerror(L, 2, "unknown spawn field");
+    return field;
+}
+
+static gentity_t *LuaSpawnEntity(lua_State *L)
+{
+    const lua_Integer index = luaL_checkinteger(L, 1);
+    luaL_argcheck(L, index >= 0 && index < MAX_GENTITIES, 1, "invalid entity index");
+    return &g_entities[index];
+}
+
+static int _et_G_GetSpawnVar(lua_State *L)
+{
+    gentity_t *ent = LuaSpawnEntity(L);
+    const spawnField_t *field = LuaSpawnField(L);
+    byte *data = reinterpret_cast<byte *>(ent) + field->ofs;
+    if (!ent->inuse || field->type == F_IGNORE) {
+        lua_pushnil(L);
+        return 1;
+    }
+    switch (field->type) {
+    case F_INT: {
+        int value;
+        memcpy(&value, data, sizeof(value));
+        lua_pushinteger(L, value);
+        break;
+    }
+    case F_FLOAT: lua_pushnumber(L, *reinterpret_cast<float *>(data)); break;
+    case F_LSTRING: lua_pushstring(L, *reinterpret_cast<char **>(data)); break;
+    case F_VECTOR:
+    case F_ANGLEHACK: _et_pushvec3(L, reinterpret_cast<float *>(data)); break;
+    default: lua_pushnil(L); break;
+    }
     return 1;
 }
 
-// et.G_SetSpawnVar(index, key, value) - Set spawn variable value
-static int _et_G_SetSpawnVar(lua_State* L)
+static int _et_G_SetSpawnVar(lua_State *L)
 {
-    // Stub - spawn vars are only available during spawn
-    return 0;
+    gentity_t *ent = LuaSpawnEntity(L);
+    const spawnField_t *field = LuaSpawnField(L);
+    byte *data = reinterpret_cast<byte *>(ent) + field->ofs;
+    if (!ent->inuse || field->type == F_IGNORE) {
+        lua_pushnil(L);
+        return 1;
+    }
+    switch (field->type) {
+    case F_INT: {
+        const int value = static_cast<int>(luaL_checkinteger(L, 3));
+        memcpy(data, &value, sizeof(value));
+        break;
+    }
+    case F_FLOAT:
+        *reinterpret_cast<float *>(data) = static_cast<float>(luaL_checknumber(L, 3));
+        break;
+    case F_LSTRING: {
+        const char *value = luaL_checkstring(L, 3);
+        char *&slot = *reinterpret_cast<char **>(data);
+        if (!slot || strcmp(slot, value)) slot = G_NewString(value);
+        if (field->ofs == FOFS(targetname)) G_SetTargetName(ent, slot);
+        break;
+    }
+    case F_VECTOR:
+    case F_ANGLEHACK: {
+        vec3_t value;
+        luaL_checktype(L, 3, LUA_TTABLE);
+        _et_getvec3(L, 3, value);
+        memcpy(data, value, sizeof(value));
+        break;
+    }
+    default:
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushvalue(L, 3);
+    return 1;
 }
 
 // et.G_FireTeamCount(team) - Count fire teams for a team
