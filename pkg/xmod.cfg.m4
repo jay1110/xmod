@@ -228,6 +228,12 @@ set g_fixedphysics "1"
 // sets the emulated FPS used for fixed physics.
 set g_fixedphysicsfps "125"
 
+set g_floodProtect "0"
+
+set g_floodThreshold "6"
+
+set g_floodWait "1000"
+
 // forces a player to go into limbo after a specified amount of time.
 set g_forcerespawn "0"
 

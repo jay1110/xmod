@@ -364,8 +364,39 @@ bool isClientNospamAllowed(int clientNum) {
     return true;
 }
 
+static const unsigned int CHAT_WINDOW_MS = 30000;
+
+bool clientIsFlooding(int clientNum) {
+    if (!g_floodProtect.integer || clientNum < 0 || clientNum >= level.maxclients ||
+        !g_entities[clientNum].inuse || !g_entities[clientNum].client ||
+        hasClientPrivilege(clientNum, priv::base::censorImmunity)) return false;
+
+    const clientPersistant_t& state = g_entities[clientNum].client->pers;
+    if (!state.chatWindowCount) return false;
+    const unsigned int now = static_cast<unsigned int>(level.time);
+    return (g_floodWait.integer > 0 && now - state.lastChatTime < static_cast<unsigned int>(g_floodWait.integer)) ||
+           (g_floodThreshold.integer > 0 && state.chatWindowCount >= g_floodThreshold.integer &&
+            now - state.chatWindowStart < CHAT_WINDOW_MS);
+}
+
 bool checkClientNospam(int clientNum) {
-    if (isClientNospamAllowed(clientNum)) return true;
+    if (clientIsFlooding(clientNum)) {
+        trap_SendServerCommand(clientNum, "print \"^3Flood protection: Please wait before sending another message.\n\"");
+        return false;
+    }
+    if (isClientNospamAllowed(clientNum)) {
+        if (g_floodProtect.integer && g_entities[clientNum].client) {
+            clientPersistant_t& state = g_entities[clientNum].client->pers;
+            const unsigned int now = static_cast<unsigned int>(level.time);
+            if (!state.chatWindowCount || now - state.chatWindowStart >= CHAT_WINDOW_MS) {
+                state.chatWindowStart = now;
+                state.chatWindowCount = 0;
+            }
+            ++state.chatWindowCount;
+            state.lastChatTime = now;
+        }
+        return true;
+    }
     if (clientNum >= 0 && clientNum < MAX_CLIENTS &&
         (!g_sessions[clientNum] || !g_sessions[clientNum]->isAuthenticated())) {
         trap_SendServerCommand(clientNum, "cp \"^3Please wait for authentication before sending messages.\"");

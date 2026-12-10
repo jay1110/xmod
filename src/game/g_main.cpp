@@ -81,6 +81,7 @@ vmCvar_t	g_ipcomplaintlimit;
 vmCvar_t	g_filtercams;
 vmCvar_t	g_maxlives;				// DHM - Nerve
 vmCvar_t	g_maxlivesRespawnPenalty;
+vmCvar_t g_floodProtect, g_floodThreshold, g_floodWait;
 vmCvar_t	g_voiceChatsAllowed;	// DHM - Nerve
 vmCvar_t	g_alliedmaxlives;		// Xian
 vmCvar_t	g_axismaxlives;			// Xian
@@ -641,6 +642,9 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_filtercams, "g_filtercams", "0", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_maxlives, "g_maxlives", "0", CVAR_ARCHIVE|CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },		// DHM - Nerve
 	{ &g_maxlivesRespawnPenalty, "g_maxlivesRespawnPenalty", "0", CVAR_ARCHIVE|CVAR_LATCH, 0, qtrue },
+	{ &g_floodProtect, "g_floodProtect", "0", CVAR_ARCHIVE, 0, qfalse },
+	{ &g_floodThreshold, "g_floodThreshold", "6", CVAR_ARCHIVE, 0, qfalse },
+	{ &g_floodWait, "g_floodWait", "1000", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_voiceChatsAllowed, "g_voiceChatsAllowed", "4", CVAR_ARCHIVE, 0, qfalse },				// DHM - Nerve
 
 	{ &g_alliedmaxlives, "g_alliedmaxlives", "0", CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },		// Xian

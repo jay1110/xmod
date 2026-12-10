@@ -1611,6 +1611,87 @@ static int _et_G_GetClientLevel(lua_State* L)
     return 1;
 }
 
+static int _et_G_PlayerCount(lua_State *L)
+{
+    const lua_Integer team = luaL_optinteger(L, 1, -1);
+    luaL_argcheck(L, team <= TEAM_SPECTATOR, 1, "invalid team");
+    int count = 0;
+    for (int i = 0; i < level.maxclients; ++i) {
+        const gentity_t &ent = g_entities[i];
+        if (!ent.inuse || !ent.client) continue;
+        if (team == 0 ? ent.client->pers.connected == CON_CONNECTED : ent.client->sess.sessionTeam == team) ++count;
+    }
+    lua_pushinteger(L, count);
+    return 1;
+}
+
+static int _et_G_AdminLevelName(lua_State *L)
+{
+    const lua_Integer slot = luaL_optinteger(L, 1, -1);
+    luaL_argcheck(L, slot >= -1 && slot < MAX_CLIENTS, 1, "invalid client index");
+    const int number = slot >= 0 ? ::xmod::getClientLevel(static_cast<int>(slot)) : 0;
+    const auto found = levelDB.mapLEVEL.find(number);
+    lua_pushstring(L, found == levelDB.mapLEVEL.end() ? "" : found->second.namex.c_str());
+    return 1;
+}
+
+static const Privilege *LuaBehaviorPermission(const string &key)
+{
+    if (key == "all") return &priv::pseudo::all;
+    if (key == "permban") return &priv::base::banPermanent;
+    if (key == "noreason") return &priv::base::reasonNone;
+    if (key == "silentcmds") return &priv::base::commandSilent;
+    if (key == "nocensorflood") return &priv::base::censorImmunity;
+    if (key == "teamcmds") return &priv::base::commandChat;
+    const auto &rights = PrivilegeSet::REGISTRY._indexName;
+    auto found = rights.find(key.compare(0, 2, "b/") == 0 || (!key.empty() && key[0] == '@')
+                            ? key : "b/" + key);
+    return found == rights.end() ? NULL : found->second;
+}
+
+static int _et_G_shrubbot_permission(lua_State *L)
+{
+    const lua_Integer slot = luaL_optinteger(L, 1, -1);
+    const char *name = luaL_checkstring(L, 2);
+    luaL_argcheck(L, slot >= -1 && slot < MAX_CLIENTS, 1, "invalid client index");
+    if (slot >= 0 && (!g_entities[slot].inuse || !::xmod::g_sessions[slot] ||
+                      !::xmod::g_sessions[slot]->isAuthenticated())) {
+        lua_pushinteger(L, 0);
+        return 1;
+    }
+
+    string key = str::toLowerCopy(name);
+    bool allowed = false;
+    const Privilege *right = LuaBehaviorPermission(key);
+    if (right) {
+        allowed = slot == -1 || ::xmod::hasClientPrivilege(static_cast<int>(slot), *right);
+    } else {
+        const bool builtin = key.compare(0, 2, "c/") == 0;
+        const bool custom = key.compare(0, 2, "x/") == 0;
+        if (builtin || custom) key.erase(0, 2);
+        if (key == "showbans" && !custom) key = "banlist";
+        const auto found = cmd::registry.find(key);
+        if (found != cmd::registry.end()) {
+            cmd::AbstractCommand *command = found->second;
+            if ((!builtin || command->_privilege._type == Privilege::TYPE_COMMAND) &&
+                (!custom || command->_privilege._type == Privilege::TYPE_CUSTOM)) {
+                cmd::AbstractCommand::Context context(slot == -1 ? NULL : &g_clientObjects[slot]);
+                allowed = command->hasPermission(context);
+            }
+        }
+    }
+    lua_pushinteger(L, allowed);
+    return 1;
+}
+
+static int _et_ClientIsFlooding(lua_State *L)
+{
+    const lua_Integer slot = luaL_checkinteger(L, 1);
+    luaL_argcheck(L, slot >= 0 && slot < MAX_CLIENTS, 1, "invalid client index");
+    lua_pushinteger(L, ::xmod::clientIsFlooding(static_cast<int>(slot)));
+    return 1;
+}
+
 // et.G_GetClientPing(clientnum) - Get client's ping
 static int _et_G_GetClientPing(lua_State* L)
 {
@@ -3903,6 +3984,10 @@ static const luaL_Reg etlib[] = {
     { "G_GetClientPing",         _et_G_GetClientPing         },
     { "G_GetClientGuid",         _et_G_GetClientGuid         },
     { "G_GetClientLevel",        _et_G_GetClientLevel        },
+    { "G_PlayerCount",           _et_G_PlayerCount           },
+    { "G_AdminLevelName",        _et_G_AdminLevelName        },
+    { "G_shrubbot_permission",   _et_G_shrubbot_permission   },
+    { "ClientIsFlooding",        _et_ClientIsFlooding        },
     { "G_shrubbot_level",        _et_G_GetClientLevel        },
     { "G_IsClientSpectator",     _et_G_IsClientSpectator     },
     { "G_ClientIsBot",           _et_G_ClientIsBot           },

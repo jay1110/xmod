@@ -737,6 +737,9 @@ typedef struct ipFilter_s {
 // on each level change or team change at ClientBegin()
 typedef struct {
 	clientConnected_t	connected;	
+	unsigned int chatWindowStart;
+	unsigned int lastChatTime;
+	int chatWindowCount;
 	usercmd_t	cmd;				// we would lose angles if not persistant
 	usercmd_t	oldcmd;				// previous command processed by pmove()
 	qboolean	localClient;		// true if "ip" info key is "localhost"
@@ -1920,6 +1923,7 @@ extern	vmCvar_t	g_ipcomplaintlimit;
 extern	vmCvar_t	g_filtercams;
 extern	vmCvar_t	g_maxlives;				// DHM - Nerve :: number of respawns allowed (0==infinite)
 extern	vmCvar_t	g_maxlivesRespawnPenalty;
+extern vmCvar_t g_floodProtect, g_floodThreshold, g_floodWait;
 extern	vmCvar_t	g_voiceChatsAllowed;	// DHM - Nerve :: number before spam control
 extern	vmCvar_t	g_alliedmaxlives;		// Xian
 extern	vmCvar_t	g_axismaxlives;			// Xian

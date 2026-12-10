@@ -70,6 +70,7 @@ Updated: 2026-12-11 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
   - Added targeted item grants, class disguises and reversible player blackouts.
   - Added admin commands to drop health and ammo packs, poison a player or gib yourself.
   - Added independent `!burn` and `!nade` rights, explicit all-player targets and an entity capacity check for grenade commands.
@@ -183,6 +184,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Lua-Abfragen für Teamgrößen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergänzt. Serverweite Chatlimits sind optional.
   - Gezielte Gegenstandsvergabe, Klassenverkleidung und ein- und ausschaltbare Sichtblenden ergänzt.
   - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergänzt.
   - Eigene Rechte für `!burn` und `!nade`, ein ausdrückliches Ziel für alle Spieler und eine Kapazitätsprüfung für Granatenbefehle ergänzt.

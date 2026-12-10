@@ -95,13 +95,13 @@ Weitere Originaleinträge sind `cheaters`, `sclogin`, `sclogout`, `setclass`, `s
 
 ## Lua-Namen im globalen Objekt `et`
 
-**56** Funktionen in der rekonstruierten N!tmod-Registrierung, **52** identisch geschriebene Namen unter **204** in Xmods `etlib`. Lua unterscheidet Groß- und Kleinschreibung. [N!tmod](https://github.com/jay1110/nitmod-master/blob/54cffb137c156b14ef329b0e9e8558ba2f000c22/src_2.60/game/g_nitmod_lua.c#L512) · [Xmod](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/g_lua.cpp#L3661)
+**56** Funktionen in der rekonstruierten N!tmod-Registrierung, seit D2 alle **56** identisch geschriebenen Namen in Xmods `etlib`. Lua unterscheidet Groß- und Kleinschreibung. [N!tmod](https://github.com/jay1110/nitmod-master/blob/54cffb137c156b14ef329b0e9e8558ba2f000c22/src_2.60/game/g_nitmod_lua.c#L512) · [Xmod](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/g_lua.cpp#L3661)
 
 **Gleicher öffentlicher Name**
 
 `ClientNumberFromString`, `ClientUserinfoChanged`, `ConcatArgs`, `FindMod`, `FindSelf`, `G_AddEvent`, `G_AddSkillPoints`, `G_ClientSound`, `G_Damage`, `G_EntitiesFree`, `G_FreeEntity`, `G_GetSpawnVar`, `G_globalSound`, `G_LogPrint`, `G_LoseSkillPoints`, `G_ModelIndex`, `G_Print`, `G_Say`, `G_SetSpawnVar`, `G_shrubbot_level`, `G_Sound`, `G_SoundIndex`, `G_Spawn`, `G_TempEntity`, `G_XP_Set`, `gentity_get`, `gentity_set`, `Info_RemoveKey`, `Info_SetValueForKey`, `Info_ValueForKey`, `IPCSend`, `Q_CleanStr`, `RegisterModname`, `trap_Argc`, `trap_Argv`, `trap_Cvar_Get`, `trap_Cvar_Set`, `trap_DropClient`, `trap_FS_FCloseFile`, `trap_FS_FOpenFile`, `trap_FS_Read`, `trap_FS_Rename`, `trap_FS_Write`, `trap_GetConfigstring`, `trap_GetUserinfo`, `trap_LinkEntity`, `trap_Milliseconds`, `trap_SendConsoleCommand`, `trap_SendServerCommand`, `trap_SetConfigstring`, `trap_SetUserinfo`, `trap_UnlinkEntity`.
 
-**N!tmod-Namen ohne exakte Xmod-Registrierung**
+**In D2 ergänzte N!tmod-Namen**
 
 `ClientIsFlooding`, `G_AdminLevelName`, `G_PlayerCount`, `G_shrubbot_permission`.
 
