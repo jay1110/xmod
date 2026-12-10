@@ -333,14 +333,7 @@ Client::notifyConnecting( bool firstTime )
         _needGreeting = true;
 
         // clear any reports which may be left over from last player
-        using namespace text;
-
-        vector<Buffer*>& report = cmd::Page::clientReports[slot];
-
-        const vector<Buffer*>::size_type max = report.size();
-        for ( vector<Buffer*>::size_type i = 0; i < max; i++ )
-            delete report[i];
-        report.clear();
+        cmd::Page::reset(this);
     }
 }
 

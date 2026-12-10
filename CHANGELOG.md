@@ -2,7 +2,7 @@
 
 ## English
 
-Updated: 2026-12-04 · Unreleased
+Updated: 2026-12-10 · Unreleased
 
 - **Fixed:**
   - Fixed immediate admin cancellation for timed public votes.
@@ -69,6 +69,7 @@ Updated: 2026-12-04 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added offline account filters for level, IP and MAC and direct paging for user and ban lists.
   - Added separate admin rights for `!warn` and `!passvote` and ban-list filters for issuer and reason.
   - Switch between Classic Xmod and Modern from the main or pause menu. The game remembers the choice.
   - Five Modern Limbo layouts with larger command maps and compact loadouts. Voting has tabs for maps, players and other settings.
@@ -175,6 +176,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Offlinekonten lassen sich nach Level, IP und MAC filtern. Benutzer- und Banlisten unterstützen direkte Seitenwahl.
   - Eigene Adminrechte für `!warn` und `!passvote` sowie Banlistenfilter für Ersteller und Grund ergänzt.
   - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
   - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.

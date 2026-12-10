@@ -9,7 +9,7 @@ BanList::BanList()
     : AbstractBuiltin( "banlist" )
 {
     __usage << xvalue( "!" + _name )
-            << ' ' << _ovalue( "-name NAME" ) << ' ' << _ovalue( "-banner ADMIN" ) << ' ' << _ovalue( "-reason TEXT" );
+            << ' ' << _ovalue( "START_ID" ) << ' ' << _ovalue( "-page NUM" ) << ' ' << _ovalue( "-name NAME" ) << ' ' << _ovalue( "-banner ADMIN" ) << ' ' << _ovalue( "-reason TEXT" );
 
     __descr << "List banned users.";
 }
@@ -30,22 +30,44 @@ BanList::doExecute( Context& txt )
         return PA_ERROR;
     }
 
-    std::vector<::xmod::BanData> bans;
-    if (!::xmod::g_database->getBanList(bans) || bans.empty()) {
-        txt._ebuf << "There are no banned users.";
-        return PA_ERROR;
+    string name, banner, reason;
+    int page = 1, startId = 0;
+    Args filters(1, _name);
+    for (size_t i = 1; i < txt._args.size(); ++i) {
+        string key = txt._args[i];
+        if (i == 1 && Page::number(key, startId)) {
+            filters.push_back(key);
+            continue;
+        }
+        if (++i == txt._args.size()) return PA_USAGE;
+        const string& value = txt._args[i];
+        str::toLower(key);
+        if (!key.empty() && key[0] == '-') key.erase(0, 1);
+        if (key == "page") {
+            if (!Page::number(value, page) || !page) return PA_USAGE;
+            continue;
+        }
+        if (key == "name" || key == "find") name = value;
+        else if (key == "banner") banner = value;
+        else if (key == "reason") reason = value;
+        else return PA_USAGE;
+        filters.push_back(key);
+        filters.push_back(value);
     }
 
-    string nameFilter, bannerFilter, reasonFilter;
-    for (size_t i = 1; i < txt._args.size(); i += 2) {
-        if (i + 1 >= txt._args.size()) return PA_USAGE;
-        string key = txt._args[i], value = txt._args[i + 1];
-        str::toLower(key);
-        str::toLower(value);
-        if (key == "-name") nameFilter = value;
-        else if (key == "-banner") bannerFilter = value;
-        else if (key == "-reason") reasonFilter = value;
-        else return PA_USAGE;
+    const time_t now = time(nullptr);
+    std::vector<::xmod::BanData> bans;
+    int total, numExpired;
+    const int rows = Page::maxLines - 1;
+    Page::reset(txt._client);
+    if (!::xmod::g_database->getBanList(bans, name, banner, reason, startId, rows,
+                                        (page - 1LL) * rows, now, total, numExpired)) {
+        txt._ebuf << "Could not read the ban database.";
+        return PA_ERROR;
+    }
+    if (bans.empty()) {
+        txt._ebuf << (page > 1 ? "No bans on this page." : "No matching active bans.");
+        return PA_ERROR;
     }
 
     InlineText cID      = xheader;
@@ -81,42 +103,9 @@ BanList::doExecute( Context& txt )
     cRemain.color  = xcnone;
     cAuth.color    = xcnone;
 
-    const time_t now = time( NULL );
-    const auto matches = [](const string& text, const string& filter) {
-        if (filter.empty()) return true;
-        string folded = text;
-        str::toLower(folded);
-        return folded.find(filter) != string::npos;
-    };
-
-    uint32 numExpired = 0;
-    uint32 num = 0;
-    
-    for (std::vector<::xmod::BanData>::const_iterator it = bans.begin(); it != bans.end(); ++it) {
-        const ::xmod::BanData& ban = *it;
-        
-        // Generate ID from ban ID or GUID
-        ostringstream idStream;
-        idStream << ban.id;
-        string id = idStream.str();
-
-        const time_t deltaTime = ban.expires - now;
-
-        // skip if ban has expired (non-permanent bans)
-        if (ban.expires != 0 && deltaTime < 0) {
-            numExpired++;
-            continue;
-        }
-
-        if (!matches(ban.name, nameFilter) || !matches(ban.banned_by, bannerFilter) ||
-            !matches(ban.reason, reasonFilter))
-            continue;
-
-        if (++num > (Page::maxLines * Page::maxPages))
-            break;
-
+    for (const auto& ban : bans) {
         buf << '\n'
-            << cID      ( id )
+            << cID      ( ban.id )
             << cWhen    ( ban.ban_date )
             << cSubject ( ban.name );
 
@@ -150,7 +139,7 @@ BanList::doExecute( Context& txt )
             << cAuth   ( ban.banned_by );
     }
 
-    Page::report( txt._client, buf );
+    Page::listPage(txt._client, buf, this, filters, page, total);
 
     if (numExpired) {
         buf.reset();

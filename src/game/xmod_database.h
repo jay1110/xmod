@@ -103,7 +103,9 @@ public:
     bool isIpBanned(const std::string& ip, BanData& banData);
     bool unbanUser(const std::string& guid);
     bool unbanById(int banId);
-    bool getBanList(std::vector<BanData>& bans);
+    bool getBanList(std::vector<BanData>& bans, const std::string& name, const std::string& banner,
+                    const std::string& reason, int startId, int limit, long long offset,
+                    time_t now, int& total, int& expired);
     int getBanCount();
 
     // Name tracking
@@ -128,7 +130,9 @@ public:
                              const std::string& spreePlayer, time_t spreeDate);
 
     // User listing and searching
-    bool getUserList(std::vector<UserData>& users);
+    bool saveConnectionAddress(int id, const std::string& ip, const std::string& mac);
+    bool getUserList(std::vector<UserData>& users, const std::string& name, int level,
+                     const std::string& ip, const std::string& mac, int limit, long long offset, int& total);
     bool searchUsersByName(const std::string& name, std::vector<UserData>& users);
     bool deleteUser(int id);
     bool deleteUserByGuid(const std::string& guid);

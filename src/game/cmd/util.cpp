@@ -77,6 +77,8 @@ commandForName( const string& name )
     if (found != registry.end())
         return found->second;
 
+    if (key == "showbans") return registry.at("banlist");
+
     // exact match was not found so we search for unique partially-qualified
     int num = 0;
     const Registry::iterator max = registry.end();

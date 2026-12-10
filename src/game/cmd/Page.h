@@ -13,7 +13,10 @@ public:
     ~Page();
 
 public:
-    static void report( Client*, const Buffer& );
+    static bool number( const string&, int& );
+    static void report( Client*, const Buffer&, AbstractCommand* source );
+    static void listPage( Client*, const Buffer&, AbstractCommand*, const Args&, int page, int total );
+    static void reset( Client* );
 
     static const uint32 maxLines;
     static const uint32 maxPages;
@@ -25,6 +28,10 @@ public:
         Report();
         ~Report();
 
+        int current = 0;
+        int pages = 0;
+        AbstractCommand* source = nullptr;
+        Args filters;
         void clear();
     };
 

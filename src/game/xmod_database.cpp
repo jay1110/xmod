@@ -158,6 +158,7 @@ bool Database::createTables() {
         "greeting TEXT,"
         "xp_skills TEXT,"
         "xp_saved_at INTEGER,"
+        "last_ip TEXT,last_mac TEXT,"
         "muted INTEGER DEFAULT 0,"
         "muteTime INTEGER DEFAULT 0,"
         "muteExpiry INTEGER DEFAULT 0,"
@@ -247,6 +248,8 @@ bool Database::createTables() {
         executeSQLSilent("ALTER TABLE users ADD COLUMN nospam_expiry INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN nospam_last_chat INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN xp_saved_at INTEGER;");
+        executeSQLSilent("ALTER TABLE users ADD COLUMN last_ip TEXT;");
+        executeSQLSilent("ALTER TABLE users ADD COLUMN last_mac TEXT;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_record INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_player TEXT;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_date INTEGER DEFAULT 0;");
@@ -257,7 +260,7 @@ bool Database::createTables() {
         // database marked usable when the new fields are actually unavailable.
         // Preserve the timestamp from older snapshots before authentication updates lastSeen.
         result = executeSQL("UPDATE users SET xp_saved_at = COALESCE(lastSeen, 0) WHERE xp_saved_at IS NULL AND xp_skills IS NOT NULL AND xp_skills <> '';") &&
-                 executeSQL("SELECT nospam_expiry, nospam_last_chat FROM users LIMIT 0;") &&
+                 executeSQL("SELECT nospam_expiry, nospam_last_chat, last_ip, last_mac FROM users LIMIT 0;") &&
                  executeSQL("SELECT frag_record, frag_player, frag_date, revive_record, revive_player, revive_date FROM maps LIMIT 0;");
     }
     
@@ -1094,52 +1097,53 @@ bool Database::unbanById(int banId) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-bool Database::getBanList(std::vector<BanData>& bans) {
+bool Database::getBanList(std::vector<BanData>& bans, const std::string& name, const std::string& banner,
+                    const std::string& reason, int startId, int limit, long long offset,
+                    time_t now, int& total, int& expired) {
+    bans.clear();
+    total = expired = 0;
     if (!isOpen || !db) return false;
 
-    bans.clear();
-    
-    const char* sql = "SELECT id, name, guid, hwid, ip, banned_by, ban_date, expires, reason "
-                      "FROM bans ORDER BY id DESC;";
     sqlite3_stmt* stmt = nullptr;
-    
-    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
+    if (sqlite3_prepare_v2(db, "SELECT count(*) FROM bans WHERE expires<>0 AND expires<?;", -1, &stmt, nullptr) != SQLITE_OK)
         return false;
-    }
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        BanData banData;
-        banData.id = sqlite3_column_int(stmt, 0);
-        
-        const char* name = (const char*)sqlite3_column_text(stmt, 1);
-        banData.name = name ? name : "";
-        
-        const char* guid = (const char*)sqlite3_column_text(stmt, 2);
-        banData.guid = guid ? guid : "";
-        
-        const char* hwid = (const char*)sqlite3_column_text(stmt, 3);
-        banData.hwid = hwid ? hwid : "";
-        
-        const char* ip = (const char*)sqlite3_column_text(stmt, 4);
-        banData.ip = ip ? ip : "";
-        
-        const char* banned_by = (const char*)sqlite3_column_text(stmt, 5);
-        banData.banned_by = banned_by ? banned_by : "";
-        
-        const char* ban_date = (const char*)sqlite3_column_text(stmt, 6);
-        banData.ban_date = ban_date ? ban_date : "";
-        
-        banData.expires = (time_t)sqlite3_column_int64(stmt, 7);
-        
-        const char* reason = (const char*)sqlite3_column_text(stmt, 8);
-        banData.reason = reason ? reason : "";
-        
-        bans.push_back(banData);
-    }
-
+    bool ok = sqlite3_bind_int64(stmt, 1, now) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_ROW;
+    if (ok) expired = sqlite3_column_int(stmt, 0);
     sqlite3_finalize(stmt);
-    return true;
+    if (!ok) return false;
+
+    const char* sql = "SELECT id,name,banned_by,ban_date,expires,count(*) OVER() FROM bans "
+        "WHERE (expires=0 OR expires>=?1) AND (?2=0 OR id<=?2) "
+        "AND (?3='' OR instr(lower(name),lower(?3))>0) "
+        "AND (?4='' OR instr(lower(banned_by),lower(?4))>0) "
+        "AND (?5='' OR instr(lower(reason),lower(?5))>0) "
+        "ORDER BY id DESC LIMIT ?6 OFFSET ?7;";
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    ok = sqlite3_bind_int64(stmt, 1, now) == SQLITE_OK && sqlite3_bind_int(stmt, 2, startId) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 3, name.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 4, banner.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 5, reason.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_int(stmt, 6, limit) == SQLITE_OK && sqlite3_bind_int64(stmt, 7, offset) == SQLITE_OK;
+    if (ok) {
+        int rc;
+        while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+            BanData ban{};
+            ban.id = sqlite3_column_int(stmt, 0);
+            const auto column = [stmt](int n) {
+                const char* value = reinterpret_cast<const char*>(sqlite3_column_text(stmt, n));
+                return value ? value : "";
+            };
+            ban.name = column(1);
+            ban.banned_by = column(2);
+            ban.ban_date = column(3);
+            ban.expires = static_cast<time_t>(sqlite3_column_int64(stmt, 4));
+            total = sqlite3_column_int(stmt, 5);
+            bans.push_back(ban);
+        }
+        ok = rc == SQLITE_DONE;
+    }
+    sqlite3_finalize(stmt);
+    return ok;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1166,55 +1170,50 @@ int Database::getBanCount() {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-bool Database::getUserList(std::vector<UserData>& users) {
+bool Database::saveConnectionAddress(int id, const std::string& ip, const std::string& mac) {
     if (!isOpen || !db) return false;
-
-    users.clear();
-    
-    const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, muted "
-                      "FROM users ORDER BY lastSeen DESC;";
     sqlite3_stmt* stmt = nullptr;
-    
-    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return false;
-    }
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        UserData data;
-        data.id = sqlite3_column_int(stmt, 0);
-        
-        const char* guid = (const char*)sqlite3_column_text(stmt, 1);
-        data.guid = guid ? guid : "";
-        
-        data.level = sqlite3_column_int(stmt, 2);
-        data.lastSeen = (time_t)sqlite3_column_int64(stmt, 3);
-        
-        const char* name = (const char*)sqlite3_column_text(stmt, 4);
-        data.name = name ? name : "";
-        
-        const char* hwid = (const char*)sqlite3_column_text(stmt, 5);
-        data.hwid = hwid ? hwid : "";
-        
-        const char* title = (const char*)sqlite3_column_text(stmt, 6);
-        data.title = title ? title : "";
-        
-        const char* commands = (const char*)sqlite3_column_text(stmt, 7);
-        data.commands = commands ? commands : "";
-        
-        const char* greeting = (const char*)sqlite3_column_text(stmt, 8);
-        data.greeting = greeting ? greeting : "";
-        
-        const char* xp_skills = (const char*)sqlite3_column_text(stmt, 9);
-        data.xp_skills = xp_skills ? xp_skills : "";
-        
-        data.muted = sqlite3_column_int(stmt, 10) != 0;
-        
-        users.push_back(data);
-    }
-
+    const char* sql = "UPDATE users SET last_ip=NULLIF(?1,''), last_mac=NULLIF(?2,'') WHERE id=?3;";
+    const bool ok = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 1, ip.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 2, mac.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_int(stmt, 3, id) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_DONE;
     sqlite3_finalize(stmt);
-    return true;
+    return ok;
+}
+
+bool Database::getUserList(std::vector<UserData>& users, const std::string& name, int level,
+                           const std::string& ip, const std::string& mac, int limit, long long offset, int& total) {
+    users.clear();
+    total = 0;
+    if (!isOpen || !db) return false;
+    const char* sql = "SELECT id,level,lastSeen,name,count(*) OVER() FROM users WHERE "
+        "(?1='' OR instr(lower(name),lower(?1))>0) AND (?2<0 OR level=?2) AND "
+        "(?3='' OR instr(lower(last_ip),lower(?3))>0) AND (?4='' OR instr(lower(last_mac),lower(?4))>0) "
+        "ORDER BY lastSeen DESC,id DESC LIMIT ?5 OFFSET ?6;";
+    sqlite3_stmt* stmt = nullptr;
+    bool ok = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_int(stmt, 2, level) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 3, ip.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 4, mac.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_int(stmt, 5, limit) == SQLITE_OK && sqlite3_bind_int64(stmt, 6, offset) == SQLITE_OK;
+    if (ok) {
+        int rc;
+        while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+            total = sqlite3_column_int(stmt, 4);
+            UserData user{};
+            user.id = sqlite3_column_int(stmt, 0);
+            user.level = sqlite3_column_int(stmt, 1);
+            user.lastSeen = static_cast<time_t>(sqlite3_column_int64(stmt, 2));
+            const char* text = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
+            if (text) user.name = text;
+            users.push_back(user);
+        }
+        ok = rc == SQLITE_DONE;
+    }
+    sqlite3_finalize(stmt);
+    return ok;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

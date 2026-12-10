@@ -138,7 +138,7 @@ LevList::doExecute( Context& txt )
             buf << cACL( "..." );
     }
 
-    Page::report( txt._client, buf );
+    Page::report( txt._client, buf, this );
     return PA_NONE;
 }
 

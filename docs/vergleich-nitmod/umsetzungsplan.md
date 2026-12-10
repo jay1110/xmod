@@ -85,7 +85,7 @@ Die folgenden Punkte erweitern die sieben C4-Kernfunktionen und sind offen, in d
 
 ## 4. Administration und vorhandene Lua-Skripte
 
-**D1 · Erster Teil, 10. Dezember 2026.** Unter Windows x86 und x64 wurden `!warn`, `!passvote`, der sofortige Abbruch einer zeitgesteuerten Abstimmung und kombinierte Banfilter geprüft. Die Rechte für Warnen, Annehmen und Abbrechen werden separat vergeben. Für D1 stehen als Nächstes die Offline-Benutzersuche, die Navigation in langen Ergebnislisten und die Zuordnung der übrigen Rechte an.
+**D1 · Erster Teil, 10. Dezember 2026.** Unter Windows x86 und x64 wurden `!warn`, `!passvote`, der sofortige Abbruch einer zeitgesteuerten Abstimmung und kombinierte Banfilter geprüft. Die Rechte für Warnen, Annehmen und Abbrechen werden separat vergeben. Die Offline-Benutzersuche und Navigation wurden anschließend auf Windows x86 und x64 mit 2.100 Konten und 45 aktiven Bans geprüft. Nach dem Rechteentzug verweigerte der Server das Weiterblättern. Die Zuordnung der übrigen Rechte folgt.
 
 | Paket | Änderung | Fertig, wenn … |
 |---|---|---|
