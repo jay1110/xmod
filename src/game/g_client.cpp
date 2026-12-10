@@ -2552,6 +2552,8 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 	// 2. On map change, firstTime may be false but we need a clean slate
 	// 3. Bots might have different firstTime behavior
 	client->lastkilledby_client = -1;
+	client->pers.lastAmmoClient = client->pers.lastHealthClient = client->pers.lastReviverClient = -1;
+	client->pers.lastVictimClient = client->pers.lastKillerClient = -1;
 
 	// Jaybird - by this point they should have already hit
 	// the minimums (if they have them), unless it was changed in their absence.

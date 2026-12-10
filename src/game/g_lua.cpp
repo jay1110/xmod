@@ -9,6 +9,7 @@
 #include <bgame/surfaceflags.h>
 #include <game/g_lua.h>
 #include <game/g_spawn_fields.h>
+#include <game/g_lua_entityfields.h>
 #include <game/xmod_globals.h>
 
 // Forward declarations for external functions
@@ -654,239 +655,178 @@ static void _et_pushvec3(lua_State* L, vec3_t vec)
     lua_rawseti(L, -2, 3);
 }
 
-// et.gentity_get(entnum, fieldname) - Get a field from an entity
-static int _et_gentity_get(lua_State* L)
+// A closure upvalue enables the original field protections for individual imported modules.
+static bool LuaOriginalFields(lua_State *L)
 {
-    int entnum = (int)luaL_checkinteger(L, 1);
-    const char* fieldname = luaL_checkstring(L, 2);
-    gentity_t* ent;
-    
-    if (entnum < 0 || entnum >= MAX_GENTITIES) {
-        lua_pushnil(L);
-        return 1;
-    }
-    
-    ent = &g_entities[entnum];
-    
-    if (!ent->inuse) {
-        lua_pushnil(L);
-        return 1;
-    }
-    
-    // Handle entity fields
-    if (!Q_stricmp(fieldname, "classname")) {
-        lua_pushstring(L, ent->classname ? ent->classname : "");
-    } else if (!Q_stricmp(fieldname, "targetname")) {
-        lua_pushstring(L, ent->targetname ? ent->targetname : "");
-    } else if (!Q_stricmp(fieldname, "target")) {
-        lua_pushstring(L, ent->target ? ent->target : "");
-    } else if (!Q_stricmp(fieldname, "health")) {
-        lua_pushinteger(L, ent->health);
-    } else if (!Q_stricmp(fieldname, "damage")) {
-        lua_pushinteger(L, ent->damage);
-    } else if (!Q_stricmp(fieldname, "spawnflags")) {
-        lua_pushinteger(L, ent->spawnflags);
-    } else if (!Q_stricmp(fieldname, "clipmask")) {
-        lua_pushinteger(L, ent->clipmask);
-    } else if (!Q_stricmp(fieldname, "count")) {
-        lua_pushinteger(L, ent->count);
-    } else if (!Q_stricmp(fieldname, "flags")) {
-        lua_pushinteger(L, ent->flags);
-    } else if (!Q_stricmp(fieldname, "inuse")) {
-        lua_pushinteger(L, ent->inuse);
-    } else if (!Q_stricmp(fieldname, "origin")) {
-        _et_pushvec3(L, ent->r.currentOrigin);
-    } else if (!Q_stricmp(fieldname, "angles")) {
-        _et_pushvec3(L, ent->r.currentAngles);
-    } else if (!Q_stricmp(fieldname, "mins")) {
-        _et_pushvec3(L, ent->r.mins);
-    } else if (!Q_stricmp(fieldname, "maxs")) {
-        _et_pushvec3(L, ent->r.maxs);
-    } else if (!Q_stricmp(fieldname, "s.eType")) {
-        lua_pushinteger(L, ent->s.eType);
-    } else if (!Q_stricmp(fieldname, "s.eFlags")) {
-        lua_pushinteger(L, ent->s.eFlags);
-    } else if (!Q_stricmp(fieldname, "s.number")) {
-        lua_pushinteger(L, ent->s.number);
-    } else if (!Q_stricmp(fieldname, "s.clientNum")) {
-        lua_pushinteger(L, ent->s.clientNum);
-    } else if (!Q_stricmp(fieldname, "s.weapon")) {
-        lua_pushinteger(L, ent->s.weapon);
-    } else if (!Q_stricmp(fieldname, "s.teamNum")) {
-        lua_pushinteger(L, ent->s.teamNum);
-    } else if (!Q_stricmp(fieldname, "s.modelindex")) {
-        lua_pushinteger(L, ent->s.modelindex);
-    } else if (!Q_stricmp(fieldname, "s.modelindex2")) {
-        lua_pushinteger(L, ent->s.modelindex2);
-    } else if (ent->client) {
-        // Client fields
-        gclient_t* client = ent->client;
-        if (!Q_stricmp(fieldname, "pers.netname")) {
-            lua_pushstring(L, client->pers.netname);
-        } else if (!Q_stricmp(fieldname, "sess.sessionTeam")) {
-            lua_pushinteger(L, client->sess.sessionTeam);
-        } else if (!Q_stricmp(fieldname, "sess.playerType")) {
-            lua_pushinteger(L, client->sess.playerType);
-        } else if (!Q_stricmp(fieldname, "sess.playerWeapon")) {
-            lua_pushinteger(L, client->sess.playerWeapon);
-        } else if (!Q_stricmp(fieldname, "ps.stats")) {
-            // Return as table
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_STATS) {
-                lua_pushinteger(L, client->ps.stats[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.persistant")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_PERSISTANT) {
-                lua_pushinteger(L, client->ps.persistant[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.powerups")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_POWERUPS) {
-                lua_pushinteger(L, client->ps.powerups[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammo")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                lua_pushinteger(L, client->ps.ammo[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammoclip")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                lua_pushinteger(L, client->ps.ammoclip[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.weapon")) {
-            lua_pushinteger(L, client->ps.weapon);
-        } else if (!Q_stricmp(fieldname, "ps.pm_type")) {
-            lua_pushinteger(L, client->ps.pm_type);
-        } else if (!Q_stricmp(fieldname, "ps.pm_flags")) {
-            lua_pushinteger(L, client->ps.pm_flags);
-        } else if (!Q_stricmp(fieldname, "ps.origin")) {
-            _et_pushvec3(L, client->ps.origin);
-        } else if (!Q_stricmp(fieldname, "ps.velocity")) {
-            _et_pushvec3(L, client->ps.velocity);
-        } else if (!Q_stricmp(fieldname, "ps.viewangles")) {
-            _et_pushvec3(L, client->ps.viewangles);
-        } else {
-            lua_pushnil(L);
-        }
-    } else {
-        lua_pushnil(L);
-    }
-    
-    return 1;
+    return lua_toboolean(L, lua_upvalueindex(1)) != 0;
 }
 
-// et.gentity_set(entnum, fieldname, value) - Set a field on an entity
-static int _et_gentity_set(lua_State* L)
+static const LuaEntityField *LuaFindEntityField(lua_State *L, gentity_t *ent, byte *&base)
 {
-    int entnum = (int)luaL_checkinteger(L, 1);
-    const char* fieldname = luaL_checkstring(L, 2);
-    gentity_t* ent;
-    
-    if (entnum < 0 || entnum >= MAX_GENTITIES) {
-        return 0;
-    }
-    
-    ent = &g_entities[entnum];
-    
-    if (!ent->inuse) {
-        return 0;
-    }
-    
-    // Handle entity fields
-    if (!Q_stricmp(fieldname, "health")) {
-        ent->health = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "damage")) {
-        ent->damage = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "spawnflags")) {
-        ent->spawnflags = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "clipmask")) {
-        ent->clipmask = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "count")) {
-        ent->count = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "flags")) {
-        ent->flags = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "origin")) {
-        _et_getvec3(L, 3, ent->r.currentOrigin);
-    } else if (!Q_stricmp(fieldname, "angles")) {
-        _et_getvec3(L, 3, ent->r.currentAngles);
-    } else if (!Q_stricmp(fieldname, "mins")) {
-        _et_getvec3(L, 3, ent->r.mins);
-    } else if (!Q_stricmp(fieldname, "maxs")) {
-        _et_getvec3(L, 3, ent->r.maxs);
-    } else if (!Q_stricmp(fieldname, "s.eType")) {
-        ent->s.eType = (entityType_t)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.eFlags")) {
-        ent->s.eFlags = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.weapon")) {
-        ent->s.weapon = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.teamNum")) {
-        ent->s.teamNum = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.modelindex")) {
-        ent->s.modelindex = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.modelindex2")) {
-        ent->s.modelindex2 = (int)luaL_checkinteger(L, 3);
-    } else if (ent->client) {
-        // Client fields
-        gclient_t* client = ent->client;
-        if (!Q_stricmp(fieldname, "ps.stats")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_STATS) {
-                client->ps.stats[arrayindex] = value;
+    const char *name = luaL_checkstring(L, 2);
+    if (ent->client && (LuaOriginalFields(L) || Q_stricmp(name, "origin"))) {
+        for (const LuaEntityField &field : clientFields) {
+            if (!Q_stricmp(name, field.name)) {
+                base = reinterpret_cast<byte *>(ent->client);
+                return &field;
             }
-        } else if (!Q_stricmp(fieldname, "ps.persistant")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_PERSISTANT) {
-                client->ps.persistant[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.powerups")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_POWERUPS) {
-                client->ps.powerups[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammo")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                client->ps.ammo[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammoclip")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                client->ps.ammoclip[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.weapon")) {
-            client->ps.weapon = (int)luaL_checkinteger(L, 3);
-        } else if (!Q_stricmp(fieldname, "ps.pm_type")) {
-            client->ps.pm_type = (int)luaL_checkinteger(L, 3);
-        } else if (!Q_stricmp(fieldname, "ps.pm_flags")) {
-            client->ps.pm_flags = (int)luaL_checkinteger(L, 3);
-        } else if (!Q_stricmp(fieldname, "ps.origin")) {
-            _et_getvec3(L, 3, client->ps.origin);
-        } else if (!Q_stricmp(fieldname, "ps.velocity")) {
-            _et_getvec3(L, 3, client->ps.velocity);
-        } else if (!Q_stricmp(fieldname, "ps.viewangles")) {
-            _et_getvec3(L, 3, client->ps.viewangles);
         }
     }
-    
-    return 0;
+    for (const LuaEntityField &field : entityFields) {
+        if (!Q_stricmp(name, field.name)) {
+            base = reinterpret_cast<byte *>(ent);
+            return &field;
+        }
+    }
+    return NULL;
 }
+
+static void LuaPushTrajectory(lua_State *L, trajectory_t &tr)
+{
+    lua_createtable(L, 0, 5);
+    lua_pushinteger(L, tr.trType); lua_setfield(L, -2, "trType");
+    lua_pushinteger(L, tr.trTime); lua_setfield(L, -2, "trTime");
+    lua_pushinteger(L, tr.trDuration); lua_setfield(L, -2, "trDuration");
+    _et_pushvec3(L, tr.trBase); lua_setfield(L, -2, "trBase");
+    _et_pushvec3(L, tr.trDelta); lua_setfield(L, -2, "trDelta");
+}
+
+static void LuaReadTrajectory(lua_State *L, trajectory_t &tr)
+{
+    trajectory_t next = {};
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua_getfield(L, 3, "trType");
+    const lua_Integer type = luaL_checkinteger(L, -1);
+    luaL_argcheck(L, type >= TR_STATIONARY && type <= TR_LINEAR_PATH, 3, "invalid trajectory type");
+    next.trType = static_cast<trType_t>(type);
+    lua_pop(L, 1);
+    lua_getfield(L, 3, "trTime"); next.trTime = static_cast<int>(lua_tointeger(L, -1)); lua_pop(L, 1);
+    lua_getfield(L, 3, "trDuration"); next.trDuration = static_cast<int>(lua_tointeger(L, -1)); lua_pop(L, 1);
+    lua_getfield(L, 3, "trBase"); _et_getvec3(L, lua_gettop(L), next.trBase); lua_pop(L, 1);
+    lua_getfield(L, 3, "trDelta"); _et_getvec3(L, lua_gettop(L), next.trDelta); lua_pop(L, 1);
+    tr = next;
+}
+
+static int LuaEntityFieldAccess(lua_State *L, bool write)
+{
+    const lua_Integer slot = luaL_checkinteger(L, 1);
+    gentity_t *ent = slot >= 0 && slot < MAX_GENTITIES ? &g_entities[slot] : NULL;
+    byte *base = NULL;
+    const LuaEntityField *field = ent && ent->inuse ? LuaFindEntityField(L, ent, base) : NULL;
+    if (!field) {
+        if (LuaOriginalFields(L) && ent && ent->inuse) return luaL_argerror(L, 2, "unknown field");
+        lua_pushnil(L);
+        return write ? 0 : 1;
+    }
+    if (write && (field->access == LuaFieldAccess::ReadOnly ||
+                  (field->access == LuaFieldAccess::LegacyWrite && LuaOriginalFields(L)))) {
+        if (!LuaOriginalFields(L)) return 0;
+        return luaL_error(L, "field '%s' is read only", field->name);
+    }
+    byte *data = base + field->offset;
+    switch (field->kind) {
+    case LuaFieldKind::Integer: {
+        int value;
+        if (field->size != sizeof(value)) return luaL_error(L, "incompatible integer field");
+        if (write) {
+            value = static_cast<int>(luaL_checkinteger(L, 3));
+            memcpy(data, &value, sizeof(value));
+        } else {
+            memcpy(&value, data, sizeof(value));
+            lua_pushinteger(L, value);
+        }
+        break;
+    }
+    case LuaFieldKind::Float:
+        if (write) *reinterpret_cast<float *>(data) = static_cast<float>(luaL_checknumber(L, 3));
+        else lua_pushnumber(L, *reinterpret_cast<float *>(data));
+        break;
+    case LuaFieldKind::String: {
+        char *&value = *reinterpret_cast<char **>(data);
+        if (write) {
+            const char *text = luaL_checkstring(L, 3);
+            if (!value || strcmp(text, value)) value = G_NewString(text);
+        } else {
+            const bool emptyDefault = !LuaOriginalFields(L) && (!Q_stricmp(field->name, "classname") ||
+                !Q_stricmp(field->name, "target") || !Q_stricmp(field->name, "targetname"));
+            lua_pushstring(L, !value && emptyDefault ? "" : value);
+        }
+        break;
+    }
+    case LuaFieldKind::StringBuffer:
+        if (write) Q_strncpyz(reinterpret_cast<char *>(data), luaL_checkstring(L, 3), field->size);
+        else lua_pushstring(L, reinterpret_cast<char *>(data));
+        break;
+    case LuaFieldKind::Mute:
+        if (write) ::xmod::setClientMuted(static_cast<int>(slot), luaL_checkinteger(L, 3) != 0);
+        else lua_pushinteger(L, ::xmod::isClientMuted(static_cast<int>(slot)));
+        break;
+    case LuaFieldKind::RifleGrenade:
+        lua_pushinteger(L, COM_BitCheck(ent->client->ps.weapons, WP_GPG40) ||
+                           COM_BitCheck(ent->client->ps.weapons, WP_M7));
+        break;
+    case LuaFieldKind::Item:
+        lua_pushstring(L, ent->item ? ent->item->classname : NULL);
+        break;
+    case LuaFieldKind::Entity: {
+        gentity_t *&value = *reinterpret_cast<gentity_t **>(data);
+        if (write) {
+            const lua_Integer index = luaL_checkinteger(L, 3);
+            luaL_argcheck(L, index >= -1 && index < MAX_GENTITIES, 3, "invalid entity reference");
+            value = index < 0 ? NULL : &g_entities[index];
+        } else {
+            lua_pushinteger(L, value ? value - g_entities : -1);
+        }
+        break;
+    }
+    case LuaFieldKind::Vector:
+        if (write) {
+            vec3_t vec;
+            luaL_checktype(L, 3, LUA_TTABLE);
+            _et_getvec3(L, 3, vec);
+            memcpy(data, vec, sizeof(vec));
+        } else {
+            _et_pushvec3(L, reinterpret_cast<float *>(data));
+        }
+        break;
+    case LuaFieldKind::Trajectory:
+        if (write) LuaReadTrajectory(L, *reinterpret_cast<trajectory_t *>(data));
+        else LuaPushTrajectory(L, *reinterpret_cast<trajectory_t *>(data));
+        break;
+    case LuaFieldKind::WeaponStats:
+    case LuaFieldKind::FloatArray:
+    case LuaFieldKind::IntegerArray: {
+        const lua_Integer index = write ? luaL_checkinteger(L, 3) : luaL_optinteger(L, 3, 0);
+        const size_t stride = field->kind == LuaFieldKind::WeaponStats ? sizeof(weapon_stat_t) : sizeof(int);
+        if (index < 0 || static_cast<size_t>(index) >= field->size / stride) {
+            if (LuaOriginalFields(L)) return luaL_argerror(L, 3, "array index out of range");
+            lua_pushnil(L);
+            return write ? 0 : 1;
+        }
+        data += index * stride;
+        if (field->kind == LuaFieldKind::WeaponStats) {
+            const weapon_stat_t &stats = *reinterpret_cast<weapon_stat_t *>(data);
+            const unsigned int counters[] = {stats.atts, stats.subshots, stats.deaths, stats.hits, stats.kills};
+            lua_createtable(L, 5, 0);
+            for (int i = 0; i < 5; ++i) {
+                lua_pushinteger(L, counters[i]);
+                lua_rawseti(L, -2, i + 1);
+            }
+        } else if (field->kind == LuaFieldKind::FloatArray) {
+            if (write) *reinterpret_cast<float *>(data) = static_cast<float>(luaL_checknumber(L, 4));
+            else lua_pushnumber(L, *reinterpret_cast<float *>(data));
+        } else {
+            if (write) *reinterpret_cast<int *>(data) = static_cast<int>(luaL_checkinteger(L, 4));
+            else lua_pushinteger(L, *reinterpret_cast<int *>(data));
+        }
+        break;
+    }
+    }
+    return write ? 0 : 1;
+}
+
+static int _et_gentity_get(lua_State *L) { return LuaEntityFieldAccess(L, false); }
+static int _et_gentity_set(lua_State *L) { return LuaEntityFieldAccess(L, true); }
 
 // et.G_SetOrigin(entnum, origin) - Set entity origin
 static int _et_G_SetOrigin(lua_State* L)
@@ -4762,6 +4702,26 @@ qboolean G_LuaStartVM(lua_vm_t* vm)
 
     // Register et library
     luaL_newlib(vm->L, etlib);
+    vm->nitmodCompatibility = false;
+    char fieldModules[MAX_CVAR_VALUE_STRING];
+    trap_Cvar_VariableStringBuffer("lua_nitmodModules", fieldModules, sizeof(fieldModules));
+    const char *separator = " ,;\t";
+    const char *cursor = fieldModules;
+    while (*cursor) {
+        cursor += strspn(cursor, separator);
+        const size_t length = strcspn(cursor, separator);
+        if (length && strlen(vm->file_name) == length && !Q_stricmpn(cursor, vm->file_name, length)) {
+            vm->nitmodCompatibility = true;
+            lua_pushboolean(vm->L, 1);
+            lua_pushcclosure(vm->L, _et_gentity_get, 1);
+            lua_setfield(vm->L, -2, "gentity_get");
+            lua_pushboolean(vm->L, 1);
+            lua_pushcclosure(vm->L, _et_gentity_set, 1);
+            lua_setfield(vm->L, -2, "gentity_set");
+            break;
+        }
+        cursor += length;
+    }
     lua_setglobal(vm->L, "et");
     
     // Register game constants

@@ -29,6 +29,7 @@ typedef struct lua_vm_s {
     int           code_size;
     int           err;
     lua_State*    L;
+    bool          nitmodCompatibility;
 } lua_vm_t;
 
 ///////////////////////////////////////////////////////////////////////////////

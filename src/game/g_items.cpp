@@ -618,6 +618,7 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 					}
 				}
 				// Jaybird - shrubbot text shortcuts
+				other->client->pers.lastAmmoClient = ent->parent->s.number;
 				Q_strncpyz(other->client->pers.lastammo, ent->parent->client->pers.netname, sizeof(other->client->pers.lastammo));
 
 				ent->parent->client->PCSpecialPickedUpCount++;
@@ -776,6 +777,7 @@ int Pickup_Health (gentity_t *ent, gentity_t *other) {
 				G_LogPrintf("Health_Pack: %d %d\n", (int)(ent->parent - g_entities), (int)(other - g_entities));	// OSP
 			}
 			// Jaybird - shrubbot text shortcuts
+			other->client->pers.lastHealthClient = ent->parent->s.number;
 			Q_strncpyz(other->client->pers.lasthealth, ent->parent->client->pers.netname, sizeof(other->client->pers.lasthealth));
 
 			if (cvars::gameState.ivalue == GS_PLAYING) ent->parent->client->pers.roundAwards.heals++;

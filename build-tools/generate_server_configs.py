@@ -232,6 +232,8 @@ def generate():
         'set lua_modules ""',
         '// Optional module-signature allow-list; empty permits the configured modules.',
         'set lua_allowedModules ""',
+        '// Loaded Lua filenames that use N!tmod field write protection and player origin.',
+        'set lua_nitmodModules ""',
         "",
         "// Host and private settings are configured once in their owning files.",
         "// Host- und Zugangsdaten werden nur in ihrer eigenen Datei gesetzt.",
@@ -308,7 +310,7 @@ def main():
         target.write_text(content, encoding="utf-8", newline="\n")
     counts = validate_templates()
     print(f"Verified {len(cvars)} unique registered cvars: {sum(c.writable for c in cvars)} configurable, "
-          f"{sum(not c.writable for c in cvars)} documented as read-only/state/development; plus 2 Lua extension cvars.")
+          f"{sum(not c.writable for c in cvars)} documented as read-only/state/development; plus 3 Lua extension cvars.")
     print("No active duplicates; settings by file: " + ", ".join(f"{name}={count}" for name, count in counts.items()))
 
 

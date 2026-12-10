@@ -831,6 +831,9 @@ typedef struct {
 
 	// shrubbot text shortcuts
 	char lastammo[MAX_NETNAME];    // Last person to give you ammo
+	int lastAmmoClient, lastHealthClient, lastReviverClient;
+	int lastVictimClient, lastKillerClient;
+	int fallingDeaths;
 	char lastkilled[MAX_NETNAME];  // Last person who killed you
 	char lasthealth[MAX_NETNAME];  // Last person who gave you health
 	char lastkill[MAX_NETNAME];    // Last person you killed

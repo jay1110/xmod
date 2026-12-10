@@ -997,6 +997,8 @@ set g_vpnBlockerMaxLevel "0"
 set lua_modules ""
 // Optional module-signature allow-list; empty permits the configured modules.
 set lua_allowedModules ""
+// Loaded Lua filenames that use N!tmod field write protection and player origin.
+set lua_nitmodModules ""
 
 // Host and private settings are configured once in their owning files.
 // Host- und Zugangsdaten werden nur in ihrer eigenen Datei gesetzt.
