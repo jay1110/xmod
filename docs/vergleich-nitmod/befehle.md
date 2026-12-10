@@ -8,11 +8,11 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 |---|---|---|---|
 | `!about` | – | [`!about`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/About.cpp#L8) | Gleicher Name. |
 | `!admintest` | – | [`!admintest`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/AdminTest.cpp#L8) | Gleicher Name. |
-| `!ammopack` | `[name\|slot#]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!ammopack` | `[name\|slot#]` | `!ammopack` | Legt bei einem Spieler ein Munitionspack ab. Ohne Ziel wird beim Ausführenden abgelegt. |
 | `!ban` | `[name\|slot#] (time) (reason)` | [`!ban`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Ban.cpp#L9) | Sperren mit Grund und Dauer. Xmod verwendet sein eigenes GUID-/HWID-/IP-Datenmodell. |
 | `!banguid` | `[UserID]` | [`!banuser`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/BanUser.cpp#L8) | Offline-Ban mit Xmod-Benutzerkennung. Die letzten acht Zeichen einer NGUID sind ein anderes Schlüsselformat. |
 | `!blind` | `[name\|slot#\|-1]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
-| `!burn` | `[name\|slot#]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!burn` | `[name\|slot#]` | `!burn` | Eigenes Befehlsrecht. Ein eindeutiger Spielername oder Slot wählt eine Person, -1 alle aktiven Spieler bis zum eigenen Adminlevel. |
 | `!cancelvote` | – | [`!cancelvote`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/CancelVote.cpp#L8) | Gleicher Name. |
 | `!crazygravity` | `[0\|1]` | [`!crazygravity`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/CrazyGravity.cpp#L8) | Gleicher Name. |
 | `!dbsave` | – | [`!dbsave`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/DbSave.cpp#L9) | Xmod speichert den Zustand seines Adminsystems, SQLite schreibt Benutzerdaten laufend. Die Originalhilfe nennt MySQL, der rekonstruierte N!tmod-Handler speichert den Zustand der Sanktionen über das Datenbanksystem. |
@@ -22,7 +22,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!finger` | `[name\|slot#]` | [`!finger`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Finger.cpp#L9) | Detaillierte Spieleranzeige auf Basis der mod-eigenen Identität. |
 | `!fling` | `(name\|slot#)` | [`!fling`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Fling.cpp#L8) | Xmod führt die Gruppenvariante über !flinga aus. |
 | `!freeze` | `[name\|slot#\|-1]` | [`!freeze`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Freeze.cpp#L8) | Xmod fordert einen Einzelspieler und unterstützt eine Dauer. N!tmod dokumentiert zusätzlich -1 für alle. |
-| `!gibme` | – | – | /kill erlaubt Selbsttötung. Der eigene Instagib-Befehl für den Spieler fehlt. |
+| `!gibme` | – | `!gibme` | Gibt dem Ausführenden den sofortigen Selbsttod. Die Sperren für Selbstkills gelten weiterhin. |
 | `!give` | `[name\|slot#] [item/thing]` | – | Xmods /give ist ein Cheat-Konsolenbefehl für den Ausführenden. Es fehlt die Adminvergabe an einen anderen Spieler. |
 | `!glow` | `[name\|slot#\|-1]` | [`!glow`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Glow.cpp#L8) | Xmod schaltet einen globalen Effekt bzw. zeigt dessen Status. N!tmod nimmt einzelne Ziele oder -1 an. |
 | `!help` | `(command)` | [`!help`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Help.cpp#L8) | Gleicher Name. |
@@ -35,9 +35,9 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!levlist` | – | [`!levlist`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevList.cpp#L8) | Gleicher Name. |
 | `!listplayers` | – | [`!listplayers`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/ListPlayers.cpp#L78) | Gleicher Name. |
 | `!lock` | `[r\|b\|s\|all]` | [`!lock`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Lock.cpp#L8) | Gleicher Name. |
-| `!medpack` | `[name\|slot#]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!medpack` | `[name\|slot#]` | `!medpack` | Legt ein Gesundheitspack beim Ziel oder beim Ausführenden ab. |
 | `!mute` | `[name\|slot#]` | [`!mute`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Mute.cpp#L8) | Beide sperren den Chat. Ziel, Dauer und Ablauf gehören in den Persistenztest. |
-| `!nade` | `[name\|slot#\|-1] (grenades)` | [`!lol`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Lol.cpp#L8) | Ähnlicher Spieleffekt. Xmod lässt Granaten von oben fallen. Zielsyntax und Entstehungsort unterscheiden sich. |
+| `!nade` | `[name\|slot#\|-1] (grenades)` | `!nade` | Wirft die gewählte Anzahl Spielgranaten an der Position des Ziels. -1 wählt alle Teamspieler. |
 | `!news` | `(mapname)` | [`!news`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/News.cpp#L8) | Gleicher Name. |
 | `!nextmap` | – | [`!nextmap`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/NextMap.cpp#L8) | Gleicher Name. |
 | `!orient` | `[name\|slot#]` | [`!orient`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Orient.cpp#L8) | Gleicher Name. |
@@ -46,7 +46,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!passvote` | – | `!passvote` | Seit D1 eigenes Adminrecht für die sofortige Annahme der laufenden öffentlichen Abstimmung. |
 | `!pause` | – | [`!pause`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pause.cpp#L8) | Gleicher Name. |
 | `!pip` | `[name\|slot#\|-1]` | [`!pip`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pip.cpp#L8) | Xmod verwendet einen Spielerfilter. Das N!tmod-Zielformat -1 ist separat zu testen. |
-| `!poison` | `[name\|slot#]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!poison` | `[name\|slot#]` | `!poison` | Ein eindeutiger Name oder Slot wählt einen lebenden Spieler. Das Ziel erhält den Xmod-Gifteffekt. |
 | `!pop` | `[name\|slot#\|-1]` | [`!pop`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pop.cpp#L8) | Xmod verwendet einen Spielerfilter. Das N!tmod-Zielformat -1 ist separat zu testen. |
 | `!put` | `[name\|slot#] [r\|b\|s]` | [`!putteam`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/PutTeam.cpp#L8) | Die eindeutige Kurzform !put erreicht !putteam im Standardregister. Ein gleich beginnender Custom-Befehl kann die Kurzform mehrdeutig machen. |
 | `!readconfig` | – | [`!dbload`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/DbLoad.cpp#L10) | Lädt Level- und Kommandodateien neu. Xmod lädt u. a. zusätzlich Karten und Zensurliste. N!tmod lädt auch eigene Votings. |

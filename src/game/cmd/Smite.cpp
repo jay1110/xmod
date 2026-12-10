@@ -4,8 +4,8 @@ namespace cmd {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-Smite::Smite()
-    : AbstractBuiltin( "smite" )
+Smite::Smite(const char* name)
+    : AbstractBuiltin(name)
 {
     __usage << xvalue( "!" + _name ) << ' ' << _ovalue( "PLAYER_FILTER" );
     __descr << "Set players on fire.";
@@ -27,15 +27,19 @@ Smite::doExecute( Context& txt )
 
     vector<Client*> targets;
 
-    if (txt._args.size() > 1) {
-        // bail if no valid targets
-        if (lookupPLAYER( txt._args[1], txt, targets, "PLAYER_FILTER" ))
+    if (txt._args.size() > 1 && txt._args[1] != "-1") {
+        if (_name == "burn") {
+            Client* target;
+            if (lookupPLAYER(txt._args[1], txt, target)) return PA_ERROR;
+            targets.push_back(target);
+        } else if (lookupPLAYER(txt._args[1], txt, targets, "PLAYER_FILTER")) {
             return PA_ERROR;
+        }
     }
     else {
         // populate with all
         for (int i = 0; i < level.numConnectedClients; i++)
-            targets.push_back( &g_clientObjects[i] );
+            targets.push_back( &g_clientObjects[level.sortedClients[i]] );
     }
 
     // bail if no targets

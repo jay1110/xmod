@@ -235,6 +235,7 @@
     <ClCompile Include="cmd/Shake.cpp" />
     <ClCompile Include="cmd/Shuffle.cpp" />
     <ClCompile Include="cmd/Slap.cpp" />
+    <ClCompile Include="cmd/PlayerEffect.cpp" />
     <ClCompile Include="cmd/Smite.cpp" />
     <ClCompile Include="cmd/SniperWar.cpp" />
     <ClCompile Include="cmd/Spec.cpp" />
@@ -444,6 +445,7 @@
     <ClInclude Include="cmd/Shake.h" />
     <ClInclude Include="cmd/Shuffle.h" />
     <ClInclude Include="cmd/Slap.h" />
+    <ClInclude Include="cmd/PlayerEffect.h" />
     <ClInclude Include="cmd/Smite.h" />
     <ClInclude Include="cmd/SniperWar.h" />
     <ClInclude Include="cmd/Spec.h" />

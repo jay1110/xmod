@@ -329,6 +329,9 @@
     <ClCompile Include="cmd/Slap.cpp">
       <Filter>cmd</Filter>
     </ClCompile>
+    <ClCompile Include="cmd/PlayerEffect.cpp">
+      <Filter>cmd</Filter>
+    </ClCompile>
     <ClCompile Include="cmd/Smite.cpp">
       <Filter>cmd</Filter>
     </ClCompile>
@@ -778,6 +781,9 @@
       <Filter>cmd</Filter>
     </ClInclude>
     <ClInclude Include="cmd/Slap.h">
+      <Filter>cmd</Filter>
+    </ClInclude>
+    <ClInclude Include="cmd/PlayerEffect.h">
       <Filter>cmd</Filter>
     </ClInclude>
     <ClInclude Include="cmd/Smite.h">

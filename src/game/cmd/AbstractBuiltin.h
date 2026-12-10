@@ -83,6 +83,7 @@ private:
 #include <game/cmd/SetXp.h>
 #include <game/cmd/Shake.h>
 #include <game/cmd/Shuffle.h>
+#include <game/cmd/PlayerEffect.h>
 #include <game/cmd/Slap.h>
 #include <game/cmd/Smite.h>
 #include <game/cmd/SniperWar.h>

@@ -650,6 +650,11 @@ void G_InitGentity( gentity_t *e ) {
 	Bot_Queue_EntityCreated(e);
 }
 
+int G_AvailableEntitySlots()
+{
+    return static_cast<int>(__entitiesFreeSize) + ENTITYNUM_MAX_NORMAL - level.num_entities;
+}
+
 /*
  * Spawn a new game entity.
  * Either finds a free entity or expands the level's current high watermark

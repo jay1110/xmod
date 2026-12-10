@@ -280,6 +280,7 @@ namespace builtins {
     ListPlayers      listPlayers;
     Lock             lock;
     Lol              lol;
+    Lol              nade("nade");
     LsPlayers        lsPlayers;
     Mute             mute;
     News             news;
@@ -307,7 +308,12 @@ namespace builtins {
     Shake            shake;
     Shuffle          shuffle;
     Slap             slap;
+    PlayerEffect     ammoPack("ammopack", PlayerEffect::AMMO_PACK);
+    PlayerEffect     medPack("medpack", PlayerEffect::HEALTH_PACK);
+    PlayerEffect     poison("poison", PlayerEffect::POISON);
+    PlayerEffect     gibMe("gibme", PlayerEffect::GIB_SELF);
     Smite            smite;
+    Smite            burn("burn");
     SniperWar        sniperwar;
     Spec             spec;
     Spec999          spec999;

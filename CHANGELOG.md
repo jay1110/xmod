@@ -69,6 +69,8 @@ Updated: 2026-12-10 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added admin commands to drop health and ammo packs, poison a player or gib yourself.
+  - Added independent `!burn` and `!nade` rights, explicit all-player targets and an entity capacity check for grenade commands.
   - Added separate vote, private-message, incognito and team-damage rights. Spectators need an explicit PM observer grant.
   - Added `!swap_restart` to swap teams and restart the match during warmup or play.
   - Added offline account filters for level, IP and MAC and direct paging for user and ban lists.
@@ -178,6 +180,8 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergänzt.
+  - Eigene Rechte für `!burn` und `!nade`, ein ausdrückliches Ziel für alle Spieler und eine Kapazitätsprüfung für Granatenbefehle ergänzt.
   - Eigene Rechte für Votes, Privatnachrichten, verdeckte Adminlevel und Teamschaden ergänzt. Zuschauer brauchen ein ausdrückliches Recht zum Mitlesen von PMs.
   - `!swap_restart` tauscht die Teams und startet die Partie im Warmup oder im Spiel neu.
   - Offlinekonten lassen sich nach Level, IP und MAC filtern. Benutzer- und Banlisten unterstützen direkte Seitenwahl.
