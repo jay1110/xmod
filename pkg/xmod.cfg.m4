@@ -398,6 +398,27 @@ set g_mapVoteFlags "0"
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_maxGameClients "0"
 
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelBattleSense "6"
+
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelCovertOp "6"
+
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelEngineer "6"
+
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelFieldOp "6"
+
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelLightWeapons "6"
+
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelMedic "6"
+
+// Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues.
+set g_maxLevelSoldier "6"
+
 // sets maximum number of lives for all players.
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_maxlives "0"
@@ -408,6 +429,9 @@ set g_maxlivesRespawnPenalty "0"
 
 // Maximum candidates per map vote (0 to 64). Set 0 to use normal rotation.
 set g_maxMapsVotedFor "6"
+
+// At or above this total on an accepted XP award, reset personal XP, skill levels and rank. -1 disables, 0 resets silently. The credited team XP remains.
+set g_maxXP "-1"
 
 // set amount of time for medic to recharge.
 // Latched: takes effect after restart / Wirksam nach Neustart.
@@ -490,6 +514,9 @@ set g_redlimbotime "30000"
 
 // sets the percentage of friendly fire to reflect to the attacker.
 set g_reflectFriendlyFire "100"
+
+// Number of completed map-voting rounds per XP and weapon stats reset. 0 disables. Applies in gametype 6 and in TDM/DM with map voting enabled. Requires SQLite.
+set g_resetXPMapCount "0"
 
 // enables the revenge feature which announces when a player kills someone who recently killed them.
 set g_revenge "0"
@@ -657,15 +684,27 @@ set g_wolfrof "0"
 // set XP-limit action.
 set g_xpCap "0"
 
+// Add 1 to enable XP decay, 2 to exempt offline time, 4 to protect the current class skill, 8 to protect spectators, 16 for active play only, 32 to exempt playing teams during active play, 64 to protect Battle Sense, 128 to protect Light Weapons. LMS is exempt.
+set g_XPDecay "0"
+
+// Minimum XP retained per skill during decay. Skills below the floor are skipped. A negative floor disables decay.
+set g_XPDecayFloor "0"
+
+// XP lost per second in each eligible skill, applied every 60 seconds online and once for eligible offline seconds upon reconnect. Zero disables decay; a negative rate adds XP.
+set g_XPDecayRate "0.0"
+
 // set XP-limit amount.
 set g_xpMax "0"
 
-// enable/disable XP-save feature.
+// 1 enables XP saving. 2 enables saving and clears XP at a new campaign. Add 4 to preserve XP and weapon stats at a map-vote cycle boundary.
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_xpSave "0"
 
 // set XP-save duration.
 set g_xpSaveTimeout "1h"
+
+// Set 1 to suppress all skill levels and rank while retaining XP. Set 0 to use normal thresholds and configured caps.
+set n_noSkillUpgrades "0"
 
 set pmove_fixed "0"
 

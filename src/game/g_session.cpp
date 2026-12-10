@@ -1,5 +1,6 @@
 #include <bgame/impl.h>
 #include <game/xmod_globals.h>
+#include "g_mapvote.h"
 
 /*
 =======================================================================
@@ -10,6 +11,10 @@ Session data is the only data that stays persistant across level loads
 and tournament restarts.
 =======================================================================
 */
+
+static bool G_CanUseSlotXP(int slot) {
+	return !G_XpSaveEnabled() || g_clientObjects[slot].authenticated || (g_entities[slot].r.svFlags & SVF_BOT);
+}
 
 /*
 ================
@@ -70,10 +75,12 @@ void G_WriteClientSessionData( gclient_t *client, qboolean restart )
 
 	trap_Cvar_Set( va( "session%i", (int)(client - level.clients) ), s );
 
-	// Arnout: store the clients stats (7) and medals (7)
-	// addition: but only if it isn't a forced map_restart (done by someone on the console)
-	if( !restart || level.warmupEndTime ) {
-		s = va( "%.2f %.2f %.2f %.2f %.2f %.2f %.2f %i %i %i %i %i %i %i",
+	// A restart within an XP cycle carries forward the current skills and medals.
+	// A stale slot snapshot could otherwise overwrite XP restored at authentication.
+	const bool campaignXp = g_gametype.integer == GT_WOLF_CAMPAIGN && (g_xpSave.integer & XPSAVE_RESETCAMPAIGN);
+	if( !restart || level.warmupEndTime || campaignXp || (G_XpSaveEnabled() && mapvote::xpCycleActive()) ) {
+		// Nine significant digits preserve binary32 XP across campaign maps.
+		s = va( "%.9g %.9g %.9g %.9g %.9g %.9g %.9g %i %i %i %i %i %i %i",
 			client->sess.skillpoints[0],
 			client->sess.skillpoints[1],
 			client->sess.skillpoints[2],
@@ -90,10 +97,12 @@ void G_WriteClientSessionData( gclient_t *client, qboolean restart )
 			client->sess.medals[6]
 			);
 
-		trap_Cvar_Set( va( "sessionstats%i", (int)(client - level.clients) ), s );
-
-        // Also save a backup
-        g_clientObjects[ client-g_clients ].xpBackup();
+		// A pending player has not received account XP yet, even if all seven
+		// temporary skill slots contain valid numbers.
+		const bool hasXP = G_CanUseSlotXP(clientNum);
+		trap_Cvar_Set(va("sessionstats%i", clientNum), hasXP ? s : "");
+		if (hasXP)
+			g_clientObjects[clientNum].xpBackup();
 	}
 
 	// OSP -- save weapon stats too
@@ -102,7 +111,9 @@ void G_WriteClientSessionData( gclient_t *client, qboolean restart )
 	// OSP
 
 	// Jaybird - update User record
-	connectedUsers[ client-g_clients ]->timestamp = time( NULL );
+	User *user = connectedUsers[client - g_clients];
+	if (user && user != &User::BAD)
+		user->timestamp = time(NULL);
 }
 
 
@@ -270,26 +281,22 @@ void G_ReadSessionData( gclient_t *client )
     // Allow XP Save to override certain game types
 	switch (g_gametype.integer) {
 	case GT_WOLF_CAMPAIGN:
-        // If the reset after campaign flag is set, do not allow override
-        if (g_campaigns[level.currentCampaign].current == 0 || level.newCampaign)
-            if (g_xpSave.integer & XPSAVE_RESETCAMPAIGN)
-                break;
 	case GT_WOLF_LMS:
 	case GT_WOLF:
 	case GT_WOLF_MAPVOTE:
 	case GT_WOLF_TDM:
 	case GT_WOLF_DM:
-		if( g_xpSave.integer )
+		if( G_XpSaveEnabled() )
 			load = qtrue;
     default:
         break;
 	}
  
-	if (load) {
+	if (load && G_CanUseSlotXP(clientNum)) {
 		trap_Cvar_VariableStringBuffer( va( "sessionstats%i", clientNum ), s, sizeof(s) );
 
 		// Arnout: read the clients stats (7) and medals (7)
-		sscanf( s, "%f %f %f %f %f %f %f %i %i %i %i %i %i %i",
+		const int fields = sscanf( s, "%f %f %f %f %f %f %f %i %i %i %i %i %i %i",
 			&client->sess.skillpoints[0],
 			&client->sess.skillpoints[1],
 			&client->sess.skillpoints[2],
@@ -306,8 +313,9 @@ void G_ReadSessionData( gclient_t *client )
 			&client->sess.medals[6]
 			);
 
-		// If session stats are empty (player disconnected), try to restore from database
-		if (g_xpSave.integer && !*s) {
+		g_clientObjects[clientNum].xpSessionLoaded = fields >= SK_NUM_SKILLS;
+		// Use SQLite when there is no complete slot snapshot for this map.
+		if (G_XpSaveEnabled() && !g_clientObjects[clientNum].xpSessionLoaded) {
 			g_clientObjects[ client-g_clients ].xpRestore();
 		}
 	}

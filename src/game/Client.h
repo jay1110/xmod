@@ -61,6 +61,10 @@ public:
     // Authentication
     bool   authenticated;
     bool   authWarningShown;
+    // A real reconnect may age an XP snapshot; a map reconnect may reuse the slot session.
+    time_t xpConnectedAt = 0;
+    bool xpSessionLoaded = false;
+    string xpLoadedGuid;
     string authGuid;
     string authHwid;
 

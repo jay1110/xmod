@@ -123,6 +123,23 @@ Inside a map event, `spawnbot /name Scout /scriptName patrol /team axis /class e
 
 In the `both` or `both_altweap` section of a custom weapon script, `minHeadshotDamage` sets the minimum headshot damage and `headshotRatio` multiplies the base damage. Xmod takes the larger result before applying distance or helmet adjustments. For example, a base hit of 20 with `minHeadshotDamage 50` and `headshotRatio 3.5` does 70 before adjustments. Omitted or zero values use 50 and 2 respectively. The existing `headshotWeapon` setting still controls eligibility.
 
+### XP and skill progression
+
+`g_xpSave 1` saves XP across campaigns. Use `g_xpSave 2` to save XP during a campaign and clear saved XP when a new campaign begins. The map-vote cycle below has its own setting.
+
+| Setting | Default | Effect |
+| --- | ---: | --- |
+| `g_XPDecay` | `0` | Add `1` to enable decay. Add `2` to exclude time spent offline, `4` to protect the player's class skill, `8` to protect spectators, `16` to run only during active play, `32` to protect playing teams during active play, `64` to protect Battle Sense, or `128` to protect Light Weapons. LMS is always exempt. |
+| `g_XPDecayRate`, `g_XPDecayFloor` | `0.0`, `0` | Every minute of map time, each eligible skill loses 60 times the rate, down to the floor. Skills below the floor stay there. A negative rate adds XP. A zero rate or negative floor disables the tick. |
+| `g_maxLevelBattleSense`, `g_maxLevelEngineer`, `g_maxLevelMedic`, `g_maxLevelFieldOp`, `g_maxLevelLightWeapons`, `g_maxLevelSoldier`, `g_maxLevelCovertOp` | `6` | Counts available levels including zero. For example, `4` permits levels 0–3, `6` permits levels 0–5, and `0` or `1` disables upgrades. The existing `g_levels_*` thresholds still determine when a player earns each level. |
+| `n_noSkillUpgrades` | `0` | Set `1` to suppress levels and rank across all seven skills. Players keep their XP. Lifting the restriction recalculates their levels from those points. |
+| `g_maxXP` | `-1` | Compare the integer scoreboard XP before an accepted award plus the unrounded award with this limit. Reaching it clears personal XP, skill levels and rank. The team keeps its XP. Negative values disable the rule and `0` resets silently. The existing `g_xpMax` and `g_xpCap` rules determine whether the award is accepted first. |
+| `g_resetXPMapCount` | `0` | Set a positive number of completed voting rounds per cycle. After the last round, the next map starts with fresh personal XP and weapon stats if the voting mode is still active. Game types 6, 7 with `g_TDMOptions` bit 8, and 8 with `g_DMOptions` bit 16384 qualify. SQLite stores progress across restarts. Add `4` to `g_xpSave` to preserve progress at the boundary, e.g. `5` for XP saving plus the exemption. |
+
+With XP saving enabled, a reconnect also applies the rate once for elapsed offline seconds, subject to the floor and the existing save timeout. The online class and spectator exemptions apply during play. Bit `2` limits decay to online time. Map changes and repeated authentication preserve the elapsed time calculation. Skipping warmup leaves the round counter unchanged. A negative decay rate raises points independently of the total-XP threshold. The next normal award checks it.
+
+For example, `g_XPDecay 79`, `g_XPDecayRate 0.125` and `g_XPDecayFloor 10` remove up to 7.5 XP per minute from each eligible skill. Spectators, the current class skill and Battle Sense are protected. The intermission ballot shows the map's position in an active reset cycle and warns before the next map clears XP. GUIDs, admin levels and map records survive the reset.
+
 ## Deutsch
 
 ### Installation
@@ -216,3 +233,21 @@ In einem Kartenereignis fordert `spawnbot /name Scout /scriptName patrol /team a
 | `g_rifleGrenadeWar` | `0` | `1` gibt jeder Klasse Messer, Teamgewehr und Gewehrgranatwerfer. Im Limbo sieht Axis das K43 (`WP_KAR98`) mit GPG40 und Allies das M1 Garand (`WP_CARBINE`) mit M7. |
 
 In `both` oder `both_altweap` eines eigenen Waffenskripts legt `minHeadshotDamage` den Mindestschaden eines Kopftreffers fest. `headshotRatio` multipliziert den Grundschaden. Xmod verwendet den größeren Wert und berücksichtigt danach Entfernung und Helm. Bei Grundschaden 20, `minHeadshotDamage 50` und `headshotRatio 3.5` ergibt das 70 vor Abzügen. Fehlende Werte oder `0` verwenden die Standardwerte 50 und 2. Die bestehende Einstellung `headshotWeapon` regelt weiterhin, welche Waffen Kopftreffer verursachen.
+
+
+### XP und Skillstufen
+
+`g_xpSave 1` speichert XP über Kampagnengrenzen hinweg. Mit `g_xpSave 2` bleiben XP innerhalb der Kampagne erhalten und werden zu Beginn einer neuen Kampagne gelöscht. Für den Kartenwahlzyklus gibt es eine eigene Einstellung.
+
+| Einstellung | Standard | Wirkung |
+| --- | ---: | --- |
+| `g_XPDecay` | `0` | `1` aktiviert den Verfall. Dazu addierbar sind `2` für den Schutz der Offline-Zeit, `4` für den Schutz des aktuellen Klassenskills, `8` für Zuschauer, `16` für Verfall nur im laufenden Spiel, `32` für den Schutz der spielenden Teams während der Partie, `64` für Battle Sense und `128` für Light Weapons. LMS ist immer ausgenommen. |
+| `g_XPDecayRate`, `g_XPDecayFloor` | `0.0`, `0` | Pro Minute Kartenzeit verliert jeder betroffene Skill das 60-Fache der Rate bis zur Untergrenze. Werte unter der Grenze bleiben erhalten. Eine negative Rate gibt XP. Bei Rate null oder negativer Untergrenze entfällt der Verfall. |
+| `g_maxLevelBattleSense`, `g_maxLevelEngineer`, `g_maxLevelMedic`, `g_maxLevelFieldOp`, `g_maxLevelLightWeapons`, `g_maxLevelSoldier`, `g_maxLevelCovertOp` | `6` | Anzahl der verfügbaren Stufen einschließlich Stufe null. `4` erlaubt Stufen 0–3, `6` erlaubt 0–5, `0` oder `1` sperrt Aufstiege. Die vorhandenen `g_levels_*` regeln weiterhin die XP-Schwellen. |
+| `n_noSkillUpgrades` | `0` | `1` setzt Skillstufen und Rang aller Spieler auf null. Die XP bleiben erhalten. Nach Aufheben der Sperre werden die Stufen aus den Punkten neu berechnet. |
+| `g_maxXP` | `-1` | Für die Prüfung zählt der ganzzahlige Spielstand vor der Gutschrift plus die ungerundete, zugelassene Gutschrift. Ab der Schwelle werden persönliche XP, Skillstufen und Rang zurückgesetzt. Die Team-XP bleiben gutgeschrieben. Negative Werte deaktivieren die Regel, bei `0` erfolgt der Reset ohne Meldung. Die bisherigen Regeln `g_xpMax` und `g_xpCap` entscheiden zuerst, ob eine Gutschrift zugelassen ist. |
+| `g_resetXPMapCount` | `0` | Anzahl gespielter Kartenwahl-Runden je Zyklus. Nach der letzten Runde startet die nächste Karte mit frischen persönlichen XP und Waffenstatistiken, sofern der Wahlmodus weiterhin aktiv ist. Das gilt für Spieltyp 6 sowie für 7 mit `g_TDMOptions`-Bit 8 und 8 mit `g_DMOptions`-Bit 16384. SQLite speichert den Stand über Neustarts. Bit `4` in `g_xpSave` bewahrt XP und Waffenstatistiken am Zyklusende, z. B. `5` für XP-Speicherung mit Ausnahme. |
+
+Bei aktiver XP-Speicherung wird die Rate beim Reconnect einmal auf die verstrichenen Offline-Sekunden angewendet. Untergrenze und Gültigkeitsdauer des XP-Speicherstands gelten weiter. Klassen- und Zuschauerausnahmen gelten im Spiel. Bit `2` beschränkt den Verfall auf die Online-Zeit. Kartenwechsel und wiederholte Authentifizierung erzeugen keine zusätzliche Offline-Zeit. Beim Überspringen der Aufwärmphase bleibt der Rundenzähler stehen. Eine negative Rate erhöht die Punkte unabhängig von der Gesamt-XP-Schwelle. Die nächste reguläre Gutschrift prüft sie wieder.
+
+Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder betroffene Skill je Minute höchstens 7,5 XP. Zuschauer, der aktuelle Klassenskill und Battle Sense sind geschützt. Die Kartenwahl zeigt die Position im aktiven Reset-Zyklus und kündigt den Reset für die nächste Karte an. GUIDs, Adminlevel und Kartenrekorde bleiben erhalten.

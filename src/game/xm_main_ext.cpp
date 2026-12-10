@@ -104,7 +104,7 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 				clientNum, clientName, guid, connectedUsers[clientNum]->authLevel);
 
 			// G_InitSessionData may have tried restoring XP with a PENDING GUID.
-			if (g_xpSave.integer) {
+			if (G_XpSaveEnabled()) {
 				clientObject.xpRestore();
 			}
 		} else {

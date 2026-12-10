@@ -3,6 +3,7 @@
 //
 
 #include <bgame/impl.h>
+#include <game/xp_score.h>
 
 
 void G_initMatch(void)
@@ -444,7 +445,7 @@ char *G_createStats(gentity_t *refEnt, bool logPrint)
 	for(i=SK_BATTLE_SENSE; i<SK_NUM_SKILLS; i++) {
 		if(refEnt->client->sess.skillpoints[i] != 0) { // CHRUKER: b037 - Need to add negative skillpoints too
 			dwSkillPointMask |= (1 << i);
-			Q_strcat(strSkillInfo, sizeof(strSkillInfo), va(" %d", (int)refEnt->client->sess.skillpoints[i]));
+			Q_strcat(strSkillInfo, sizeof(strSkillInfo), va(" %d", xpScore::bounded(refEnt->client->sess.skillpoints[i])));
 		}
 	}
 

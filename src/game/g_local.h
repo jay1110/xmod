@@ -2388,8 +2388,13 @@ void G_LogRegionHit(	gentity_t* ent, hitRegion_t hr );
 //void G_AddExperience(	gentity_t* ent, float exp );
 
 // Skills
+int G_TotalSkillXP(const gclient_t *client);
 void G_SetPlayerScore( gclient_t *client );
 void G_SetPlayerSkill( gclient_t *client, skillType_t skill );
+bool G_IsSkillPolicyCvar(const vmCvar_t *cv);
+void G_RefreshSkillPolicy();
+void G_RunXPDecay();
+bool G_DecayOfflineXP(float *points, double seconds);
 void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points );
 void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points );
 void G_AddKillSkillPoints( gentity_t *attacker, meansOfDeath_t mod, hitRegion_t hr, qboolean splash );

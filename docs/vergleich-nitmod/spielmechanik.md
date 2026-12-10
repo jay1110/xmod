@@ -91,6 +91,8 @@ Die 20 gleich benannten Votes sind `balancedteams`, `campaign`, `comp`, `friendl
 
 ## Klassen, Gesundheit, Nachschub, Bewegung und XP
 
+Der Vergleich unten beschreibt den Ausgangsstand. Für die inzwischen umgesetzten Klassen- und XP-Regeln gelten die Windows-Abnahmen zu C4 und C5 im [Umsetzungsplan](umsetzungsplan.md#3-spielmodi-mapper-und-bots).
+
 | Gegenstand | Ergebnis | Belege und Detail |
 | --- | --- | --- |
 | Teamlimit je Klasse | Teilweise | `O original-class-limits.md` belegt fünf Klassen einschließlich `team_maxSoldiers` und Zählung von aktueller oder vorgemerkter Klasse ohne doppelte Zählung. `X game/static.cpp:45` registriert Engineer, Medic, Field Ops, Covert Ops. `X game/g_cmds.cpp` kennt u. a. Prozentgrenzen. Ein separates Soldatenlimit fehlt. |

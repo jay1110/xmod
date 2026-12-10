@@ -2250,10 +2250,7 @@ void ClientEndFrame( gentity_t *ent ) {
 			}
 		}
 
-		ent->client->ps.stats[STAT_XP] = 0;
-		for( i = 0; i < SK_NUM_SKILLS; i++ ) {
-			ent->client->ps.stats[STAT_XP] += int( ent->client->sess.skillpoints[i] );
-		}
+		ent->client->ps.stats[STAT_XP] = G_TotalSkillXP(ent->client);
 
 		// OSP - If we're paused, make sure other timers stay in sync
 		//		--> Any new things in ET we should worry about?

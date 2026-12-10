@@ -28,6 +28,9 @@ struct Election {
     int flags = 0;
     int minAge = 0;
     float readyPercent = 0;
+    int xpCycleMap = 0;
+    int xpCycleLimit = 0;
+    int configuredCycleLimit = 0;
     std::vector<Candidate> maps;
     int received = 0;
     bool haveTally = false;
@@ -210,12 +213,13 @@ void CG_MapVote_Reset() { vote = Election(); }
 // The engine flood limiter can discard adjacent reliable commands before they reach qagame.
 bool CG_MapVote_Request() {
     if (!CG_MapVote_Enabled()) return false;
-    if (vote.ready() && !vote.submitting) return false;
+    const bool cycleChanged = vote.configuredCycleLimit != cgs.xpCycleLimit && !vote.submitting;
+    if (vote.ready() && !vote.submitting && !cycleChanged) return false;
     // Leave room between map commands and the existing intermission statistics queries.
     if (cgs.dbLastRequestTime && cg.time - cgs.dbLastRequestTime < 1100) return true;
-    if (!vote.ready()) {
+    if (!vote.ready() || cycleChanged) {
         if (cg.time >= vote.nextRequest) {
-            trap_SendClientCommand("immaplist");
+            trap_SendClientCommand(cgs.xpCycleLimit > 0 ? "immaplist xp" : "immaplist");
             vote.nextRequest = cg.time + 2500;
             cgs.dbLastRequestTime = cg.time;
         }
@@ -246,7 +250,7 @@ qboolean CG_MapVote_ServerCommand(const char* cmd) {
     if (argc < 2 || !integerArg(1, 1, INT_MAX, epoch)) return qtrue;
     if (begin) {
         int flags, minAge, count;
-        if (argc != 6 || !integerArg(2, 0, INT_MAX, flags) || !integerArg(3, -1, INT_MAX, minAge) ||
+        if ((argc != 6 && argc != 8) || !integerArg(2, 0, INT_MAX, flags) || !integerArg(3, -1, INT_MAX, minAge) ||
             !integerArg(4, 0, maxCandidates, count)) return qtrue;
         const char* percent = CG_Argv(5);
         char* end;
@@ -257,6 +261,14 @@ qboolean CG_MapVote_ServerCommand(const char* cmd) {
         vote.flags = flags;
         vote.minAge = minAge;
         vote.readyPercent = ready;
+        vote.configuredCycleLimit = cgs.xpCycleLimit;
+        if (argc == 8) {
+            int position, limit;
+            if (integerArg(7, 1, INT_MAX, limit) && integerArg(6, 1, limit, position)) {
+                vote.xpCycleMap = position;
+                vote.xpCycleLimit = limit;
+            }
+        }
         vote.maps.resize(count);
         vote.nextRequest = cg.time + 2500;
     } else if (epoch == vote.epoch) {
@@ -311,6 +323,11 @@ void CG_MapVote_Draw() {
     window(10, 4, 620, 22, "VOTE FOR THE NEXT MAP");
     window(10, 32, 342, 321, "AVAILABLE MAPS");
     window(358, 32, 272, 321, "MAP PREVIEW");
+    if (vote.xpCycleMap > 0 && vote.configuredCycleLimit == cgs.xpCycleLimit) {
+        bool lastMap = vote.xpCycleMap == vote.xpCycleLimit;
+        drawLabel(367, 323, va(lastMap ? "XP resets next map (%d/%d)" : "XP cycle: map %d of %d",
+                              vote.xpCycleMap, vote.xpCycleLimit), 252, lastMap ? accent : subdued, .19f);
+    }
     vote.drawn.clear();
     if (!vote.ready() || vote.maps.empty()) {
         drawLabel(20, 72, vote.ready() ? "No eligible maps. Normal rotation will continue." : "Requesting maps...", 324, colorWhite);

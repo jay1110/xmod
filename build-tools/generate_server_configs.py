@@ -29,6 +29,17 @@ STARTER_OVERRIDES = {
     "g_teamForceBalance": "1", "omnibot_enable": "0",
 }
 NOTES = {
+    **dict.fromkeys(("g_maxLevelBattleSense", "g_maxLevelEngineer", "g_maxLevelMedic",
+                     "g_maxLevelFieldOp", "g_maxLevelLightWeapons", "g_maxLevelSoldier",
+                     "g_maxLevelCovertOp"),
+                    "Number of available levels including level zero. 0 or 1 disables upgrades for this skill, 4 permits level 3, 6 permits level 5. XP still accrues."),
+    "g_XPDecay": "Add 1 to enable XP decay, 2 to exempt offline time, 4 to protect the current class skill, 8 to protect spectators, 16 for active play only, 32 to exempt playing teams during active play, 64 to protect Battle Sense, 128 to protect Light Weapons. LMS is exempt.",
+    "g_XPDecayRate": "XP lost per second in each eligible skill, applied every 60 seconds online and once for eligible offline seconds upon reconnect. Zero disables decay; a negative rate adds XP.",
+    "g_XPDecayFloor": "Minimum XP retained per skill during decay. Skills below the floor are skipped. A negative floor disables decay.",
+    "n_noSkillUpgrades": "Set 1 to suppress all skill levels and rank while retaining XP. Set 0 to use normal thresholds and configured caps.",
+    "g_maxXP": "At or above this total on an accepted XP award, reset personal XP, skill levels and rank. -1 disables, 0 resets silently. The credited team XP remains.",
+    "g_resetXPMapCount": "Number of completed map-voting rounds per XP and weapon stats reset. 0 disables. Applies in gametype 6 and in TDM/DM with map voting enabled. Requires SQLite.",
+    "g_xpSave": "1 enables XP saving. 2 enables saving and clears XP at a new campaign. Add 4 to preserve XP and weapon stats at a map-vote cycle boundary.",
     "team_maxSoldiers": "Soldier slots per team. -1 is unlimited, 0 disables the class, and e.g. 25% allows a quarter of the team (rounded up).",
     "g_rifleGrenadeWar": "Give all classes their team's rifle and rifle-grenade launcher on spawn. 0 = off, 1 = on.",
     "team_airstrikeTime": "Seconds a team waits after a plane is dispatched, including a later pilot abort. 0 uses only the existing support capacity.",

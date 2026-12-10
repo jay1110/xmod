@@ -24,6 +24,7 @@ struct UserData {
     std::string commands;
     std::string greeting;
     std::string xp_skills;
+    time_t xpSavedAt = 0;
     bool muted;
     time_t muteTime;
     time_t muteExpiry;
@@ -114,6 +115,8 @@ public:
     bool prepareMapVote(const std::string& played, std::vector<mapvote::Candidate>& available,
                         int minimumAge, int limit);
     bool recordMapVotes(const std::vector<mapvote::Candidate>& candidates, const std::vector<int>& scores);
+    bool startXpCycleMap(int length, bool allowReset, int& completed, bool& reset);
+    bool finishXpCycleMap(int length, bool allowReset);
 
     // Map records: missing maps are returned as an empty record, not an error.
     bool getMapRecords(const std::string& mapName, MapRecords& records);

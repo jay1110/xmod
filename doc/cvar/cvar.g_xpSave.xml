@@ -41,6 +41,10 @@
             <entry>2</entry>
             <entry>enabled and clear all XP in campaign mode when a new campaign begins</entry>
         </row>
+        <row>
+            <entry>4</entry>
+            <entry>keep XP and weapon statistics at map-vote cycle boundaries; combine with 1 or 2 to enable XP saving</entry>
+        </row>
     </tbody>
 </tgroup>
 </table>

@@ -67,6 +67,8 @@ Für die drei Partikeloptionen zählt, welche einzelnen Effekte der jeweilige Sc
 
 ## Scoreboard, Intermission und persistente Statistiken
 
+Seit C5 zeigen Classic und Modern in der Intermission-Kartenwahl die Position im aktiven XP-Zyklus und kündigen den nächsten Reset an. Die beteiligten Spieltypen und die Ausnahme für gespeicherte XP stehen in der [Serveranleitung](../SERVER_SETUP.md#xp-und-skillstufen).
+
 | Bereich | Nitmod | Xmod-Hauptstand | UI-Zweig |
 |---|---|---|---|
 | Team-Scoreboard | Spielerzeilen mit K/D, XP, Ping und Status. Nitmod hat gesonderte Team-/DM-Darstellung. `reference/client-scoreboard-rows.md`. | Team-Scoreboard mit Länderflaggen vorhanden. Der Flaggenatlas wird über die Länder-ID des Spieler-Configstrings angesprochen, siehe `src/cgame/cg_scoreboard.cpp:33–48`. | Eigene Vollbesetzungsansicht sammelt Spieler und Zuschauer und berechnet die verfügbare Zeilenhöhe, siehe `src/cgame/cg_scoreboard.cpp:143` ff. Dies ist ein eigener Vorteil. |

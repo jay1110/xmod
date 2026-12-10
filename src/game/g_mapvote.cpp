@@ -2,6 +2,7 @@
 #include <bgame/impl.h>
 #include "g_mapvote.h"
 #include "g_mapvote_pool.h"
+#include "xmod_globals.h"
 #include <climits>
 
 namespace mapvote {
@@ -17,6 +18,7 @@ struct Voter {
 
 struct Election {
     int epoch = 0;
+    int completedCycleMaps = -1;
     int flags = 0;
     int minAge = 0;
     float readyPercent = 0;
@@ -68,13 +70,23 @@ std::string tallyMessage() {
     return message;
 }
 
-void sendList(int slot) {
+void sendList(int slot, bool includeXpCycle) {
     Voter& voter = poll.voters[slot];
     if (level.time < voter.nextListTime) return;
     voter.nextListTime = level.time + 1000;
     voter.subscribed = true;
-    trap_SendServerCommand(slot, va("mvbegin %d %d %d %d %g", poll.epoch, poll.flags, poll.minAge,
-                                    static_cast<int>(poll.maps.size()), poll.readyPercent));
+    std::string header = va("mvbegin %d %d %d %d %g", poll.epoch, poll.flags, poll.minAge,
+                            static_cast<int>(poll.maps.size()), poll.readyPercent);
+    if (includeXpCycle) {
+        int position = 0, length = 0;
+        if (poll.completedCycleMaps >= 0 && g_resetXPMapCount.integer > 0 &&
+            !(g_xpSave.integer & XPSAVE_KEEP_MAPVOTE_XP) && enabled()) {
+            length = g_resetXPMapCount.integer;
+            position = poll.completedCycleMaps >= length ? length : poll.completedCycleMaps + 1;
+        }
+        header += va(" %d %d", position, length);
+    }
+    trap_SendServerCommand(slot, header.c_str());
     // Each reliable is below the ET command limit, even with 63-byte BSP names.
     // IDs are offsets in this immutable election, independent of client sorting.
     std::string message;
@@ -149,8 +161,29 @@ bool better(int candidate, int current) {
 }
 }
 
+bool xpCycleActive() {
+    return g_resetXPMapCount.integer > 0 && enabled();
+}
+
 void init() {
     poll = Election();
+    const bool allowReset = enabled() && !(g_xpSave.integer & XPSAVE_KEEP_MAPVOTE_XP);
+    bool reset;
+    int completed;
+    if (xmod::g_database && xmod::g_database->startXpCycleMap(g_resetXPMapCount.integer, allowReset, completed, reset)) {
+        poll.completedCycleMaps = completed;
+        if (reset) {
+            // GAME_INIT precedes every ClientConnect, including same-map rematches.
+            // Keep the separate identity/team session and clear only XP and weapon stats.
+            for (int slot = 0; slot < MAX_CLIENTS; ++slot) {
+                trap_Cvar_Set(va("sessionstats%d", slot), "");
+                trap_Cvar_Set(va("wstats%d", slot), "");
+            }
+            G_LogPrintf("MapVote: XP cycle completed; cleared saved XP and weapon statistics.\n");
+        }
+    } else if (xpCycleActive()) {
+        G_LogPrintf("MapVote: XP cycle state unavailable; preserving XP.\n");
+    }
     char target[MAX_QPATH], rotation[MAX_STRING_CHARS], current[MAX_STRING_CHARS];
     trap_Cvar_VariableStringBuffer("xmod_mapvoteTarget", target, sizeof(target));
     if (!target[0]) return;
@@ -190,7 +223,13 @@ bool clientCommand(int slot, const char* command) {
     if (cvars::gameState.ivalue != GS_INTERMISSION ||
         !poll.epoch || poll.closed || !eligible(slot)) return true;
     if (list) {
-        if (trap_Argc() == 1) sendList(slot);
+        if (trap_Argc() == 1) {
+            sendList(slot, false);
+        } else if (trap_Argc() == 2) {
+            char option[16];
+            trap_Argv(1, option, sizeof(option));
+            if (!Q_stricmp(option, "xp")) sendList(slot, true);
+        }
         return true;
     }
     if (intArg(1) != poll.epoch) {
@@ -243,6 +282,11 @@ bool queueNextMap() {
     if (!poll.epoch && !enabled()) return false;
     if (poll.closed) return true; // ExitLevel already queued the transition this frame.
     poll.closed = true;
+    if (poll.epoch && xpCycleActive() &&
+        (poll.completedCycleMaps < 0 || !xmod::g_database || !xmod::g_database->finishXpCycleMap(g_resetXPMapCount.integer,
+                                    !(g_xpSave.integer & XPSAVE_KEEP_MAPVOTE_XP)))) {
+        G_LogPrintf("MapVote: failed to record the completed map for the XP cycle.\n");
+    }
     if (poll.epoch) recordVotes(poll.maps, poll.scores);
     std::vector<int> ranked;
     for (size_t id = 0; id < poll.maps.size(); ++id) {

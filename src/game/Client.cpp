@@ -1,6 +1,7 @@
 #include <bgame/impl.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/xmod_globals.h>
+#include <game/xp_score.h>
 #include <sstream>
 #include <climits>
 
@@ -799,9 +800,11 @@ Client::think()
 void
 Client::xpBackup()
 {
+    if (!connectedUsers[slot] || connectedUsers[slot] == &User::BAD)
+        return;
     User& user = *connectedUsers[slot];
 
-    if (user.fakeguid || !g_xpSave.integer)
+    if (user.fakeguid || !G_XpSaveEnabled())
         return;
 
     // Skip XP save for bots if OBF_DONT_XPSAVE flag is set
@@ -881,66 +884,46 @@ Client::xpReset()
 void
 Client::xpRestore()
 {
-    User& user = *connectedUsers[slot];
-
-    if (user.fakeguid || !g_xpSave.integer)
+    if (!connectedUsers[slot] || connectedUsers[slot] == &User::BAD)
         return;
-
-    // Skip XP restore for bots if OBF_DONT_XPSAVE flag is set
+    User& user = *connectedUsers[slot];
+    if (user.fakeguid || !G_XpSaveEnabled() || xpSessionLoaded || xpLoadedGuid == user.guid)
+        return;
     if ((gentity.r.svFlags & SVF_BOT) && (g_OmniBotFlags.integer & OBF_DONT_XPSAVE))
         return;
 
-    const int timeout = str::toSeconds( g_xpSaveTimeout.string );
-
-    // Restore from xmod.db only (no fallback to legacy user.db)
-    time_t lastSeen = 0;
-    bool restored = false;
-    
-    if (xmod::g_database && xmod::g_database->isOpened()) {
-        xmod::UserData userData;
-        if (xmod::g_database->getUserData(user.guid, userData)) {
-            if (!userData.xp_skills.empty()) {
-                // Decode XP skills using same format as legacy user.db (base64 + scramble + CRC)
-                float xpValues[SK_NUM_SKILLS] = {0};
-                
-                if (User::decodeXpSkills(userData.xp_skills, user.guid, xpValues)) {
-                    // Use xmod.db timestamp if available
-                    lastSeen = userData.lastSeen;
-                    
-                    // Check timeout
-                    if (timeout <= 0 || time(NULL) - lastSeen < timeout) {
-                        // Set up total XP
-                        gclient.ps.stats[STAT_XP] = 0;
-                        
-                        // Restore individual XP levels
-                        for (int i = 0; i < SK_NUM_SKILLS; i++) {
-                            gclient.sess.skillpoints[i] = xpValues[i];
-                            gclient.ps.stats[STAT_XP] += static_cast<int>(xpValues[i]);
-                        }
-                        
-                        restored = true;
-                    }
-                }
-            }
-        }
-    }
-
-    if (!restored) {
-        // No XP to restore or timeout exceeded
+    xmod::UserData saved;
+    if (!xmod::g_database || !xmod::g_database->isOpened() || !xmod::g_database->getUserData(user.guid, saved))
         return;
+    // A repeat authentication for this connection cannot replace live progress.
+    xpLoadedGuid = user.guid;
+    if (saved.xp_skills.empty()) return;
+
+    const int timeout = str::toSeconds(g_xpSaveTimeout.string);
+    const time_t arrival = xpConnectedAt ? xpConnectedAt : time(NULL);
+    const double age = saved.xpSavedAt > 0 && arrival > saved.xpSavedAt ? difftime(arrival, saved.xpSavedAt) : 0.0;
+    if (timeout > 0 && age >= timeout) return;
+
+    float points[SK_NUM_SKILLS];
+    if (!User::decodeXpSkills(saved.xp_skills, user.guid, points)) return;
+    for (float &value : points) {
+        if (!xpScore::finite(value)) value = 0.0f;
     }
+    if (xpConnectedAt && G_DecayOfflineXP(points, age)) {
+        // Store the aged snapshot and its new timestamp together.
+        if (!xmod::g_database->setXpSkills(saved.id, User::encodeXpSkills(points, user.guid)))
+            G_LogPrintf("XP: could not checkpoint restored XP for client %d.\n", slot);
+    }
+    memcpy(gclient.sess.skillpoints, points, sizeof(points));
+    G_CalcRank(&gclient);
+    gclient.ps.stats[STAT_XP] = G_TotalSkillXP(&gclient);
+    BG_PlayerStateToEntityState(&gclient.ps, &gentity.s, level.time, qtrue);
 
-    // Get Rank
-    G_CalcRank( &gclient );
-
-    BG_PlayerStateToEntityState( &gclient.ps, &gentity.s, level.time, qtrue );
-
-    // Notify client of XP restoration
-    if (lastSeen > 0) {
-        struct tm* currentTime = localtime(&lastSeen);
-        char timestamp[32]; 
-        strftime( timestamp, sizeof(timestamp), "%c", currentTime );
-        CPx( slot, va( "chat \"^3Your XP has been restored from %s\" -1 0 4", timestamp ));
+    if (saved.xpSavedAt > 0) {
+        struct tm* stamp = localtime(&saved.xpSavedAt);
+        char timestamp[32];
+        if (stamp && strftime(timestamp, sizeof(timestamp), "%c", stamp))
+            CPx(slot, va("chat \"^3Your XP has been restored from %s\" -1 0 4", timestamp));
     }
 }
 

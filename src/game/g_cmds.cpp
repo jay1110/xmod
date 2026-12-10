@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <game/xp_score.h>
 #include <bgame/chat_text.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_lua.h>
@@ -103,16 +104,8 @@ void G_SendScore( gentity_t *ent ) {
 					(level.time - cl->pers.enterTime) / 60000, g_entities[level.sortedClients[i]].s.powerups, playerClass, respawnsLeft,
 					cl->sess.kills, cl->sess.deaths );
 			} else {
-				int j, totalXP;
-
 				// Hide XP for spectators to prevent revealing who they are spectating
-				if( cl->sess.sessionTeam == TEAM_SPECTATOR ) {
-					totalXP = 0;
-				} else {
-					for( totalXP = 0, j = 0; j < SK_NUM_SKILLS; j++ ) {
-						totalXP += int( cl->sess.skillpoints[j] );
-					}
-				}
+				int totalXP = cl->sess.sessionTeam == TEAM_SPECTATOR ? 0 : G_TotalSkillXP(cl);
 
 				Com_sprintf (entry, sizeof(entry), " %i %i %i %i %i %i %i %i %i", level.sortedClients[i], totalXP, ping, 
 					(level.time - cl->pers.enterTime) / 60000, g_entities[level.sortedClients[i]].s.powerups, playerClass, respawnsLeft,
@@ -365,7 +358,7 @@ void Cmd_Give_f (gentity_t *ent)
                 const skillType_t sk = (skillType_t)i_number;
                 int amount = 20;
                 if (ent->client->sess.skill[sk] < NUM_SKILL_LEVELS-1)
-                    amount = int( skillLevels[sk][ent->client->sess.skill[sk] + 1] - ent->client->sess.skillpoints[sk] );
+                    amount = xpScore::bounded(skillLevels[sk][ent->client->sess.skill[sk] + 1] - static_cast<double>(ent->client->sess.skillpoints[sk]));
                 
                 G_AddSkillPoints( ent, sk, amount );
                 G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
@@ -376,7 +369,7 @@ void Cmd_Give_f (gentity_t *ent)
                 const skillType_t sk = (skillType_t)i;
                 int amount = 20;
                 if (ent->client->sess.skill[sk] < NUM_SKILL_LEVELS-1)
-                    amount = int( skillLevels[sk][ent->client->sess.skill[sk] + 1] - ent->client->sess.skillpoints[sk] );
+                    amount = xpScore::bounded(skillLevels[sk][ent->client->sess.skill[sk] + 1] - static_cast<double>(ent->client->sess.skillpoints[sk]));
                 G_AddSkillPoints( ent, sk, amount );
                 G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
             }

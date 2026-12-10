@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <game/xp_score.h>
 #include <game/g_antirush.h>
 #include <game/g_customvote.h>
 #include <game/g_mapvote.h>
@@ -223,6 +224,10 @@ vmCvar_t		g_dragCorpse;
 vmCvar_t		g_killingSpree;
 vmCvar_t		g_xpSave;
 vmCvar_t		g_xpSaveTimeout;
+vmCvar_t        g_XPDecay, g_XPDecayRate, g_XPDecayFloor;
+vmCvar_t        g_maxLevelBattleSense, g_maxLevelEngineer, g_maxLevelMedic, g_maxLevelFieldOp;
+vmCvar_t        g_maxLevelLightWeapons, g_maxLevelSoldier, g_maxLevelCovertOp;
+vmCvar_t        n_noSkillUpgrades, g_maxXP, g_resetXPMapCount;
 vmCvar_t		g_xpMax;
 vmCvar_t		g_xpCap;
 vmCvar_t		g_ammoRechargeTime;
@@ -396,6 +401,19 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_artilleryHints,	"g_artilleryHints",		"1",		CVAR_ARCHIVE },
 	{ &g_xpSave,			"g_xpSave",				"0",		CVAR_ARCHIVE | CVAR_LATCH },
 	{ &g_xpSaveTimeout,		"g_xpSaveTimeout",		"1h",		CVAR_ARCHIVE },
+	{ &g_XPDecay,               "g_XPDecay",               "0",   CVAR_ARCHIVE },
+	{ &g_XPDecayRate,           "g_XPDecayRate",           "0.0", CVAR_ARCHIVE },
+	{ &g_XPDecayFloor,          "g_XPDecayFloor",          "0",   CVAR_ARCHIVE },
+	{ &g_maxLevelBattleSense,   "g_maxLevelBattleSense",   "6",   CVAR_ARCHIVE },
+	{ &g_maxLevelEngineer,      "g_maxLevelEngineer",      "6",   CVAR_ARCHIVE },
+	{ &g_maxLevelMedic,         "g_maxLevelMedic",         "6",   CVAR_ARCHIVE },
+	{ &g_maxLevelFieldOp,       "g_maxLevelFieldOp",       "6",   CVAR_ARCHIVE },
+	{ &g_maxLevelLightWeapons,  "g_maxLevelLightWeapons",  "6",   CVAR_ARCHIVE },
+	{ &g_maxLevelSoldier,       "g_maxLevelSoldier",       "6",   CVAR_ARCHIVE },
+	{ &g_maxLevelCovertOp,      "g_maxLevelCovertOp",      "6",   CVAR_ARCHIVE },
+	{ &n_noSkillUpgrades,       "n_noSkillUpgrades",       "0",   CVAR_ARCHIVE },
+	{ &g_maxXP,                 "g_maxXP",                "-1",   CVAR_ARCHIVE },
+	{ &g_resetXPMapCount,       "g_resetXPMapCount",       "0",   CVAR_ARCHIVE | CVAR_SERVERINFO },
 	{ &g_xpMax,				"g_xpMax",				"0",		CVAR_ARCHIVE },
 	{ &g_xpCap,				"g_xpCap",				"0",		CVAR_ARCHIVE },
 	{ &g_ammoRechargeTime,	"g_ammoRechargeTime",	"60000",	CVAR_ARCHIVE },
@@ -1719,6 +1737,7 @@ void G_UpdateCvars( void )
 	bool remapped          = false;
 	bool chargetimechanged = false;
 	bool xmodChanged     = false;
+	bool skillPolicyChanged = false;
 
     Cvar::update();
 
@@ -1743,6 +1762,7 @@ void G_UpdateCvars( void )
 
 			if(cv->modificationCount != cv->vmCvar->modificationCount) {
 				cv->modificationCount = cv->vmCvar->modificationCount;
+				if (G_IsSkillPolicyCvar(cv->vmCvar)) skillPolicyChanged = true;
 
 				if ( cv->trackChange && !(cv->cvarFlags & CVAR_LATCH) ) {
 					trap_SendServerCommand( -1, va("print \"Server:[lof] %s [lon]changed to[lof] %s\n\"", cv->cvarName, cv->vmCvar->string ) );
@@ -1870,6 +1890,9 @@ void G_UpdateCvars( void )
 		G_voteFlags();
 	}
 
+	if (skillPolicyChanged)
+		G_RefreshSkillPolicy();
+
 	if(fToggles) {
 		trap_SetConfigstring(CS_SERVERTOGGLES, va("%d", level.server_settings));
 	}
@@ -1961,7 +1984,7 @@ void bani_storemapxp( void ) {
 
 	//axis
 	for( i = 0; i < SK_NUM_SKILLS; i++ ) {
-		Q_strcat( level.axisMapsXP, sizeof( level.axisMapsXP ), va( " %i", (int)level.teamXP[ i ][ 0 ] ) );
+		Q_strcat( level.axisMapsXP, sizeof( level.axisMapsXP ), va( " %i", xpScore::bounded(level.teamXP[i][0]) ) );
 	}
 	// Broadcast axis XP data to all clients
 	trap_SendServerCommand( -1, va("xcs a \"%s\"", level.axisMapsXP) );
@@ -1980,7 +2003,7 @@ void bani_storemapxp( void ) {
 
 	//allies
 	for( i = 0; i < SK_NUM_SKILLS; i++ ) {
-		Q_strcat( level.alliedMapsXP, sizeof( level.alliedMapsXP ), va( " %i", (int)level.teamXP[ i ][ 1 ] ) );
+		Q_strcat( level.alliedMapsXP, sizeof( level.alliedMapsXP ), va( " %i", xpScore::bounded(level.teamXP[i][1]) ) );
 	}
 	// Broadcast allied XP data to all clients
 	trap_SendServerCommand( -1, va("xcs b \"%s\"", level.alliedMapsXP) );
@@ -2374,14 +2397,6 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// reserve some spots for dead player bodies
 	InitBodyQue();
 
-	// Jaybird
-	// If this is campaign mode and it's a new campaign with the reset xp flag set,
-	// reset all XP in the SQLite database.
-	if (g_gametype.integer == GT_WOLF_CAMPAIGN && level.newCampaign)
-		if (g_xpSave.integer & XPSAVE_RESETCAMPAIGN)
-			if (xmod::g_database && xmod::g_database->isOpened())
-				xmod::g_database->resetAllXp();
-
 	numSplinePaths = 0 ;
 	numPathCorners = 0;
 
@@ -2478,6 +2493,18 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// Initialize xmod SQLite database and sessions
 	xmod::initXmod();
+	if (g_gametype.integer == GT_WOLF_CAMPAIGN && level.newCampaign &&
+	    (!restart || level.newSession) && (g_xpSave.integer & XPSAVE_RESETCAMPAIGN)) {
+		if (xmod::g_database && xmod::g_database->resetAllXp()) {
+			// Returning players can also restore XP from their engine slot.
+			for (int slot = 0; slot < MAX_CLIENTS; ++slot) {
+				trap_Cvar_Set(va("sessionstats%d", slot), "");
+			}
+			G_LogPrintf("Campaign: reset saved XP at the start of a new campaign\n");
+		} else {
+			G_LogPrintf("Campaign: could not reset saved XP at campaign start\n");
+		}
+	}
     G_InitMapRecords();
     mapvote::init();
     G_UpdateTDMInfo(true);
@@ -2689,12 +2716,7 @@ int QDECL SortRanks( const void *a, const void *b ) {
 			return 1;
 		}
 	} else {
-		int i, totalXP[2];
-
-		for( totalXP[0] = totalXP[1] = 0, i = 0; i < SK_NUM_SKILLS; i++ ) {
-			totalXP[0] += int( ca->sess.skillpoints[i] );
-			totalXP[1] += int( cb->sess.skillpoints[i] );
-		}
+		const int totalXP[2] = { G_TotalSkillXP(ca), G_TotalSkillXP(cb) };
 
 		// then sort by xp
 		if ( totalXP[0] > totalXP[1] ) {
@@ -3322,12 +3344,12 @@ void LogExit( const char *string ) {
 					// Class medals get awarded to best ones.
 					if ( i == SK_BATTLE_SENSE || i == SK_LIGHT_WEAPONS ) {
 						if( cl->sess.skillpoints[i] > highestskillpoints ) {
-							highestskillpoints = int( cl->sess.skillpoints[i] );
+							highestskillpoints = xpScore::bounded(cl->sess.skillpoints[i]);
 							highestskillpointsclient = j;
 						}
 					} else {
 						if( (cl->sess.skillpoints[i] - cl->sess.startskillpoints[i]) > highestskillpointsincrease ) {
-							highestskillpointsincrease = int( cl->sess.skillpoints[i] - cl->sess.startskillpoints[i] );
+							highestskillpointsincrease = xpScore::bounded(static_cast<double>(cl->sess.skillpoints[i]) - cl->sess.startskillpoints[i]);
 							highestskillpointsclient = j;
 						}
 					} // b017
@@ -4329,6 +4351,7 @@ void G_RunFrame( int levelTime ) {
 	
 	// get any cvar changes
 	G_UpdateCvars();
+	G_RunXPDecay();
 	vpnblocker::frame();
 	antirush::frame();
 

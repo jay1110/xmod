@@ -16,6 +16,9 @@ Updated: 2026-12-04 · Unreleased
   - Connected ten display and sound settings, including tracers, team locations and spectator names. Fixed speedometer units and peak speeds.
   - Applied JXAC scan timing, warning limits and the configured screenshot quality.
   - Restored authenticated admin levels from SQLite across map changes and module reloads; new connections cannot inherit another player's session.
+  - Fixed the XP display after rejoining a team, retained fractional XP across map changes, and preserved new XP on manual restarts in a map-vote cycle.
+  - Fixed the campaign-start XP reset for saved accounts when `g_xpSave` includes bit 2.
+  - Restored saved XP when warmup restarts the map during a player's first GUID check.
   - Saved final session data and XP before closing SQLite during map shutdown.
   - Prevented delayed first spawns after warmup or map restarts from forcing players into another respawn wave.
   - Fixed macOS architecture checks and Universal packaging in GitHub Actions; added missing Alpine Linux headers.
@@ -69,6 +72,9 @@ Updated: 2026-12-04 · Unreleased
   - Five Modern Limbo layouts with larger command maps and compact loadouts. Voting has tabs for maps, players and other settings.
   - Map scripts can spawn and remove individual Omni-bots by script name. Maps can define bot markers for sniping, defense and mine placement.
   - Classic and Modern Limbo show Soldier limits and Rifle-Grenade-War loadouts for all five classes.
+  - Added online and offline XP decay with per-skill floors and configurable exemptions.
+  - Added per-skill level caps, an upgrade switch and a personal total-XP reset threshold.
+  - Added an optional map-vote XP reset cycle with a warning in Classic and Modern.
   - Added separate airstrike and artillery cooldowns, charge refunds and health/ammo pack lifetimes.
   - Added optional precise mine contact, per-weapon headshot minimum and multiplier, crouch/stand delays and a tank MG remount delay.
   - Maps can remove spawn protection on contact with `trigger_removeProtection`.
@@ -114,6 +120,9 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - Zehn Anzeige- und Soundoptionen angebunden, darunter Leuchtspuren, Teampositionen und Zuschauernamen. Einheiten und Spitzenwerte des Tachos korrigiert.
   - JXAC berücksichtigt Prüfzeiten, Warngrenze und eingestellte Screenshot-Qualität.
   - Bestätigte Adminlevel nach Mapwechseln und Modulneuladungen aus SQLite wiederhergestellt; neue Verbindungen übernehmen keine fremde Sitzung.
+  - XP-Anzeige beim erneuten Teambeitritt korrigiert, XP-Nachkommastellen bei Kartenwechseln und neue XP bei manuellen Neustarts im Kartenwahlzyklus erhalten.
+  - XP-Reset gespeicherter Konten beim Kampagnenstart mit `g_xpSave`-Bit 2 korrigiert.
+  - Gespeicherte XP werden auch geladen, wenn die Karte während der ersten GUID-Prüfung nach dem Warmup neu startet.
   - Abschließende Sitzungsdaten und XP beim Mapende vor dem Schließen von SQLite gespeichert.
   - Verspätete erste Spawns nach Warmup oder Map-Restarts schicken Spieler nicht mehr in eine zusätzliche Respawn-Welle.
   - macOS-Architekturprüfung und Universal-Pakete in GitHub Actions korrigiert; fehlende Alpine-Linux-Header ergänzt.
@@ -167,6 +176,9 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.
   - Kartenskripte können einzelne Omni-bots per Skriptname erzeugen und entfernen. Karten können Botziele für Scharfschützen, Verteidigung und Minenlegen festlegen.
   - Klassisches und modernes Limbo zeigen Soldier-Limits und die Gewehrgranaten-Ausrüstung für alle fünf Klassen.
+  - Optionalen Online- und Offline-XP-Verfall mit Untergrenze je Skill und einstellbaren Ausnahmen ergänzt.
+  - Stufengrenzen je Skill, eine Aufstiegssperre und eine Reset-Schwelle für persönliche Gesamt-XP ergänzt.
+  - Optionalen XP-Reset im Kartenwahlzyklus mit Ankündigung in Classic und Modern ergänzt.
   - Separate Wartezeiten für Luftangriffe und Artillerie, Ladungserstattung und Lebensdauer für Gesundheits- und Munitionspakete ergänzt.
   - Präzisen Minenkontakt, Kopftreffer-Minimum und -Faktor je Waffe sowie Wartezeiten für Haltungswechsel und erneutes Besteigen des Tank-MG ergänzt.
   - Karten können den Spawnschutz bei Berührung von `trigger_removeProtection` aufheben.

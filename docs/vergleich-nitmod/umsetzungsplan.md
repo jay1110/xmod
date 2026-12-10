@@ -43,7 +43,7 @@ Die Original-Vote-Tabelle, Abweichungen des rekonstruierten Ports und der Xmod-B
 
 ## 3. Spielmodi, Mapper und Bots
 
-**Windows-Abnahme für C1 bis C4, 4. Dezember 2026**
+**Windows-Abnahme für C1 bis C5, Stand 10. Dezember 2026**
 
 - **C1.** Beide Windows-Serverarchitekturen zählten auf Oasis gegnerische Abschüsse, Skill-XP und den Bonus für die zerstörten Geschütze nach den gewählten Regeln. Ein Objective-Abschluss gab bei eingestelltem Bonus elf Teampunkte. Dieselbe Aktion beendete im regulären Objective-Modus die Runde. Unter Windows x64 wurden außerdem Warmup, Kapitulation, Fernglas-Artillerie und Kartenwahl geprüft. Der HUD-Spielstand blieb nach `vid_restart` erhalten.
 - **C2.** Zwei Spieler derselben Uniform konnten bei ausgeschaltetem Friendly Fire gegeneinander punkten. In der Ergebnisliste gewann ein Spieler mit einem Frag gegen einen Spieler mit 800 XP und null Frags. Ein Suizid kostete einen Frag. Die Windows-Tests bestätigten außerdem unabhängige Respawns, Schrankoptionen, Zuschauer bei ungültigen Spawns und Unentschieden am Zeitlimit.
@@ -62,6 +62,10 @@ Die Original-Vote-Tabelle, Abweichungen des rekonstruierten Ports und der Xmod-B
 - **C4 · Unterstützung und Nachschub.** Zwei Windows-Clients warfen Medikits und Munitionspacks mit getrennten Sinkzeiten von 5 und 60 Sekunden. Während der Allies-Luftangriff gesperrt war, blieb ihre Artillerie verfügbar und Axis behielt beide Aufträge. Ein globales Limit von null sperrte beide Teams. Bei zwölf Sekunden Klassenladezeit erlaubte die halbe Erstattung nach rund sechs Sekunden einen neuen Auftrag. Die Bot-Schnittstelle berücksichtigt Auslastung und Modussperren.
 - **C4 · Treffer und Minen.** Zwei Spieler auf Radar verwendeten eigene Waffenskripte. Bei gleichem Grundschaden 20 verursachte die MP40 vor Helmabzug 83 Schaden über das Minimum, die Thompson 70 über den Faktor 3,5. Mit Helm kamen 66 bzw. 56 an. Stehend löste eine Mine bei 32 Einheiten Abstand im klassischen Modus aus. Im präzisen Modus löste dieselbe Geometrie bei 15 Einheiten aus. Liegend blieb der klassische Kontakt erhalten.
 - **C4 · Bewegung.** Auf Gold Rush bestätigten Server und gerenderte Kamera getrennte Haltungsfristen von 2400 und 1800 ms. Eine Wiederbelebung übernahm keine alte Sperrfrist. Die Tankwartezeit traf nur den freiwillig abgestiegenen Spieler. Ein anderer Spieler konnte denselben Tank sofort übernehmen. [C4-Einstellungen in der Serveranleitung](../SERVER_SETUP.md#klassen-ausrüstung-und-bewegung)
+
+- **C5 · XP-Verfall.** Auf Radar griff der erste Verfall im ersten Serverframe nach 60 Sekunden. Pro Skill galten Rate, Untergrenze und Ausnahmen. Beim Reconnect berechnet der Server die Offline-Zeit aus dem gespeicherten XP-Zeitpunkt. Ein wiederholter GUID-Nachweis und der Wechsel einer verbundenen Person auf die nächste Kampagnenkarte lösten keinen zweiten Abzug aus.
+- **C5 · Skillstufen und Gesamt-XP.** Jede der sieben Disziplinen hat eine eigene Stufengrenze. Eine globale Aufstiegssperre erhält die XP. Nach Freigabe berechnet der Server Stufen und Rang neu. Die Gesamt-XP-Schwelle setzt die persönlichen Punkte zurück. Beide Windows-Server stellten nach einem Warmup-Neustart während der ersten GUID-Prüfung alle sieben Skills und 1.470 XP wieder her. Geprüft sind auch gebrochene Gutschriften und die getrennte Fragwertung in LMS.
+- **C5 · Kartenwahl.** Ein abgeschlossener Wahlzyklus setzt beim nächsten gültigen Kartenstart persönliche XP und Waffenstatistiken zurück. GUID und Adminlevel blieben bei Online- und Offlinekonten erhalten. Ein übersprungenes Warmup zählt nicht, eine erreichte Intermission mit leerer Kandidatenliste zählt. Classic und Modern zeigen die anstehende Rücksetzung. [XP-Einstellungen in der Serveranleitung](../SERVER_SETUP.md#xp-und-skillstufen)
 
 | Paket | Änderung und Reihenfolge | Fertig, wenn … |
 |---|---|---|

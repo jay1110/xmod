@@ -63,11 +63,12 @@ static intptr_t QDECL syscallStub(intptr_t command, ...)
         const char *name = reinterpret_cast<const char *>(va_arg(args, intptr_t));
         const char *value = reinterpret_cast<const char *>(va_arg(args, intptr_t));
         int flags = static_cast<int>(va_arg(args, intptr_t));
-        check(std::string(name).find("sessionauth") == 0,
-              "fixture only registers authentication session cvars");
+        const std::string sessionName(name);
+        check(sessionName.find("sessionauth") == 0 || sessionName.find("sessionxparrival") == 0,
+              "fixture only registers identity and XP arrival session cvars");
         check((flags & (CVAR_ROM | CVAR_TEMP)) == (CVAR_ROM | CVAR_TEMP) &&
               !(flags & (CVAR_ARCHIVE | CVAR_USERINFO | CVAR_SERVERINFO)),
-              "saved identity stays engine-owned and is never published or archived");
+              "session identity and arrival time stay private to the engine");
         engineCvars.emplace(name, value);
         break;
     }
@@ -193,8 +194,22 @@ static void testMapTransitions(xmod::Database& database)
     };
 
     coldMap();
+    g_xpSave.integer = 1;
+    float savedXP[SK_NUM_SKILLS] = {23.5f};
+    check(database.setXpSkills(accountId, User::encodeXpSkills(savedXP, accountGuid)),
+          "seed account XP before the first GUID check");
     connect(true);
+    const time_t arrival = g_clientObjects[0].xpConnectedAt;
+    check(arrival > 0, "fresh connection records its arrival time");
+    coldMap();
+    g_xpSave.integer = 1;
+    engineCvars["sessionstats0"] = "0 0 0 0 0 0 0 0 0 0 0 0 0 0";
+    connect(false);
+    check(g_clientObjects[0].xpConnectedAt == arrival && !g_clientObjects[0].xpSessionLoaded,
+          "restart before authentication retains arrival time and ignores placeholder XP");
     authenticate();
+    check(g_clients[0].sess.skillpoints[0] == 23.5f,
+          "first authenticated GUID restores fractional XP after a warmup restart");
     check(!engineCvars["sessionauth0"].empty(), "successful auth saves engine-owned map-transition identity");
     const std::string validSnapshot = engineCvars["sessionauth0"];
     for (int map = 0; map < 12; ++map) {

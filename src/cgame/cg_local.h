@@ -2063,6 +2063,7 @@ typedef struct {
 	// parsed from serverinfo
 	gametype_t		gametype;
 	int tdmLimit, tdmFlags, tdmBonus;
+	int xpCycleLimit;
 	int dmLimit, dmFlags, dmWinner, dmWinnerFrags;
 	char dmWinnerName[MAX_NAME_LENGTH];
 	int				antilag;

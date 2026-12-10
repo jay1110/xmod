@@ -1,4 +1,8 @@
 #include <bgame/impl.h>
+#include <bgame/numeric_text.h>
+#include <game/xp_score.h>
+#include <cfloat>
+#include <climits>
 
 void G_LogDeath( gentity_t* ent, weapon_t weap ) {
 	weap = BG_DuplicateWeapon(weap);
@@ -82,26 +86,60 @@ void G_PrintAccuracyLog( gentity_t *ent ) {
 	trap_SendServerCommand( ent-g_entities, buffer );
 }
 
-void G_SetPlayerScore( gclient_t *client ) {
-	int i;
+int G_TotalSkillXP(const gclient_t *client) {
+	return xpScore::total(client->sess.skillpoints);
+}
 
-	for( client->ps.persistant[PERS_SCORE] = 0, i = 0; i < SK_NUM_SKILLS; i++ ) {
-		client->ps.persistant[PERS_SCORE] += int( client->sess.skillpoints[i] );
+void G_SetPlayerScore( gclient_t *client ) {
+	client->ps.persistant[PERS_SCORE] = G_TotalSkillXP(client);
+}
+
+static const vmCvar_t *const skillLevelCaps[SK_NUM_SKILLS] = {
+	&g_maxLevelBattleSense, &g_maxLevelEngineer, &g_maxLevelMedic, &g_maxLevelFieldOp,
+	&g_maxLevelLightWeapons, &g_maxLevelSoldier, &g_maxLevelCovertOp
+};
+
+bool G_IsSkillPolicyCvar(const vmCvar_t *cv) {
+	if (cv == &n_noSkillUpgrades) return true;
+	for (const vmCvar_t *cap : skillLevelCaps) {
+		if (cv == cap) return true;
 	}
+	return false;
 }
 
 void G_SetPlayerSkill( gclient_t *client, skillType_t skill ) {
-	int i;
-
-	for( i = NUM_SKILL_LEVELS - 1; i >= 0; i-- ) {
-		// Jaybird - Custom levels
-		if( skillLevels[skill][i] != -1 && client->sess.skillpoints[skill] >= skillLevels[skill][i] ) {
-			client->sess.skill[skill] = i;
-			break;
+	if (!client || static_cast<unsigned>(skill) >= SK_NUM_SKILLS) return;
+	client->sess.skill[skill] = 0;
+	if (!n_noSkillUpgrades.integer) {
+		// The cap counts levels including level zero (six permits level five).
+		const int cap = skillLevelCaps[skill]->integer;
+		const int count = cap < NUM_SKILL_LEVELS ? cap : NUM_SKILL_LEVELS;
+		for (int i = count; i > 1; --i) {
+			const int threshold = skillLevels[skill][i - 1];
+			if (threshold >= 0 && client->sess.skillpoints[skill] >= threshold) {
+				client->sess.skill[skill] = i - 1;
+				break;
+			}
 		}
 	}
 
-	G_SetPlayerScore( client );
+	// LMS uses this field for kills rather than experience.
+	if (g_gametype.integer != GT_WOLF_LMS)
+		G_SetPlayerScore(client);
+}
+
+void G_RefreshSkillPolicy() {
+	if (!level.clients) return;
+	for (int slot = 0; slot < level.maxclients; ++slot) {
+		gclient_t *client = &level.clients[slot];
+		if (client->pers.connected != CON_CONNECTED) continue;
+		int oldSkills[SK_NUM_SKILLS];
+		memcpy(oldSkills, client->sess.skill, sizeof(oldSkills));
+		const int oldRank = client->sess.rank;
+		G_CalcRank(client);
+		if (oldRank != client->sess.rank || memcmp(oldSkills, client->sess.skill, sizeof(oldSkills)))
+			ClientUserinfoChanged(slot);
+	}
 }
 
 extern qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo, int ammoclip, qboolean setcurrent );
@@ -109,38 +147,9 @@ extern qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo,
 // TAT 11/6/2002
 //		Local func to actual do skill upgrade, used by both MP skill system, and SP scripted skill system
 static void G_UpgradeSkill( gentity_t *ent, skillType_t skill ) {
-	int i, cnt = 0;
-
-	// See if this is the first time we've reached this skill level
-	for( i = 0; i < SK_NUM_SKILLS; i++ ) {
-		if( i == skill )
-			continue;
-
-		if( ent->client->sess.skill[skill] <= ent->client->sess.skill[i] )
-			break;
-	}
-
 	G_DebugAddSkillLevel( ent, skill );
-
-	if( i == SK_NUM_SKILLS ) {
-		// increase rank
-		ent->client->sess.rank++;
-	}
-
-	if( ent->client->sess.rank >=4 ) {
-		// Gordon: count the number of maxed out skills
-		for( i = 0; i < SK_NUM_SKILLS; i++ ) {
-			if( ent->client->sess.skill[ i ] >= 4 ) {
-				cnt++;
-			}
-		}
-
-		ent->client->sess.rank = cnt + 3;
-		if( ent->client->sess.rank > 10 ) {
-			ent->client->sess.rank = 10;
-		}
-	}
-
+	// A single award can cross multiple thresholds. Use the same rank as a reconnect.
+	G_CalcRank(ent->client);
 	ClientUserinfoChanged( ent-g_entities );
 
     if (cvars::bg_rifleGrenadeWar.ivalue) return;
@@ -200,11 +209,119 @@ static void G_UpgradeSkill( gentity_t *ent, skillType_t skill ) {
 	}
 }
 
+static bool G_CalculateDecayedXP(const float *points, float *next, int options, int protectedSkill, double loss, float floor) {
+    double total = 0.0;
+    bool eligible = false;
+    for (int i = 0; i < SK_NUM_SKILLS; ++i) {
+        const float old = points[i];
+        next[i] = old;
+        if (old >= floor && i != protectedSkill && !(i == SK_BATTLE_SENSE && (options & 64)) &&
+            !(i == SK_LIGHT_WEAPONS && (options & 128))) {
+            const double value = static_cast<double>(old) - loss;
+            // XP and its sum must fit in the integer score sent to ET clients.
+            if (value > INT_MAX) return false;
+            next[i] = static_cast<float>(value < floor ? floor : value);
+            eligible = true;
+        }
+        if (static_cast<double>(next[i]) < INT_MIN || static_cast<double>(next[i]) > INT_MAX) return false;
+        total += next[i];
+    }
+    if (!eligible || total < INT_MIN || total > INT_MAX) return false;
+
+    return true;
+}
+
+static bool G_ReadXPDecay(double &rate, float &floor) {
+    double parsedRate, parsedFloor;
+    if (!XmodParseFiniteDecimal(g_XPDecayRate.string, parsedRate) || parsedRate < -FLT_MAX || parsedRate > FLT_MAX ||
+        !XmodParseFiniteDecimal(g_XPDecayFloor.string, parsedFloor) || parsedFloor < 0.0 || parsedFloor > FLT_MAX) return false;
+    rate = static_cast<float>(parsedRate);
+    floor = static_cast<float>(parsedFloor);
+    return rate != 0.0;
+}
+
+bool G_DecayOfflineXP(float *points, double seconds) {
+    double rate;
+    float floor, next[SK_NUM_SKILLS];
+    if ((g_XPDecay.integer & 3) != 1 || g_gametype.integer == GT_WOLF_LMS || seconds <= 0 ||
+        !G_ReadXPDecay(rate, floor) || !G_CalculateDecayedXP(points, next, 0, -1, seconds * rate, floor) ||
+        !memcmp(next, points, sizeof(next))) return false;
+    memcpy(points, next, sizeof(next));
+    return true;
+}
+
+static void G_DecayClientXP(gentity_t *ent, int options, double loss, float floor) {
+    gclient_t *client = ent->client;
+    const team_t team = client->sess.sessionTeam;
+    const bool playingTeam = team == TEAM_AXIS || team == TEAM_ALLIES;
+    if (((options & 8) && team == TEAM_SPECTATOR) ||
+        ((options & 32) && playingTeam && cvars::gameState.ivalue == GS_PLAYING)) return;
+
+    const int playerClass = client->sess.playerType;
+    const int protectedSkill = (options & 4) && playerClass >= 0 && playerClass < NUM_PLAYER_CLASSES
+        ? BG_ClassSkillForClass(playerClass) : -1;
+    float next[SK_NUM_SKILLS];
+    if (!G_CalculateDecayedXP(client->sess.skillpoints, next, options, protectedSkill, loss, floor)) return;
+    int oldLevels[SK_NUM_SKILLS];
+    memcpy(oldLevels, client->sess.skill, sizeof(oldLevels));
+    for (int i = 0; i < SK_NUM_SKILLS; ++i) {
+        const double delta = static_cast<double>(next[i]) - client->sess.skillpoints[i];
+        client->sess.skillpoints[i] = next[i];
+        if (!playingTeam || delta == 0.0) continue;
+        float &teamXP = level.teamXP[i][team - TEAM_AXIS];
+        teamXP = static_cast<float>(teamXP + delta);
+        if (g_gametype.integer == GT_WOLF_TDM) {
+            if (!(g_TDMOptions.integer & 1)) G_AddTDMScore(team, delta);
+        } else {
+            const double score = level.teamScores[team] + delta;
+            level.teamScores[team] = score >= INT_MAX ? INT_MAX : score <= INT_MIN ? INT_MIN : static_cast<int>(score);
+        }
+    }
+
+    // Unlike the penalty for a teamkill, passive decay can cross a skill threshold.
+    const int oldRank = client->sess.rank;
+    G_CalcRank(client);
+    if (oldRank != client->sess.rank || memcmp(oldLevels, client->sess.skill, sizeof(oldLevels))) {
+        // A negative decay rate can also unlock equipment during an active life.
+        bool notified = false;
+        if (loss < 0 && playingTeam && ent->health > 0) {
+            for (int i = 0; i < SK_NUM_SKILLS; ++i) {
+                if (client->sess.skill[i] > oldLevels[i]) {
+                    G_UpgradeSkill(ent, static_cast<skillType_t>(i));
+                    notified = true;
+                }
+            }
+        }
+        if (!notified) ClientUserinfoChanged(ent - g_entities);
+    }
+}
+
+void G_RunXPDecay() {
+    const int options = g_XPDecay.integer;
+    if (!(options & 1) || g_gametype.integer == GT_WOLF_LMS ||
+        ((options & 16) && cvars::gameState.ivalue != GS_PLAYING)) return;
+
+    // Frame times need not be multiples of 60000 (e.g. sv_fps 30).
+    const long long now = static_cast<long long>(level.time) - level.startTime;
+    const long long before = static_cast<long long>(level.previousTime) - level.startTime;
+    const long long minutes = now / 60000 - before / 60000;
+    if (minutes <= 0 || before < 0) return;
+
+    double rate;
+    float floor;
+    if (!G_ReadXPDecay(rate, floor)) return;
+    const double loss = rate * (60.0 * minutes);
+    for (int i = 0; i < level.maxclients; ++i) {
+        if (level.clients[i].pers.connected == CON_CONNECTED)
+            G_DecayClientXP(&g_entities[i], options, loss, floor);
+    }
+}
+
 void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 	int oldskill;
 	float oldskillpoints;
 	
-	if( !ent->client ) {
+	if (!ent || !ent->client || static_cast<unsigned>(skill) >= SK_NUM_SKILLS || !xpScore::finite(points)) {
 		return;
 	}
 
@@ -222,7 +339,8 @@ void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 	}
 
 	oldskillpoints = ent->client->sess.skillpoints[skill];
-	ent->client->sess.skillpoints[skill] -= points;
+	if (!xpScore::finite(oldskillpoints)) oldskillpoints = 0;
+	ent->client->sess.skillpoints[skill] = xpScore::add(oldskillpoints, -static_cast<double>(points));
 
 	// see if player increased in skill
 	oldskill = ent->client->sess.skill[skill];
@@ -231,6 +349,7 @@ void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 	if( skillLevels[skill][oldskill] != -1 && oldskill != ent->client->sess.skill[skill] ) {
 		ent->client->sess.skill[skill] = oldskill;
 		ent->client->sess.skillpoints[skill] = skillLevels[skill][oldskill];
+		G_SetPlayerScore(ent->client);
 	}
 
 	// CHRUKER: b013 - Was printing this with many many decimals
@@ -240,13 +359,53 @@ void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 		va ( "%d %d %d %f" , ent->client->sess.sessionTeam , ent->client->sess.playerType , 
 			skill , oldskillpoints - ent->client->sess.skillpoints[skill] ) ) ;
 
+	const double delta = static_cast<double>(ent->client->sess.skillpoints[skill]) - oldskillpoints;
 	if (g_gametype.integer == GT_WOLF_TDM) {
 		if (!(g_TDMOptions.integer & 1))
-			G_AddTDMScore(ent->client->sess.sessionTeam, ent->client->sess.skillpoints[skill] - oldskillpoints);
+			G_AddTDMScore(ent->client->sess.sessionTeam, delta);
 	} else {
-		level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] -= int( oldskillpoints - ent->client->sess.skillpoints[skill] );
+		int &score = level.teamScores[ent->client->ps.persistant[PERS_TEAM]];
+		score = xpScore::bounded(score + std::trunc(delta));
 	}
-	level.teamXP[ skill ][ ent->client->sess.sessionTeam - TEAM_AXIS ] -= oldskillpoints - ent->client->sess.skillpoints[skill];
+	float &teamXP = level.teamXP[skill][ent->client->sess.sessionTeam - TEAM_AXIS];
+	teamXP = xpScore::add(teamXP, delta);
+}
+
+// Only personal progression is reset. The caller has already credited the
+// per-skill team XP; medals, round statistics and authentication are independent.
+static bool G_ResetAtMaxXP(gentity_t *ent, float award) {
+	if (g_maxXP.integer < 0) return false;
+
+	gclient_t *client = ent->client;
+	// Use the scoreboard total plus the unrounded award. Scripts can also
+	// assign skill points directly, so the cached score can be out of date.
+	G_SetPlayerScore(client);
+	if (static_cast<double>(client->ps.persistant[PERS_SCORE]) + award < g_maxXP.integer)
+		return false;
+
+	// At a limit of zero, avoid database writes and userinfo updates on every award.
+	bool hadXP = client->sess.rank != 0 || client->sess.startxptotal != 0;
+	for (int i = 0; i < SK_NUM_SKILLS; ++i) {
+		if (client->sess.skillpoints[i] != 0 || client->sess.skill[i] != 0)
+			hadXP = true;
+	}
+	if (hadXP) {
+		memset(client->sess.skillpoints, 0, sizeof(client->sess.skillpoints));
+		memset(client->sess.skill, 0, sizeof(client->sess.skill));
+		memset(client->sess.startskillpoints, 0, sizeof(client->sess.startskillpoints));
+		client->sess.startxptotal = 0;
+		client->sess.rank = 0;
+		client->ps.persistant[PERS_SCORE] = 0;
+		client->ps.stats[STAT_XP] = 0;
+		const int slot = ent - g_entities;
+		ClientUserinfoChanged(slot);
+		if (G_XpSaveEnabled() && connectedUsers[slot])
+			g_clientObjects[slot].xpBackup();
+	}
+	if (g_maxXP.integer > 0) {
+		trap_SendServerCommand(ent - g_entities, "cp \"Maximum XP reached. Your XP has been reset.\"");
+	}
+	return true;
 }
 
 void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
@@ -254,7 +413,7 @@ void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 	float totalXP = 0;
 	int i;
 
-	if( !ent->client ) {
+	if (!ent || !ent->client || static_cast<unsigned>(skill) >= SK_NUM_SKILLS || !xpScore::finite(points)) {
 		return;
 	}
 
@@ -292,15 +451,19 @@ void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 		}
 	}
 
-	level.teamXP[ skill ][ ent->client->sess.sessionTeam - TEAM_AXIS ] += points;
+	float &teamXP = level.teamXP[skill][ent->client->sess.sessionTeam - TEAM_AXIS];
+	teamXP = xpScore::add(teamXP, points);
 
-	ent->client->sess.skillpoints[skill] += points;
+	if (G_ResetAtMaxXP(ent, points)) return;
+
+	ent->client->sess.skillpoints[skill] = xpScore::add(ent->client->sess.skillpoints[skill], points);
 
 	if (g_gametype.integer == GT_WOLF_TDM) {
 		if (!(g_TDMOptions.integer & 1))
 			G_AddTDMScore(ent->client->sess.sessionTeam, points);
 	} else {
-		level.teamScores[ ent->client->ps.persistant[PERS_TEAM] ] += int( points );
+		int &score = level.teamScores[ent->client->ps.persistant[PERS_TEAM]];
+		score = xpScore::bounded(score + std::trunc(static_cast<double>(points)));
 	}
 
 	// CHRUKER: b013 - Was printing this with many many decimals

@@ -2188,6 +2188,23 @@ void ClientUserinfoChanged( int clientNum ) {
     G_LuaHook_ClientUserinfoChanged(clientNum);
 }
 
+// A warmup restart can reload qagame while the first GUID challenge is pending.
+static time_t G_XPConnectionTime(int slot, bool firstTime, bool identityRestored) {
+    char name[32], saved[32];
+    Com_sprintf(name, sizeof(name), "sessionxparrival%d", slot);
+    trap_Cvar_Register(NULL, name, "", CVAR_ROM | CVAR_TEMP);
+    if (firstTime) {
+        const time_t now = time(NULL);
+        trap_Cvar_Set(name, va("%lld", static_cast<long long>(now)));
+        return now;
+    }
+    if (identityRestored) return 0;
+    trap_Cvar_VariableStringBuffer(name, saved, sizeof(saved));
+    time_t arrival = 0;
+    std::istringstream input(saved);
+    return (input >> arrival) && arrival > 0 ? arrival : 0;
+}
+
 
 /*
 ===========
@@ -2278,11 +2295,14 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 	client = ent->client;
 	Client& clientObject = g_clientObjects[clientNum];
 	clientObject.reset();
+	clientObject.xpSessionLoaded = false;
+	clientObject.xpLoadedGuid.clear();
 	if (!xmod::restoreClientAuthentication(clientNum, userinfo,
 		firstTime || isBot || (ent->r.svFlags & SVF_BOT))) {
 		outmsg = "Authentication failed";
 		return true;
 	}
+	clientObject.xpConnectedAt = G_XPConnectionTime(clientNum, firstTime, clientObject.authenticated || isBot);
 
 	// A userinfo cl_guid is not a confirmed Xmod identity. Fresh connections
 	// remain PENDING until authenticate succeeds, even when a cached User exists.
@@ -2650,7 +2670,7 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 			// BOT GUID before the SHA1 GUID was set up, so xpRestore() failed.
 			// This mirrors the regular player flow in xm_main_ext.cpp where
 			// xpRestore() is called again after authentication provides the real GUID.
-			if (g_xpSave.integer) {
+			if (G_XpSaveEnabled()) {
 				g_clientObjects[clientNum].xpRestore();
 			}
 		}
@@ -2739,6 +2759,11 @@ void ClientBegin( int clientNum )
 	client->ps.eFlags = flags;
 	client->ps.persistant[PERS_SPAWN_COUNT] = spawn_count;
 	client->ps.persistant[PERS_RESPAWNS_LEFT] = g_gametype.integer == GT_WOLF_DM ? -1 : lives_left;
+	// The session can already hold restored XP when entering a team or a map.
+	if (g_gametype.integer != GT_WOLF_LMS) {
+		G_SetPlayerScore(client);
+		client->ps.stats[STAT_XP] = client->ps.persistant[PERS_SCORE];
+	}
 
 
 	client->pers.complaintClient = -1;

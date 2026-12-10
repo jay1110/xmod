@@ -128,6 +128,7 @@ void CG_ParseServerinfo( void ) {
 
 	info = CG_ConfigString( CS_SERVERINFO );
 	cg_gameType.integer = cgs.gametype = (gametype_t)atoi( Info_ValueForKey( info, "g_gametype" ) );
+	cgs.xpCycleLimit = atoi(Info_ValueForKey(info, "g_resetXPMapCount"));
 	cg_antilag.integer = cgs.antilag = atoi( Info_ValueForKey( info, "g_antilag" ) );
 	if ( !cgs.localServer ) {
 		trap_Cvar_Set("g_gametype", va("%i", cgs.gametype));

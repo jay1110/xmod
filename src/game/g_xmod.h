@@ -25,6 +25,7 @@
 
 #define XPSAVE_ENABLE           1
 #define XPSAVE_RESETCAMPAIGN    2
+#define XPSAVE_KEEP_MAPVOTE_XP  4
 
 // Xmod Cvars
 extern vmCvar_t sv_uptime;
@@ -40,7 +41,12 @@ extern vmCvar_t g_medPackSinkDelay, g_ammoPackSinkDelay;
 extern vmCvar_t g_artilleryHints;
 extern vmCvar_t g_killingSpree;
 extern vmCvar_t	g_xpSave;
+inline bool G_XpSaveEnabled() { return (g_xpSave.integer & ~XPSAVE_KEEP_MAPVOTE_XP) != 0; }
 extern vmCvar_t g_xpSaveTimeout;
+extern vmCvar_t g_XPDecay, g_XPDecayRate, g_XPDecayFloor;
+extern vmCvar_t g_maxLevelBattleSense, g_maxLevelEngineer, g_maxLevelMedic, g_maxLevelFieldOp;
+extern vmCvar_t g_maxLevelLightWeapons, g_maxLevelSoldier, g_maxLevelCovertOp;
+extern vmCvar_t n_noSkillUpgrades, g_maxXP, g_resetXPMapCount;
 extern vmCvar_t	g_xpCap;
 extern vmCvar_t	g_xpMax;
 extern vmCvar_t g_ammoRechargeTime;

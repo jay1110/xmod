@@ -1,5 +1,6 @@
 #include <bgame/impl.h>
 #include "xmod_database.h"
+#include <climits>
 #include <cstring>
 #include <sstream>
 
@@ -156,6 +157,7 @@ bool Database::createTables() {
         "commands TEXT,"
         "greeting TEXT,"
         "xp_skills TEXT,"
+        "xp_saved_at INTEGER,"
         "muted INTEGER DEFAULT 0,"
         "muteTime INTEGER DEFAULT 0,"
         "muteExpiry INTEGER DEFAULT 0,"
@@ -202,7 +204,11 @@ bool Database::createTables() {
         "revive_player TEXT,"
         "revive_date INTEGER DEFAULT 0"
         ");"
-        "CREATE TABLE IF NOT EXISTS map_record_resets (map_name TEXT PRIMARY KEY COLLATE NOCASE);";
+        "CREATE TABLE IF NOT EXISTS map_record_resets (map_name TEXT PRIMARY KEY COLLATE NOCASE);"
+        "CREATE TABLE IF NOT EXISTS map_xp_cycle ("
+        "id INTEGER PRIMARY KEY CHECK(id=1), "
+        "completed INTEGER NOT NULL CHECK(completed BETWEEN 0 AND 2147483647), "
+        "reset_due INTEGER NOT NULL CHECK(reset_due IN (0,1) AND (reset_due=0 OR completed=0)));";
 
     const char* sql_names = 
         "CREATE TABLE IF NOT EXISTS names ("
@@ -240,6 +246,7 @@ bool Database::createTables() {
         executeSQLSilent("ALTER TABLE users ADD COLUMN muteAuthority TEXT;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN nospam_expiry INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN nospam_last_chat INTEGER DEFAULT 0;");
+        executeSQLSilent("ALTER TABLE users ADD COLUMN xp_saved_at INTEGER;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_record INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_player TEXT;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_date INTEGER DEFAULT 0;");
@@ -248,7 +255,9 @@ bool Database::createTables() {
         executeSQLSilent("ALTER TABLE maps ADD COLUMN revive_date INTEGER DEFAULT 0;");
         // Duplicate columns are expected; a failed migration must not leave the
         // database marked usable when the new fields are actually unavailable.
-        result = executeSQL("SELECT nospam_expiry, nospam_last_chat FROM users LIMIT 0;") &&
+        // Preserve the timestamp from older snapshots before authentication updates lastSeen.
+        result = executeSQL("UPDATE users SET xp_saved_at = COALESCE(lastSeen, 0) WHERE xp_saved_at IS NULL AND xp_skills IS NOT NULL AND xp_skills <> '';") &&
+                 executeSQL("SELECT nospam_expiry, nospam_last_chat FROM users LIMIT 0;") &&
                  executeSQL("SELECT frag_record, frag_player, frag_date, revive_record, revive_player, revive_date FROM maps LIMIT 0;");
     }
     
@@ -376,7 +385,7 @@ bool Database::getUserData(const std::string& guid, UserData& data) {
     if (!isOpen || !db) return false;
 
     const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, "
-                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat "
+                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat, xp_saved_at "
                       "FROM users WHERE guid = ? LIMIT 1;";
     sqlite3_stmt* stmt = nullptr;
     
@@ -423,6 +432,7 @@ bool Database::getUserData(const std::string& guid, UserData& data) {
         data.muteAuthority = muteAuthority ? muteAuthority : "";
         data.nospamExpiry = (time_t)sqlite3_column_int64(stmt, 15);
         data.nospamLastChat = (time_t)sqlite3_column_int64(stmt, 16);
+        data.xpSavedAt = (time_t)sqlite3_column_int64(stmt, 17);
         
         sqlite3_finalize(stmt);
         return true;
@@ -438,7 +448,7 @@ bool Database::getUserDataById(int id, UserData& data) {
     if (!isOpen || !db) return false;
 
     const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, "
-                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat "
+                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat, xp_saved_at "
                       "FROM users WHERE id = ? LIMIT 1;";
     sqlite3_stmt* stmt = nullptr;
     
@@ -485,6 +495,7 @@ bool Database::getUserDataById(int id, UserData& data) {
         data.muteAuthority = muteAuthority ? muteAuthority : "";
         data.nospamExpiry = (time_t)sqlite3_column_int64(stmt, 15);
         data.nospamLastChat = (time_t)sqlite3_column_int64(stmt, 16);
+        data.xpSavedAt = (time_t)sqlite3_column_int64(stmt, 17);
         
         sqlite3_finalize(stmt);
         return true;
@@ -626,7 +637,7 @@ bool Database::addHwid(int id, const std::string& hwid) {
 bool Database::setXpSkills(int id, const std::string& xpSkills) {
     if (!isOpen || !db) return false;
 
-    const char* sql = "UPDATE users SET xp_skills = ? WHERE id = ?;";
+    const char* sql = "UPDATE users SET xp_skills = ?, xp_saved_at = ? WHERE id = ?;";
     sqlite3_stmt* stmt = nullptr;
     
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr);
@@ -635,7 +646,8 @@ bool Database::setXpSkills(int id, const std::string& xpSkills) {
     }
 
     sqlite3_bind_text(stmt, 1, xpSkills.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int(stmt, 2, id);
+    sqlite3_bind_int64(stmt, 2, (sqlite3_int64)time(nullptr));
+    sqlite3_bind_int(stmt, 3, id);
     
     rc = sqlite3_step(stmt);
     sqlite3_finalize(stmt);
@@ -1338,8 +1350,67 @@ int Database::getUserCount() {
 bool Database::resetAllXp() {
     if (!isOpen || !db) return false;
 
-    const char* sql = "UPDATE users SET xp_skills = NULL;";
+    const char* sql = "UPDATE users SET xp_skills = NULL, xp_saved_at = NULL;";
     return executeSQL(sql);
+}
+
+bool Database::startXpCycleMap(int length, bool allowReset, int& completed, bool& reset) {
+    completed = 0;
+    reset = false;
+    if (!executeSQL("BEGIN;")) return false;
+    sqlite3_stmt* statement = nullptr;
+    bool ok = sqlite3_prepare_v2(db, "SELECT completed,reset_due FROM map_xp_cycle WHERE id=1;",
+                                 -1, &statement, nullptr) == SQLITE_OK;
+    int count = 0;
+    bool due = false;
+    if (ok) {
+        const int rc = sqlite3_step(statement);
+        if (rc == SQLITE_ROW) {
+            const sqlite3_int64 value = sqlite3_column_int64(statement, 0);
+            const sqlite3_int64 pending = sqlite3_column_int64(statement, 1);
+            ok = sqlite3_column_type(statement, 0) == SQLITE_INTEGER && value >= 0 && value <= INT_MAX &&
+                 sqlite3_column_type(statement, 1) == SQLITE_INTEGER &&
+                 (pending == 0 || (pending == 1 && value == 0));
+            if (ok) {
+                count = static_cast<int>(value);
+                due = pending == 1;
+            }
+        } else {
+            ok = rc == SQLITE_DONE;
+        }
+    }
+    sqlite3_finalize(statement);
+    const bool clearXp = due && length > 0 && allowReset;
+    if (ok && clearXp) ok = resetAllXp();
+    if (ok && (due || (length <= 0 && count > 0))) {
+        ok = executeSQL("DELETE FROM map_xp_cycle WHERE id=1;");
+        count = 0;
+    }
+    if (!ok || !executeSQL("COMMIT;")) {
+        executeSQL("ROLLBACK;");
+        return false;
+    }
+    completed = count;
+    reset = clearXp;
+    return true;
+}
+
+bool Database::finishXpCycleMap(int length, bool allowReset) {
+    if (!isOpen || !db || length <= 0) return false;
+    // Queue the reset until the destination map starts. Clients may still back up
+    // their previous XP while the outgoing map writes its sessions and shuts down.
+    const char* sql =
+        "INSERT INTO map_xp_cycle(id,completed,reset_due) VALUES(1,CASE WHEN ?1=1 THEN 0 ELSE 1 END,"
+        "CASE WHEN ?1=1 THEN ?2 ELSE 0 END) "
+        "ON CONFLICT(id) DO UPDATE SET completed=CASE WHEN completed>=?1-1 THEN 0 ELSE completed+1 END,"
+        "reset_due=CASE WHEN completed>=?1-1 THEN ?2 ELSE 0 END WHERE reset_due=0;";
+    sqlite3_stmt* statement = nullptr;
+    const bool ok = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr) == SQLITE_OK &&
+                    sqlite3_bind_int(statement, 1, length) == SQLITE_OK &&
+                    sqlite3_bind_int(statement, 2, allowReset ? 1 : 0) == SQLITE_OK &&
+                    sqlite3_step(statement) == SQLITE_DONE;
+    sqlite3_finalize(statement);
+    return ok;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
