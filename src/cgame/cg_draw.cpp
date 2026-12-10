@@ -4017,7 +4017,9 @@ static void CG_DrawFlashFade( void ) {
 	static int lastTime;
 	int elapsed, time;
 	vec4_t col;
-	qboolean fBlackout = (int_ui_blackout.integer > 0) ? qtrue : qfalse;
+    const int flags = cg.snap->ps.powerups[PW_BLACKOUT];
+    const int blackout = cg.mvTotalClients > 0 ? (flags & BLACKOUT_ADMIN) : flags;
+    const bool fBlackout = blackout != 0;
 
 	if (cgs.fadeStartTime + cgs.fadeDuration < cg.time) {
 		cgs.fadeAlphaCurrent = cgs.fadeAlpha;
@@ -4038,13 +4040,8 @@ static void CG_DrawFlashFade( void ) {
 	}
 
 	// OSP - ugh, have to inform the ui that we need to remain blacked out (or not)
-	if(int_ui_blackout.integer == 0) {
-		if(cg.mvTotalClients < 1 && cg.snap->ps.powerups[PW_BLACKOUT] > 0) {
-			trap_Cvar_Set("ui_blackout", va("%d", cg.snap->ps.powerups[PW_BLACKOUT]));
-		}
-	} else if(cg.snap->ps.powerups[PW_BLACKOUT] == 0 || cg.mvTotalClients > 0) {
-		trap_Cvar_Set("ui_blackout", "0");
-	}
+    if (int_ui_blackout.integer != blackout)
+        trap_Cvar_Set("ui_blackout", va("%d", blackout));
 
 	// now draw the fade
 	if(cgs.fadeAlphaCurrent > 0.0 || fBlackout) {

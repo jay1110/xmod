@@ -2217,6 +2217,9 @@ void ClientEndFrame( gentity_t *ent ) {
 
 	if (( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) || (ent->client->ps.pm_flags & PMF_LIMBO)) { // JPW NERVE
 		SpectatorClientEndFrame( ent );
+        // Following another player's snapshot must not copy their personal blackout.
+        ent->client->ps.powerups[PW_BLACKOUT] &= ~BLACKOUT_ADMIN;
+        if (ent->client->pers.adminBlinded) ent->client->ps.powerups[PW_BLACKOUT] |= BLACKOUT_ADMIN;
 		return;
 	}
 
@@ -2249,6 +2252,8 @@ void ClientEndFrame( gentity_t *ent ) {
 				ent->client->ps.powerups[ i ] = 0;
 			}
 		}
+
+		if (ent->client->pers.adminBlinded) ent->client->ps.powerups[PW_BLACKOUT] = BLACKOUT_ADMIN;
 
 		ent->client->ps.stats[STAT_XP] = G_TotalSkillXP(ent->client);
 

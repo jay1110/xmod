@@ -818,6 +818,7 @@ typedef struct {
 	int multikills;
 	int multikilltime;
 	int pmblock;
+	bool adminBlinded;
 	int binocCount;
 	int slashKillTime;
 	int shakeTime;
@@ -1392,6 +1393,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 qboolean G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2 );
 void Cmd_FollowCycle_f( gentity_t *ent, int dir );
 void Cmd_Kill_f( gentity_t *ent );
+bool G_GivePlayer(gentity_t* ent, const string& item, int amount, bool specificSkill);
 void Cmd_SwapPlacesWithBot_f( gentity_t *ent, int botNum );
 void G_EntitySound( gentity_t *ent, const char *soundId, int volume );
 void G_EntitySoundNoCut( gentity_t *ent, const char *soundId, int volume );

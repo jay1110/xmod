@@ -308,6 +308,9 @@ namespace builtins {
     Shake            shake;
     Shuffle          shuffle;
     Slap             slap;
+    Blind            blind(true), unblind(false);
+    Give             give;
+    Disguise         disguise;
     PlayerEffect     ammoPack("ammopack", PlayerEffect::AMMO_PACK);
     PlayerEffect     medPack("medpack", PlayerEffect::HEALTH_PACK);
     PlayerEffect     poison("poison", PlayerEffect::POISON);

@@ -69,6 +69,7 @@ Updated: 2026-12-10 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added targeted item grants, class disguises and reversible player blackouts.
   - Added admin commands to drop health and ammo packs, poison a player or gib yourself.
   - Added independent `!burn` and `!nade` rights, explicit all-player targets and an entity capacity check for grenade commands.
   - Added separate vote, private-message, incognito and team-damage rights. Spectators need an explicit PM observer grant.
@@ -180,6 +181,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Gezielte Gegenstandsvergabe, Klassenverkleidung und ein- und ausschaltbare Sichtblenden ergänzt.
   - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergänzt.
   - Eigene Rechte für `!burn` und `!nade`, ein ausdrückliches Ziel für alle Spieler und eine Kapazitätsprüfung für Granatenbefehle ergänzt.
   - Eigene Rechte für Votes, Privatnachrichten, verdeckte Adminlevel und Teamschaden ergänzt. Zuschauer brauchen ein ausdrückliches Recht zum Mitlesen von PMs.

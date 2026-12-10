@@ -335,46 +335,31 @@ void Cmd_Give_f (gentity_t *ent)
 
     string s_subcmd;
     SEngine::argv( 1, s_subcmd );
-    const bool all = (str::toLower( s_subcmd ) == "all");
-
     string s_number;
     SEngine::argv( 2, s_number );
-    const int i_number = atoi( s_number.c_str() );
+    const int amount = atoi(s_number.c_str());
+    G_GivePlayer(ent, str::toLower(s_subcmd), amount, amount != 0);
+}
 
-    if (s_subcmd == "xp") {
-        const int amount = i_number ? i_number : 100;
-            for (int i = 0; i < SK_NUM_SKILLS; i++) {
-                const skillType_t sk = (skillType_t)i;
-                G_AddSkillPoints( ent, sk, amount );
-                G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
+bool G_GivePlayer(gentity_t* ent, const string& s_subcmd, int i_number, bool specificSkill)
+{
+    const bool all = s_subcmd == "all";
+    if (s_subcmd == "xp" || s_subcmd == "skill") {
+        if (s_subcmd == "skill" && specificSkill && (i_number < 0 || i_number >= SK_NUM_SKILLS)) return false;
+        for (int i = 0; i < SK_NUM_SKILLS; ++i) {
+            const skillType_t sk = static_cast<skillType_t>(i);
+            int amount = i_number ? i_number : 100;
+            if (s_subcmd == "skill") {
+                if (specificSkill && i != i_number) continue;
+                const int current = ent->client->sess.skill[sk];
+                amount = current < NUM_SKILL_LEVELS-1
+                    ? xpScore::bounded(skillLevels[sk][current + 1] - static_cast<double>(ent->client->sess.skillpoints[sk]))
+                    : 20;
             }
-        return;
-    }
-
-    if (s_subcmd == "skill") {
-        if (i_number) {
-            // bump specific skill
-            if (i_number >= 0 && i_number < SK_NUM_SKILLS) {
-                const skillType_t sk = (skillType_t)i_number;
-                int amount = 20;
-                if (ent->client->sess.skill[sk] < NUM_SKILL_LEVELS-1)
-                    amount = xpScore::bounded(skillLevels[sk][ent->client->sess.skill[sk] + 1] - static_cast<double>(ent->client->sess.skillpoints[sk]));
-                
-                G_AddSkillPoints( ent, sk, amount );
-                G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
-            }
-        } else {
-            // bump all skills
-            for (int i = 0; i < SK_NUM_SKILLS; i++) {
-                const skillType_t sk = (skillType_t)i;
-                int amount = 20;
-                if (ent->client->sess.skill[sk] < NUM_SKILL_LEVELS-1)
-                    amount = xpScore::bounded(skillLevels[sk][ent->client->sess.skill[sk] + 1] - static_cast<double>(ent->client->sess.skillpoints[sk]));
-                G_AddSkillPoints( ent, sk, amount );
-                G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
-            }
+            G_AddSkillPoints(ent, sk, amount);
+            G_DebugAddSkillPoints(ent, sk, amount, "give skill");
         }
-        return;
+        return true;
     }
 
     if (s_subcmd == "medal") {
@@ -384,12 +369,12 @@ void Cmd_Give_f (gentity_t *ent)
         }
 
         ClientUserinfoChanged( ent-g_entities );
-        return;
+        return true;
     }
 
     if (all || s_subcmd == "health") {
         if (i_number)
-            ent->health += i_number;
+            ent->health = xpScore::bounded(static_cast<double>(ent->health) + i_number);
         else
             ent->health = ent->client->ps.stats[STAT_MAX_HEALTH];
     }
@@ -426,6 +411,8 @@ void Cmd_Give_f (gentity_t *ent)
     if (all || s_subcmd == "keys") {
         ent->client->ps.stats[STAT_KEYS] = (1 << KEY_NUM_KEYS) - 2;
     }
+    return all || s_subcmd == "health" || s_subcmd == "weapons" || s_subcmd == "ammo" ||
+           s_subcmd == "allammo" || s_subcmd == "keys";
 }
 
 

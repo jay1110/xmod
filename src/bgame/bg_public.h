@@ -911,6 +911,9 @@ typedef enum {
 #define BG_PlayerMounted( eFlags ) (( eFlags & EF_MG42_ACTIVE ) || ( eFlags & EF_MOUNTEDTANK ) || ( eFlags & EF_AAGUN_ACTIVE ))
 
 // !! NOTE: only place flags that don't need to go to the client beyond 0x00800000
+// PW_BLACKOUT bits 1 and 2 identify locked teams.
+#define BLACKOUT_ADMIN 4
+
 typedef enum {
 	PW_NONE,
 

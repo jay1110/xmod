@@ -11,25 +11,25 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!ammopack` | `[name\|slot#]` | `!ammopack` | Legt bei einem Spieler ein Munitionspack ab. Ohne Ziel wird beim Ausführenden abgelegt. |
 | `!ban` | `[name\|slot#] (time) (reason)` | [`!ban`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Ban.cpp#L9) | Sperren mit Grund und Dauer. Xmod verwendet sein eigenes GUID-/HWID-/IP-Datenmodell. |
 | `!banguid` | `[UserID]` | [`!banuser`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/BanUser.cpp#L8) | Offline-Ban mit Xmod-Benutzerkennung. Die letzten acht Zeichen einer NGUID sind ein anderes Schlüsselformat. |
-| `!blind` | `[name\|slot#\|-1]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!blind` | `[name\|slot#\|-1]` | `!blind` | Verdunkelt die Ansicht eines Teamspielers oder aller zulässigen Teamspieler (-1). |
 | `!burn` | `[name\|slot#]` | `!burn` | Eigenes Befehlsrecht. Ein eindeutiger Spielername oder Slot wählt eine Person, -1 alle aktiven Spieler bis zum eigenen Adminlevel. |
 | `!cancelvote` | – | [`!cancelvote`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/CancelVote.cpp#L8) | Gleicher Name. |
 | `!crazygravity` | `[0\|1]` | [`!crazygravity`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/CrazyGravity.cpp#L8) | Gleicher Name. |
 | `!dbsave` | – | [`!dbsave`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/DbSave.cpp#L9) | Xmod speichert den Zustand seines Adminsystems, SQLite schreibt Benutzerdaten laufend. Die Originalhilfe nennt MySQL, der rekonstruierte N!tmod-Handler speichert den Zustand der Sanktionen über das Datenbanksystem. |
-| `!delrecords` | `[map_name\|DELETEALL]` | – | Gezieltes Löschen von Kartenbestwerten bzw. Löschen aller Bestwerte fehlt als Adminaktion. |
-| `!disguise` | `[name\|slot#] (class letter/number)` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!delrecords` | `[map_name\|DELETEALL]` | `!delrecords` | Löscht die drei Rekordarten einer Karte oder aller Karten über ein eigenes Recht. |
+| `!disguise` | `[name\|slot#] (class letter/number)` | `!disguise` | Vergibt eine Klassenverkleidung nach Buchstabe oder Nummer. -1 entfernt sie. |
 | `!disorient` | `[name\|slot#]` | [`!disorient`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Disorient.cpp#L8) | Gleicher Name. |
 | `!finger` | `[name\|slot#]` | [`!finger`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Finger.cpp#L9) | Detaillierte Spieleranzeige auf Basis der mod-eigenen Identität. |
 | `!fling` | `(name\|slot#)` | [`!fling`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Fling.cpp#L8) | Xmod führt die Gruppenvariante über !flinga aus. |
 | `!freeze` | `[name\|slot#\|-1]` | [`!freeze`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Freeze.cpp#L8) | Xmod fordert einen Einzelspieler und unterstützt eine Dauer. N!tmod dokumentiert zusätzlich -1 für alle. |
 | `!gibme` | – | `!gibme` | Gibt dem Ausführenden den sofortigen Selbsttod. Die Sperren für Selbstkills gelten weiterhin. |
-| `!give` | `[name\|slot#] [item/thing]` | – | Xmods /give ist ein Cheat-Konsolenbefehl für den Ausführenden. Es fehlt die Adminvergabe an einen anderen Spieler. |
+| `!give` | `[name\|slot#] [item/thing]` | `!give` | Gezielte Vergabe von Gegenständen, Gesundheit, Munition, Schlüsseln, Ladung und Skills. Das eigene /give erfordert weiterhin Cheats. |
 | `!glow` | `[name\|slot#\|-1]` | [`!glow`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Glow.cpp#L8) | Xmod schaltet einen globalen Effekt bzw. zeigt dessen Status. N!tmod nimmt einzelne Ziele oder -1 an. |
 | `!help` | `(command)` | [`!help`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Help.cpp#L8) | Gleicher Name. |
 | `!kick` | `[name\|slot#] (reason)` | [`!kick`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Kick.cpp#L8) | Gleicher Name. |
 | `!launch` | `(name\|slot#)` | [`!launch`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Launch.cpp#L8) | Xmod führt die Gruppenvariante über !launcha aus. |
 | `!levadd` | `[level#]` | [`!levadd`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevAdd.cpp#L8) | Gleicher Name. |
-| `!levdelete` | `[level#] (MigrateUsersToLevel#)` | [`!levdelete`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevDelete.cpp#L8) | Xmod akzeptiert ein Ziellevel, doch LevelDB::remove löscht nur die Definition und liefert 0. Die vorhandene SQLite-Migration fehlt auf diesem Befehlspfad. |
+| `!levdelete` | `[level#] (MigrateUsersToLevel#)` | [`!levdelete`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevDelete.cpp#L8) | Migriert Online- und Offlinekonten und entfernt die alte Leveldefinition. |
 | `!levedit` | `([level] [grant\|revoke\|name\|gtext\|gsound] [arguments]` | [`!levedit`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevEdit.cpp#L8) | Beide bearbeiten Rechte und Begrüßungen. Xmod verwendet -acl, -name, -gtext und -gaudio. |
 | `!levinfo` | `[level]` | [`!levinfo`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevInfo.cpp#L8) | Gleicher Name. |
 | `!levlist` | – | [`!levlist`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/LevList.cpp#L8) | Gleicher Name. |
@@ -50,7 +50,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!pop` | `[name\|slot#\|-1]` | [`!pop`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pop.cpp#L8) | Xmod verwendet einen Spielerfilter. Das N!tmod-Zielformat -1 ist separat zu testen. |
 | `!put` | `[name\|slot#] [r\|b\|s]` | [`!putteam`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/PutTeam.cpp#L8) | Die eindeutige Kurzform !put erreicht !putteam im Standardregister. Ein gleich beginnender Custom-Befehl kann die Kurzform mehrdeutig machen. |
 | `!readconfig` | – | [`!dbload`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/DbLoad.cpp#L10) | Lädt Level- und Kommandodateien neu. Xmod lädt u. a. zusätzlich Karten und Zensurliste. N!tmod lädt auch eigene Votings. |
-| `!records` | – | [`!records`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Records.cpp#L5) | Xmod zeigt Frag- und Killspree-Bestwerte. N!tmods Rekordpfad kennt zusätzlich die Revive-Serie. |
+| `!records` | – | [`!records`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Records.cpp#L5) | Zeigt Frag-, Killserien- und Wiederbelebungsrekord. |
 | `!rename` | `[name\|slot#] [new name]` | [`!rename`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Rename.cpp#L8) | Gleicher Name. |
 | `!reset` | – | [`!reset`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Reset.cpp#L8) | Gleicher Name. |
 | `!resetmyxp` | – | [`!resetmyxp`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/ResetmyXp.cpp#L8) | Gleicher Name. |
@@ -73,7 +73,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!throw` | `(name\|slot#)` | [`!throw`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Throw.cpp#L8) | Xmod führt die Gruppenvariante über !throwa aus. |
 | `!time` | – | [`!time`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Time.cpp#L8) | Gleicher Name. |
 | `!unban` | `[ban#]` | [`!unban`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Unban.cpp#L9) | Beide heben Sperren auf. IDs sind an die jeweilige Datenbank gebunden. |
-| `!unblind` | `[name\|slot#\|-1]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
+| `!unblind` | `[name\|slot#\|-1]` | `!unblind` | Gibt die Sicht eines Spielers oder aller zulässigen Betroffenen wieder frei. |
 | `!unfreeze` | `[name\|slot#\|-1]` | [`!unfreeze`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Unfreeze.cpp#L8) | Xmod löst die Sperre eines Einzelspielers. N!tmod dokumentiert zusätzlich -1. |
 | `!unlock` | `[r\|b\|s\|all]` | [`!unlock`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Unlock.cpp#L8) | Gleicher Name. |
 | `!unmute` | `[name\|slot#]` | [`!unmute`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Unmute.cpp#L8) | Gleicher Name. |

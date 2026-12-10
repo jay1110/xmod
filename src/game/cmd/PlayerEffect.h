@@ -14,4 +14,30 @@ private:
     const Effect _effect;
 };
 
+class Give : public AbstractBuiltin
+{
+public:
+    Give();
+protected:
+    PostAction doExecute(Context&);
+};
+
+class Disguise : public AbstractBuiltin
+{
+public:
+    Disguise();
+protected:
+    PostAction doExecute(Context&);
+};
+
+class Blind : public AbstractBuiltin
+{
+public:
+    explicit Blind(bool enable);
+protected:
+    PostAction doExecute(Context&);
+private:
+    const bool _enable;
+};
+
 #endif
