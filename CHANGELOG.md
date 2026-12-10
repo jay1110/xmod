@@ -70,6 +70,7 @@ Updated: 2026-12-11 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added an offline N!tmod account, role, XP, ban and mute import with a dry run and repeat protection.
   - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
   - Exposed the 184 N!tmod entity and player field entries to Lua, with per-module write protection and player-origin compatibility.
   - Added Lua obituary replacements, skill vetoes, SHA-1 module allow-lists, startup IPC and loading helpers from PK3 files.
@@ -186,6 +187,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Offline-Import für N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergänzt.
   - Lua-Abfragen für Teamgrößen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergänzt. Serverweite Chatlimits sind optional.
   - Alle 184 N!tmod-Feldeinträge für Entities und Spieler in Lua verfügbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.
   - Lua kann Todesmeldungen ersetzen, Skilländerungen stoppen, Module per SHA-1 freigeben, beim Laden per IPC senden und Hilfsdateien aus PK3 lesen.

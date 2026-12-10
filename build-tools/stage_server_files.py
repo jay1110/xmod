@@ -95,7 +95,7 @@ def stage(destination, strict_private=False):
         files.append(target)
     for source in (ROOT / "CHANGELOG.md", ROOT / "docs/ANTIRUSH.md",
                    ROOT / "docs/VPN_BLOCKER.md", ROOT / "docs/JXAC.md",
-                   ROOT / "docs/SERVER_SETUP.md"):
+                   ROOT / "docs/SERVER_SETUP.md", ROOT / "build-tools/import_nitmod.py"):
         target = destination / source.name
         shutil.copy2(source, target)
         files.append(target)

@@ -280,3 +280,19 @@ Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder
 | `B/immunity` | Schützt vor Teamkillbeschwerden und dem automatischen Teamschaden-Kick. |
 
 `noVote`, `noPm`, `pmSpec`, `incognito` und `immunity` werden einzeln vergeben, beispielsweise mit `!levedit 5 -acl +B/incognito`. `C/swap_restart` erlaubt den Teamtausch mit Neustart auch im Warmup.
+
+## Offline migration from N!tmod
+
+Use Python 3.9 or later and the supplied `import_nitmod.py` from the Windows or Unix release. Start Xmod once to create its database. Stop both servers or use consistent offline SQLite backups. Keep the original databases and the active Xmod level file for rollback.
+
+1. Prepare `ids.csv` with the header `nitmod_guid,xmod_guid`. Enter the verified full 32-digit N!tmod GUID and the 40-digit Xmod GUID exactly as stored by the authenticated client. The importer reports collisions between eight-digit IDs.
+2. Review the active N!tmod level file (including the latest committed file under `levels.db.d` when applicable) and Xmod's `level.db`. Define the intended target roles in Xmod first. Create `roles.csv` with the header `nitmod_level,level_flags,user_flags,xmod_level`. One row maps one exact combination of inherited and personal flags. For example, `3,help listplayers,warn,57` assigns that profile to an existing Xmod level 57. Review its effective permissions, including group grants. Every distinct personal flag set needs an explicit row. The importer prints each selected level's ACL.
+3. Preview the import. The tool stages a private SQLite copy and reports account updates, skipped records and active sanctions. Add `--update-existing` only to replace roles and supplied XP on existing accounts.
+
+```text
+python import_nitmod.py --source nitmod.sqlite --target users.sqlite --ids ids.csv --roles roles.csv --nitmod-levels levels.db --xmod-levels level.db --timezone Europe/Berlin
+```
+
+Add `--output migrated.sqlite` to publish a new database. The source and target remain available. On systems without the IANA timezone data, install the Python `tzdata` package or use a verified fixed offset such as `--utc-offset +0100` for saves using that offset. Issue times in a daylight-saving overlap require an explicit offset. Ban and mute expiry values are already Unix timestamps. Switch the stopped server's `g_userConfig` to the new database and start it with the reviewed `level.db`.
+
+Existing XP is retained when the source has no XP payload. A permanent or longer existing mute takes precedence. Expired sanctions are counted. The importer binds sanctions to the mapped GUID and leaves IP/MAC-only cases for operator review. To publish a selected subset after reviewing the counts, add `--allow-unmapped`. Re-importing the same snapshot keeps later Xmod changes and lifted penalties. The migration journal stores the mapping and detects changed records on a retry. The import covers account name on new accounts, role, seven skills, last-seen time, GUID bans and mutes. Credentials, greeting overrides, IP and hardware identity remain outside its scope.
