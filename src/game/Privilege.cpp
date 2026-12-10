@@ -2,9 +2,10 @@
 
 ///////////////////////////////////////////////////////////////////////////////
 
-Privilege::Privilege( Type type, const string& name, bool grantAlways )
+Privilege::Privilege( Type type, const string& name, bool grantAlways, bool explicitOnly )
     : _type        ( type )
     , _grantAlways ( grantAlways )
+    , _explicitOnly( explicitOnly )
     , _name        ( toName( type, name ))
     , _nameLower   ( str::toLowerCopy( _name ))
 {

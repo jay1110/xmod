@@ -69,6 +69,8 @@ Updated: 2026-12-10 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added separate vote, private-message, incognito and team-damage rights. Spectators need an explicit PM observer grant.
+  - Added `!swap_restart` to swap teams and restart the match during warmup or play.
   - Added offline account filters for level, IP and MAC and direct paging for user and ban lists.
   - Added separate admin rights for `!warn` and `!passvote` and ban-list filters for issuer and reason.
   - Switch between Classic Xmod and Modern from the main or pause menu. The game remembers the choice.
@@ -176,6 +178,8 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Eigene Rechte für Votes, Privatnachrichten, verdeckte Adminlevel und Teamschaden ergänzt. Zuschauer brauchen ein ausdrückliches Recht zum Mitlesen von PMs.
+  - `!swap_restart` tauscht die Teams und startet die Partie im Warmup oder im Spiel neu.
   - Offlinekonten lassen sich nach Level, IP und MAC filtern. Benutzer- und Banlisten unterstützen direkte Seitenwahl.
   - Eigene Adminrechte für `!warn` und `!passvote` sowie Banlistenfilter für Ersteller und Grund ergänzt.
   - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.

@@ -188,6 +188,12 @@ namespace priv {
             inactivity      ( Privilege::TYPE_BEHAVIORAL, "inactivity" ),
             reasonNone      ( Privilege::TYPE_BEHAVIORAL, "reasonNone" ),
             specChat        ( Privilege::TYPE_BEHAVIORAL, "specChat" ),
+            immunity        ( Privilege::TYPE_BEHAVIORAL, "immunity", false, true ),
+            incognito       ( Privilege::TYPE_BEHAVIORAL, "incognito", false, true ),
+            noPm            ( Privilege::TYPE_BEHAVIORAL, "noPm", false, true ),
+            pmSpec          ( Privilege::TYPE_BEHAVIORAL, "pmSpec", false, true ),
+            noVote          ( Privilege::TYPE_BEHAVIORAL, "noVote", false, true ),
+            noVoteLimit     ( Privilege::TYPE_BEHAVIORAL, "noVoteLimit" ),
             voteAny         ( Privilege::TYPE_BEHAVIORAL, "voteAny" ),
             voteImmunity    ( Privilege::TYPE_BEHAVIORAL, "voteImmunity" );
     } // namespace base
@@ -310,6 +316,7 @@ namespace builtins {
     Stats            stats;
     Status           status;
     Swap             swap;
+    Swap             swapRestart(true);
     Throw            throw_;
     Throwa           throwa;
     Time             time;

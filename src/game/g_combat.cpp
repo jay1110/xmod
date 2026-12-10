@@ -610,7 +610,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 			// DHM - Nerve :: Complaint lodging
 			// Jaybird - shrubbot immunity
-			if( attacker != self && !level.warmupEndTime && cvars::gameState.ivalue == GS_PLAYING && !cmd::entityHasPermission( attacker, priv::base::voteImmunity )) {
+			if( attacker != self && !level.warmupEndTime && cvars::gameState.ivalue == GS_PLAYING && !cmd::entityHasPermission( attacker, priv::base::voteImmunity ) &&
+                !cmd::entityHasPermission( attacker, priv::base::immunity )) {
 				if( attacker->client->pers.localClient )
 				{
 					if(attacker->r.svFlags & SVF_BOT)

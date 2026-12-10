@@ -338,6 +338,10 @@ void G_PrivateMessage( gentity_t *ent )
 
 	int clientIndex = ent - g_entities;
     
+    if (::xmod::hasClientPrivilege(clientIndex, priv::base::noPm)) {
+        trap_SendServerCommand(clientIndex, "chat \"^1Your account may not send private messages.\"");
+        return;
+    }
     // Get sender info using session helpers
     int senderLevel = ::xmod::getClientLevel(clientIndex);
     const std::string& senderNamex = ::xmod::getClientNamex(clientIndex);
@@ -423,7 +427,7 @@ void G_PrivateMessage( gentity_t *ent )
             continue;
 
         // skip if no privilege
-        if (!::xmod::hasClientPrivilege(c.slot, priv::base::specChat))
+        if (!::xmod::hasClientPrivilege(c.slot, priv::base::pmSpec))
             continue;
 
         admins.insert( c.slot );
@@ -434,6 +438,7 @@ void G_PrivateMessage( gentity_t *ent )
     str::concatArgs( args, message, 2 );
     if (message.empty() || !::xmod::checkClientNospam(clientIndex)) return;
 
+    bool delivered = false;
 	// Send to subscribers
     {
         const set<int>::iterator max = subscribers.end();
@@ -459,6 +464,7 @@ void G_PrivateMessage( gentity_t *ent )
 
                 // Store in recipient's PM history
                 c.addPmHistory( senderName, message );
+                delivered = true;
             }
 
             // bcc: self
@@ -470,7 +476,9 @@ void G_PrivateMessage( gentity_t *ent )
 
 	}
 
-	// Send to  admins
+    if (!delivered) return;
+
+	// Send to admins
     {
         const set<int>::iterator max = admins.end();
         for ( set<int>::iterator it = admins.begin(); it != max; it++ ) {
@@ -2408,7 +2416,8 @@ void G_TeamDamageRestriction( gentity_t *ent ) {
 	if( friendly < g_teamDamageMinHits.integer )
 		return;
 
-	if( cmd::entityHasPermission( ent, priv::base::voteImmunity ))
+	if( cmd::entityHasPermission( ent, priv::base::voteImmunity ) ||
+        cmd::entityHasPermission( ent, priv::base::immunity ))
 		return;
 
 	// Kick 'em?

@@ -678,23 +678,24 @@ Svcmd_SwapTeams_f
 NERVE - SMF - swaps all clients to opposite team
 ============
 */
-void Svcmd_SwapTeams_f(void)
+void Svcmd_SwapTeams_f(bool restart)
 {
     G_resetRoundState();
 
-    switch (cvars::gameState.ivalue) {
-        case GS_INITIALIZE:
-        case GS_WARMUP:
-            G_swapTeams();
-            return;
-
-        default:
-            break;
+    if (!restart && (cvars::gameState.ivalue == GS_INITIALIZE || cvars::gameState.ivalue == GS_WARMUP)) {
+        G_swapTeams();
+        return;
     }
 
     G_resetModeState();
     trap_Cvar_Set( "g_swapteams", "1" );
-    Svcmd_ResetMatch_f( qfalse, qtrue );
+    if (cvars::gameState.ivalue == GS_WARMUP) {
+        // ET rejects WARMUP -> WARMUP. RESET is accepted and enters warmup.
+        Svcmd_ResetMatch_f(qfalse, qfalse);
+        trap_SendConsoleCommand(EXEC_APPEND, va("map_restart 0 %i\n", GS_RESET));
+    } else {
+        Svcmd_ResetMatch_f(qfalse, qtrue);
+    }
 }
 
 

@@ -255,3 +255,20 @@ In `both` oder `both_altweap` eines eigenen Waffenskripts legt `minHeadshotDamag
 Bei aktiver XP-Speicherung wird die Rate beim Reconnect einmal auf die verstrichenen Offline-Sekunden angewendet. Untergrenze und Gültigkeitsdauer des XP-Speicherstands gelten weiter. Klassen- und Zuschauerausnahmen gelten im Spiel. Bit `2` beschränkt den Verfall auf die Online-Zeit. Kartenwechsel und wiederholte Authentifizierung erzeugen keine zusätzliche Offline-Zeit. Beim Überspringen der Aufwärmphase bleibt der Rundenzähler stehen. Eine negative Rate erhöht die Punkte unabhängig von der Gesamt-XP-Schwelle. Die nächste reguläre Gutschrift prüft sie wieder.
 
 Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder betroffene Skill je Minute höchstens 7,5 XP. Zuschauer, der aktuelle Klassenskill und Battle Sense sind geschützt. Die Kartenwahl zeigt die Position im aktiven Reset-Zyklus und kündigt den Reset für die nächste Karte an. GUIDs, Adminlevel und Kartenrekorde bleiben erhalten.
+
+## Adminsuche und Einzelrechte
+
+`!userlist name Jay level 4` kombiniert Namens- und Levelfilter. `ip` und `mac` durchsuchen die letzte authentifizierte Verbindung. Ältere Konten erhalten diese Angaben beim nächsten Login. Die MAC stammt vom Client und kann fehlen. Für die Suche nach Adressen die Serverkonsole oder einen stillen Adminaufruf verwenden. Ein mit `say` gesendeter Befehl erscheint im Chat.
+
+`!banlist -banner Jay -reason spam` sucht aktive Bans. `!showbans` verwendet das Recht `C/banlist`. Eine vorangestellte Ban-ID begrenzt die absteigende Liste auf diese und ältere IDs. `-page N` springt in beiden Listen direkt auf die gewünschte Seite. `!page next` und `!page prev` behalten alle Filter bei.
+
+| Recht | Wirkung |
+|---|---|
+| `B/noVoteLimit` | Hebt die persönliche Obergrenze für neue Votes auf. Die Freigabe der Vote-Art bleibt erforderlich. |
+| `B/noVote` | Sperrt neue öffentliche Spielervotes. |
+| `B/noPm` | Sperrt das Senden privater Nachrichten. |
+| `B/pmSpec` | Sendet einem Zuschauer Kopien zugestellter Privatnachrichten. Das bisherige `B/specChat` regelt den Teamchat. |
+| `B/incognito` | Öffentliche Spielerlisten, `!admintest -all` und die Begrüßung verwenden Level 0. Die Konsole sieht das echte Level. |
+| `B/immunity` | Schützt vor Teamkillbeschwerden und dem automatischen Teamschaden-Kick. |
+
+`noVote`, `noPm`, `pmSpec`, `incognito` und `immunity` werden einzeln vergeben, beispielsweise mit `!levedit 5 -acl +B/incognito`. `C/swap_restart` erlaubt den Teamtausch mit Neustart auch im Warmup.

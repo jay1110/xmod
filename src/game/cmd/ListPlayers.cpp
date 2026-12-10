@@ -6,8 +6,8 @@ using namespace text;
 ///////////////////////////////////////////////////////////////////////////////
 
 namespace {
-    // Store slot numbers instead of User* pointers
-    typedef map<int, int> TeamMap;  // key: slot, value: slot (for iteration ordering)
+    // Map each slot to the level visible in this report.
+    typedef map<int, int> TeamMap;
 
     struct Team {
         InlineText colSlot;
@@ -31,7 +31,7 @@ void outputRow( Buffer& buf, Team& left, Team& right )
             output = true;
             buf << '\n'
                 << left.colSlot  ( slot )
-                << left.colLevel ( cmd::AbstractCommand::getPlayerLevel(slot) )
+                << left.colLevel ( it->second )
                 << left.colName  ( str::etAlignLeft( cmd::AbstractCommand::getPlayerNamex(slot), left.colName.width, tmp ));
 
             left.members.erase( it );
@@ -48,7 +48,7 @@ void outputRow( Buffer& buf, Team& left, Team& right )
             }
             output = true;
             buf << right.colSlot  ( slot )
-                << right.colLevel ( cmd::AbstractCommand::getPlayerLevel(slot) )
+                << right.colLevel ( it->second )
                 << right.colName  ( str::etAlignLeft( cmd::AbstractCommand::getPlayerNamex(slot), right.colName.width, tmp ));
 
             right.members.erase( it );
@@ -147,7 +147,7 @@ ListPlayers::doExecute( Context& txt )
         gentity_t& p = *(g_entities + slot);
         
         // Use session-aware helpers for player data
-        int playerLevel = getPlayerLevel(slot);
+        int playerLevel = txt._client && entityHasPermission(&p, priv::base::incognito) ? 0 : getPlayerLevel(slot);
         const std::string& playerNamex = getPlayerNamex(slot);
 
         Team* team;
@@ -167,8 +167,7 @@ ListPlayers::doExecute( Context& txt )
                 break;
         }
 
-        // Store slot number instead of User pointer
-        team->members[slot] = slot;
+        team->members[slot] = playerLevel;
 
         static const float lf10 = logf(10);
 

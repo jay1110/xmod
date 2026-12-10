@@ -43,8 +43,12 @@ PrivilegeSet::canonicalize( PrivilegeSet& granted, PrivilegeSet& denied )
         clear |= CLEAR_COMMANDS;
 
     if (granted.__handleSet.find( &priv::pseudo::all ) != granted.__handleSet.end()) {
-        granted.clear();
-        granted.insert( priv::pseudo::all );
+        list<const Privilege*> redundant;
+        for (const Privilege* entry : granted.__handleSet) {
+            if (entry != &priv::pseudo::all && !entry->_explicitOnly)
+                redundant.push_back(entry);
+        }
+        granted.erase(redundant);
     }
 
     // remove denied from granted
@@ -89,6 +93,7 @@ PrivilegeSet::canonicalize( PrivilegeSet& granted, PrivilegeSet& denied )
         denied.erase( rmlist );
     }
 
+    const bool denyBehaviors = (clear & CLEAR_BEHAVIORS) != 0;
     if (granted.__handleSet.find( &priv::pseudo::behaviors ) != granted.__handleSet.end())
         clear |= CLEAR_BEHAVIORS;
     if (granted.__handleSet.find( &priv::pseudo::commands ) != granted.__handleSet.end())
@@ -110,7 +115,7 @@ PrivilegeSet::canonicalize( PrivilegeSet& granted, PrivilegeSet& denied )
 
             switch (p._type) {
                 case Privilege::TYPE_BEHAVIORAL:
-                    if (clear & CLEAR_BEHAVIORS)
+                    if ((clear & CLEAR_BEHAVIORS) && (!p._explicitOnly || denyBehaviors))
                         rmlist.push_back( &p );
                     break;
 

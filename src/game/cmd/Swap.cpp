@@ -4,10 +4,11 @@ namespace cmd {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-Swap::Swap()
-    : AbstractBuiltin( "swap" )
+Swap::Swap(bool restart)
+    : AbstractBuiltin(restart ? "swap_restart" : "swap"), _restart(restart)
 {
     __usage << xvalue( "!" + _name );
+    if (_restart) __descr << "Restart the match after swapping teams. ";
     __descr << "Put all Axis on Allies, and all Allies on Axis. Spectators stay Spectator.";
 }
 
@@ -25,7 +26,7 @@ Swap::doExecute( Context& txt )
     if (txt._args.size() > 1)
         return PA_USAGE;
 
-    Svcmd_SwapTeams_f();
+    Svcmd_SwapTeams_f(_restart);
     return PA_NONE;
 }
 

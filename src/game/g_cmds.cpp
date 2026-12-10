@@ -1733,6 +1733,7 @@ void G_Say( gentity_t *ent, gentity_t *target, int mode, const char *chatText ) 
 	// Shrubbot command check
     // Preserve the AutoAdmin semicolon aliases through the same chat, access,
     // help and logging path as every other admin command.
+    if (mode != SAY_ALL && !cmd::entityHasPermission(ent, priv::base::commandChat)) return;
     string adminText = text;
     const size_t first = adminText.find_first_not_of(" \t");
     if (first != string::npos && adminText[first] == ';') {
@@ -2114,10 +2115,14 @@ qboolean Cmd_CallVote_f( gentity_t *ent, unsigned int dwCommand, qboolean fRefCo
 			G_printFull("Cannot callvote during intermission.", ent);
 			return qfalse;
 		} else if( !ent->client->sess.referee ) {
-			if( voteFlags.integer == VOTING_DISABLED && !customvote::exists(arg1) ) {
+			if (cmd::entityHasPermission(ent, priv::base::noVote)) {
+                G_printFull("Your account may not call votes.", ent);
+                return qfalse;
+            } else if( voteFlags.integer == VOTING_DISABLED && !customvote::exists(arg1) ) {
 				G_printFull("Voting not enabled on this server.", ent);
 				return qfalse;
-			} else if( vote_limit.integer > 0 && ent->client->pers.voteCount >= vote_limit.integer ) {
+			} else if( vote_limit.integer > 0 && ent->client->pers.voteCount >= vote_limit.integer &&
+                       !cmd::entityHasPermission(ent, priv::base::noVoteLimit) ) {
 				G_printFull(va("You have already called the maximum number of votes (%d).", vote_limit.integer), ent);
 				return qfalse;
 			} else if( ent->client->sess.sessionTeam == TEAM_SPECTATOR) {
@@ -2240,7 +2245,13 @@ void Cmd_Vote_f( gentity_t *ent ) {
 			return;
 		if ( cl->pers.connected != CON_CONNECTED )
 			return;
-		if ( cl->pers.localClient ) {
+		if (cmd::entityHasPermission(other, priv::base::immunity) || cmd::entityHasPermission(other, priv::base::voteImmunity)) {
+            ent->client->pers.complaintEndTime = -1;
+            ent->client->pers.complaintClient = -1;
+            trap_SendServerCommand(ent-g_entities, "complaint -2");
+            return;
+        }
+        if ( cl->pers.localClient ) {
 			trap_SendServerCommand( ent-g_entities, "complaint -3" );
 			return;
 		}

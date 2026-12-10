@@ -232,7 +232,7 @@ process( Client* actor, bool silent, string* str )
         return false;
 
     // prepare Context
-    AbstractCommand::Context txt( actor );
+    AbstractCommand::Context txt( actor, silent );
 
     // populate args
     if (str)

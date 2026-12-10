@@ -2297,7 +2297,7 @@ void G_PoisonGasTrip     ( gentity_t* );
 
 void Svcmd_StartMatch_f(void);
 void Svcmd_ResetMatch_f(qboolean fDoReset, qboolean fDoRestart);
-void Svcmd_SwapTeams_f(void);
+void Svcmd_SwapTeams_f(bool restart = false);
 
 void trap_PbStat ( int clientNum , char *category , char *values ) ;
 

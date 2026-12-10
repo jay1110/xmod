@@ -334,6 +334,7 @@ Client::notifyConnecting( bool firstTime )
 
         // clear any reports which may be left over from last player
         cmd::Page::reset(this);
+        pmHistory.clear();
     }
 }
 
@@ -937,7 +938,8 @@ Client::greeting()
     User& user = *connectedUsers[slot];
 
     string err;
-    Level& lev = levelDB.fetchByKey( user.authLevel, err );
+    const bool incognito = user.hasPrivilege(priv::base::incognito);
+    Level& lev = levelDB.fetchByKey( incognito ? 0 : user.authLevel, err );
     if (lev == Level::BAD)
         return;
 
@@ -950,13 +952,13 @@ Client::greeting()
         return;
 
     // Handle text first
-    if (user.greetingText.length() || lev.greetingText.length()) {
+    if ((!incognito && user.greetingText.length()) || lev.greetingText.length()) {
         static char token[MAX_TOKEN_CHARS];
         const char *s;
         char temp[MAX_STRING_CHARS];
         int i;
 
-        if (user.greetingText.length()) {
+        if (!incognito && user.greetingText.length()) {
             s = user.greetingText.c_str();
         } else {
             s = lev.greetingText.c_str();
@@ -990,9 +992,9 @@ Client::greeting()
     }
 
     // Now handle audio
-    if (user.greetingAudio.length() || lev.greetingAudio.length()) {
+    if ((!incognito && user.greetingAudio.length()) || lev.greetingAudio.length()) {
         string sound;
-        if (user.greetingAudio.length()) {
+        if (!incognito && user.greetingAudio.length()) {
             sound = user.greetingAudio;
         } else {
             sound = lev.greetingAudio;

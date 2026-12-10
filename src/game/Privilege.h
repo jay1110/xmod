@@ -18,7 +18,7 @@ public:
     typedef const Privilege* Handle;
 
 public:
-    Privilege( Type, const string& name, bool = false );
+    Privilege( Type, const string& name, bool grantAlways = false, bool explicitOnly = false );
     ~Privilege();
 
     bool operator==( const Privilege& ) const;
@@ -26,6 +26,7 @@ public:
 
     const Type   _type;
     const bool   _grantAlways;
+    const bool   _explicitOnly;
     const string _name;
     const string _nameLower;
 
@@ -54,6 +55,12 @@ namespace priv {
             inactivity,
             reasonNone,
             specChat,
+            immunity,
+            incognito,
+            noPm,
+            pmSpec,
+            noVote,
+            noVoteLimit,
             voteAny,
             voteImmunity;
     } // namespace base
