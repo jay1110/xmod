@@ -9,7 +9,7 @@ BanList::BanList()
     : AbstractBuiltin( "banlist" )
 {
     __usage << xvalue( "!" + _name )
-            << ' ' << _ovalue( "-name NAME" );
+            << ' ' << _ovalue( "-name NAME" ) << ' ' << _ovalue( "-banner ADMIN" ) << ' ' << _ovalue( "-reason TEXT" );
 
     __descr << "List banned users.";
 }
@@ -36,26 +36,16 @@ BanList::doExecute( Context& txt )
         return PA_ERROR;
     }
 
-    string nameFilter;
-    // parse filter options    
-    {
-        const vector<string>::size_type max = txt._args.size();
-        for ( vector<string>::size_type i = 1; i < max; i++ ) {
-            // pairs of args are expected
-            if ((max - i) < 2)
-                return PA_USAGE;
-
-            string s = txt._args[i];
-            str::toLower( s );
-
-            if (s == "-name") {
-                nameFilter = txt._args[++i];
-                str::toLower( nameFilter );
-            }
-            else {
-                return PA_USAGE;
-            }
-        }
+    string nameFilter, bannerFilter, reasonFilter;
+    for (size_t i = 1; i < txt._args.size(); i += 2) {
+        if (i + 1 >= txt._args.size()) return PA_USAGE;
+        string key = txt._args[i], value = txt._args[i + 1];
+        str::toLower(key);
+        str::toLower(value);
+        if (key == "-name") nameFilter = value;
+        else if (key == "-banner") bannerFilter = value;
+        else if (key == "-reason") reasonFilter = value;
+        else return PA_USAGE;
     }
 
     InlineText cID      = xheader;
@@ -92,7 +82,12 @@ BanList::doExecute( Context& txt )
     cAuth.color    = xcnone;
 
     const time_t now = time( NULL );
-    string tmp;
+    const auto matches = [](const string& text, const string& filter) {
+        if (filter.empty()) return true;
+        string folded = text;
+        str::toLower(folded);
+        return folded.find(filter) != string::npos;
+    };
 
     uint32 numExpired = 0;
     uint32 num = 0;
@@ -113,12 +108,9 @@ BanList::doExecute( Context& txt )
             continue;
         }
 
-        if (!nameFilter.empty()) {
-            tmp = ban.name;
-            str::toLower( tmp );
-            if (tmp.find( nameFilter ) == string::npos)
-                continue;
-        }
+        if (!matches(ban.name, nameFilter) || !matches(ban.banned_by, bannerFilter) ||
+            !matches(ban.reason, reasonFilter))
+            continue;
 
         if (++num > (Page::maxLines * Page::maxPages))
             break;

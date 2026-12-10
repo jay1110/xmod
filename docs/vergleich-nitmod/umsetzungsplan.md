@@ -85,6 +85,8 @@ Die folgenden Punkte erweitern die sieben C4-Kernfunktionen und sind offen, in d
 
 ## 4. Administration und vorhandene Lua-Skripte
 
+**D1 · Erster Teil, 10. Dezember 2026.** Unter Windows x86 und x64 wurden `!warn`, `!passvote`, der sofortige Abbruch einer zeitgesteuerten Abstimmung und kombinierte Banfilter geprüft. Die Rechte für Warnen, Annehmen und Abbrechen werden separat vergeben. Für D1 stehen als Nächstes die Offline-Benutzersuche, die Navigation in langen Ergebnislisten und die Zuordnung der übrigen Rechte an.
+
 | Paket | Änderung | Fertig, wenn … |
 |---|---|---|
 | D1 · Kommandos und Rechte | Echte Funktionslücken wie die zusätzliche Warnung, Stimmsteuerung sowie Such-/Filtermöglichkeiten getrennt von Kurzformen auf bestehende Handler ergänzen. 16 N!tmod-Rechte und die abweichenden Sammelrechte bewusst abbilden. Bei Bedarf zusätzliche Admin-Sitzungsfreigabe. | Für jedes Recht gibt es einen positiven und negativen Spieler-Test, einen Konsolenfall und einen protokollierten Eingriff. Mehrdeutige Namen und Präfixe verändern keine Konten. Ein importierter Sammelgrant macht einen Benutzer nicht versehentlich immun oder unsichtbar. |

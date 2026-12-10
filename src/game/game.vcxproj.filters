@@ -173,7 +173,10 @@
     <ClCompile Include="cmd/BanUser.cpp">
       <Filter>cmd</Filter>
     </ClCompile>
-    <ClCompile Include="cmd/CancelVote.cpp">
+    <ClCompile Include="cmd/VoteDecision.cpp">
+      <Filter>cmd</Filter>
+    </ClCompile>
+    <ClCompile Include="cmd/Warn.cpp">
       <Filter>cmd</Filter>
     </ClCompile>
     <ClCompile Include="cmd/Chicken.cpp">
@@ -621,7 +624,10 @@
     <ClInclude Include="cmd/BanUser.h">
       <Filter>cmd</Filter>
     </ClInclude>
-    <ClInclude Include="cmd/CancelVote.h">
+    <ClInclude Include="cmd/VoteDecision.h">
+      <Filter>cmd</Filter>
+    </ClInclude>
+    <ClInclude Include="cmd/Warn.h">
       <Filter>cmd</Filter>
     </ClInclude>
     <ClInclude Include="cmd/Chicken.h">

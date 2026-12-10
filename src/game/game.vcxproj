@@ -183,7 +183,8 @@
     <ClCompile Include="cmd/BanInfo.cpp" />
     <ClCompile Include="cmd/BanList.cpp" />
     <ClCompile Include="cmd/BanUser.cpp" />
-    <ClCompile Include="cmd/CancelVote.cpp" />
+    <ClCompile Include="cmd/VoteDecision.cpp" />
+    <ClCompile Include="cmd/Warn.cpp" />
     <ClCompile Include="cmd/Chicken.cpp" />
     <ClCompile Include="cmd/CrazyGravity.cpp" />
     <ClCompile Include="cmd/CryBaby.cpp" />
@@ -391,7 +392,8 @@
     <ClInclude Include="cmd/BanInfo.h" />
     <ClInclude Include="cmd/BanList.h" />
     <ClInclude Include="cmd/BanUser.h" />
-    <ClInclude Include="cmd/CancelVote.h" />
+    <ClInclude Include="cmd/VoteDecision.h" />
+    <ClInclude Include="cmd/Warn.h" />
     <ClInclude Include="cmd/Chicken.h" />
     <ClInclude Include="cmd/CrazyGravity.h" />
     <ClInclude Include="cmd/CryBaby.h" />

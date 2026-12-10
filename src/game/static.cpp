@@ -243,7 +243,9 @@ namespace builtins {
     BanInfo          banInfo;
     BanList          banList;
     BanUser          banUser;
-    CancelVote       cancelVote;
+    VoteDecision     cancelVote(VoteDecision::Cancel);
+    VoteDecision     passVote(VoteDecision::Pass);
+    Warn             warn;
     Chicken          chicken;
     CrazyGravity     crazygravity;
     CryBaby          crybaby;

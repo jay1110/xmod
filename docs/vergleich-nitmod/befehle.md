@@ -43,7 +43,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!orient` | `[name\|slot#]` | [`!orient`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Orient.cpp#L8) | Gleicher Name. |
 | `!pants` | `(name\|slot#)` | [`!pants`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pants.cpp#L8) | Gleicher Name. |
 | `!panzerwar` | `(1\|on\|0\|off)` | [`!panzerwar`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/PanzerWar.cpp#L8) | Gleicher Name. |
-| `!passvote` | – | – | Eigenes Adminrecht und Sofortannahme einer laufenden Abstimmung fehlen. !cancelvote bricht ab. |
+| `!passvote` | – | `!passvote` | Seit D1 eigenes Adminrecht für die sofortige Annahme der laufenden öffentlichen Abstimmung. |
 | `!pause` | – | [`!pause`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pause.cpp#L8) | Gleicher Name. |
 | `!pip` | `[name\|slot#\|-1]` | [`!pip`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Pip.cpp#L8) | Xmod verwendet einen Spielerfilter. Das N!tmod-Zielformat -1 ist separat zu testen. |
 | `!poison` | `[name\|slot#]` | – | Kein eigener Xmod-Adminbefehl für diese Aktion gefunden. |
@@ -59,7 +59,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!revive` | `[name\|slot#]` | [`!revive`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Revive.cpp#L8) | Gleicher Name. |
 | `!seen` | `[UserID]` | [`!seen`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Seen.cpp#L9) | Letzte Sichtung anhand der jeweiligen Benutzerkennung. |
 | `!setlevel` | `[name\|slot#] [level]` | [`!setlevel`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/SetLevel.cpp#L10) | Gleicher Name. |
-| `!showbans` | `(start at ban#) ((banner) (banner's name)) ((find) (banned player)) ((reason) (reason for ban))` | [`!banlist`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/BanList.cpp#L9) | Aktive Bans. Xmod filtert nach Name. N!tmod unterstützt auch Ersteller, Begründung, Startposition sowie vor/zurück. |
+| `!showbans` | `(start at ban#) ((banner) (banner's name)) ((find) (banned player)) ((reason) (reason for ban))` | [`!banlist`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/BanList.cpp#L9) | Aktive Bans. Seit D1 kombiniert Xmod Name, Ersteller und Grund. Startposition und zusätzliche Blätterbefehle sind offen. |
 | `!shuffle` | – | [`!shuffle`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Shuffle.cpp#L8) | Gleicher Name. |
 | `!slap` | `[name\|slot#] (damage)` | [`!slap`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/Slap.cpp#L8) | Gleicher Name. |
 | `!sniperwar` | `(1\|on\|0\|off)` | [`!sniperwar`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/SniperWar.cpp#L8) | Gleicher Name. |
@@ -83,7 +83,7 @@ Die Namen und Aufrufargumente stammen aus der am Originalmodul abgeglichenen Bef
 | `!useredit` | `[UserID] [grant\|revoke\|level\|gtext\|gsound] [arguments]` | [`!useredit`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/UserEdit.cpp#L8) | Xmod verwendet -acl, -level, -gtext und -gaudio und verwaltet zusätzlich Notizen. |
 | `!userinfo` | `[UserID]` | [`!userinfo`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/UserInfo.cpp#L8) | Xmod-Benutzerkennung und Datenbankschema gelten auch beim Offline-Nachschlagen. |
 | `!userlist` | `[name\|level\|ip\|mac] [argument] (page) oder [page]` | [`!userlist`](https://github.com/jay1110/xmod/blob/e52c1db6d5d4ef3c0494673b71c1340b6efec9d6/src/game/cmd/UserList.cpp#L9) | Xmod bietet -name. N!tmod bietet außerdem Filter für Level, IP und MAC und einen Seitenparameter. |
-| `!warn` | `[name\|slot#] [reason]` | – | /ref warn erreicht eine Warnung über den Referee. Separat vergebbares Adminrecht !warn fehlt. |
+| `!warn` | `[name\|slot#] [reason]` | `!warn` | Seit D1 als eigenes Adminrecht verfügbar. |
 
 ## OSP-Kommandos für Spieler und Schiedsrichter
 

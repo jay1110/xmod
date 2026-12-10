@@ -48,6 +48,8 @@ Latched cvars take effect after the required map/server restart.
 
 ### Administration and logs
 
+`!warn <slot|name> <reason>` sends the reason privately to one player and announces the warning. For a confidential reason, use RCON or enter the command in the game console with the `B/commandSilent` right. Commands typed in public chat are visible there. `!passvote` accepts the current public vote immediately. `!cancelvote` closes it without applying its action. The rights are independent. For example, `!levedit 5 -acl +c/warn` grants warnings to level 5. Use `!banlist -banner Alice -reason spam` to combine issuer and reason filters with the optional `-name` filter. All three match part of the text regardless of case.
+
 `set g_admin "1"` enables the admin system. `!help` lists commands available to
 the authenticated user; `!help COMMAND` shows syntax and its privilege name.
 The server console/RCON is trusted. Player permissions use confirmed internal
@@ -157,6 +159,8 @@ mit `etlded64 +set fs_game xmod +exec server.cfg`; den Dateinamen der Engine
 und bei Bedarf `fs_homepath` an die eigene Installation anpassen.
 
 ### Konfiguration und Verwaltung
+
+`!warn <Slot|Name> <Grund>` sendet dem Spieler den Grund privat und kündigt die Warnung öffentlich an. Für einen vertraulichen Grund verwende RCON oder die Spielkonsole mit dem Recht `B/commandSilent`. Im öffentlichen Chat ist die eingegebene Befehlszeile sichtbar. `!passvote` nimmt die laufende öffentliche Abstimmung sofort an. `!cancelvote` beendet sie ohne Ausführung. Die Rechte lassen sich einzeln vergeben. Beispielsweise erlaubt `!levedit 5 -acl +c/warn` dem Level 5, Spieler zu verwarnen. Mit `!banlist -banner Alice -reason spam` lassen sich Ersteller und Grund kombinieren, optional auch mit `-name`. Alle drei Filter finden Teiltexte unabhängig von der Großschreibung.
 
 `server.cfg` enthält Host-, Netzwerk-, MOTD- und Maprotationseinstellungen.
 Es lädt zuerst `xmod.cfg` für Mod-/Gameplay-/Admin-/Log-Einstellungen und danach

@@ -28,7 +28,8 @@ private:
 #include <game/cmd/BanInfo.h>
 #include <game/cmd/BanList.h>
 #include <game/cmd/BanUser.h>
-#include <game/cmd/CancelVote.h>
+#include <game/cmd/VoteDecision.h>
+#include <game/cmd/Warn.h>
 #include <game/cmd/Chicken.h>
 #include <game/cmd/CrazyGravity.h>
 #include <game/cmd/CryBaby.h>
@@ -125,7 +126,9 @@ namespace builtins {
     extern BanInfo      banInfo;
     extern BanList      banList;
     extern BanUser      banUser;
-    extern CancelVote   cancelVote;
+    extern VoteDecision cancelVote;
+    extern VoteDecision passVote;
+    extern Warn warn;
     extern CrazyGravity crazygravity;
     extern CryBaby      crybaby;
     extern DbLoad       dbLoad;

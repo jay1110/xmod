@@ -5,6 +5,7 @@
 Updated: 2026-12-04 · Unreleased
 
 - **Fixed:**
+  - Fixed immediate admin cancellation for timed public votes.
   - Map scripts can create entities and change their class after map startup.
   - Fixed a Linux server build error caused by conflicting `min` and `max` macros.
   - `!levdelete` migrates online and offline accounts to the target level and updates permissions immediately.
@@ -68,6 +69,7 @@ Updated: 2026-12-04 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added separate admin rights for `!warn` and `!passvote` and ban-list filters for issuer and reason.
   - Switch between Classic Xmod and Modern from the main or pause menu. The game remembers the choice.
   - Five Modern Limbo layouts with larger command maps and compact loadouts. Voting has tabs for maps, players and other settings.
   - Map scripts can spawn and remove individual Omni-bots by script name. Maps can define bot markers for sniping, defense and mine placement.
@@ -109,6 +111,7 @@ Updated: 2026-12-04 · Unreleased
 Stand: 04.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Sofortigen Abbruch zeitgesteuerter öffentlicher Abstimmungen durch Admins korrigiert.
   - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
   - Buildfehler des Linux-Servers durch kollidierende `min`- und `max`-Makros behoben.
   - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und übernimmt die Rechte sofort.
@@ -172,6 +175,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Eigene Adminrechte für `!warn` und `!passvote` sowie Banlistenfilter für Ersteller und Grund ergänzt.
   - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
   - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.
   - Kartenskripte können einzelne Omni-bots per Skriptname erzeugen und entfernen. Karten können Botziele für Scharfschützen, Verteidigung und Minenlegen festlegen.
