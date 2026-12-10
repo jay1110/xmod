@@ -248,6 +248,8 @@ vmCvar_t	cg_crosshairColorAlt;
 vmCvar_t	cg_crosshairPulse;
 vmCvar_t cg_TDMScorePos;
 vmCvar_t	cg_drawReinforcementTime;
+vmCvar_t cg_spawnTimer_set, cg_spawnTimer_period;
+vmCvar_t cg_autoexec;
 vmCvar_t	cg_drawWeaponIconFlash;
 vmCvar_t	cg_noAmmoAutoSwitch;
 vmCvar_t	cg_printObjectiveInfo;
@@ -540,6 +542,10 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_crosshairPulse, "cg_crosshairPulse", "1", CVAR_ARCHIVE },
 	{ &cg_TDMScorePos, "cg_TDMScorePos", "0", CVAR_ARCHIVE },
 	{ &cg_drawReinforcementTime, "cg_drawReinforcementTime", "1", CVAR_ARCHIVE },
+    { &cg_spawnTimer_set, "cg_spawnTimer_set", "-1", CVAR_TEMP },
+    { &cg_spawnTimer_period, "cg_spawnTimer_period", "0", CVAR_TEMP },
+    { NULL, "cg_spawnTimer_round", "", CVAR_TEMP },
+    { &cg_autoexec, "cg_autoexec", "0", CVAR_ARCHIVE },
 	{ &cg_drawWeaponIconFlash, "cg_drawWeaponIconFlash", "0", CVAR_ARCHIVE },
 	{ &cg_noAmmoAutoSwitch, "cg_noAmmoAutoSwitch", "1", CVAR_ARCHIVE },
 	{ &cg_printObjectiveInfo, "cg_printObjectiveInfo", "1", CVAR_ARCHIVE },
@@ -708,7 +714,7 @@ version checking.
 */
 void CG_Authenticate( void ) {
 	// Format: auth "mac" "xmod version"
-	char *str = va( "auth \"%s\"", XMOD_title );
+	char *str = va( "auth \"%s\"\n", XMOD_title );
 
 	trap_SendConsoleCommand( str );
 }
@@ -3024,6 +3030,21 @@ Will perform callbacks to make the loading info screen update.
 #define DEBUG_INITPROFILE_INIT int elapsed, dbgTime = trap_Milliseconds();
 #define DEBUG_INITPROFILE_EXEC(f) if( developer.integer ) { CG_Printf("^5%s passed in %i msec\n", f, elapsed = trap_Milliseconds()-dbgTime );  dbgTime += elapsed; }
 #endif // _DEBUG
+bool CG_ExecPlayerProfile(const char *stem) {
+    // The map name comes from serverinfo. Accept a single complete filename stem.
+    if (!stem[0] || strlen(stem) + sizeof("autoexec_.cfg") > MAX_QPATH ||
+        strspn(stem, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-." ) != strlen(stem))
+        return false;
+    char path[MAX_QPATH];
+    Com_sprintf(path, sizeof(path), "autoexec_%s.cfg", stem);
+    fileHandle_t file = 0;
+    trap_FS_FOpenFile(path, &file, FS_READ);
+    if (!file) return false;
+    trap_FS_FCloseFile(file);
+    trap_SendConsoleCommand(va("exec %s\n", path));
+    return true;
+}
+
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qboolean demoPlayback ) {
     BG_InitWeaponScriptState();
     CG_ClearForcedCvars();
@@ -3332,6 +3353,18 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	// ClientBegin again. This command tells the server to re-queue the
 	// deferred NCS/XCS sends for this client.
 	trap_SendClientCommand( "xmod_request" );
+
+    cg.profileClass = cg.profileTeam = -1;
+    if ((cg_autoexec.integer & 1) && !CG_ExecPlayerProfile(cgs.rawmapname))
+        CG_ExecPlayerProfile("default");
+
+    char savedRound[MAX_STRING_CHARS];
+    trap_Cvar_VariableStringBuffer("cg_spawnTimer_round", savedRound, sizeof(savedRound));
+    const char *round = va("%s/%d", cgs.rawmapname, cgs.levelStartTime);
+    if (strcmp(round, savedRound)) {
+        trap_Cvar_Set("cg_spawnTimer_set", "-1");
+        trap_Cvar_Set("cg_spawnTimer_round", round);
+    }
 
     // Read in map locations
     locationDB.load();

@@ -851,6 +851,13 @@ static float CG_DrawTimer( float y ) {
 		color[3] = 1.f;
 	}
 
+    const int anchor = cg_spawnTimer_set.integer;
+    const int period = cg_spawnTimer_period.integer;
+    if (anchor >= 0 && cg.time >= anchor && period > 0 && period <= 60) {
+        const int remaining = period - (cg.time - anchor) / 1000 % period;
+        s = va("^1%d^7 %s", remaining, s);
+    }
+
 	if (!*s) return y;
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
 

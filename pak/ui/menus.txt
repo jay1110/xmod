@@ -56,6 +56,8 @@
 	loadMenu { "ui/vid_confirm.menu" }
 	loadMenu { "ui/rec_restart.menu" }
 
+	loadMenu { "ui/xmod_quickclass.menu" }
+
 	// quickchats
 	THEMED_MENU( "ui/wm_quickmessage.menu", "ui/modern/wm_quickmessage.menu" )
 	THEMED_MENU( "ui/wm_quickmessageAlt.menu", "ui/modern/wm_quickmessageAlt.menu" )

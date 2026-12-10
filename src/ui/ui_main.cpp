@@ -1361,10 +1361,9 @@ void UI_Load() {
 
     if (!menuOpen) return;
     if (frontend) Menus_ActivateByName("background_1", qfalse);
-    // Both roots exist in both styles. Mod-provided submenus may only exist
-    // in one of them, so use the appropriate root when changing styles.
+    // Keep shared submenus open across a theme reload. Custom menus can exist in only one theme.
     const char *root = frontend ? "main" : "ingame_main";
-    Menus_ActivateByName(styleChanged || !*lastName ? root : lastName, qtrue);
+    Menus_ActivateByName(*lastName && Menus_FindByName(lastName) ? lastName : root, qtrue);
 }
 
 static const char *handicapValues[] = {"None","95","90","85","80","75","70","65","60","55","50","45","40","35","30","25","20","15","10","5",NULL};
@@ -7835,6 +7834,12 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 			return;
 
 		// NERVE - SMF
+        case UIMENU_XMOD_QUICKCLASS:
+            trap_Key_SetCatcher(KEYCATCH_UI);
+            Menus_CloseAll();
+            Menus_OpenByName("xmod_quickclass");
+            return;
+
 		case UIMENU_WM_QUICKMESSAGE:
 			uiInfo.uiDC.cursorx = 639;
 			uiInfo.uiDC.cursory = 479;

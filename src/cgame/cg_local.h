@@ -73,8 +73,6 @@
 #define	GIANT_WIDTH			32
 #define	GIANT_HEIGHT		48
 
-#define	NUM_CROSSHAIRS		10
-
 // Ridah, trails
 #define	STYPE_STRETCH	0
 #define	STYPE_REPEAT	1
@@ -1270,6 +1268,7 @@ typedef struct {
     // Speed
     float lastSpeed;
     float maxSpeed;
+    int profileClass, profileTeam;
     int speedClient;
     int speedTime;
 
@@ -2504,6 +2503,9 @@ extern vmCvar_t			cg_refereePassword;
 extern	vmCvar_t		cg_atmosphericEffects;
 // START Mad Doc - TDF
 extern vmCvar_t			cg_drawRoundTimer;
+extern vmCvar_t cg_spawnTimer_set, cg_spawnTimer_period;
+extern vmCvar_t cg_autoexec;
+bool CG_ExecPlayerProfile(const char *stem);
 // END Mad Doc - TDF
 extern vmCvar_t			cg_debugSkills;
 extern vmCvar_t			cg_drawFireteamOverlay;
@@ -2820,6 +2822,9 @@ void CG_Trace_World( trace_t *result, const vec3_t start, const vec3_t mins, con
 //Jaybird - cg_obituaryLocation defines
 #define		OBIT_CHAT		1
 #define		OBIT_CPM		0
+#define OBIT_CONSOLE 2
+#define OBIT_ATTACKER_FIRST 3
+#define OBIT_VICTIM_FIRST 4
 
 void CG_CheckEvents( centity_t *cent );
 void CG_EntityEvent( centity_t *cent, vec3_t position );
@@ -3184,6 +3189,9 @@ void CG_scores_cmd(void);
 // cg_playerstate.c
 //
 void CG_Respawn( qboolean revived );
+void CG_ClassMenu_f();
+void CG_QuickPick_f();
+void CG_QuickClass_f();
 void CG_TransitionPlayerState( playerState_t *ps, playerState_t *ops );
 
 //
@@ -3784,7 +3792,8 @@ void CG_DrawPlayerHead( rectDef_t *rect, bg_character_t* character, bg_character
 void CG_InitPM( void );
 void CG_InitPMGraphics( void );
 void CG_UpdatePMLists( void );
-void CG_AddPMItem( popupMessageType_t type, const char* message, qhandle_t shader, int flags );
+void CG_AddPMItem(popupMessageType_t type, const char *message, qhandle_t shader, int flags,
+                  const char *first = NULL, const char *second = NULL);
 void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t shader );
 void CG_DrawPMItems( void );
 void CG_DrawPMItemsBig( void );

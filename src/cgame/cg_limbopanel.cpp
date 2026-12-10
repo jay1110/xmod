@@ -3353,6 +3353,110 @@ void CG_LimboPanel_SetSelectedWeaponNum( int number ) {
 	CG_LimboPanel_RequestWeaponStats();
 }
 
+// The compact selector uses the same class limits, weapon ordering and submission
+// path as Limbo. Browsing it must not change an uncommitted Limbo selection.
+static int quickMenuClass = -1;
+static const char quickKeys[] = "1234567890-=";
+static_assert(sizeof(quickKeys) - 1 >= MAX_WEAPS_PER_CLASS + 2, "Quick menu needs more weapon rows");
+
+static bool CG_CanOpenQuickClass() {
+    if (!cg.snap || cg.demoPlayback) return false;
+    const team_t team = cgs.clientinfo[cg.clientNum].team;
+    return team == TEAM_AXIS || team == TEAM_ALLIES;
+}
+
+static void CG_SetQuickRow(int index, const char *label, bool locked) {
+    trap_Cvar_Set(va("ui_quickVisible%d", index + 1), label ? "1" : "0");
+    if (label)
+        trap_Cvar_Set(va("ui_quickRow%d", index + 1),
+                      va("%c. %s%s", quickKeys[index], CG_TranslateString(label), locked ? " ^3[LOCKED]" : ""));
+}
+
+// cls == -1 displays classes. A selected class displays its weapons unless submitted.
+static void CG_QuickLoadout(int cls, bool submit, int requestedWeapon) {
+    if (!CG_CanOpenQuickClass()) return;
+    const int savedTeam = cgs.ccSelectedTeam, savedClass = cgs.ccSelectedClass;
+    const int forced = BG_ForcedWarClass();
+    cgs.ccSelectedTeam = cgs.clientinfo[cg.clientNum].team == TEAM_ALLIES ? 0 : 1;
+    if (cls >= 0)
+        cgs.ccSelectedClass = cls;
+    if (cls >= 0 && ((forced >= 0 && forced != cls) || CG_IsClassDisabled(cls))) {
+        CG_Printf("%s\n", CG_TranslateString("The requested class is full or disabled."));
+    } else if (submit) {
+        const int weapon = requestedWeapon < 0 ? availableWeaponIndex(0, 1) : requestedWeapon;
+        const weapon_t selected = weaponAtIndex(weapon, 1);
+        if (selected != WP_NONE && !CG_LimboPanel_RealWeaponIsDisabled(selected)) {
+            cgs.ccSelectedWeapon = weapon;
+            cgs.ccSelectedWeapon2 = availableWeaponIndex(cgs.ccSelectedWeapon2, 0);
+            CG_LimboPanel_SendSetupMsg(qfalse);
+            if (trap_Key_GetCatcher() & KEYCATCH_UI) trap_UI_Popup(UIMENU_NONE);
+            return;
+        }
+        CG_Printf("%s\n", CG_TranslateString("Weapon unavailable."));
+    } else {
+        const int rows = cls < 0 ? NUM_PLAYER_CLASSES : CG_LimboPanel_WeaponCount_ForSlot(1);
+        for (int i = 0; i < int(sizeof(quickKeys)) - 1; ++i) {
+            const char *label = NULL;
+            bool locked = false;
+            if (i < rows && cls < 0) {
+                label = BG_ClassnameForNumber(i);
+                locked = (forced >= 0 && forced != i) || CG_IsClassDisabled(i);
+            } else if (i < rows) {
+                const weapon_t weapon = weaponAtIndex(i, 1);
+                const weaponType_t *info = WM_FindWeaponTypeForWeapon(weapon);
+                label = info ? info->desc : "Unavailable";
+                locked = !info || CG_LimboPanel_RealWeaponIsDisabled(weapon);
+            }
+            CG_SetQuickRow(i, label, locked);
+        }
+        quickMenuClass = cls;
+        trap_Cvar_Set("ui_quickTitle", CG_TranslateString(cls < 0 ? "CLASS" : "PRIMARY WEAPON"));
+        CG_EventHandling(CGAME_EVENT_NONE, qfalse);
+        trap_UI_Popup(UIMENU_XMOD_QUICKCLASS);
+    }
+    cgs.ccSelectedTeam = savedTeam;
+    cgs.ccSelectedClass = savedClass;
+}
+
+void CG_ClassMenu_f() {
+    CG_QuickLoadout(-1, false, -1);
+}
+
+void CG_QuickPick_f() {
+    char *end;
+    const long row = strtol(CG_Argv(1), &end, 10);
+    if (*end || row < 1 || row >= int(sizeof(quickKeys))) return;
+    if (quickMenuClass < 0) {
+        if (row <= NUM_PLAYER_CLASSES) CG_QuickLoadout(int(row - 1), false, -1);
+    } else {
+        CG_QuickLoadout(quickMenuClass, true, int(row - 1));
+    }
+}
+
+void CG_QuickClass_f() {
+    char name[32];
+    trap_Argv(1, name, sizeof(name));
+    int cls = BG_ClassTextToClass(name);
+    if (strlen(name) == 1) {
+        const char *letters = "smefc";
+        Q_strlwr(name);
+        const char *p = strchr(letters, name[0]);
+        if (p) cls = int(p - letters);
+    }
+    int weapon = -1;
+    if (trap_Argc() == 3) {
+        char *end;
+        const long slot = strtol(CG_Argv(2), &end, 10);
+        if (*end || slot < 1 || slot >= int(sizeof(quickKeys))) return;
+        weapon = int(slot) - 1;
+    }
+    if (cls < 0 || trap_Argc() > 3) {
+        CG_Printf("Usage: class <soldier|medic|engineer|fieldops|covertops> [weapon slot]\n");
+        return;
+    }
+    CG_QuickLoadout(cls, true, weapon);
+}
+
 extWeaponStats_t CG_LimboPanel_GetSelectedWeaponStat( void ) {
 	return BG_WeapStatForWeapon( CG_LimboPanel_GetSelectedWeapon() );
 }

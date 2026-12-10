@@ -75,6 +75,29 @@ CG_Viewpos_f
 Debugging command to print the current position
 =============
 */
+static void CG_ResetTimer_f() {
+    if (cg.snap) {
+        trap_Cvar_Set("cg_spawnTimer_round", va("%s/%d", cgs.rawmapname, cgs.levelStartTime));
+        trap_Cvar_Set("cg_spawnTimer_set", va("%d", cg.time));
+    }
+}
+
+static void CG_TimerSet_f() {
+    if (trap_Argc() == 1) {
+        trap_Cvar_Set("cg_spawnTimer_set", "-1");
+        return;
+    }
+    const char *value = CG_Argv(1);
+    char *end;
+    const long period = strtol(value, &end, 10);
+    if (trap_Argc() != 2 || *end || period < 1 || period > 60) {
+        CG_Printf("Usage: timerSet [1-60 seconds]\n");
+        return;
+    }
+    trap_Cvar_Set("cg_spawnTimer_period", va("%ld", period));
+    CG_ResetTimer_f();
+}
+
 static void CG_ResetMaxSpeed_f() {
 	cg.maxSpeed = 0;
 }
@@ -1087,6 +1110,11 @@ static consoleCommand_t	commands[] =
 	{ "nextskin", CG_TestModelNextSkin_f },
 	{ "prevskin", CG_TestModelPrevSkin_f },
 	{ "resetMaxSpeed", CG_ResetMaxSpeed_f },
+	{ "timerSet", CG_TimerSet_f },
+    { "classmenu", CG_ClassMenu_f },
+    { "classpick", CG_QuickPick_f },
+    { "class", CG_QuickClass_f },
+	{ "resetTimer", CG_ResetTimer_f },
 	{ "viewpos", CG_Viewpos_f },
 	{ "+scores", CG_ScoresDown_f },
 	{ "-scores", CG_ScoresUp_f },

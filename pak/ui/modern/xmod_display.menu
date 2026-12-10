@@ -49,7 +49,7 @@ menuDef {
 	// HUD Options
 	SUBWINDOW( LEFT_X, 174, (SUBWINDOW_WIDTH), 116, "HUD" )
 	MULTI(  LEFT_X+2, 190, (SUBWINDOW_WIDTH)-4, 10, "^7Use Xmod-style HUD:",   .2, 8, "cg_althud",              cvarFloatList { "No" 0 "Yes" 1 }, "Use the Xmod-style Heads-Up-Display." )
-	MULTI(  LEFT_X+2, 202, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Location:",    .2, 8, "cg_obituaryLocation",    cvarFloatList { "Left Side" 0 "Chat Area" 1 }, "The area of the screen you want obituaries to be displayed." )
+	MULTI(  LEFT_X+2, 202, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Location:",    .2, 8, "cg_obituaryLocation",    cvarFloatList { "Left Side" 0 "Chat Area" 1 "Console" 2 "Attacker First" 3 "Victim First" 4 }, "The area of the screen you want obituaries to be displayed." )
 	MULTI(  LEFT_X+2, 214, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Filter:",      .2, 8, "cg_obituaryFilter",      cvarFloatList { "Show all" 0 "Relevant" 1 "Show None" 2 }, "Choose which obituaries you want to see." )
 	MULTI(  LEFT_X+2, 226, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Background Color:", .2, 8, "cg_hudBackgroundColor",  cvarStrList { "Default"; ".06 .09 .12 .88"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Background Color" )
 	MULTI(  LEFT_X+2, 238, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Border Color:",     .2, 8, "cg_hudBorderColor",      cvarStrList { "Default"; ".62 .51 .32 .7"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Border Color" )

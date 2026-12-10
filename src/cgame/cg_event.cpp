@@ -197,6 +197,28 @@ static char* CG_GetCustomSelfKillMessage( int mod ) {
 CG_Obituary
 =============
 */
+static void CG_ShowObituary(const char *text, const char *victim, const char *attacker, int mod, int flags) {
+    switch (cg_obituaryLocation.integer) {
+    case OBIT_CHAT:
+        CG_AddToTeamChat(text, -1, 5);
+        // Fall through to the console copy.
+    case OBIT_CONSOLE:
+        CG_Printf("%s\n", text);
+        break;
+    case OBIT_ATTACKER_FIRST:
+    case OBIT_VICTIM_FIRST: {
+        const bool attackerFirst = attacker && cg_obituaryLocation.integer == OBIT_ATTACKER_FIRST;
+        const int weapon = mod == MOD_THROWING_KNIFE ? WP_KNIFE : CG_ModToWeapon(mod);
+        const qhandle_t icon = weapon > WP_NONE && weapon < WP_NUM_WEAPONS ? cg_weapons[weapon].weaponIcon[1] : 0;
+        CG_AddPMItem(PM_DEATH, text, icon, flags, attackerFirst ? attacker : victim, attackerFirst ? victim : attacker);
+        break;
+    }
+    default:
+        CG_AddPMItem(PM_DEATH, text, 0, flags);
+        break;
+    }
+}
+
 static void CG_Obituary( entityState_t *ent ) {
 	int			mod;
 	int			flags = 0;
@@ -207,7 +229,6 @@ static void CG_Obituary( entityState_t *ent ) {
 	char		targetName[32];
 	char		attackerName[32];
 	clientInfo_t	*ci, *ca; // JPW NERVE ca = attacker
-	qhandle_t	deathShader = cgs.media.pmImages[PM_DEATH];
 
 	target = ent->otherEntityNum;
 	attacker = ent->otherEntityNum2;
@@ -365,17 +386,7 @@ static void CG_Obituary( entityState_t *ent ) {
 	if (message) {
 		flags = 1;
 		message = CG_TranslateString( message );
-		// Jaybird - Obituary Location
-		switch(cg_obituaryLocation.integer) {
-			case OBIT_CHAT:
-				CG_AddToTeamChat(va("%s ^7%s.",ci->name, message), -1, 5);
-				CG_Printf("%s\n", va("%s ^7%s.",ci->name, message));
-				break;
-			case OBIT_CPM:
-			default:
-				CG_AddPMItem( PM_DEATH, va( "%s %s.", targetName, message ), deathShader, flags );
-				break;
-		}
+		CG_ShowObituary(va("%s %s.", targetName, message), targetName, NULL, mod, flags);
 		return;
 	}
 
@@ -645,34 +656,14 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = CG_TranslateString( message );
 			if ( message2 ) {
 				message2 = CG_TranslateString( message2 );
-				// Jaybird - Obituary Location
-				switch(cg_obituaryLocation.integer) {
-					case OBIT_CHAT:
-						CG_AddToTeamChat(va("%s%s ^7%s %s^7%s", teamkill, targetName, message, attackerName, message2 ), -1, 5);
-						CG_Printf("%s\n", va("%s%s ^7%s %s^7%s", teamkill, targetName, message, attackerName, message2 ));
-						break;
-					case OBIT_CPM:
-					default:
-						CG_AddPMItem( PM_DEATH, va( "%s%s %s %s%s", teamkill, targetName, message, attackerName, message2 ), deathShader, flags );
-						break;
-				}
-//				CG_Printf( "[cgnotify]%s %s %s%s\n", targetName, message, attackerName, message2 );
+				CG_ShowObituary(va("%s%s %s %s%s", teamkill, targetName, message, attackerName, message2),
+                                targetName, attackerName, mod, flags);
 			}
 			return;
 		}
 	}
 
-	// we don't know what it was
-	// Jaybird - Obituary Location
-	switch(cg_obituaryLocation.integer) {
-		case OBIT_CHAT:
-			CG_AddToTeamChat(va("%s ^7died.", targetName), -1, 5);
-			break;
-		case OBIT_CPM:
-		default:
-			CG_AddPMItem( PM_DEATH, va( "%s died.", targetName ), deathShader, flags );
-			break;
-	}
+	CG_ShowObituary(va("%s died.", targetName), targetName, ca ? attackerName : NULL, mod, flags);
 }
 
 //==========================================================================

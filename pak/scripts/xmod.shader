@@ -482,3 +482,147 @@ icons/iconw_tripmine_1_select
 		rgbGen vertex
 	}
 }
+
+gfx/2d/crosshairk
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_finecross.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairk_alt
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_point.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairl
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_openbars.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairl_alt
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_ring.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairm
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/crosshairc.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairm_alt
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_point.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairn
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_circle.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairn_alt
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_point.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairo
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_diamond.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairo_alt
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_point.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairp
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_point.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}
+
+gfx/2d/crosshairp_alt
+{
+	nomipmaps
+	nopicmip
+	{
+		clampmap gfx/2d/xmod_rim.tga
+		blendFunc blend
+		rgbGen vertex
+		alphaGen vertex
+	}
+}

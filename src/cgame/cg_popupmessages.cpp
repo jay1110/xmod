@@ -16,6 +16,7 @@ struct pmStackItem_s {
 	qhandle_t				shader;
 	int						flag;
 
+	char                    first[MAX_NAME_LENGTH + 3];
 	pmListItem_t*			next;
 };
 
@@ -316,7 +317,8 @@ pmListItem_t* CG_FindFreePMItem( void ) {
 	}
 }
 
-void CG_AddPMItem( popupMessageType_t type, const char* message, qhandle_t shader, int flags ) {
+void CG_AddPMItem(popupMessageType_t type, const char *message, qhandle_t shader, int flags,
+                  const char *first, const char *second) {
 	pmListItem_t* listItem;
 	char* end;
 
@@ -340,6 +342,8 @@ void CG_AddPMItem( popupMessageType_t type, const char* message, qhandle_t shade
 		listItem->shader = cgs.media.pmImages[type];
 	}
 
+    listItem->next = NULL;
+    Q_strncpyz(listItem->first, first ? first : "", sizeof(listItem->first));
 	listItem->flag = flags;
 	listItem->inuse = qtrue;
 	listItem->type = type;
@@ -359,8 +363,12 @@ void CG_AddPMItem( popupMessageType_t type, const char* message, qhandle_t shade
 	}
 
 	// rain - don't eat popups for empty lines
-	if (*listItem->message == '\0')
-		return;
+	if (!*listItem->message) {
+        listItem->inuse = qfalse;
+        return;
+    }
+    if (first)
+        Q_strncpyz(listItem->message, second ? second : "", sizeof(listItem->message));
 
 	if( !cg_pmWaitingList ) {
 		cg_pmWaitingList = listItem;
@@ -426,93 +434,35 @@ void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t
 
 #define PM_ICON_SIZE_NORMAL 20
 #define PM_ICON_SIZE_SMALL 12
-void CG_DrawPMItems( void ) {
-	vec4_t colour = { 0.f, 0.f, 0.f, 1.f };
-	vec4_t colourText = { 1.f, 1.f, 1.f, 1.f };
-	float t;
-	int i, size;
-	pmListItem_t* listItem = cg_pmOldList;
-	// base y=320: bottom of icon (320+size) stays above objective indicator at y=344
-	float y = 320;
+void CG_DrawPMItems(void) {
+    const int count = CG_PopupNumPopups();
+    const int size = cg_drawSmallPopupIcons.integer ? PM_ICON_SIZE_SMALL : PM_ICON_SIZE_NORMAL;
+    float y = cg_drawSmallPopupIcons.integer ? 324.f : 320.f;
+    if (cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] >= 0)
+        y -= 20;
 
-	if( cg_drawSmallPopupIcons.integer ) {
-		size = PM_ICON_SIZE_SMALL;
-
-		y += 4;
-	} else {
-		size = PM_ICON_SIZE_NORMAL;
-	}
-
-	if( cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] >= 0 ) {
-		y -= 20;
-	}
-
-	if( !cg_pmWaitingList ) {
-		return;
-	}
-
-	// Jaybird
-	if( !cg_numPopups.integer ) {
-		return;
-	}
-
-	t = cg_pmWaitingList->time + CG_TimeForPopup( cg_pmWaitingList->type ) + PM_WAITTIME;
-	if( cg.time > t ) {
-		colourText[3] = colour[3] = 1 - ((cg.time - t) / (float)PM_FADETIME);
-	}
-
-	// Jaybird - colored death shader
-	switch( cg_pmWaitingList->flag ) {
-		case 1:
-			colourText[2] = 0.f;
-			break;
-		case 2:
-			colourText[1] = colourText[2] = 0.f;
-			break;
-		default:
-			break;
-	}
-
-	trap_R_SetColor( colourText );
-	CG_DrawPic( 4, y, size, size, cg_pmWaitingList->shader );
-	trap_R_SetColor( NULL );
-
-	// Jaybird - colored death shader
-	colourText[1] = colourText[2] = 1.f;
-
-	CG_Text_Paint_Ext( 4 + size + 2, y + 12, 0.2f, 0.2f, colourText, cg_pmWaitingList->message, 0, 0, 0, &cgs.media.limboFont2 );
-
-	for( i = 0; i < MAX_VISIBLE_ITEMS - 1 && listItem; i++, listItem = listItem->next ) {
-		y -= size + 2;
-
-		t = listItem->time + CG_TimeForPopup( listItem->type ) + PM_WAITTIME;
-		if( cg.time > t ) {
-			colourText[3] = colour[3] = 1 - ((cg.time - t) / (float)PM_FADETIME);
-		} else {
-			colourText[3] = colour[3] = 1.f;
-		}
-
-		// Jaybird - colored death shader
-		switch( listItem->flag ) {
-			case 1:
-				colourText[2] = 0.f;
-				break;
-			case 2:
-				colourText[1] = colourText[2] = 0.f;
-				break;
-			default:
-				break;
-		}
-
-		trap_R_SetColor( colourText );
-		CG_DrawPic( 4, y, size, size, listItem->shader );
-		trap_R_SetColor( NULL );
-
-		// Jaybird - colored death shader
-		colourText[1] = colourText[2] = 1.f;
-
-		CG_Text_Paint_Ext( 4 + size + 2, y + 12, 0.2f, 0.2f, colourText, listItem->message, 0, 0, 0, &cgs.media.limboFont2 );
-	}
+    pmListItem_t *item = cg_pmWaitingList;
+    for (int i = 0; item && i < count; ++i) {
+        const int fadeStart = item->time + CG_TimeForPopup(item->type) + PM_WAITTIME;
+        const int fadeTime = PM_FADETIME;
+        float alpha = 1.f;
+        if (cg.time > fadeStart)
+            alpha = fadeTime > 0 ? Com_Clamp(0.f, 1.f, 1.f - float(cg.time - fadeStart) / fadeTime) : 0.f;
+        vec4_t textColor = {1.f, 1.f, 1.f, alpha};
+        vec4_t iconColor = {1.f, item->flag == 2 ? 0.f : 1.f, item->flag ? 0.f : 1.f, alpha};
+        float x = 4;
+        if (item->first[0]) {
+            CG_Text_Paint_Ext(x, y + 12, 0.2f, 0.2f, textColor, item->first, 0, 0, 0, &cgs.media.limboFont2);
+            x += CG_Text_Width_Ext(item->first, 0.2f, 0, &cgs.media.limboFont2) + 2;
+        }
+        trap_R_SetColor(iconColor);
+        const float width = item->first[0] && item->shader != cgs.media.pmImages[PM_DEATH] ? 2 * size : size;
+        CG_DrawPic(x, y, width, size, item->shader);
+        trap_R_SetColor(NULL);
+        CG_Text_Paint_Ext(x + width + 2, y + 12, 0.2f, 0.2f, textColor, item->message, 0, 0, 0, &cgs.media.limboFont2);
+        y -= size + 2;
+        item = i == 0 ? cg_pmOldList : item->next;
+    }
 }
 
 void CG_DrawPMItemsBig( void ) {

@@ -3,7 +3,7 @@
 #define WINDOW_X        16
 #define WINDOW_Y        16
 #define WINDOW_WIDTH    608
-#define WINDOW_HEIGHT   304
+#define WINDOW_HEIGHT   340
 #define GROUP_NAME      "grpXmodTweaks"
 
 #include "ui/menumacros.h"
@@ -77,6 +77,11 @@ menuDef {
 	BIND( RIGHT_X+2, 240, (SUBWINDOW_WIDTH)-4, 10, "^7Playdead:",        .2, 8, "playdead",     "" )
 	BIND( RIGHT_X+2, 252, (SUBWINDOW_WIDTH)-4, 10, "^7Drop OBJ:",        .2, 8, "dropobj",     "" )
 	BIND( RIGHT_X+2, 264, (SUBWINDOW_WIDTH)-4, 10, "^7Drop Weapon:",     .2, 8, "dropweapon",     "" )
+
+    SUBWINDOW( LEFT_X, 256, (SUBWINDOW_WIDTH), 52, "PLAYER TOOLS" )
+    BIND( LEFT_X+2, 272, (SUBWINDOW_WIDTH)-4, 10, "Quick Class Menu:", .2, 8, "classmenu", "Choose a class and primary weapon for your next spawn" )
+    BIND( LEFT_X+2, 284, (SUBWINDOW_WIDTH)-4, 10, "Reset Enemy Timer:", .2, 8, "resetTimer", "Synchronize your manually configured reinforcement timer" )
+    MULTI( LEFT_X+2, 296, (SUBWINDOW_WIDTH)-4, 10, "Load Profiles:", .2, 8, "cg_autoexec", cvarFloatList { "Off" 0 "Map" 1 "Class" 2 "Map + Class" 3 "Team" 4 "Map + Team" 5 "Class + Team" 6 "All" 7 }, "Run matching autoexec profiles when entering a map or changing class or team" )
 
 	// Buttons
 	BUTTON( 6,                          WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-20), 18, "VID_RESTART", .3, 14, close xmod_misc ; exec "vid_restart" )

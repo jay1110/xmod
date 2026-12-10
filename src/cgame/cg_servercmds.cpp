@@ -1216,6 +1216,7 @@ require a reload of all the media
 ===============
 */
 static void CG_MapRestart( void ) {
+    trap_Cvar_Set("cg_spawnTimer_set", "-1");
 	if ( cg_showmiss.integer ) {
 		CG_Printf( "CG_MapRestart\n" );
 	}
