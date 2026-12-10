@@ -2150,12 +2150,16 @@ void ClientUserinfoChanged( int clientNum ) {
     // Direct trap_SetConfigstring broadcasts to ALL clients, exceeding the 128-slot
     // reliable command buffer. Dirty flags + throttled processing prevents this.
     {
-        trap_GetConfigstring( CS_PLAYERS + clientNum, oldname, sizeof( oldname ) );
+        if (level.csPlayersDirty[clientNum])
+            Q_strncpyz(oldname, level.csPlayersData[clientNum], sizeof(oldname));
+        else
+            trap_GetConfigstring(CS_PLAYERS + clientNum, oldname, sizeof(oldname));
         Q_strncpyz( level.csPlayersData[clientNum], s, sizeof(level.csPlayersData[clientNum]) );
         level.csPlayersDirty[clientNum] = qtrue;
     }
 
-    if (Q_stricmp( oldname, s )) {
+    const bool playerInfoChanged = Q_stricmp(oldname, s) != 0;
+    if (playerInfoChanged) {
         G_LogPrintf( "ClientUserinfoChanged: %i %s\n", clientNum, s );
         G_DPrintf( "ClientUserinfoChanged: %i :: %s\n", clientNum, s );
     }
@@ -2185,7 +2189,7 @@ void ClientUserinfoChanged( int clientNum ) {
     }
 
     // Call Lua et_ClientUserinfoChanged callback
-    G_LuaHook_ClientUserinfoChanged(clientNum);
+    G_LuaHook_ClientUserinfoChanged(clientNum, playerInfoChanged);
 }
 
 // A warmup restart can reload qagame while the first GUID challenge is pending.
@@ -2781,9 +2785,11 @@ void ClientBegin( int clientNum )
 	Q_strncpyz(client->pers.lasthealth, "nobody", sizeof(client->pers.lasthealth));
 	Q_strncpyz(client->pers.lastkill, "nobody", sizeof(client->pers.lastkill));
 	Q_strncpyz(client->pers.lastrevive, "nobody", sizeof(client->pers.lastrevive));
+	client->pers.lastAmmoClient = client->pers.lastHealthClient = client->pers.lastReviverClient = -1;
+	client->pers.lastVictimClient = client->pers.lastKillerClient = -1;
 
 	// locate ent at a spawn point
-	ClientSpawn( ent, qfalse );
+	ClientSpawn( ent, qfalse, qtrue );
 
 	// Xian -- Changed below for team independant maxlives
 	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
@@ -2906,7 +2912,7 @@ void ClientBegin( int clientNum )
 	g_clientObjects[clientNum].notifyBegin();
 
 	// Call Lua et_ClientBegin callback
-	G_LuaHook_ClientBegin(clientNum);
+	G_LuaHook_ClientBegin(clientNum, enteringMap && !(ent->r.svFlags & SVF_BOT));
 }
 
 gentity_t *SelectSpawnPointFromList( char *list, vec3_t spawn_origin, vec3_t spawn_angles )
@@ -2977,7 +2983,7 @@ after the first ClientBegin, and after each respawn
 Initializes all non-persistant parts of playerState
 ============
 */
-void ClientSpawn( gentity_t *ent, qboolean revived )
+void ClientSpawn( gentity_t *ent, qboolean revived, qboolean fromClientBegin )
 {
 	vec3_t		spawn_origin, spawn_angles;
 	int			i;
@@ -3380,8 +3386,7 @@ void ClientSpawn( gentity_t *ent, qboolean revived )
 	// It's only reset when: 1) Player gets revenge (g_combat.cpp), 2) Player first connects (uninitialized)
 
 	// Call Lua et_ClientSpawn callback
-	// Note: teamChange and restoreHealth are set to qfalse for now
-	G_LuaHook_ClientSpawn(ent - g_entities, revived, qfalse, qfalse);
+	G_LuaHook_ClientSpawn(ent - g_entities, revived, fromClientBegin, qtrue);
 }
 
 

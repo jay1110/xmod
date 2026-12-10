@@ -1,6 +1,7 @@
 #include <bgame/impl.h>
 #include <bgame/numeric_text.h>
 #include <game/xp_score.h>
+#include <game/g_lua.h>
 #include <cfloat>
 #include <climits>
 
@@ -109,7 +110,7 @@ bool G_IsSkillPolicyCvar(const vmCvar_t *cv) {
 
 void G_SetPlayerSkill( gclient_t *client, skillType_t skill ) {
 	if (!client || static_cast<unsigned>(skill) >= SK_NUM_SKILLS) return;
-	client->sess.skill[skill] = 0;
+	int nextLevel = 0;
 	if (!n_noSkillUpgrades.integer) {
 		// The cap counts levels including level zero (six permits level five).
 		const int cap = skillLevelCaps[skill]->integer;
@@ -117,10 +118,14 @@ void G_SetPlayerSkill( gclient_t *client, skillType_t skill ) {
 		for (int i = count; i > 1; --i) {
 			const int threshold = skillLevels[skill][i - 1];
 			if (threshold >= 0 && client->sess.skillpoints[skill] >= threshold) {
-				client->sess.skill[skill] = i - 1;
+				nextLevel = i - 1;
 				break;
 			}
 		}
+	}
+
+	if (!level.clients || !G_LuaHook_SetPlayerSkill(static_cast<int>(client - level.clients), skill, nextLevel)) {
+		client->sess.skill[skill] = nextLevel;
 	}
 
 	// LMS uses this field for kills rather than experience.
@@ -147,6 +152,7 @@ extern qboolean AddWeaponToPlayer( gclient_t *client, weapon_t weapon, int ammo,
 // TAT 11/6/2002
 //		Local func to actual do skill upgrade, used by both MP skill system, and SP scripted skill system
 static void G_UpgradeSkill( gentity_t *ent, skillType_t skill ) {
+	if (G_LuaHook_UpgradeSkill(static_cast<int>(ent - g_entities), skill)) return;
 	G_DebugAddSkillLevel( ent, skill );
 	// A single award can cross multiple thresholds. Use the same rank as a reconnect.
 	G_CalcRank(ent->client);

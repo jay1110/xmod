@@ -72,6 +72,7 @@ Updated: 2026-12-11 · Unreleased
 - **Added:**
   - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
   - Exposed the 184 N!tmod entity and player field entries to Lua, with per-module write protection and player-origin compatibility.
+  - Added Lua obituary replacements, skill vetoes, SHA-1 module allow-lists, startup IPC and loading helpers from PK3 files.
   - Added targeted item grants, class disguises and reversible player blackouts.
   - Added admin commands to drop health and ammo packs, poison a player or gib yourself.
   - Added independent `!burn` and `!nade` rights, explicit all-player targets and an entity capacity check for grenade commands.
@@ -187,6 +188,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
 - **Added:**
   - Lua-Abfragen für Teamgrößen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergänzt. Serverweite Chatlimits sind optional.
   - Alle 184 N!tmod-Feldeinträge für Entities und Spieler in Lua verfügbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.
+  - Lua kann Todesmeldungen ersetzen, Skilländerungen stoppen, Module per SHA-1 freigeben, beim Laden per IPC senden und Hilfsdateien aus PK3 lesen.
   - Gezielte Gegenstandsvergabe, Klassenverkleidung und ein- und ausschaltbare Sichtblenden ergänzt.
   - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergänzt.
   - Eigene Rechte für `!burn` und `!nade`, ein ausdrückliches Ziel für alle Spieler und eine Kapazitätsprüfung für Granatenbefehle ergänzt.

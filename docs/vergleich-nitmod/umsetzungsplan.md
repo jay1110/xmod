@@ -89,6 +89,8 @@ Die folgenden Punkte erweitern die sieben C4-Kernfunktionen und sind offen, in d
 
 **D2, Lua-Spawnfelder.** Alle 66 Schlüssel wurden auf Radar und nach dem Wechsel auf Oasis auf beiden Windows-Architekturen geprüft. Der Test setzte Werte auf einer neu angelegten Entity, las sie zurück und prüfte nach dem Freigeben den leeren Slot. Zwei Clients pro Windows-Architektur bestätigten auf Radar die vier Lua-Abfragen für Teamgrößen, Levelnamen, Rechte und Chat-Floodstatus. Das gemeinsame Limit blockierte eine Privatnachricht direkt nach öffentlichem Chat und erlaubte sie nach Ablauf des Intervalls.
 
+**D2, Felder, Hooks und Module.** Windows x86 und x64 prüften alle 184 Tabelleneinträge sowie natives und importiertes Feldverhalten im selben Serverprozess. Ein zweiter Client erhielt die ersetzte Todesmeldung. Original- und Xmod-Module konnten Skilländerungen mit ihrem jeweiligen Rückgabewert stoppen. Erfolgreich geprüft wurden außerdem lose und gepackte Lua-Hilfsdateien, SHA-1-Freigaben, eine abgewiesene Datei, IPC beim Laden und die Aufrufe für Print, Begin und Spawn. Xmod nutzt weiterhin seine eigenen Waffen-/Powerup-IDs und Lua 5.4.
+
 | Paket | Änderung | Fertig, wenn … |
 |---|---|---|
 | D1 · Kommandos und Rechte | Echte Funktionslücken wie die zusätzliche Warnung, Stimmsteuerung sowie Such-/Filtermöglichkeiten getrennt von Kurzformen auf bestehende Handler ergänzen. 16 N!tmod-Rechte und die abweichenden Sammelrechte bewusst abbilden. Bei Bedarf zusätzliche Admin-Sitzungsfreigabe. | Für jedes Recht gibt es einen positiven und negativen Spieler-Test, einen Konsolenfall und einen protokollierten Eingriff. Mehrdeutige Namen und Präfixe verändern keine Konten. Ein importierter Sammelgrant macht einen Benutzer nicht versehentlich immun oder unsichtbar. |

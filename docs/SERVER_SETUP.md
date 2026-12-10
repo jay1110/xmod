@@ -71,7 +71,7 @@ an extra nested `xmod` directory.
 
 `g_floodProtect 1` enables a shared limit for chat, private messages, admin chat and voice. The Xmod default is off. `g_floodThreshold` allows six messages per 30-second window by default. `g_floodWait` sets the minimum interval in milliseconds (default 1000). A value of zero or less disables the respective limit. Changes take effect during play. `B/censorImmunity` exempts an account. A personal `!nospam` restriction still applies.
 
-Add imported script filenames, including the `.lua` extension, to `lua_nitmodModules` as well as `lua_modules` to enable N!tmod field checks. Read-only writes and invalid array indices raise Lua errors. Player `origin` accesses `ps.origin`. Other modules keep native Xmod field behavior. Both use Xmod weapon, entity and powerup IDs.
+Add imported script filenames, including the `.lua` extension, to `lua_nitmodModules` as well as `lua_modules` to enable N!tmod field checks. Read-only writes and invalid array indices raise Lua errors. Player `origin` accesses `ps.origin`. Other modules keep native Xmod field behavior. Both use Xmod weapon, entity and powerup IDs. Imported modules can return replacement obituary text, veto a skill change with `-1`, and load loose or PK3 helpers through the game filesystem. `lua_allowedModules` accepts complete SHA-1 digests and legacy Xmod IDs separated by spaces, commas or semicolons.
 
 ### Map voting and public votes
 
@@ -188,7 +188,7 @@ Mod-Ordner wie `xmod/admin.log` erzeugt keinen zusätzlichen `xmod`-Unterordner.
 
 `g_floodProtect 1` aktiviert ein gemeinsames Limit für Chat, Privatnachrichten, Adminchat und Sprachmeldungen. In Xmod ist es standardmäßig aus. `g_floodThreshold` erlaubt standardmäßig sechs Nachrichten pro 30-Sekunden-Fenster. `g_floodWait` setzt den Mindestabstand in Millisekunden (Standard 1000). Null oder ein negativer Wert deaktiviert das jeweilige Limit. Änderungen wirken im laufenden Spiel. `B/censorImmunity` nimmt ein Konto aus. Eine persönliche `!nospam`-Auflage gilt weiterhin.
 
-Für importierte Skripte die Dateinamen mit `.lua` zusätzlich zu `lua_modules` in `lua_nitmodModules` eintragen. Im N!tmod-Modus lösen schreibgeschützte Felder und ungültige Arrayindizes Lua-Fehler aus. `origin` eines Spielers greift auf `ps.origin` zu. Andere Module behalten das native Xmod-Verhalten. Beide verwenden Xmods Waffen-, Entity- und Powerup-IDs.
+Für importierte Skripte die Dateinamen mit `.lua` zusätzlich zu `lua_modules` in `lua_nitmodModules` eintragen. Im N!tmod-Modus lösen schreibgeschützte Felder und ungültige Arrayindizes Lua-Fehler aus. `origin` eines Spielers greift auf `ps.origin` zu. Andere Module behalten das native Xmod-Verhalten. Beide verwenden Xmods Waffen-, Entity- und Powerup-IDs. Importierte Module können Todesmeldungen ersetzen, mit `-1` gegen Skilländerungen stimmen und lose oder gepackte Hilfsdateien laden. `lua_allowedModules` erwartet vollständige SHA-1-Werte oder bisherige Xmod-Kennungen, getrennt durch Leerzeichen, Kommas oder Semikolons.
 
 ### Kartenwahl und öffentliche Abstimmungen
 

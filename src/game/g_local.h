@@ -1630,7 +1630,7 @@ void BeginIntermission (void);
 void InitClientPersistant (gclient_t *client);
 void InitClientResp (gclient_t *client);
 void InitBodyQue (void);
-void ClientSpawn( gentity_t *ent, qboolean revived );
+void ClientSpawn( gentity_t *ent, qboolean revived, qboolean fromClientBegin = qfalse );
 void player_die (gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int damage, int mod);
 void AddScore( gentity_t *ent, int score );
 void AddKillScore( gentity_t *ent, int score );

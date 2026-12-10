@@ -7,6 +7,7 @@
 
 #include <bgame/impl.h>
 #include <bgame/surfaceflags.h>
+#include <game/lua_module_sha1.h>
 #include <game/g_lua.h>
 #include <game/g_spawn_fields.h>
 #include <game/g_lua_entityfields.h>
@@ -4648,6 +4649,98 @@ qboolean G_LuaGetNamedFunction(lua_vm_t* vm, const char* name)
 // G_LuaStartVM - Start a Lua VM
 ///////////////////////////////////////////////////////////////////////////////
 
+static bool LuaListContains(const char *list, const char *entry)
+{
+    const char *separators = " ,;\t\r\n";
+    const size_t wanted = strlen(entry);
+    while (*list) {
+        list += strspn(list, separators);
+        const size_t length = strcspn(list, separators);
+        if (length && length == wanted && !Q_stricmpn(list, entry, length)) return true;
+        list += length;
+    }
+    return false;
+}
+
+// Return chunk, error, found. A malformed file must stop require's search.
+static int LuaLoadVirtualFile(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    fileHandle_t file = 0;
+    int length = -1;
+    if (*path && *path != '/' && !strchr(path, ':') && !strchr(path, '\\')) {
+        length = trap_FS_FOpenFile(path, &file, FS_READ);
+    }
+    if (!file || length < 0 || length > LUA_MAX_FSIZE) {
+        if (file) trap_FS_FCloseFile(file);
+        lua_pushnil(L);
+        lua_pushfstring(L, "cannot load game file '%s'", path);
+        lua_pushboolean(L, length > LUA_MAX_FSIZE);
+        return 3;
+    }
+    char *source = static_cast<char *>(malloc(length + 1));
+    if (!source) {
+        trap_FS_FCloseFile(file);
+        return luaL_error(L, "out of memory loading %s", path);
+    }
+    trap_FS_Read(source, length, file);
+    trap_FS_FCloseFile(file);
+    source[length] = 0;
+    int start = length >= 3 && !memcmp(source, "\xef\xbb\xbf", 3) ? 3 : 0;
+    if (source[start] == '#') {
+        while (start < length && source[start] != '\n') ++start;
+    }
+    const int result = luaL_loadbufferx(L, source + start, length - start, va("@%s", path), "t");
+    free(source);
+    if (result != LUA_OK) {
+        lua_pushnil(L);
+        lua_insert(L, -2);
+    } else {
+        lua_pushnil(L);
+    }
+    lua_pushboolean(L, 1);
+    return 3;
+}
+
+static bool LuaInstallVirtualLoader(lua_State *L)
+{
+    // Keep the 5.4 interpreter. Provide 5.1 script names and resolve PK3 or loose helpers via the game.
+    static const char setup[] = R"lua(
+local read = ...
+local nativeLoad = loadfile
+function loadfile(path, mode, env)
+    if type(path) ~= "string" then return nativeLoad(path, mode, env) end
+    local chunk, err, found = read(path)
+    if not found then
+        if env == nil then return nativeLoad(path, mode) end
+        return nativeLoad(path, mode, env)
+    end
+    if chunk and env ~= nil then debug.setupvalue(chunk, 1, env) end
+    return chunk, err
+end
+function dofile(path)
+    local chunk, err = loadfile(path)
+    if not chunk then error(err, 2) end
+    return chunk()
+end
+table.insert(package.searchers, 2, function(name)
+    local base = name:gsub("%.", "/")
+    for _, path in ipairs({base .. ".lua", "lualibs/" .. base .. ".lua", base .. "/init.lua"}) do
+        local chunk, err, found = read(path)
+        if chunk then return chunk, path end
+        if found then error(err, 2) end
+    end
+    return "no game module '" .. name .. "'"
+end)
+package.loaders = package.searchers
+unpack = table.unpack
+loadstring = load
+)lua";
+    if (luaL_loadbuffer(L, setup, sizeof(setup) - 1, "=xmod Lua compatibility") != LUA_OK) return false;
+    lua_pushcfunction(L, LuaLoadVirtualFile);
+    return lua_pcall(L, 1, 0, 0) == LUA_OK;
+}
+
 qboolean G_LuaStartVM(lua_vm_t* vm)
 {
     int res;
@@ -4702,26 +4795,27 @@ qboolean G_LuaStartVM(lua_vm_t* vm)
 
     // Register et library
     luaL_newlib(vm->L, etlib);
-    vm->nitmodCompatibility = false;
-    char fieldModules[MAX_CVAR_VALUE_STRING];
-    trap_Cvar_VariableStringBuffer("lua_nitmodModules", fieldModules, sizeof(fieldModules));
-    const char *separator = " ,;\t";
-    const char *cursor = fieldModules;
-    while (*cursor) {
-        cursor += strspn(cursor, separator);
-        const size_t length = strcspn(cursor, separator);
-        if (length && strlen(vm->file_name) == length && !Q_stricmpn(cursor, vm->file_name, length)) {
-            vm->nitmodCompatibility = true;
-            lua_pushboolean(vm->L, 1);
-            lua_pushcclosure(vm->L, _et_gentity_get, 1);
-            lua_setfield(vm->L, -2, "gentity_get");
-            lua_pushboolean(vm->L, 1);
-            lua_pushcclosure(vm->L, _et_gentity_set, 1);
-            lua_setfield(vm->L, -2, "gentity_set");
-            break;
+    vm->inSkillHook = false;
+    if (vm->nitmodCompatibility) {
+        lua_pushboolean(vm->L, 1);
+        lua_pushcclosure(vm->L, _et_gentity_get, 1);
+        lua_setfield(vm->L, -2, "gentity_get");
+        lua_pushboolean(vm->L, 1);
+        lua_pushcclosure(vm->L, _et_gentity_set, 1);
+        lua_setfield(vm->L, -2, "gentity_set");
+        if (!LuaInstallVirtualLoader(vm->L)) {
+            G_Printf("Lua API: failed to initialize compatibility for %s: %s\n", vm->file_name, lua_tostring(vm->L, -1));
+            return qfalse;
         }
-        cursor += length;
     }
+#if defined(__EMSCRIPTEN__)
+    lua_pushliteral(vm->L, "wasm32");
+#elif defined(_WIN32)
+    lua_pushliteral(vm->L, "WIN32");
+#else
+    lua_pushliteral(vm->L, "UNIX");
+#endif
+    lua_setfield(vm->L, -2, "HOSTARCH");
     lua_setglobal(vm->L, "et");
     
     // Register game constants
@@ -4855,8 +4949,7 @@ qboolean G_LuaRunIsolated(const char* modName)
     *(code + flen) = '\0';
     trap_FS_FCloseFile(f);
 
-    // Compute signature hash for the code
-    // Using a simple hash algorithm since SHA1 is not available
+    // Preserve the module ID reported by existing Xmod scripts.
     {
         unsigned long hash1 = 5381;
         unsigned long hash2 = 0;
@@ -4878,20 +4971,19 @@ qboolean G_LuaRunIsolated(const char* modName)
             hash1 & 0xFFFFFFFF, hash2 & 0xFFFFFFFF);
     }
 
-    // Check ACL if lua_allowedModules is set
-    if (allowedModules[0] != '\0') {
-        char signatureUpper[41];
-        
-        Q_strncpyz(signatureUpper, signature, sizeof(signatureUpper));
-        Q_strupr(signatureUpper);
-        
-        // ETLegacy uses simple strstr substring matching
-        if (!strstr(allowedModules, signatureUpper)) {
-            // Module signature not in allowed list
-            G_Printf("Lua API: Lua module [%s] [%s] disallowed by ACL\n", filename, signature);
-            free(code);
-            return qfalse;
-        }
+    char compatibilityModules[MAX_CVAR_VALUE_STRING];
+    trap_Cvar_VariableStringBuffer("lua_nitmodModules", compatibilityModules, sizeof(compatibilityModules));
+    const bool imported = LuaListContains(compatibilityModules, filename);
+    const string sha1 = luaModuleSha1(code, flen);
+    if (*allowedModules && !LuaListContains(allowedModules, sha1.c_str()) &&
+        !LuaListContains(allowedModules, signature)) {
+        G_Printf("Lua API: Lua module [%s] [%s] disallowed by ACL\n", filename, signature);
+        free(code);
+        return qfalse;
+    }
+    if (imported) {
+        Q_strncpyz(signature, sha1.c_str(), sizeof(signature));
+        Q_strupr(signature);
     }
 
     // Init lua_vm_t struct
@@ -4902,7 +4994,8 @@ qboolean G_LuaRunIsolated(const char* modName)
         return qfalse;
     }
 
-    vm->id = -1;
+    vm->id = freeVM;
+    vm->nitmodCompatibility = imported;
     Q_strncpyz(vm->file_name, filename, sizeof(vm->file_name));
     Q_strncpyz(vm->mod_name, "", sizeof(vm->mod_name));
     Q_strncpyz(vm->mod_signature, signature, sizeof(vm->mod_signature));
@@ -4912,9 +5005,8 @@ qboolean G_LuaRunIsolated(const char* modName)
     vm->L = NULL;
 
     // Start lua virtual machine
+    lVM[freeVM] = vm;
     if (G_LuaStartVM(vm)) {
-        vm->id = freeVM;
-        lVM[freeVM] = vm;
         return qtrue;
     } else {
         G_LuaStopVM(vm);
@@ -5083,6 +5175,7 @@ void G_LuaStackDump(void)
     vm->code_size = 0;
     vm->err = 0;
     vm->id = -1;
+    vm->nitmodCompatibility = false;
     vm->L = NULL;
     Q_strncpyz(vm->mod_name, "", sizeof(vm->mod_name));
     Q_strncpyz(vm->mod_signature, "", sizeof(vm->mod_signature));
@@ -5264,7 +5357,7 @@ void G_LuaHook_ClientDisconnect(int clientNum)
 }
 
 // G_LuaHook_ClientBegin - Called when a client begins
-void G_LuaHook_ClientBegin(int clientNum)
+void G_LuaHook_ClientBegin(int clientNum, bool notifyImported)
 {
     int i;
     lua_vm_t* vm;
@@ -5272,7 +5365,7 @@ void G_LuaHook_ClientBegin(int clientNum)
     for (i = 0; i < LUA_NUM_VM; i++) {
         vm = lVM[i];
         if (vm) {
-            if (vm->id < 0) {
+            if (vm->id < 0 || (vm->nitmodCompatibility && !notifyImported)) {
                 continue;
             }
             if (!G_LuaGetNamedFunction(vm, "et_ClientBegin")) {
@@ -5289,7 +5382,7 @@ void G_LuaHook_ClientBegin(int clientNum)
 }
 
 // G_LuaHook_ClientUserinfoChanged - Called when a client's userinfo changes
-void G_LuaHook_ClientUserinfoChanged(int clientNum)
+void G_LuaHook_ClientUserinfoChanged(int clientNum, bool notifyImported)
 {
     int i;
     lua_vm_t* vm;
@@ -5297,7 +5390,7 @@ void G_LuaHook_ClientUserinfoChanged(int clientNum)
     for (i = 0; i < LUA_NUM_VM; i++) {
         vm = lVM[i];
         if (vm) {
-            if (vm->id < 0) {
+            if (vm->id < 0 || (vm->nitmodCompatibility && !notifyImported)) {
                 continue;
             }
             if (!G_LuaGetNamedFunction(vm, "et_ClientUserinfoChanged")) {
@@ -5331,8 +5424,8 @@ void G_LuaHook_ClientSpawn(int clientNum, qboolean revived, qboolean teamChange,
             // Arguments
             lua_pushinteger(vm->L, clientNum);
             lua_pushinteger(vm->L, (int)revived);
-            lua_pushinteger(vm->L, (int)teamChange);
-            lua_pushinteger(vm->L, (int)restoreHealth);
+            lua_pushinteger(vm->L, vm->nitmodCompatibility ? teamChange : 0);
+            lua_pushinteger(vm->L, vm->nitmodCompatibility ? restoreHealth : 0);
             // Call
             if (!G_LuaCall(vm, "et_ClientSpawn", 4, 0)) {
                 continue;
@@ -5411,55 +5504,41 @@ qboolean G_LuaHook_ConsoleCommand(char* command)
 }
 
 // G_LuaHook_Print - Called when text is printed
-void G_LuaHook_Print(char* text)
+void G_LuaHook_Print(char *text)
 {
-    int i;
-    lua_vm_t* vm;
-
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
-            }
-            if (!G_LuaGetNamedFunction(vm, "et_Print")) {
-                continue;
-            }
-            // Arguments
-            lua_pushstring(vm->L, text);
-            // Call
-            if (!G_LuaCall(vm, "et_Print", 1, 0)) {
-                continue;
-            }
-        }
+    static bool printing = false;
+    if (printing) return;
+    printing = true;
+    for (lua_vm_t *vm : lVM) {
+        if (!vm || vm->id < 0 || !G_LuaGetNamedFunction(vm, "et_Print")) continue;
+        lua_pushstring(vm->L, text);
+        G_LuaCall(vm, "et_Print", 1, 0);
     }
+    printing = false;
 }
 
 // G_LuaHook_Obituary - Called when a player dies
-void G_LuaHook_Obituary(int victim, int killer, int meansOfDeath)
+qboolean G_LuaHook_Obituary(int victim, int killer, int meansOfDeath)
 {
-    int i;
-    lua_vm_t* vm;
-
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
+    for (lua_vm_t *vm : lVM) {
+        if (!vm || vm->id < 0 || !G_LuaGetNamedFunction(vm, "et_Obituary")) continue;
+        lua_pushinteger(vm->L, victim);
+        lua_pushinteger(vm->L, killer);
+        lua_pushinteger(vm->L, meansOfDeath);
+        if (!G_LuaCall(vm, "et_Obituary", 3, 1)) continue;
+        if (vm->nitmodCompatibility && lua_type(vm->L, -1) == LUA_TSTRING) {
+            char text[MAX_STRING_CHARS - 16];
+            Q_strncpyz(text, lua_tostring(vm->L, -1), sizeof(text));
+            lua_pop(vm->L, 1);
+            for (char *p = text; *p; ++p) {
+                if (static_cast<unsigned char>(*p) < 32 || *p == '"' || *p == '\\') *p = ' ';
             }
-            if (!G_LuaGetNamedFunction(vm, "et_Obituary")) {
-                continue;
-            }
-            // Arguments
-            lua_pushinteger(vm->L, victim);
-            lua_pushinteger(vm->L, killer);
-            lua_pushinteger(vm->L, meansOfDeath);
-            // Call
-            if (!G_LuaCall(vm, "et_Obituary", 3, 0)) {
-                continue;
-            }
+            trap_SendServerCommand(-1, va("cpm \"%s\n\"", text));
+            return qtrue;
         }
+        lua_pop(vm->L, 1);
     }
+    return qfalse;
 }
 
 // G_LuaHook_Damage - Called when damage is dealt
@@ -5601,79 +5680,37 @@ void G_LuaHook_Revive(int clientNum, int reviverNum)
     }
 }
 
-// G_LuaHook_SetPlayerSkill - Called when a player's skill is set
-// Returns qtrue if skill change should be blocked
-qboolean G_LuaHook_SetPlayerSkill(int clientNum, int skill, int level)
+static qboolean LuaSkillHook(const char *hook, int clientNum, int skill, int nextLevel, bool upgrade)
 {
-    int i;
-    lua_vm_t* vm;
+    for (lua_vm_t *vm : lVM) {
+        if (!vm || vm->id < 0 || vm->inSkillHook || !G_LuaGetNamedFunction(vm, hook)) continue;
+        // The original UpgradeSkill callback encodes the player as a negated slot.
+        lua_pushinteger(vm->L, upgrade && vm->nitmodCompatibility ? -clientNum : clientNum);
+        lua_pushinteger(vm->L, skill);
+        const bool includeLevel = !upgrade && !vm->nitmodCompatibility;
+        if (includeLevel) lua_pushinteger(vm->L, nextLevel);
 
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
-            }
-            if (!G_LuaGetNamedFunction(vm, "et_SetPlayerSkill")) {
-                continue;
-            }
-            // Arguments
-            lua_pushinteger(vm->L, clientNum);
-            lua_pushinteger(vm->L, skill);
-            lua_pushinteger(vm->L, level);
-            // Call
-            if (!G_LuaCall(vm, "et_SetPlayerSkill", 3, 1)) {
-                continue;
-            }
-            // Return values - return 1 to block skill change
-            if (lua_isnumber(vm->L, -1)) {
-                if (lua_tointeger(vm->L, -1) == 1) {
-                    lua_pop(vm->L, 1);
-                    return qtrue;
-                }
-            }
-            lua_pop(vm->L, 1);
-        }
+        // A script may award XP while handling a skill change.
+        vm->inSkillHook = true;
+        const bool called = G_LuaCall(vm, hook, includeLevel ? 3 : 2, 1);
+        vm->inSkillHook = false;
+        if (!called) continue;
+        const int veto = includeLevel ? 1 : -1;
+        const bool blocked = lua_isnumber(vm->L, -1) && lua_tointeger(vm->L, -1) == veto;
+        lua_pop(vm->L, 1);
+        if (blocked) return qtrue;
     }
     return qfalse;
 }
 
-// G_LuaHook_UpgradeSkill - Called when a player gets a skill upgrade
-// Returns qtrue if skill upgrade should be blocked
-// NOTE: ETLegacy API uses -1 as the blocking return value for this callback,
-// while other fire callbacks use 1. This is intentional for ETLegacy compatibility.
+qboolean G_LuaHook_SetPlayerSkill(int clientNum, int skill, int nextLevel)
+{
+    return LuaSkillHook("et_SetPlayerSkill", clientNum, skill, nextLevel, false);
+}
+
 qboolean G_LuaHook_UpgradeSkill(int clientNum, int skill)
 {
-    int i;
-    lua_vm_t* vm;
-
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
-            }
-            if (!G_LuaGetNamedFunction(vm, "et_UpgradeSkill")) {
-                continue;
-            }
-            // Arguments
-            lua_pushinteger(vm->L, clientNum);
-            lua_pushinteger(vm->L, skill);
-            // Call
-            if (!G_LuaCall(vm, "et_UpgradeSkill", 2, 1)) {
-                continue;
-            }
-            // Return values - return -1 to block skill upgrade
-            if (lua_isnumber(vm->L, -1)) {
-                if (lua_tointeger(vm->L, -1) == -1) {
-                    lua_pop(vm->L, 1);
-                    return qtrue;
-                }
-            }
-            lua_pop(vm->L, 1);
-        }
-    }
-    return qfalse;
+    return LuaSkillHook("et_UpgradeSkill", clientNum, skill, 0, true);
 }
 
 // G_LuaHook_FixedMGFire - Called when a fixed MG42 is fired

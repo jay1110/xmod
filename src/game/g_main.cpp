@@ -948,6 +948,7 @@ void QDECL G_Printf( const char *fmt, ... ) {
 	va_end (argptr);
 
 	trap_Printf( text );
+	G_LuaHook_Print(text);
 }
 //bani
 void QDECL G_Printf( const char *fmt, ... )_attribute((format(printf,1,2)));
