@@ -2,7 +2,7 @@
 
 ## English
 
-Updated: 2026-12-10 · Unreleased
+Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
   - Lua can read and update live entity spawn fields, including rotation and target names.
@@ -25,7 +25,7 @@ Updated: 2026-12-10 · Unreleased
   - Restored saved XP when warmup restarts the map during a player's first GUID check.
   - Saved final session data and XP before closing SQLite during map shutdown.
   - Prevented delayed first spawns after warmup or map restarts from forcing players into another respawn wave.
-  - Fixed macOS Universal packaging and Alpine Linux headers. CI checks the three packaged Mac modules on Intel and Apple Silicon.
+  - Fixed macOS Universal packaging and Alpine Linux headers. All three packaged Mac modules passed native load tests on Intel and Apple Silicon.
   - Fixed configuration documentation lookup on case-sensitive filesystems to unblock Linux documentation builds.
   - Kept heartbeat and screenshot transport failures out of permanent cheat bans.
   - Detected CCHookReloaded 1.4.0 with DEP disabled on Windows x86; confirmed a GAMEHACK kick in a local live test.
@@ -151,7 +151,7 @@ Stand: 10.12.2026 · Noch nicht veröffentlicht
   - Gespeicherte XP werden auch geladen, wenn die Karte während der ersten GUID-Prüfung nach dem Warmup neu startet.
   - Abschließende Sitzungsdaten und XP beim Mapende vor dem Schließen von SQLite gespeichert.
   - Verspätete erste Spawns nach Warmup oder Map-Restarts schicken Spieler nicht mehr in eine zusätzliche Respawn-Welle.
-  - macOS-Universal-Pakete und Alpine-Linux-Header korrigiert. Die CI prüft die drei gepackten Mac-Module auf Intel und Apple Silicon.
+  - macOS-Universal-Pakete und Alpine-Linux-Header korrigiert. Alle drei gepackten Mac-Module bestanden die nativen Ladetests auf Intel und Apple Silicon.
   - Config-Dokumentation auch auf Dateisystemen mit Groß-/Kleinschreibung korrekt gefunden; Linux-Dokumentationsbuilds repariert.
   - Heartbeat- und Screenshot-Übertragungsfehler von permanenten Cheatsperren ausgenommen.
   - CCHookReloaded 1.4.0 unter Windows x86 mit deaktiviertem DEP erkannt; GAMEHACK-Kick im lokalen Live-Test bestätigt.

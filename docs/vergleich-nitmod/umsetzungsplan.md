@@ -134,7 +134,7 @@ Die [Einzelmatrix](befehle.md) dient als Arbeitsliste. Ein Alias mit denselben B
 | Linux i386 und x86_64, glibc | Alle sechs Module geladen. Der originale ET-2.60b-Server (i386) und der ETe-Server (x86_64) öffneten SQLite, meldeten die aktivierte Offline-Post und wechselten von Radar nach Oasis. |
 | Linux x86_64, musl | Spiel-, Client- und UI-Modul in Alpine 3.22 gebaut und mit sofortiger Symbolauflösung geladen. |
 | Linux ARM64, glibc | Alle drei Module für AArch64 mit Ubuntu 22.04 gebaut und mit QEMU in einem ARM64-Prozess geladen. |
-| macOS Universal | Der Intel- und Apple-Silicon-Lauf für diesen Stand ist noch offen. |
+| macOS Universal | Die nativen Runner haben die drei gepackten Universal-Module `qagame`, `cgame` und `ui` entpackt und geladen. Jedes Modul exportierte `dllEntry` und `vmMain`. Die heruntergeladenen Bundles enthalten jeweils x86_64 und arm64. [Intel-Test](https://github.com/jay1110/xmod/actions/runs/48728779450/job/149795687940) · [Apple-Silicon-Test](https://github.com/jay1110/xmod/actions/runs/48728779450/job/149795687905) |
 
 ## Freigabe eines Pakets
 
