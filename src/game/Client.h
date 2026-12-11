@@ -17,7 +17,7 @@ public:
     ~Client();
 
     void recordHit( AbstractHitVolume::zone_t, bool );
-    void addStats ( AbstractHitVolume::zone_t, int  );
+    hitRegion_t addStats ( AbstractHitVolume::zone_t, int  );
 
     void takeBulletDamageFrom( const TraceContext&, Client&, int, bool, const int mod );
 

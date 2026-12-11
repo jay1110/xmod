@@ -323,6 +323,7 @@ namespace builtins {
     Splat            splat;
     Splata           splata;
     Stats            stats;
+    SmgStats         smgStats;
     Status           status;
     Swap             swap;
     Swap             swapRestart(true);

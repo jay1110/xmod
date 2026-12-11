@@ -902,6 +902,28 @@ CG_DrawUpperRight
 
 =====================
 */
+static float CG_DrawRoundStats(float y) {
+    if (!cg_drawRoundStats.integer || !cg.snap || !atoi(Info_ValueForKey(cgs.rpcsXmodinfo, "imws2"))) return y;
+    const int subject = cg.snap->ps.clientNum;
+    if (subject < 0 || subject >= MAX_CLIENTS || !cgs.clientinfo[subject].infoValid ||
+        cgs.clientinfo[subject].team == TEAM_SPECTATOR) return y;
+    if (cgs.hudStatsSubject != subject || cgs.hudStatsRequestedAt > cg.time) {
+        cgs.hudStatsSubject = subject;
+        cgs.hudStatsRequestedAt = cgs.hudStatsReceivedAt = 0;
+    }
+    if (!cg.demoPlayback && (!cgs.hudStatsRequestedAt || cg.time - cgs.hudStatsRequestedAt >= 1000)) {
+        cgs.hudStatsRequestedAt = cg.time;
+        trap_SendClientCommand("roundhud");
+    }
+    if (!cgs.hudStatsReceivedAt || cg.time - cgs.hudStatsReceivedAt > 2500) return y;
+    const char *line = va("K %d   D %d   Spree %d   Head %d   Body %d", cgs.hudStatsKills, cgs.hudStatsDeaths,
+                          cgs.hudStatsSpree, cgs.hudStatsHead, cgs.hudStatsOther);
+    const float w = CG_Text_Width_Ext(line, .19f, 0, &cgs.media.limboFont1);
+    CG_Text_Paint_Ext(UPPERRIGHT_X - w, y + 11, .19f, .19f, colorWhite, line, 0, 0,
+                      ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+    return y + 14;
+}
+
 static void CG_DrawUpperRight( void ) {
 	float	y;
 
@@ -940,6 +962,8 @@ static void CG_DrawUpperRight( void ) {
 	if ( cg_drawPing.integer ) {
 		y = CG_DrawPing( y );
 	}
+
+    y = CG_DrawRoundStats(y);
 
 	if ( cg_drawSnapshot.integer ) {
 		y = CG_DrawSnapshot( y );

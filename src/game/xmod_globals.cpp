@@ -154,6 +154,15 @@ void authenticationCvarName(int clientNum, char* name, size_t size) {
 
 } // namespace
 
+int authenticatedAccountId(int slot) {
+    if (slot < 0 || slot >= level.maxclients || !g_entities[slot].client || (g_entities[slot].r.svFlags & SVF_BOT)) return -1;
+    const auto *session = g_sessions[slot];
+    const Client &client = g_clientObjects[slot];
+    if (!session || !session->isAuthenticated() || !client.authenticated ||
+        client.authGuid != session->getGuid() || client.authHwid != session->getHwid()) return -1;
+    return session->getUserId();
+}
+
 void saveClientAuthentication(int clientNum) {
     if (clientNum < 0 || clientNum >= MAX_CLIENTS) return;
 

@@ -1112,6 +1112,7 @@ static consoleCommand_t	commands[] =
 	{ "resetMaxSpeed", CG_ResetMaxSpeed_f },
 	{ "timerSet", CG_TimerSet_f },
     { "classmenu", CG_ClassMenu_f },
+    { "roundStats", CG_RoundStats_f },
     { "classpick", CG_QuickPick_f },
     { "class", CG_QuickClass_f },
 	{ "resetTimer", CG_ResetTimer_f },
@@ -1352,6 +1353,7 @@ void CG_InitConsoleCommands( void ) {
 	// Jaybird - Xmod commands
 	trap_AddCommand ("campaigninfo");
 	trap_AddCommand ("records");
+    trap_AddCommand("profileStats");
 	trap_AddCommand ("m");
 	trap_AddCommand ("messagemode4");
 	trap_AddCommand ("messagemode5");

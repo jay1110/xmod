@@ -34,6 +34,7 @@ void shutdownXmod();
 void updateClientSession(int clientNum);
 
 // Preserve confirmed identity across module reloads, never cached admin levels.
+int authenticatedAccountId(int slot);
 void saveClientAuthentication(int clientNum);
 void clearClientAuthentication(int clientNum);
 // Returns false only when a valid saved identity fails database authentication.

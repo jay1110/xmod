@@ -72,6 +72,7 @@ Updated: 2026-12-11 · Unreleased
 - **Added:**
   - Added a compact class and weapon selector plus console-only and graphical killfeed modes.
   - Added six two-color crosshairs, a manual reinforcement timer and optional map, class and team profiles.
+  - Added selected-player hit regions, round SMG rankings, an optional stats HUD and local lifetime profiles.
   - Added an offline N!tmod account, role, XP, ban and mute import with a dry run and repeat protection.
   - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
   - Exposed the 184 N!tmod entity and player field entries to Lua, with per-module write protection and player-origin compatibility.
@@ -191,6 +192,7 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
 - **Added:**
   - Kompakte Klassen- und Waffenwahl sowie Killfeed mit Konsolenausgabe und wählbarer Namensreihenfolge ergänzt.
   - Sechs zweifarbige Fadenkreuze, einen manuellen Verstärkungstimer und optionale Karten-, Klassen- und Teamprofile ergänzt.
+  - Trefferzonen des ausgewählten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergänzt.
   - Offline-Import für N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergänzt.
   - Lua-Abfragen für Teamgrößen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergänzt. Serverweite Chatlimits sind optional.
   - Alle 184 N!tmod-Feldeinträge für Entities und Spieler in Lua verfügbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.

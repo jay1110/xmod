@@ -1329,6 +1329,7 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
 
     // XMODINFO - Original CVARs
     Info_SetValueForKey( cs, "jver", XMOD_title );
+    Info_SetValueForKey(cs, "imws2", "1");
 
     // CVARS
     Info_SetValueForKey( cs, "0", cvars::bg_bulletmode.svalue );

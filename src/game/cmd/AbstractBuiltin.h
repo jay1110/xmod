@@ -191,6 +191,7 @@ namespace builtins {
     extern Splat        splat;
     extern Splata       splata;
     extern Stats        stats;
+    extern SmgStats     smgStats;
     extern Status       status;
     extern Swap         swap;
     extern Throw        throw_;

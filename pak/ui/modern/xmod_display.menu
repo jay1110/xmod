@@ -91,12 +91,13 @@ menuDef {
 	SLIDER( RIGHT_X+2, 248, (SUBWINDOW_WIDTH)-4, 10, "^7Popup Fade:",        .2, 8, "cg_popupFadeTime" 2500 0 5000, "Popup fade time" )
 
 	// Fireteam & Location
-	SUBWINDOW( RIGHT_X, 264, (SUBWINDOW_WIDTH), 76, "FIRETEAM & LOCATION" )
+	SUBWINDOW( RIGHT_X, 264, (SUBWINDOW_WIDTH), 88, "FIRETEAM & HUD" )
 	MULTI(  RIGHT_X+2, 280, (SUBWINDOW_WIDTH)-4, 10, "^7Draw Location:",        .2, 8, "cg_locations",        cvarFloatList { "Coordinates only" 0 "Fire-Team only" 1 "Team-Chat only" 2 "Team-Chat+Fire-Team" 3 }, "Location display options" )
 	MULTI(  RIGHT_X+2, 292, (SUBWINDOW_WIDTH)-4, 10, "^7Fireteam Locations:",    .2, 8, "cg_locationMode",     cvarFloatList { "Default (Names)" 0 "Location Names" 1 "Coordinates" 2 "Names + Coords" 3 "Names, no PVS check" 5 "Names + Coords (PVS)" 7 "Names when Unknown" 9 "Names + Coords (Unknown)" 11 "Names (PVS)(Unknown)" 13 "Names + Coords (PVS)(Unknown)" 15 }, "Fireteam location display" )
 	SLIDER( RIGHT_X+2, 304, (SUBWINDOW_WIDTH)-4, 10, "^7Location Max Chars:",     .2, 8, "cg_locationMaxChars" 25 0 76, "Max characters for location names" )
 	MULTI(  RIGHT_X+2, 316, (SUBWINDOW_WIDTH)-4, 10, "^7Location Justify:",       .2, 8, "cg_locationJustify",  cvarFloatList { "Left no padding" 0 "Left with padding" -1 "Right with padding" 1 }, "Location text justification" )
 	YESNO(  RIGHT_X+2, 328, (SUBWINDOW_WIDTH)-4, 10, "^7Auto Select FT Buddies:", .2, 8, "cg_FTAutoSelect",     "Auto-select fireteam buddies" )
+	YESNO( RIGHT_X+2, 340, (SUBWINDOW_WIDTH)-4, 10, "^7Round Combat Stats:", .2, 8, "cg_drawRoundStats", "Show kills, deaths, spree and hit regions for the current player" )
 
 	// Back Button
 	BUTTON( 6, 378, 140, 18, "BACK", .3, 14, close xmod_display ; open options_back )

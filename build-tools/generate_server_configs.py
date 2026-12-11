@@ -64,6 +64,7 @@ NOTES = {
     "g_admin": "Admin command system; set to 1 to enable (!help, !levedit, etc.).",
     "g_antirush": "0 = off; 1 = legacy name rules; 2 = native Antirush. See ANTIRUSH.md.",
     "g_antirushTime": "Protection seconds for legacy mode 1 only. Mode 2 uses antirush/antirush.cfg.",
+    "g_playerProfiles": "0 = off (default), 1 = store authenticated lifetime combat totals locally. Players can use /profileStats.",
     "g_mapRecords": "0 = off, 1 = SQLite kill spree, frag and revive spree records. View with /records or !records. Admins can use !delrecords.",
     "g_logOptions": "Flags: 1 = date/time, 2 = weapon stats, 4 = reserved, 8 = bans, 16 = legacy date/time, 32 = objectives.",
     "g_vpnBlockerEnabled": "0 = off; 1 = asynchronous VPN/blacklist checks. See VPN_BLOCKER.md.",

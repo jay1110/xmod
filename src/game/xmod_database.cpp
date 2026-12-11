@@ -220,6 +220,13 @@ bool Database::createTables() {
         "FOREIGN KEY (user_id) REFERENCES users(id)"
         ");";
 
+    const char* profiles =
+        "CREATE TABLE IF NOT EXISTS player_totals(user_id INTEGER PRIMARY KEY,"
+        "kills INTEGER NOT NULL,deaths INTEGER NOT NULL,head_hits INTEGER NOT NULL,"
+        "other_hits INTEGER NOT NULL,best_spree INTEGER NOT NULL);"
+        "CREATE TRIGGER IF NOT EXISTS remove_player_totals AFTER DELETE ON users BEGIN "
+        "DELETE FROM player_totals WHERE user_id=OLD.id; END;";
+
     // Create indexes for performance
     const char* sql_indexes = 
         "CREATE INDEX IF NOT EXISTS idx_users_guid ON users(guid);"
@@ -234,7 +241,7 @@ bool Database::createTables() {
            executeSQL(sql_levels) &&
            executeSQL(sql_maps) &&
            executeSQL(sql_names) &&
-           executeSQL(sql_indexes);
+           executeSQL(sql_indexes) && executeSQL(profiles);
     
     // Add mute columns if they don't exist (migration for existing databases)
     // Use silent execution since these columns are already in the schema for new databases
@@ -1281,6 +1288,42 @@ bool Database::searchUsersByName(const std::string& name, std::vector<UserData>&
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+
+bool Database::addPlayerTotals(int id, const PlayerTotals &delta) {
+    sqlite3_stmt *stmt = nullptr;
+    const char *sql = "INSERT INTO player_totals SELECT id,?,?,?,?,? FROM users WHERE id=? "
+                      "ON CONFLICT(user_id) DO UPDATE SET kills=kills+excluded.kills,deaths=deaths+excluded.deaths,"
+                      "head_hits=head_hits+excluded.head_hits,other_hits=other_hits+excluded.other_hits,"
+                      "best_spree=max(best_spree,excluded.best_spree)";
+    if (!isOpen || sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int64(stmt, 1, delta.kills);
+    sqlite3_bind_int64(stmt, 2, delta.deaths);
+    sqlite3_bind_int64(stmt, 3, delta.headHits);
+    sqlite3_bind_int64(stmt, 4, delta.otherHits);
+    sqlite3_bind_int64(stmt, 5, delta.bestSpree);
+    sqlite3_bind_int(stmt, 6, id);
+    const int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE;
+}
+
+bool Database::readPlayerTotals(int id, PlayerTotals &result) {
+    sqlite3_stmt *stmt = nullptr;
+    const char *sql = "SELECT kills,deaths,head_hits,other_hits,best_spree FROM player_totals WHERE user_id=?";
+    if (!isOpen || sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, id);
+    const int rc = sqlite3_step(stmt);
+    result = PlayerTotals();
+    if (rc == SQLITE_ROW) {
+        result.kills = sqlite3_column_int64(stmt, 0);
+        result.deaths = sqlite3_column_int64(stmt, 1);
+        result.headHits = sqlite3_column_int64(stmt, 2);
+        result.otherHits = sqlite3_column_int64(stmt, 3);
+        result.bestSpree = sqlite3_column_int64(stmt, 4);
+    }
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_ROW || rc == SQLITE_DONE;
+}
 
 bool Database::deleteUser(int id) {
     if (!isOpen || !db) return false;

@@ -105,6 +105,8 @@ Die [Einzelmatrix](befehle.md) dient als Arbeitsliste. Ein Alias mit denselben B
 
 **E1, Windows-Abnahme.** Auf Radar zeigten x86 und x64 alle sechs zusätzlichen Fadenkreuze mit beiden Farben in Classic und Modern bei 640×480, 1280×720 und 1440×600. Der gegnerische Spawntimer akzeptierte neun Sekunden und lehnte 61 ab. Klassen- und Teamprofile liefen in der vorgesehenen Reihenfolge. Zwei Clients bestätigten das Soldier-Limit, den Wechsel zum Pionier und zurück sowie beide Namensreihenfolgen mit MP40-Symbol im Killfeed. Beide Stile zeigten nach dem Umschalten direkt die Klassenauswahl.
 
+**E2, Windows-Abnahme.** Zwei Clients pro Architektur prüften auf Radar zwei MP40-Kopftreffer, einen Abschuss, eine Zuschauerübernahme und die SMG-Rangliste. Classic und Modern zeigten beim Spielerwechsel entweder die Treffer der Auswahl, vier Nullwerte oder eine Zeitüberschreitung. Eine absichtlich verspätete Antwort mit unpassender Kennung wurde verworfen. Nach dem Serverneustart hatte der Schütze im lokalen Profil weiterhin einen Kill, zwei Kopftreffer und die beste Serie eins. Die Testdatenbank des zweiten Spielers enthielt einen Tod.
+
 | Paket | Änderung | Fertig, wenn … |
 |---|---|---|
 | E1 · Spielerwerkzeuge | Die sechs zusätzlichen Fadenkreuzvarianten, den manuell bedienbaren gegnerischen Spawntimer, getrennte Killfeed-Optionen, kompakten Klassenwechsel und auswählbare Klassen-/Team-/Karten-Autoexecs fachlich priorisieren. Siebte MOTD-Zeile und zusätzliche Browserfilter bei Bedarf mit abwärtskompatiblen Daten versorgen. | Hotkeys, Texte, Zeitformat, Menüwechsel und `vid_restart` funktionieren. Ein Spieler kann keine serverseitigen Klassenlimits umgehen. Ausgelieferte Clientkonfigurationen bleiben ohne neue Nutzerwahl nutzbar. |

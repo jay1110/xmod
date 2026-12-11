@@ -257,6 +257,8 @@ void G_addStats(gentity_t *targ, gentity_t *attacker, int dmg_ref, int mod)
 		if(targ->health <= 0) {
 			attacker->client->sess.kills++;
 			targ->client->sess.deaths++;
+            G_RecordProfileEvent(attacker, ProfileEvent::Kill);
+            G_RecordProfileEvent(targ, ProfileEvent::Death);
 		}
 	}
 

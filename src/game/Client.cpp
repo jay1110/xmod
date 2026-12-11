@@ -267,39 +267,46 @@ Client::isVisibleTarget()
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void
+hitRegion_t
 Client::addStats(AbstractHitVolume::zone_t zone, int mod)
 {
     unsigned int weap = G_weapStatIndex_MOD(mod);
 
+    hitRegion_t region = HR_BODY;
     switch (zone) {
         case AbstractHitVolume::ZONE_HEAD:
+            region = HR_HEAD;
             gclient.sess.aWeaponStats[weap].headshots++;
                 gclient.sess.headshots++;               // Jaybird - track these as well for end-game stats
             break;
 
         case AbstractHitVolume::ZONE_ARM_LEFT:
         case AbstractHitVolume::ZONE_HAND_LEFT:
+            region = HR_ARMS;
             gclient.sess.aWeaponStats[weap].leftarmshots++;
             break;
 
         case AbstractHitVolume::ZONE_ARM_RIGHT:
         case AbstractHitVolume::ZONE_HAND_RIGHT:
+            region = HR_ARMS;
             gclient.sess.aWeaponStats[weap].rightarmshots++;
             break;
 
         case AbstractHitVolume::ZONE_LEGS:
+            region = HR_LEGS;
             gclient.sess.aWeaponStats[weap].rightlegshots++;
             gclient.sess.aWeaponStats[weap].leftlegshots++;
             break;
 
         case AbstractHitVolume::ZONE_LEG_LEFT:
         case AbstractHitVolume::ZONE_FOOT_LEFT:
+            region = HR_LEGS;
             gclient.sess.aWeaponStats[weap].leftlegshots++;
             break;
 
         case AbstractHitVolume::ZONE_LEG_RIGHT:
         case AbstractHitVolume::ZONE_FOOT_RIGHT:
+            region = HR_LEGS;
             gclient.sess.aWeaponStats[weap].rightlegshots++;
             break;
 
@@ -311,6 +318,7 @@ Client::addStats(AbstractHitVolume::zone_t zone, int mod)
             gclient.sess.aWeaponStats[weap].bodyshots++;
             break;
     }
+    return region;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -614,7 +622,12 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     }
 
     // Jaybird - add stats for logging
-    actor.addStats(!isHeadShot && trx.hitvol->zone == AbstractHitVolume::ZONE_HEAD ? AbstractHitVolume::ZONE_BODY : trx.hitvol->zone, mod);
+    const hitRegion_t region = actor.addStats(!isHeadShot && trx.hitvol->zone == AbstractHitVolume::ZONE_HEAD ? AbstractHitVolume::ZONE_BODY : trx.hitvol->zone, mod);
+    if (wasAlive && cvars::gameState.ivalue == GS_PLAYING && &actor != this &&
+        (!onSameTeam || g_gametype.integer == GT_WOLF_DM)) {
+        ++actor.gclient.pers.playerStats.hitRegions[region];
+        G_RecordProfileEvent(&actor.gentity, region == HR_HEAD ? ProfileEvent::HeadHit : ProfileEvent::OtherHit);
+    }
 
     // Reflected friendly fire (FF_SAME_DAMAGE)
         if( gentity.health > 0 && onSameTeam && (g_friendlyFire.integer & FF_SAME_DAMAGE) && IsReflectable( mod )) {

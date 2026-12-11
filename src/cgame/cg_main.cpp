@@ -109,6 +109,7 @@ vmCvar_t	cg_shadows;
 vmCvar_t	cg_gibs;
 vmCvar_t	cg_draw2D;
 vmCvar_t	cg_drawFPS;
+vmCvar_t cg_drawRoundStats;
 vmCvar_t	cg_drawPing;
 vmCvar_t	cg_drawSnapshot;
 vmCvar_t	cg_drawCrosshair;
@@ -410,6 +411,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_draw2D, "cg_draw2D", "1", CVAR_ARCHIVE },
 	{ &cg_drawSpreadScale, "cg_drawSpreadScale", "1", CVAR_ARCHIVE },
 	{ &cg_drawStatus, "cg_drawStatus", "1", CVAR_ARCHIVE  },
+	{ &cg_drawRoundStats, "cg_drawRoundStats", "0", CVAR_ARCHIVE },
 	{ &cg_drawFPS, "cg_drawFPS", "0", CVAR_ARCHIVE  },
 	{ &cg_drawPing, "cg_drawPing", "0", CVAR_ARCHIVE  },
 	{ &cg_drawSnapshot, "cg_drawSnapshot", "0", CVAR_ARCHIVE  },

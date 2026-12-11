@@ -499,6 +499,9 @@ set g_pickAnyWeapon "0"
 // enables players to play dead.
 set g_playDead "0"
 
+// 0 = off (default), 1 = store authenticated lifetime combat totals locally. Players can use /profileStats.
+set g_playerProfiles "0"
+
 // enables the use of poison syringes.
 set g_poisonSyringes "0"
 

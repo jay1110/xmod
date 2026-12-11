@@ -2426,6 +2426,18 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+    if (!strcmp(cmd, "roundhud")) {
+        if (trap_Argc() == 7 && cg.snap && atoi(CG_Argv(1)) == cg.snap->ps.clientNum) {
+            cgs.hudStatsSubject = cg.snap->ps.clientNum;
+            cgs.hudStatsKills = atoi(CG_Argv(2));
+            cgs.hudStatsDeaths = atoi(CG_Argv(3));
+            cgs.hudStatsSpree = atoi(CG_Argv(4));
+            cgs.hudStatsHead = atoi(CG_Argv(5));
+            cgs.hudStatsOther = atoi(CG_Argv(6));
+            cgs.hudStatsReceivedAt = cg.time;
+        }
+        return;
+    }
     if (!strcmp( cmd, "pmR" )) {
         CG_TextPrint( TPRINT_PM, true );
         return;

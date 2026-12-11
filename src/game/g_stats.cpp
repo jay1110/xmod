@@ -2,8 +2,57 @@
 #include <bgame/numeric_text.h>
 #include <game/xp_score.h>
 #include <game/g_lua.h>
+#include <game/xmod_globals.h>
+#include <map>
 #include <cfloat>
 #include <climits>
+
+namespace {
+std::map<int, xmod::PlayerTotals> pendingTotals;
+}
+
+void G_RecordProfileEvent(gentity_t *ent, ProfileEvent event) {
+    if (!g_playerProfiles.integer || cvars::gameState.ivalue != GS_PLAYING) return;
+    const int id = xmod::authenticatedAccountId(ent - g_entities);
+    if (id < 0) return;
+    auto &delta = pendingTotals[id];
+    switch (event) {
+    case ProfileEvent::Kill: ++delta.kills; break;
+    case ProfileEvent::Death: ++delta.deaths; break;
+    case ProfileEvent::HeadHit: ++delta.headHits; break;
+    case ProfileEvent::OtherHit: ++delta.otherHits; break;
+    case ProfileEvent::Spree:
+        if (ent->client->pers.killspreekills > delta.bestSpree) delta.bestSpree = ent->client->pers.killspreekills;
+        break;
+    }
+}
+
+void G_FlushPlayerProfiles(bool force) {
+    static int lastFlush = 0;
+    if (pendingTotals.empty() || !xmod::g_database || !xmod::g_database->isOpened()) return;
+    if (!force && level.time >= lastFlush && level.time - lastFlush < 10000) return;
+    lastFlush = level.time;
+    for (auto it = pendingTotals.begin(); it != pendingTotals.end();) {
+        if (xmod::g_database->addPlayerTotals(it->first, it->second)) it = pendingTotals.erase(it);
+        else { G_Printf("[Profile] Could not save totals for account %d\n", it->first); ++it; }
+    }
+}
+
+void G_PrintPlayerProfile(gentity_t *ent) {
+    const int slot = ent - g_entities, id = xmod::authenticatedAccountId(slot);
+    const char *text;
+    xmod::PlayerTotals total;
+    if (!g_playerProfiles.integer) text = "Local lifetime profiles are disabled.";
+    else if (id < 0) text = "A confirmed Xmod account is required.";
+    else {
+        G_FlushPlayerProfiles(true);
+        if (!xmod::g_database || !xmod::g_database->readPlayerTotals(id, total) || pendingTotals.count(id))
+            text = "Local lifetime profile unavailable.";
+        else text = va("Local lifetime: kills %lld  deaths %lld  head hits %lld  other hits %lld  best spree %lld",
+                       total.kills, total.deaths, total.headHits, total.otherHits, total.bestSpree);
+    }
+    trap_SendServerCommand(slot, va("print \"%s\n\"", text));
+}
 
 void G_LogDeath( gentity_t* ent, weapon_t weap ) {
 	weap = BG_DuplicateWeapon(weap);

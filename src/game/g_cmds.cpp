@@ -595,6 +595,7 @@ void Cmd_Kill_f( gentity_t *ent )
 
 	// Jaybird - #42 - /kill counts as a death
 	ent->client->sess.deaths++;
+        G_RecordProfileEvent(ent, ProfileEvent::Death);
 }
 
 void G_TeamDataForString( const char* teamstr, int clientNum, team_t* team, spectatorState_t* sState, int* specClient ) {
@@ -3342,27 +3343,28 @@ void Cmd_WeaponStat_f ( gentity_t* ent ) {
         va( "rws %i %i", ent->client->sess.aWeaponStats[stat].atts, ent->client->sess.aWeaponStats[stat].hits ));
 }
 
-void Cmd_IntermissionWeaponStats_f ( gentity_t* ent ) {
-	char buffer[1024];
-	int i, clientNum;
-
-	if( !ent || !ent->client ) {
-		return;
-	}
-
-	trap_Argv( 1, buffer, sizeof( buffer ) );
-
-	clientNum = atoi( buffer );
-	if( clientNum < 0 || clientNum > MAX_CLIENTS ) {
-		return;
-	}
-
-	Q_strncpyz( buffer, "imws ", sizeof( buffer ) );
-	for( i = 0; i < WS_MAX; i++ ) {
-		Q_strcat( buffer, sizeof( buffer ), va( "%i %i %i ", level.clients[clientNum].sess.aWeaponStats[i].atts, level.clients[clientNum].sess.aWeaponStats[i].hits, level.clients[clientNum].sess.aWeaponStats[i].kills ) );
-	}
-
-	trap_SendServerCommand( ent-g_entities, buffer );
+void Cmd_IntermissionWeaponStats_f(gentity_t *ent) {
+    char slot[16], sequence[16], buffer[MAX_STRING_CHARS];
+    if (!ent || !ent->client || (trap_Argc() != 2 && trap_Argc() != 3)) return;
+    trap_Argv(1, slot, sizeof(slot));
+    if (!*slot || strlen(slot) > 2 || strspn(slot, "0123456789") != strlen(slot)) return;
+    const int clientNum = atoi(slot);
+    if (clientNum >= level.maxclients || level.clients[clientNum].pers.connected != CON_CONNECTED) return;
+    const gclient_t &player = level.clients[clientNum];
+    if (trap_Argc() == 3) {
+        trap_Argv(2, sequence, sizeof(sequence));
+        if (!*sequence || strlen(sequence) > 9 || strspn(sequence, "0123456789") != strlen(sequence)) return;
+        Com_sprintf(buffer, sizeof(buffer), "imws2 %d %s", clientNum, sequence);
+        for (int i = 0; i < HR_NUM_HITREGIONS; ++i)
+            Q_strcat(buffer, sizeof(buffer), va(" %d", player.pers.playerStats.hitRegions[i]));
+    } else {
+        Q_strncpyz(buffer, "imws", sizeof(buffer));
+    }
+    for (int i = 0; i < WS_MAX; ++i) {
+        const auto &stat = player.sess.aWeaponStats[i];
+        Q_strcat(buffer, sizeof(buffer), va(" %d %d %d", stat.atts, stat.hits, stat.kills));
+    }
+    trap_SendServerCommand(ent - g_entities, buffer);
 }
 
 void G_MakeReady( gentity_t* ent ) {
@@ -3744,6 +3746,23 @@ void ClientCommand( int clientNum ) {
         return;
 	}
 
+    if (!Q_stricmp(cmd, "profileStats")) {
+        G_PrintPlayerProfile(ent);
+        return;
+    }
+    if (!Q_stricmp(cmd, "roundhud")) {
+        if (ent->client->pers.nextStatsHudTime > level.time) return;
+        ent->client->pers.nextStatsHudTime = level.time + 700;
+        const int viewed = ent->client->ps.clientNum;
+        if (viewed < 0 || viewed >= level.maxclients ||
+            (viewed != clientNum && !(ent->client->ps.pm_flags & PMF_FOLLOW))) return;
+        const gclient_t &cl = level.clients[viewed];
+        if (cl.pers.connected != CON_CONNECTED || cl.sess.sessionTeam == TEAM_SPECTATOR) return;
+        const int *hr = cl.pers.playerStats.hitRegions;
+        trap_SendServerCommand(clientNum, va("roundhud %d %d %d %d %d %d", viewed, cl.sess.kills, cl.sess.deaths,
+            cl.pers.killspreekills, hr[HR_HEAD], hr[HR_BODY] + hr[HR_ARMS] + hr[HR_LEGS]));
+        return;
+    }
     if (!Q_stricmp(cmd, "records")) {
         G_PrintMapRecords(clientNum);
         return;

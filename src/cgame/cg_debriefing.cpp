@@ -1251,6 +1251,13 @@ void CG_ChatPanel_Setup( void ) {
 	C_PanelButtonsSetup( debriefPanelButtons, cgs.wideXoffset );
 }
 
+static int dbHitRegions[HR_NUM_HITREGIONS];
+static int dbStatsSequence, dbStatsAttempts, dbLegacyPending;
+
+static bool CG_HasTaggedStats() {
+    return atoi(Info_ValueForKey(cgs.rpcsXmodinfo, "imws2")) == 1;
+}
+
 void CG_Debriefing_Startup( void ) {
 	const char *s, *buf;
 
@@ -1261,6 +1268,9 @@ void CG_Debriefing_Startup( void ) {
 
 	cgs.dbLastRequestTime = 0;
 	cgs.dbSelectedClient = cg.clientNum;
+    dbStatsSequence = (cg.time & 0x0fffffff) + 1;
+    dbStatsAttempts = 0;
+    dbLegacyPending = -1;
 
 	cgs.dbAwardsParsed = qfalse;
 
@@ -1278,6 +1288,29 @@ void CG_Debriefing_Startup( void ) {
 
 	CG_MapVote_Reset();
 	cgs.dbMode = CG_MapVote_Enabled() ? 3 : 0;
+}
+
+void CG_RoundStats_f() {
+    if (!cg.snap || cg.snap->ps.pm_type != PM_INTERMISSION) {
+        CG_Printf("Player round statistics are available during intermission.\n");
+        return;
+    }
+    int slot = cg.clientNum;
+    if (trap_Argc() > 1) {
+        const char *arg = CG_Argv(1);
+        if (trap_Argc() != 2 || !*arg || strlen(arg) > 2 || strspn(arg, "0123456789") != strlen(arg)) {
+            CG_Printf("Usage: roundStats [player slot]\n");
+            return;
+        }
+        slot = atoi(arg);
+    }
+    if (slot >= MAX_CLIENTS || !cgs.clientinfo[slot].infoValid) {
+        CG_Printf("No connected player in that slot.\n");
+        return;
+    }
+    if (!cgs.dbShowing) CG_Debriefing_Startup();
+    CG_Debrieing_SetSelectedClient(slot);
+    cgs.dbMode = 2;
 }
 
 void CG_Debriefing_Shutdown( void ) {
@@ -1301,10 +1334,16 @@ void CG_Debriefing_InfoRequests( void ) {
 		return;
 	}
 
-	if( !cgs.dbWeaponStatsRecieved ) {
-		trap_SendClientCommand( va( "imws %i", cgs.dbSelectedClient ) );
-		return;
-	}
+    if (!cgs.dbWeaponStatsRecieved && dbStatsAttempts < 3) {
+        ++dbStatsAttempts;
+        if (CG_HasTaggedStats()) {
+            trap_SendClientCommand(va("imws %d %d", cgs.dbSelectedClient, dbStatsSequence));
+        } else if (dbLegacyPending < 0) {
+            dbLegacyPending = cgs.dbSelectedClient;
+            trap_SendClientCommand(va("imws %d", cgs.dbSelectedClient));
+        }
+        return;
+    }
 
 	// if nothing else is pending, ask for scores
 	if( !cgs.dbLastScoreRequest || (cg.time - cgs.dbLastScoreRequest) > 1000 ) {
@@ -1407,7 +1446,15 @@ void CG_DebriefingPlayerWeaponStats_Draw( panel_button_t* button ) {
 	int i;
 	float y = button->rect.y + 12;
 	int pos = 0;
-//	float x;
+    if (CG_HasTaggedStats()) {
+        const int *hr = dbHitRegions;
+        const char *hits;
+        if (cgs.dbWeaponStatsRecieved)
+            hits = va("Head %d   Arms %d   Body %d   Legs %d", hr[HR_HEAD], hr[HR_ARMS], hr[HR_BODY], hr[HR_LEGS]);
+        else hits = dbStatsAttempts < 3 ? "Loading hit regions..." : "Hit regions unavailable";
+        CG_Text_Paint_Ext(button->rect.x, button->rect.y - 30, .17f, .17f, button->font->colour,
+                          hits, 0, 0, 0, button->font->font);
+    }
 
 	if( !cgs.dbWeaponStatsRecieved ) {
 		return;
@@ -1645,12 +1692,25 @@ void CG_Debriefing_ParsePlayerKillsDeaths( void ) {
 	cgs.dbPlayerKillsDeathsRecieved = qtrue;
 }
 
-void CG_Debriefing_ParseWeaponStats( void ) {
-	int i;
+static void CG_Debriefing_ParseWeaponStats(bool tagged) {
+    if (!cgs.dbShowing) return;
+    int start = 1;
+    if (tagged) {
+        if (trap_Argc() != 3 + HR_NUM_HITREGIONS + WS_MAX * 3 ||
+            atoi(CG_Argv(1)) != cgs.dbSelectedClient || atoi(CG_Argv(2)) != dbStatsSequence) return;
+        start = 3;
+        for (int i = 0; i < HR_NUM_HITREGIONS; ++i)
+            dbHitRegions[i] = atoi(CG_Argv(start++));
+    } else {
+        const int requested = dbLegacyPending;
+        dbLegacyPending = -1;
+        if (CG_HasTaggedStats() || requested != cgs.dbSelectedClient || trap_Argc() != 1 + WS_MAX * 3) return;
+    }
+    int i;
 	for( i = 0; i < WS_MAX; i++ ) {
-		cgs.dbWeaponStats[i].numShots = atoi( CG_Argv( ( i * 3 ) + 1 ) );
-		cgs.dbWeaponStats[i].numHits =	atoi( CG_Argv( ( i * 3 ) + 2 ) );
-		cgs.dbWeaponStats[i].numKills =	atoi( CG_Argv( ( i * 3 ) + 3 ) );
+		cgs.dbWeaponStats[i].numShots = atoi( CG_Argv( start + i * 3 ) );
+		cgs.dbWeaponStats[i].numHits =	atoi( CG_Argv( start + i * 3 + 1 ) );
+		cgs.dbWeaponStats[i].numKills =	atoi( CG_Argv( start + i * 3 + 2 ) );
 	}
 
 	cgs.dbWeaponStatsRecieved = qtrue;
@@ -1663,8 +1723,8 @@ qboolean CG_Debriefing_ServerCommand( const char* cmd ) {
 		return qtrue;
 	}
 
-	if( !Q_stricmp( cmd, "imws" ) ) {
-		CG_Debriefing_ParseWeaponStats();
+	if (!Q_stricmp(cmd, "imws") || !Q_stricmp(cmd, "imws2")) {
+        CG_Debriefing_ParseWeaponStats(!Q_stricmp(cmd, "imws2"));
 		return qtrue;
 	}
 
@@ -2012,7 +2072,7 @@ void CG_Debriefing_PlayerName_Draw( panel_button_t* button ) {
 clientInfo_t* CG_Debriefing_GetSelectedClientInfo( void ) {
 	clientInfo_t* ci;
 
-	if( cgs.dbSelectedClient < 0 || cgs.dbSelectedClient > MAX_CLIENTS ) {
+	if( cgs.dbSelectedClient < 0 || cgs.dbSelectedClient >= MAX_CLIENTS ) {
 		CG_Debrieing_SetSelectedClient( cg.clientNum );
 	}
 	
@@ -2032,6 +2092,9 @@ void CG_Debrieing_SetSelectedClient( int clientNum ) {
 
 	if( clientNum != cgs.dbSelectedClient ) {
 		cgs.dbSelectedClient = clientNum;
+        dbStatsSequence = dbStatsSequence % 999999999 + 1;
+        dbStatsAttempts = 0;
+        cgs.dbWeaponListOffset = 0;
 		cgs.dbWeaponStatsRecieved = qfalse;
 	}
 }

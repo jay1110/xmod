@@ -340,6 +340,7 @@ vmCvar_t        g_noReload;          // Unlimited ammo, clips auto-refill
 vmCvar_t        g_noCharge;          // No charge usage
 vmCvar_t        g_instantSpawn;      // Players respawn instantly
 vmCvar_t        g_mapRecords;
+vmCvar_t        g_playerProfiles;
 vmCvar_t        g_maxMapsVotedFor;
 vmCvar_t        g_minMapAge;
 vmCvar_t        g_excludedMaps;
@@ -522,6 +523,7 @@ cvarTable_t		gameCvarTable[] = {
     { &g_noReload,          "g_noReload",           "0",        CVAR_ARCHIVE | CVAR_XMODINFO },
     { &g_noCharge,          "g_noCharge",           "0",        CVAR_ARCHIVE | CVAR_XMODINFO },
     { &g_instantSpawn,      "g_instantSpawn",       "0",        CVAR_ARCHIVE },
+    { &g_playerProfiles,    "g_playerProfiles",    "0",        CVAR_ARCHIVE },
     { &g_mapRecords,        "g_mapRecords",        "1",        CVAR_ARCHIVE },
     { &g_maxMapsVotedFor,   "g_maxMapsVotedFor",   "6",        CVAR_ARCHIVE },
     { &g_minMapAge,         "g_minMapAge",         "3",        CVAR_ARCHIVE },
@@ -2568,6 +2570,7 @@ void G_ShutdownGame( int restart ) {
     jxac::Server::shutdown();
     vpnblocker::shutdown();
 
+    G_FlushPlayerProfiles(true);
     G_SaveMapRecords(qfalse);
 
     // Clear custom commands before further shutdown
@@ -4341,6 +4344,7 @@ void G_RunFrame( int levelTime ) {
 	level.framenum++;
 	level.previousTime = level.time;
 	level.time = levelTime;
+    G_FlushPlayerProfiles(false);
 
 	msec = level.time - level.previousTime;
 

@@ -46,6 +46,10 @@ struct MapRecords {
     time_t reviveDate = 0;
 };
 
+struct PlayerTotals {
+    long long kills = 0, deaths = 0, headHits = 0, otherHits = 0, bestSpree = 0;
+};
+
 struct BanData {
     int id;
     std::string name;
@@ -107,6 +111,9 @@ public:
                     const std::string& reason, int startId, int limit, long long offset,
                     time_t now, int& total, int& expired);
     int getBanCount();
+
+    bool addPlayerTotals(int id, const PlayerTotals &delta);
+    bool readPlayerTotals(int id, PlayerTotals &result);
 
     // Name tracking
     bool addNameAlias(int userId, const std::string& cleanName, const std::string& name);

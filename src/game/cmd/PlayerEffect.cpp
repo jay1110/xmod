@@ -46,6 +46,7 @@ AbstractCommand::PostAction PlayerEffect::doExecute(Context& txt)
         ent->client->pers.slashKillTime = ent->client->ps.classWeaponTime;
         player_die(ent, ent, ent, 100000, MOD_SUICIDE);
         ent->client->sess.deaths++;
+        G_RecordProfileEvent(ent, ProfileEvent::Death);
     } else {
         const bool ammo = _effect == AMMO_PACK;
         gitem_t* item = ammo ? BG_FindItem("Ammo Pack") : BG_FindItemForClassName("item_health");

@@ -2255,6 +2255,8 @@ typedef struct {
 	int					dbPlayerListOffset;
 	int					dbWeaponListOffset;
 	cg_weaponstats_t	dbWeaponStats[WS_MAX];
+    int hudStatsSubject, hudStatsRequestedAt, hudStatsReceivedAt;
+    int hudStatsKills, hudStatsDeaths, hudStatsSpree, hudStatsHead, hudStatsOther;
 	int					dbChatMode;
 
 	int					tdbAxisMapsXP[SK_NUM_SKILLS][MAX_MAPS_PER_CAMPAIGN];
@@ -2334,6 +2336,7 @@ extern	vmCvar_t		cg_shadows;
 extern	vmCvar_t		cg_gibs;
 extern	vmCvar_t		cg_draw2D;
 extern	vmCvar_t		cg_drawFPS;
+extern vmCvar_t cg_drawRoundStats;
 extern	vmCvar_t		cg_drawPing;
 extern	vmCvar_t		cg_drawSnapshot;
 extern	vmCvar_t		cg_drawCrosshair;
@@ -3190,6 +3193,7 @@ void CG_scores_cmd(void);
 //
 void CG_Respawn( qboolean revived );
 void CG_ClassMenu_f();
+void CG_RoundStats_f();
 void CG_QuickPick_f();
 void CG_QuickClass_f();
 void CG_TransitionPlayerState( playerState_t *ps, playerState_t *ops );

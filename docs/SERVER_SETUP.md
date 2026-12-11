@@ -281,6 +281,14 @@ Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder
 
 `noVote`, `noPm`, `pmSpec`, `incognito` und `immunity` werden einzeln vergeben, beispielsweise mit `!levedit 5 -acl +B/incognito`. `C/swap_restart` erlaubt den Teamtausch mit Neustart auch im Warmup.
 
+## Combat statistics
+
+Open the intermission player tab with the mouse or use `/roundStats [slot]`. It shows the selected player's head, arm, torso and leg hits against live opponents during the current round. An unused slot or an unanswered request cannot supply another player's figures. Older servers provide the existing weapon table.
+
+- `!smgstats` lists connected players with MP40, Thompson, Sten or PPSH activity. Rows are ordered by kills, then hits and slot. `!stats [player]` still shows individual round totals.
+- Enable **Round Combat Stats** in Xmod display settings or set `cg_drawRoundStats 1` for current kills, deaths, spree, head hits and combined non-head hits. Following spectators see the followed player's figures.
+- Set `g_playerProfiles 1` to collect lifetime totals in the local server database after GUID authentication. Players read their own totals with `/profileStats`. The default is off. Writes are batched every ten seconds and flushed at orderly shutdown. These totals count events while collection is enabled, independently of XP or map records.
+
 ## Offline migration from N!tmod
 
 Use Python 3.9 or later and the supplied `import_nitmod.py` from the Windows or Unix release. Start Xmod once to create its database. Stop both servers or use consistent offline SQLite backups. Keep the original databases and the active Xmod level file for rollback.
