@@ -274,6 +274,52 @@ jobs:
             universal/ui_mac
           if-no-files-found: error
 
+  macos-universal-load:
+    name: Load macOS Universal bundles on ${{ matrix.arch }}
+    needs: macos-universal
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x86_64
+          - runner: macos-15
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: xmod-macos
+          path: modules
+      - name: Load all three shipped bundles and resolve engine entry points
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: |
+          for name in qagame_mac cgame_mac ui_mac; do
+            unzip -q "modules/$name" -d modules
+          done
+          python3 - <<'PY'
+          import ctypes
+          import os
+          import platform
+          import plistlib
+          from pathlib import Path
+
+          if platform.machine() != os.environ["EXPECTED_ARCH"]:
+              raise SystemExit(f"Unexpected loader architecture: {platform.machine()}")
+          for name in ("qagame_mac", "cgame_mac", "ui_mac"):
+              contents = Path("modules", f"{name}.bundle", "Contents")
+              with (contents / "Info.plist").open("rb") as stream:
+                  executable = plistlib.load(stream)["CFBundleExecutable"]
+              if executable != name:
+                  raise SystemExit(f"{name}: unexpected bundle executable {executable}")
+              module = ctypes.CDLL(str((contents / "MacOS" / executable).resolve()),
+                                   mode=os.RTLD_NOW | os.RTLD_LOCAL)
+              for entry in ("dllEntry", "vmMain"):
+                  getattr(module, entry)
+              print(f"{platform.machine()}: loaded {name} with both ET entry points")
+          PY
+
   distro-load:
     name: Load glibc server on ${{ matrix.image }}
     needs: build
