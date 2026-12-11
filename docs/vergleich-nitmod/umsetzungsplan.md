@@ -107,6 +107,8 @@ Die [Einzelmatrix](befehle.md) dient als Arbeitsliste. Ein Alias mit denselben B
 
 **E2, Windows-Abnahme.** Zwei Clients pro Architektur prüften auf Radar zwei MP40-Kopftreffer, einen Abschuss, eine Zuschauerübernahme und die SMG-Rangliste. Classic und Modern zeigten beim Spielerwechsel entweder die Treffer der Auswahl, vier Nullwerte oder eine Zeitüberschreitung. Eine absichtlich verspätete Antwort mit unpassender Kennung wurde verworfen. Nach dem Serverneustart hatte der Schütze im lokalen Profil weiterhin einen Kill, zwei Kopftreffer und die beste Serie eins. Die Testdatenbank des zweiten Spielers enthielt einen Tod.
 
+**E3, Windows-Abnahme.** Unter x86 und x64 erhielt das abgemeldete Konto sechs Nachrichten über exakten Namen und Konto-ID. Das ähnlich benannte Absenderkonto konnte keine davon lesen oder löschen. Ein Mute verhinderte das Senden. Nach dem Serverneustart funktionierten Zustellung, Seitenwechsel, Löschen und die erneute Abfrage einer bereits gelöschten Nachricht.
+
 | Paket | Änderung | Fertig, wenn … |
 |---|---|---|
 | E1 · Spielerwerkzeuge | Die sechs zusätzlichen Fadenkreuzvarianten, den manuell bedienbaren gegnerischen Spawntimer, getrennte Killfeed-Optionen, kompakten Klassenwechsel und auswählbare Klassen-/Team-/Karten-Autoexecs fachlich priorisieren. Siebte MOTD-Zeile und zusätzliche Browserfilter bei Bedarf mit abwärtskompatiblen Daten versorgen. | Hotkeys, Texte, Zeitformat, Menüwechsel und `vid_restart` funktionieren. Ein Spieler kann keine serverseitigen Klassenlimits umgehen. Ausgelieferte Clientkonfigurationen bleiben ohne neue Nutzerwahl nutzbar. |

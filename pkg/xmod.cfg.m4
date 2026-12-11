@@ -651,6 +651,9 @@ set g_userAxisRespawnTime "0"
 // SQLite user database filename. Keep the existing database when updating.
 set g_userConfig "xmod.db"
 
+// 0 = off (default), 1 = local account mail via /mailto, /checkmails and /deletemail.
+set g_userMail "0"
+
 set g_userTimeLimit "0"
 
 // set maximum number of voice chats per 30 second period.

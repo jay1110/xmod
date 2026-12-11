@@ -2397,7 +2397,8 @@ qboolean G_VisibleFromBinoculars ( gentity_t* viewer, gentity_t* ent, vec3_t ori
 void G_LogTeamKill(		gentity_t* ent,	weapon_t weap );
 void G_LogDeath(		gentity_t* ent,	weapon_t weap );
 void G_LogKill(			gentity_t* ent,	weapon_t weap );
-extern vmCvar_t g_playerProfiles;
+extern vmCvar_t g_playerProfiles, g_userMail;
+bool G_MailCommand(gentity_t *ent, const char *cmd);
 enum class ProfileEvent { Kill, Death, HeadHit, OtherHit, Spree };
 void G_RecordProfileEvent(gentity_t *ent, ProfileEvent event);
 void G_FlushPlayerProfiles(bool force);

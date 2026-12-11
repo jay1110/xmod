@@ -3641,6 +3641,8 @@ void ClientCommand( int clientNum ) {
 		return;		// not fully in game yet
 	}
 
+	if (G_MailCommand(ent, cmd)) return;
+
 	if (antirush::clientCommand(ent)) {
 		return;
 	}

@@ -435,6 +435,7 @@
     <ClCompile Include="g_session.cpp" />
     <ClCompile Include="g_spawn.cpp" />
     <ClCompile Include="g_stats.cpp" />
+    <ClCompile Include="g_mail.cpp" />
     <ClCompile Include="g_sv_entities.cpp" />
     <ClCompile Include="g_svcmds.cpp" />
     <ClCompile Include="g_syscalls.cpp" />

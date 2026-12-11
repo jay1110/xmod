@@ -227,6 +227,14 @@ bool Database::createTables() {
         "CREATE TRIGGER IF NOT EXISTS remove_player_totals AFTER DELETE ON users BEGIN "
         "DELETE FROM player_totals WHERE user_id=OLD.id; END;";
 
+    const char* mailbox =
+        "CREATE TABLE IF NOT EXISTS player_mail(id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        "sender INTEGER NOT NULL,recipient INTEGER NOT NULL,sent INTEGER NOT NULL,"
+        "sender_name TEXT NOT NULL,body TEXT NOT NULL);"
+        "CREATE INDEX IF NOT EXISTS mail_recipient_page ON player_mail(recipient,id);"
+        "CREATE TRIGGER IF NOT EXISTS remove_player_inbox AFTER DELETE ON users BEGIN "
+        "DELETE FROM player_mail WHERE recipient=OLD.id; END;";
+
     // Create indexes for performance
     const char* sql_indexes = 
         "CREATE INDEX IF NOT EXISTS idx_users_guid ON users(guid);"
@@ -241,7 +249,7 @@ bool Database::createTables() {
            executeSQL(sql_levels) &&
            executeSQL(sql_maps) &&
            executeSQL(sql_names) &&
-           executeSQL(sql_indexes) && executeSQL(profiles);
+           executeSQL(sql_indexes) && executeSQL(profiles) && executeSQL(mailbox);
     
     // Add mute columns if they don't exist (migration for existing databases)
     // Use silent execution since these columns are already in the schema for new databases
@@ -1288,6 +1296,72 @@ bool Database::searchUsersByName(const std::string& name, std::vector<UserData>&
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+
+// Resolve only an exact stored account name. A duplicate requires the recipient's account ID.
+bool Database::mailRecipient(const std::string &name, int &id) {
+    id = -1;
+    sqlite3_stmt *stmt = nullptr;
+    if (!isOpen || sqlite3_prepare_v2(db, "SELECT id FROM users WHERE name=? COLLATE NOCASE LIMIT 2", -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+    sqlite3_bind_text(stmt, 1, name.c_str(), -1, SQLITE_TRANSIENT);
+    int rc = sqlite3_step(stmt);
+    if (rc == SQLITE_ROW) {
+        id = sqlite3_column_int(stmt, 0);
+        rc = sqlite3_step(stmt);
+        if (rc == SQLITE_ROW) id = -1;
+    }
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE || rc == SQLITE_ROW;
+}
+
+bool Database::sendMail(int from, int to, const std::string &body) {
+    sqlite3_stmt *stmt = nullptr;
+    const char *sql = "INSERT INTO player_mail(sender,recipient,sent,sender_name,body) "
+                      "SELECT s.id,r.id,?,COALESCE(s.name,''),? FROM users s,users r WHERE s.id=? AND r.id=? "
+                      "AND (SELECT count(*) FROM player_mail WHERE recipient=r.id)<100";
+    if (!isOpen || sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int64(stmt, 1, time(nullptr));
+    sqlite3_bind_text(stmt, 2, body.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 3, from);
+    sqlite3_bind_int(stmt, 4, to);
+    const bool ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool Database::inbox(int to, int before, std::vector<MailEntry> &page) {
+    page.clear();
+    sqlite3_stmt *stmt = nullptr;
+    const char *sql = "SELECT id,sender,sent,sender_name,body FROM player_mail "
+                      "WHERE recipient=? AND (?=0 OR id<?) ORDER BY id DESC LIMIT 6";
+    if (!isOpen || sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_int(stmt, 1, to);
+    sqlite3_bind_int(stmt, 2, before);
+    sqlite3_bind_int(stmt, 3, before);
+    int rc;
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        MailEntry row;
+        row.id = sqlite3_column_int(stmt, 0);
+        row.sender = sqlite3_column_int(stmt, 1);
+        row.sent = static_cast<time_t>(sqlite3_column_int64(stmt, 2));
+        row.name = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
+        row.body = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
+        page.push_back(row);
+    }
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE;
+}
+
+bool Database::deleteMail(int to, int id) {
+    sqlite3_stmt *stmt = nullptr;
+    if (!isOpen || sqlite3_prepare_v2(db, "DELETE FROM player_mail WHERE recipient=? AND id=?", -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+    sqlite3_bind_int(stmt, 1, to);
+    sqlite3_bind_int(stmt, 2, id);
+    const bool ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+    sqlite3_finalize(stmt);
+    return ok;
+}
 
 bool Database::addPlayerTotals(int id, const PlayerTotals &delta) {
     sqlite3_stmt *stmt = nullptr;

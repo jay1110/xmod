@@ -46,6 +46,12 @@ struct MapRecords {
     time_t reviveDate = 0;
 };
 
+struct MailEntry {
+    int id, sender;
+    time_t sent;
+    std::string name, body;
+};
+
 struct PlayerTotals {
     long long kills = 0, deaths = 0, headHits = 0, otherHits = 0, bestSpree = 0;
 };
@@ -114,6 +120,11 @@ public:
 
     bool addPlayerTotals(int id, const PlayerTotals &delta);
     bool readPlayerTotals(int id, PlayerTotals &result);
+
+    bool mailRecipient(const std::string &name, int &id);
+    bool sendMail(int from, int to, const std::string &body);
+    bool inbox(int to, int before, std::vector<MailEntry> &page);
+    bool deleteMail(int to, int id);
 
     // Name tracking
     bool addNameAlias(int userId, const std::string& cleanName, const std::string& name);

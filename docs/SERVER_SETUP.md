@@ -281,6 +281,18 @@ Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder
 
 `noVote`, `noPm`, `pmSpec`, `incognito` und `immunity` werden einzeln vergeben, beispielsweise mit `!levedit 5 -acl +B/incognito`. `C/swap_restart` erlaubt den Teamtausch mit Neustart auch im Warmup.
 
+## Local player mail
+
+Set `g_userMail 1` to enable mail on this server (default 0). Players use their authenticated Xmod account. Account IDs remain stable across name changes. These are the N!tmod command names, with local Xmod accounts as recipients.
+
+| Command | Action |
+|---|---|
+| `/mailto #23 See you on Radar` | Send to account 23, including when offline. An exact, unique stored account name is also accepted. Quote names containing spaces. |
+| `/checkmails` | Read the newest five messages. Use the displayed cursor for older mail. |
+| `/deletemail 17` | Delete message 17 from your own inbox. |
+
+Mail persists in the server's SQLite database. Each inbox holds 100 messages of up to 480 bytes each. Mutes, private-message restrictions and the shared chat throttle apply to sending. Deleting an account clears its inbox.
+
 ## Combat statistics
 
 Open the intermission player tab with the mouse or use `/roundStats [slot]`. It shows the selected player's head, arm, torso and leg hits against live opponents during the current round. An unused slot or an unanswered request cannot supply another player's figures. Older servers provide the existing weapon table.
