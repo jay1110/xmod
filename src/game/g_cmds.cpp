@@ -1,5 +1,5 @@
-#include <bgame/impl.h>
 #include <game/xp_score.h>
+#include <bgame/impl.h>
 #include <bgame/chat_text.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_lua.h>
@@ -763,9 +763,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 
 	G_LeaveTank( ent, qfalse );
 	G_RemoveClientFromFireteams( clientNum, qtrue, qfalse );
-	if( g_landminetimeout.integer ) {
-		G_ExplodeMines( ent );
-	}
+	G_LeaveTeamMines(ent);
 	G_FadeItems(ent, MOD_SATCHEL);
 
 	// remove ourself from teamlists

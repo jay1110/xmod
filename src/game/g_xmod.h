@@ -52,6 +52,16 @@ extern vmCvar_t	g_xpMax;
 extern vmCvar_t g_ammoRechargeTime;
 extern vmCvar_t g_healthRechargeTime;
 extern vmCvar_t g_packDistance;
+extern vmCvar_t g_poisonCure;
+extern vmCvar_t g_sniperWarOptions;
+extern vmCvar_t g_rockets;
+extern vmCvar_t g_missileSpeed;
+extern vmCvar_t g_missileHealth;
+extern vmCvar_t g_tripmineTimeout;
+enum poisonCureSource_t {
+    CURE_OWN_PACK = 1, CURE_TEAM_PACK = 2, CURE_ENEMY_PACK = 4,
+    CURE_CABINET = 8, CURE_EXCLUDE_POISONER = 16
+};
 extern vmCvar_t g_dropHealth;
 extern vmCvar_t g_dropAmmo;
 extern vmCvar_t	g_saveCampaignStats;
@@ -373,7 +383,7 @@ void     G_ResetPoisonEvent      ( gentity_t*, int );
 void     G_ResetPoisonEvents     ( gentity_t* );
 void     G_AddPoisonEvent        ( gentity_t*, gentity_t* );
 void     G_RunPoisonEvents       ( gentity_t* );
-void     G_ResetOnePoisonEvent   ( gentity_t* );
+void     G_CurePoisonFromHealth(gentity_t *patient, gentity_t *provider, poisonCureSource_t source);
 qboolean G_IsPoisoned            ( gentity_t* );
 
 // Shoutcaster

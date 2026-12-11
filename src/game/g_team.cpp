@@ -1712,7 +1712,7 @@ void G_swapTeams(void)
 
 		G_LeaveTank(&g_entities[i], qfalse);
 		G_RemoveClientFromFireteams(i, qtrue, qfalse);
-		if (g_landminetimeout.integer) G_ExplodeMines(&g_entities[i]);
+		G_LeaveTeamMines(&g_entities[i]);
 		G_FadeItems(&g_entities[i], MOD_SATCHEL);
 		G_UpdateCharacter(cl);
 		ClientUserinfoChanged(i);
@@ -1797,9 +1797,7 @@ void G_shuffleTeams(bool randomOrder)
 		if( cl->sess.sessionTeam != cTeam ) {
 			G_LeaveTank( g_entities + sortClients[i], qfalse );
 			G_RemoveClientFromFireteams( sortClients[i], qtrue, qfalse );
-			if( g_landminetimeout.integer ) {
-				G_ExplodeMines( g_entities + sortClients[i] );
-			}
+			G_LeaveTeamMines(g_entities + sortClients[i]);
 			G_FadeItems( g_entities + sortClients[i], MOD_SATCHEL );
 		}
 

@@ -2,8 +2,8 @@
 // -------------------------
 //
 
-#include <bgame/impl.h>
 #include <game/xp_score.h>
+#include <bgame/impl.h>
 
 
 void G_initMatch(void)

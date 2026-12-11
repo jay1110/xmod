@@ -1,6 +1,6 @@
+#include <game/xp_score.h>
 #include <bgame/impl.h>
 #include <bgame/numeric_text.h>
-#include <game/xp_score.h>
 #include <game/g_lua.h>
 #include <game/xmod_globals.h>
 #include <map>

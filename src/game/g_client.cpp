@@ -1676,6 +1676,18 @@ void SetWolfSpawnWeapons( gclient_t *client )
         AddWeaponToPlayer(client, launcher, 500, GetAmmoTableData(launcher)->defaultStartingClip, qfalse);
         return;
     }
+    if (cvars::bg_sniperWar.ivalue && g_sniperWarOptions.integer >= 0) {
+        const int options = g_sniperWarOptions.integer;
+        const bool axis = client->sess.sessionTeam == TEAM_AXIS;
+        if (options & 1) {
+            AddWeaponToPlayer(client, WP_BINOCULARS, 1, 0, qfalse);
+            client->ps.stats[STAT_KEYS] |= 1 << INV_BINOCS;
+        }
+        if ((options & 4) && !axis) AddWeaponToPlayer(client, WP_K43_SCOPE, 0, 0, qfalse);
+        AddWeaponToPlayer(client, axis ? WP_K43 : WP_GARAND, 500, 10, qtrue);
+        AddWeaponToPlayer(client, axis ? WP_K43_SCOPE : WP_GARAND_SCOPE, 500, 10, qfalse);
+        return;
+    }
 	if( g_knifeonly.integer ) {
 		switch(pc) {
 		case PC_MEDIC:
@@ -3472,9 +3484,7 @@ void ClientDisconnect( int clientNum ) {
 		}
 	}
 
-	if( g_landminetimeout.integer ) {
-		G_ExplodeMines(ent);
-	}
+	G_LeaveTeamMines(ent);
 	G_FadeItems(ent, MOD_SATCHEL);
 
 	// remove ourself from teamlists

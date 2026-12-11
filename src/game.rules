@@ -14,6 +14,11 @@ $(MODULE.GAME.objs.pch): $(MODULE.GAME.pchs)
 $(MODULE.GAME.objs.pch): $(BUILD/)game/%.o: $(PROJECT/)src/%.cpp
 	$(call CXX.fnCompilePch,$<,$@,bgame/impl.h,$(MODULE.GAME.pchs))
 
+# The engine passes arrays of gentity_t and gclient_t across these translation
+# units. Recompile all users when the authoritative server layout changes,
+# including targets that compile without a PCH.
+$(MODULE.GAME.pchs) $(MODULE.GAME.objs.pch): $(PROJECT/)src/game/g_local.h $(PROJECT/)src/game/g_xmod.h
+
 $(MODULE.GAME.objs.nch): $(BUILD/)game/%.o: $(PROJECT/)src/%.cpp
 	$(call CXX.fnCompile,$<,$@)
 

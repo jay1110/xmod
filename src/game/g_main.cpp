@@ -1,5 +1,5 @@
-#include <bgame/impl.h>
 #include <game/xp_score.h>
+#include <bgame/impl.h>
 #include <game/g_antirush.h>
 #include <game/g_customvote.h>
 #include <game/g_mapvote.h>
@@ -234,6 +234,12 @@ vmCvar_t		g_xpCap;
 vmCvar_t		g_ammoRechargeTime;
 vmCvar_t		g_healthRechargeTime;
 vmCvar_t		g_packDistance;
+vmCvar_t        g_poisonCure;
+vmCvar_t        g_sniperWarOptions;
+vmCvar_t        g_rockets;
+vmCvar_t        g_missileSpeed;
+vmCvar_t        g_missileHealth;
+vmCvar_t        g_tripmineTimeout;
 vmCvar_t		g_dropHealth;
 vmCvar_t		g_dropAmmo;
 vmCvar_t		g_saveCampaignStats;
@@ -422,6 +428,12 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_xpCap,				"g_xpCap",				"0",		CVAR_ARCHIVE },
 	{ &g_ammoRechargeTime,	"g_ammoRechargeTime",	"60000",	CVAR_ARCHIVE },
 	{ &g_healthRechargeTime,"g_healthRechargeTime",	"10000",	CVAR_ARCHIVE },
+	{ &g_sniperWarOptions, "g_sniperWarOptions", "-1", CVAR_ARCHIVE },
+	{ &g_rockets, "g_rockets", "0", CVAR_ARCHIVE },
+	{ &g_missileSpeed, "g_missileSpeed", "0", CVAR_ARCHIVE },
+	{ &g_missileHealth, "g_missileHealth", "-1", CVAR_ARCHIVE },
+	{ &g_tripmineTimeout, "g_tripmineTimeout", "-1", CVAR_ARCHIVE },
+	{ &g_poisonCure, "g_poisonCure", "14", CVAR_ARCHIVE },
 	{ &g_packDistance,		"g_packDistance",		"1",		CVAR_ARCHIVE },
 	{ &g_dropHealth,		"g_dropHealth",			"0",		CVAR_ARCHIVE },
 	{ &g_dropAmmo,			"g_dropAmmo",			"0",		CVAR_ARCHIVE },

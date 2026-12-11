@@ -59,7 +59,7 @@ def main():
         archive.writestr("xmod-" + release_version + ".dat", "")
         for source in modules:
             if not source.name.startswith("qagame"):
-                archive.write(source, source.name)
+                archive.write(folder / source.name, source.name)
     files.append(pk3)
 
     install = folder / "INSTALL.txt"
@@ -133,7 +133,7 @@ def main():
         assert not any(name.startswith(("antirush/", "jxac/")) for name in archive.namelist())
         for source in modules:
             if not source.name.startswith("qagame"):
-                assert archive.read(source.name) == source.read_bytes()
+                assert archive.read(source.name) == (folder / source.name).read_bytes()
     with zipfile.ZipFile(archive_path) as archive:
         assert archive.testzip() is None
         assert "xmod/server.cfg" in archive.namelist() and "xmod/xmod.cfg" in archive.namelist()

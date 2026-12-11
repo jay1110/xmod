@@ -561,10 +561,7 @@ void heal_touch( gentity_t *self, gentity_t *other, trace_t *trace ) {
 
 		touchClients[i]->health += healvalue;
 
-		// unpoison ourself if we pick up meds
-		//touchClients[i]->client->pmext.poisoned = qfalse;
-		//G_ResetPoisonEvents( touchClients[i] );
-		G_ResetOnePoisonEvent( touchClients[i] );
+		G_CurePoisonFromHealth(touchClients[i], NULL, CURE_CABINET);
 
 		// add the medicheal event (to get sound, etc.)
 		G_AddPredictableEvent( other, EV_ITEM_PICKUP, BG_FindItemForClassName("item_health_cabinet")-bg_itemlist );

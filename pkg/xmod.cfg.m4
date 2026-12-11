@@ -472,6 +472,12 @@ set g_misc "0"
 // enable picture-in-picture missile cameras for projectile weapons.
 set g_missileCams "0"
 
+// Panzer projectile HP: -1 follows g_damageweapons, 0 indestructible, positive HP shootable.
+set g_missileHealth "-1"
+
+// Panzer speed in game units/s; 0 uses mode defaults (2500, 300, 750).
+set g_missileSpeed "0"
+
 // adjusts the speed of movers.
 set g_moverScale "1.0"
 
@@ -496,7 +502,7 @@ set g_noTeamSwitching "0"
 // Supported-client OS/architecture bitmask advertised to the server browser.
 set g_oss "2047"
 
-// sets the multiplier of throw distance for ammo and health packs.
+// Fractional ammo/health pack throw multiplier. 1 = 75 game units/s.
 set g_packDistance "1"
 
 // enable/disable panzer-war game mode.
@@ -510,6 +516,9 @@ set g_playDead "0"
 
 // 0 = off (default), 1 = store authenticated lifetime combat totals locally. Players can use /profileStats.
 set g_playerProfiles "0"
+
+// Cure one poison stack per heal: 1 own pack, 2 teammate, 4 enemy, 8 cabinet, 16 exclude the poisoner. Default 14.
+set g_poisonCure "14"
 
 // enables the use of poison syringes.
 set g_poisonSyringes "0"
@@ -544,6 +553,9 @@ set g_reviveSpreeOptions "1"
 
 // Give all classes their team's rifle and rifle-grenade launcher on spawn. 0 = off, 1 = on.
 set g_rifleGrenadeWar "0"
+
+// Player Panzer flight mode at launch: 0 normal, 1 follow player view, 2 seek visible enemy players.
+set g_rockets "0"
 
 // Optional relative text file for /rules. One line per rule; empty disables.
 set g_rulesFile ""
@@ -598,6 +610,9 @@ set g_snap "7"
 // enable/disable sniper-war game mode.
 set g_sniperWar "0"
 
+// Sniper War loadout: -1 keeps Xmod, otherwise bits 1 binoculars, 2 lethal scoped headshots, 4 extra Axis scope.
+set g_sniperWarOptions "-1"
+
 // set amount of time for soldier to recharge.
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_soldierChargeTime "20000"
@@ -650,6 +665,9 @@ set g_teamDamageRestriction "0"
 // force team balance.
 // Starter choice / Startvorgabe; registered default / Quellcode-Default: "0"
 set g_teamForceBalance "1"
+
+// When the owner leaves the team: -1 follows g_landminetimeout, 0 keeps the tripmine without an owner, 1 removes it.
+set g_tripmineTimeout "-1"
 
 // enable/disable true ping calculation.
 set g_truePing "1"

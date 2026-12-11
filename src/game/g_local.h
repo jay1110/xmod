@@ -498,6 +498,7 @@ struct gentity_s {
 	int			spawnTime;
 	// Smoke marker charge belongs to its thrower even if the canister is stolen.
 	int supportCharge, supportPayer, supportConnectTime;
+	int rocketMode, rocketSpeed, rocketOwnerConnectTime;
 	team_t supportTeam; // team whose plane is in flight
 
 	gentity_t	*dmgparent;
@@ -1609,7 +1610,7 @@ gentity_t *weapon_grenadelauncher_fire (gentity_t *ent, int grenadeWPID);
 void G_PlaceTripmine(gentity_t* ent);
 void G_FadeItems(gentity_t* ent, int modType);
 gentity_t *G_FindSatchel(gentity_t* ent);
-void G_ExplodeMines(gentity_t* ent);
+void G_LeaveTeamMines(gentity_t* owner);
 qboolean G_ExplodeSatchels(gentity_t* ent);
 void G_FreeSatchel( gentity_t* ent );
 int G_GetWeaponDamage( int weapon );

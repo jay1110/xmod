@@ -1,7 +1,7 @@
+#include <game/xp_score.h>
 #include <bgame/impl.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/xmod_globals.h>
-#include <game/xp_score.h>
 #include <sstream>
 #include <climits>
 
@@ -485,7 +485,7 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     if (level.intermissionQueued || (cvars::gameState.ivalue != GS_PLAYING && !match_warmupDamage.integer))
         return;
 
-    const bool onSameTeam = gclient.sess.sessionTeam == actor.gclient.sess.sessionTeam;
+    const bool onSameTeam = OnSameTeam(&gentity, &actor.gentity);
 
     if (damage <= 0)
         return;
@@ -606,7 +606,7 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
         }
 
         // Sniper war instant kill
-        if (cvars::bg_sniperWar.ivalue) {
+        if (cvars::bg_sniperWar.ivalue && (g_sniperWarOptions.integer & 2)) {
             if (mod == MOD_K43_SCOPE || mod == MOD_GARAND_SCOPE)
                 take = (GIB_HEALTH * -1) - 1; // Jaybird - code below prevents this from gibbing.
         }

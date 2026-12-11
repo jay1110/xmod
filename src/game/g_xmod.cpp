@@ -1870,20 +1870,19 @@ qboolean G_IsPoisoned( gentity_t *ent ) {
 	return qfalse;
 }
 
-void G_ResetOnePoisonEvent( gentity_t *ent ) {
-	int i;
+void G_CurePoisonFromHealth(gentity_t *patient, gentity_t *provider, poisonCureSource_t source) {
+    if (!(g_poisonCure.integer & source)) return;
 
-	if (!ent || !ent->client)
-		return;
-
-	if (!G_IsPoisoned( ent ))
-		return;
-
-	do {
-		i = rand() % MAX_POISONEVENTS;
-	} while (!ent->client->pmext.poisonEvents[i].fireTime);
-
-	G_ResetPoisonEvent( ent, i );
+    int eligible[MAX_POISONEVENTS];
+    int count = 0;
+    for (int i = 0; i < MAX_POISONEVENTS; ++i) {
+        const auto &event = patient->client->pmext.poisonEvents[i];
+        if (!event.fireTime) continue;
+        if ((g_poisonCure.integer & CURE_EXCLUDE_POISONER) && provider &&
+            event.poisoner == provider->s.number) continue;
+        eligible[count++] = i;
+    }
+    if (count) G_ResetPoisonEvent(patient, eligible[rand() % count]);
 }
 
 /*

@@ -77,11 +77,12 @@ Die Original-Vote-Tabelle, Abweichungen des rekonstruierten Ports und der Xmod-B
 
 ### Weitere Unterschiede aus der C4-Fachmatrix
 
-Die folgenden Punkte erweitern die sieben C4-Kernfunktionen und sind offen, in dieser Reihenfolge.
+**Packs und Schränke.** Mit `g_packDistance 0.5` maßen zwei Windows-Clients auf Radar für Medikits und Munitionspacks horizontal 37 Spieleinheiten/s nach Netzwerkrundung. Der native Test beider Architekturen prüfte alle 32 Masken von `g_poisonCure`, eigene und fremde Packs, den Schrank, die Sperre für den ursprünglichen Vergifter und herrenlose Packs. Eine Heilung entfernt höchstens eine passende Giftwirkung.
 
-1. **Packs und Schränke.** Zuerst fraktionale Packwurfweiten und getrennte Entgiftung durch eigene, fremde und gegnerische Packs sowie durch Schränke prüfen. Die bestehende Vorratsregeneration ist bereits getrennt einstellbar. Dafür ist keine zweite Cvar nötig.
-2. **Schaden und Trefferzonen.** Die vorhandenen Xmod-Treffermodelle je Haltung gegen die Referenz messen. Abweichende Körpersegmente, weitere Sniper-Varianten und Kollisionsregeln brauchen eigene Testreihen, da sie das Treffergefühl aller Waffen beeinflussen.
-3. **Minen und Projektile.** Als Nächstes den Lebenszyklus von Stolperminen beim Besitzerwechsel spezifizieren, danach optionale Raketenlenkung, Zielsuche und Projektil-HP. Vor einer Freigabe müssen Flugbahn und Kamera auf Server und Client zusammenpassen. Die bestehenden Xmod-Standardwerte für Stolperminen und die Sekunden-Einheit des Dynamittimers bleiben die Grundlage für Konfigurationen.
+**Treffer und Sniper-War.** Auf demselben Radar-Testplatz standen zwei Spieler im Abstand von 96 Spieleinheiten mit Blick zueinander. Beide nahmen dieselbe Haltung ein. Bei 200 Start-HP und kurzem MP40-Feuer blieben im Windows-Original N!tmod 2.3.5 im Stand, in der Hocke und im Liegen 160/182/150 HP. Xmod mit `g_hitmode 0` ergab auf x86 und x64 160/182/182. Alle sechs weiteren Xmod-Modelle wurden mit denselben drei Haltungen gemessen. Unter Modell 3 ergab sich 150/182/150. Das sind einzelne Spielsituationen mit Waffenstreuung und Animation. Die Haltung allein bestimmt den Schaden nicht. Die bestehenden Kollisionsmodelle bleiben wählbar. Im Free-for-all bestätigten beide Windows-Server einen Abschuss mit Modell 3 bei gleicher Uniform und deaktiviertem Friendly Fire. Geprüft sind auch das optionale Fernglas, die zusätzliche Axis-Optik und das nächste Loadout nach Abschalten beider Extras.
+
+**Minen und Projektile.** Die native Prüfung kombinierte beide Landminenregeln mit allen drei Stolperminenwerten. Nur Minen des ausscheidenden Besitzers wurden entfernt oder dem ursprünglichen Team ohne Spielerzuordnung hinterlassen. Auf Radar meldeten beide Server für die simulierte Panzer-Rakete 7 HP. Bei Blicklenkung wechselte ihre Geschwindigkeit von (150, 0, 0) auf (0, 150, 0). Beide Spielclients zeigten die Projektilkamera. Bei automatischer Zielwahl änderte eine seitlich versetzte gegnerische Spielfigur die Flugrichtung ohne Eingabe des Schützen. Die bestehenden Sekunden- und Teamlimit-Einstellungen gelten weiter. [Optionen und Standardwerte](../SERVER_SETUP.md#classes-equipment-and-movement)
+
 
 ## 4. Administration und vorhandene Lua-Skripte
 
@@ -123,6 +124,17 @@ Die [Einzelmatrix](befehle.md) dient als Arbeitsliste. Ein Alias mit denselben B
 - **Lokale Dienste.** Die Xmod-GUID, SQLite, JXAC-Regeln, Beweissicherung und Entscheidungen bleiben beim Gameserver. Für lokale Langzeitprofile genügt die eigene Datenbank. Serverübergreifende Original-Statistiken wären ein anderes Angebot. Ein externer Masterserver gehört nicht in diesen Plan.
 - **Xmod-Inhalte.** Getrennte Teambomben, eigene Zusatzwaffen, Antirush, VPN-Verwaltung und die wählbare UI sollen bei neuen Modi weiterhin funktionieren. Referenzgrafiken, Mod-Branding und fremde Binärmodule sind keine vorausgesetzten Implementierungsdateien.
 - **Engine und Plattform.** Fähigkeit einer bestimmten Engine oder eines Desktop-Clients gesondert kennzeichnen. Insbesondere ein Browser kann manche nativen Betriebssystemdaten nicht bereitstellen. Fehlende Plattformfähigkeiten dürfen keinem Spieler als Regelverstoß zugerechnet werden.
+
+## Plattformprüfung des integrierten Stands
+
+| Umgebung | Geprüft |
+|---|---|
+| ETGAME, Windows x86 und x64 | ETGAME mit getrennten Testprofilen und einer vorhandenen SQLite-Testdatenbank. Nach drei Wechseln per `!nextmap` (Oasis, Radar, Gold Rush) und erneutem Verbinden blieb dasselbe Konto bei Adminlevel 57 und 173 XP. Mit beiden Architekturen spawnten danach zwei Omni-bots neben zwei Spielclients. Die abschließend in ETGAME geladenen Server-DLLs entsprachen dem Windows-Release per SHA-256. Zur Darstellung siehe C4 und E1 bis E4. |
+| ET Legacy, WASM32 im Browser | Lokaler Chrome mit WebGL lud `qagame`, `cgame` und `ui`. Die Klassenauswahl war auf Radar in Classic und Modern sichtbar. Der Wechsel nach Oasis und ein Neuladen der Browserseite funktionierten. Diese Web-Engine verweist bei `vid_restart` auf das Neuladen der Seite. |
+| Linux i386 und x86_64, glibc | Alle sechs Module geladen. Der originale ET-2.60b-Server (i386) und der ETe-Server (x86_64) öffneten SQLite, meldeten die aktivierte Offline-Post und wechselten von Radar nach Oasis. |
+| Linux x86_64, musl | Spiel-, Client- und UI-Modul in Alpine 3.22 gebaut und mit sofortiger Symbolauflösung geladen. |
+| Linux ARM64, glibc | Alle drei Module für AArch64 mit Ubuntu 22.04 gebaut und mit QEMU in einem ARM64-Prozess geladen. |
+| macOS Universal | Der Intel- und Apple-Silicon-Lauf für diesen Stand ist noch offen. |
 
 ## Freigabe eines Pakets
 

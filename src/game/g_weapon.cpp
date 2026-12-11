@@ -6,6 +6,7 @@
 */
 
 #include <bgame/impl.h>
+#include <bgame/numeric_text.h>
 #include <game/g_antirush.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_xmod.h>
@@ -245,6 +246,13 @@ void MagicSink( gentity_t *self ) {
     VectorSet( self->s.pos.trDelta, 0, 0, -5 );
 }
 
+static float G_PackThrowSpeed() {
+    double multiplier;
+    if (!XmodParseFiniteDecimal(g_packDistance.string, multiplier) ||
+        multiplier < -32767.0 / 75 || multiplier > 32767.0 / 75) return 75.0f;
+    return static_cast<float>(75.0 * multiplier);
+}
+
 void G_SchedulePackSink(gentity_t *pack, int milliseconds) {
 	pack->think = MagicSink;
 	pack->nextthink = level.time + (milliseconds >= 5000 && milliseconds <= 60000 ? milliseconds : 30000);
@@ -296,7 +304,7 @@ void Weapon_Medic( gentity_t *ent ) {
 	VectorScale( velocity, 64, offset);
 	offset[2] += ent->client->ps.viewheight/2;
 	// Jaybird - packdistance
-	VectorScale( velocity, 75 * g_packDistance.integer, velocity );
+	VectorScale( velocity, G_PackThrowSpeed(), velocity );
 	velocity[2] += 50 + crandom() * 25;
 
 	VectorCopy( __muzzleEffect, tosspos );
@@ -514,7 +522,7 @@ void Weapon_MagicAmmo( gentity_t *ent )  {
 	VectorScale( velocity, 64, offset);
 	offset[2] += ent->client->ps.viewheight/2;
 	// Jaybird - pack distance
-	VectorScale( velocity, 75 * g_packDistance.integer, velocity );
+	VectorScale( velocity, G_PackThrowSpeed(), velocity );
 	velocity[2] += 50 + crandom() * 25;
 
 	VectorCopy( __muzzleEffect, tosspos );

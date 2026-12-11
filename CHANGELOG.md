@@ -2,13 +2,15 @@
 
 ## English
 
-Updated: 2026-12-11 · Unreleased
+Updated: 2026-12-10 · Unreleased
 
 - **Fixed:**
   - Lua can read and update live entity spawn fields, including rotation and target names.
   - Fixed immediate admin cancellation for timed public votes.
   - Map scripts can create entities and change their class after map startup.
-  - Fixed a Linux server build error caused by conflicting `min` and `max` macros.
+  - Release PK3s now embed the same staged client binaries as the ZIP.
+  - Custom bullet hit models recognize enemies in free-for-all with friendly fire disabled.
+  - Fixed Linux server build errors from `min` and `max` macros, including the XP calculation on x86 and x64. Incremental Make builds refresh server objects after entity layout changes.
   - `!levdelete` migrates online and offline accounts to the target level and updates permissions immediately.
   - Fixed active players being moved to spectator when a former camera target died.
   - Fixed Deathmatch script syntax on SP Delivery TE, V2 Base and Warbell.
@@ -70,6 +72,8 @@ Updated: 2026-12-11 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added separate tripmine cleanup, Sniper War loadout options and configurable Panzer flight, speed and projectile health.
+  - Health and ammo packs accept fractional throw distances. Servers can select which healing sources remove a poison stack.
   - Added a compact class and weapon selector plus console-only and graphical killfeed modes.
   - Added six two-color crosshairs, a manual reinforcement timer and optional map, class and team profiles.
   - Added selected-player hit regions, round SMG rankings, an optional stats HUD and local lifetime profiles.
@@ -124,13 +128,15 @@ Updated: 2026-12-11 · Unreleased
 
 ## Deutsch
 
-Stand: 04.12.2026 · Noch nicht veröffentlicht
+Stand: 10.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
   - Lua kann Spawnfelder aktiver Entities lesen und ändern, einschließlich Drehbewegung und Zielnamen.
   - Sofortigen Abbruch zeitgesteuerter öffentlicher Abstimmungen durch Admins korrigiert.
   - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
-  - Buildfehler des Linux-Servers durch kollidierende `min`- und `max`-Makros behoben.
+  - Die Release-PK3 enthält dieselben bereitgestellten Clientmodule wie das ZIP.
+  - Eigene Treffermodelle erkennen Gegner im Free-for-all auch bei deaktiviertem Friendly Fire.
+  - Buildfehler durch `min`- und `max`-Makros im Linux-Server behoben, auch in der XP-Berechnung auf x86 und x64. Inkrementelle Make-Builds erneuern die Serverobjekte bei geänderter Entity-Struktur.
   - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und übernimmt die Rechte sofort.
   - Aktive Spieler bleiben im Spiel, wenn ein zuvor mit der Zuschauerkamera verfolgter Spieler stirbt.
   - Syntaxfehler in den Deathmatch-Kartenskripten für SP Delivery TE, V2 Base und Warbell behoben.
@@ -192,6 +198,8 @@ Stand: 04.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Separate Stolperminen-Bereinigung, Sniper-War-Ausrüstung sowie Panzer-Flugmodus, Tempo und Projektil-HP ergänzt.
+  - Wurfweiten von Heil- und Munitionspacks akzeptieren Dezimalwerte. Server können einstellen, welche Heilquellen eine Giftwirkung aufheben.
   - Kompakte Klassen- und Waffenwahl sowie Killfeed mit Konsolenausgabe und wählbarer Namensreihenfolge ergänzt.
   - Sechs zweifarbige Fadenkreuze, einen manuellen Verstärkungstimer und optionale Karten-, Klassen- und Teamprofile ergänzt.
   - Trefferzonen des ausgewählten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergänzt.
