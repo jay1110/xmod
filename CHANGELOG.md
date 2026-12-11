@@ -128,7 +128,7 @@ Updated: 2026-12-11 · Unreleased
 
 ## Deutsch
 
-Stand: 10.12.2026 · Noch nicht veröffentlicht
+Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
   - Lua kann Spawnfelder aktiver Entities lesen und ändern, einschließlich Drehbewegung und Zielnamen.
