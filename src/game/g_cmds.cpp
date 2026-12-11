@@ -3748,6 +3748,10 @@ void ClientCommand( int clientNum ) {
         return;
 	}
 
+    if (!Q_stricmp(cmd, "rules")) {
+        G_PrintServerRules(clientNum);
+        return;
+    }
     if (!Q_stricmp(cmd, "profileStats")) {
         G_PrintPlayerProfile(ent);
         return;
@@ -3867,9 +3871,12 @@ void G_CensorPenalize(gentity_t *ent)
 
     // Mute the offender
 	if (g_censorPenalty.integer & CNSRPNLTY_TMPMUTE) {
-        G_MutePlayer(ent, "censor");
-
-        CPx(ent-g_entities, "chat \"^1You've been auto-muted for language.\"");
+        int seconds = -1;
+        const bool inherit = !strcmp(g_censorMuteTime.string, "-1");
+        if ((inherit || (str::parseDurationSeconds(g_censorMuteTime.string, seconds) && seconds > 0)) &&
+            G_MutePlayer(ent, "censor", "language", seconds)) {
+            CPx(ent-g_entities, "chat \"^1You've been auto-muted for language.\"");
+        }
 	}
 
     // Kill the offender

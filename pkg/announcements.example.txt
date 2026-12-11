@@ -1,0 +1,3 @@
+# Copy to announcements.txt and set g_bannerFile "announcements.txt".
+# Interval and output use g_bannerTime and g_bannerLocation.
+Type /rules to view the server rules.

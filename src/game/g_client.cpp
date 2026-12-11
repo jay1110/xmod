@@ -2030,6 +2030,14 @@ void ClientUserinfoChanged( int clientNum ) {
     Q_strncpyz( oldname, client->pers.netname, sizeof( oldname ) );
     s = Info_ValueForKey (userinfo, "name");
     ClientCleanName( s, client->pers.netname, sizeof(client->pers.netname) );
+    if (*g_censorNames.string) {
+        string filtered = client->pers.netname;
+        if (CensorDB::filterName(filtered, g_censorNames.string)) {
+            Q_strncpyz(client->pers.netname, filtered.c_str(), sizeof(client->pers.netname));
+            Info_SetValueForKey(userinfo, "name", client->pers.netname);
+            trap_SetUserinfo(clientNum, userinfo);
+        }
+    }
 
     // Jaybird - also updated UserDB
     {

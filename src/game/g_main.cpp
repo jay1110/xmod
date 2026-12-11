@@ -247,6 +247,7 @@ vmCvar_t		g_slashKill;
 
 vmCvar_t		g_censor;
 vmCvar_t		g_censorPenalty;
+vmCvar_t g_censorNames, g_censorMuteTime, g_rulesFile, g_bannerFile;
 
 vmCvar_t		g_moverScale;
 vmCvar_t		g_watermark;
@@ -440,6 +441,10 @@ cvarTable_t		gameCvarTable[] = {
 	{ &vote_minPercent,		"vote_minPercent",		"0",		0 },
 
 	{ &g_censor,			"g_censor",				"0",		0 },
+	{ &g_censorNames,       "g_censorNames",       "",         CVAR_ARCHIVE },
+    { &g_censorMuteTime,    "g_censorMuteTime",    "-1",       CVAR_ARCHIVE },
+    { &g_rulesFile,         "g_rulesFile",         "",         CVAR_ARCHIVE },
+    { &g_bannerFile,        "g_bannerFile",        "",         CVAR_ARCHIVE },
 	{ &g_censorPenalty,		"g_censorPenalty",		"0",		0 },
 
 	{ &g_watermark,			"g_watermark",			"xmod",	CVAR_ARCHIVE },
@@ -2491,6 +2496,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// Banners
 	level.bannerTime = level.time;
 	level.iBanner = 1;
+    G_ReloadServerText();
 
     BG_updateAmmoTable();
 

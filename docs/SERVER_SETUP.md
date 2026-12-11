@@ -281,6 +281,25 @@ Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder
 
 `noVote`, `noPm`, `pmSpec`, `incognito` und `immunity` werden einzeln vergeben, beispielsweise mit `!levedit 5 -acl +B/incognito`. `C/swap_restart` erlaubt den Teamtausch mit Neustart auch im Warmup.
 
+## Server rules, announcements and moderation
+
+| Setting | Default | Effect |
+|---|---|---|
+| `g_censorNames` | Empty | Comma- or space-separated terms. Connects and renames mask matching substrings after removing colors and folding case. Unmatched names keep their spelling and colors. Empty disables the filter. |
+| `g_censorMuteTime` | `-1` | With `g_censorPenalty` bit 8, `-1` inherits `g_muteTime`. Positive seconds or a descending duration such as `1h30m` applies to the next language violation. Zero, invalid text or values above 2,147,483,647 seconds skip that mute. Existing sanctions keep their expiry. |
+| `g_rulesFile` | Empty | Public relative `.txt` file. `/rules [page]` displays five entries per page. |
+| `g_bannerFile` | Empty | File entries rotate through the existing banner display. Set `g_bannerTime` in seconds (minimum 5). `g_bannerLocation` selects chat (0), popup (1), center (2), console (3) or banner (4). Empty uses existing numbered banners. |
+
+Copy the loose `server-rules.example.txt` and `announcements.example.txt` to your own filenames. One public line per entry, up to 256 entries of 240 bytes each and 64 KiB per file. Blank lines and lines starting with `#` or `//` are skipped. A changed path takes effect on use. Reload edits to the same file with `!dbload` or a map change. Missing and invalid files produce no entries.
+
+### N!tmod configuration migration
+
+- A N!tmod `g_defaultMute 3600` corresponds to Xmod `g_muteTime 1h`. Xmod's default `0` means permanent for ordinary admin mutes. Set a separate language duration to avoid inheriting it.
+- N!tmod exempts active players with inactivity protection when bit 4 is **clear**. Xmod exempts them when it is **set**. Configure that bit independently of spectator flags.
+- With suicide assists enabled, N!tmod can deduct Battle Sense XP from the helper. Xmod awards positive XP and evaluates each helper's damage separately. Leave the suicide-assist bit off to avoid that difference.
+- N!tmod `g_msgs` specifies seconds. Xmod `g_banners` specifies a count. Transfer the interval to `g_bannerTime` and the texts to the announcement file or `g_banner1` onward.
+- Xmod applies `g_floodProtect`, `g_floodThreshold` (messages per 30 seconds) and `g_floodWait` (milliseconds between messages) across public chat, PMs, mail and voice. `!nospam` is a separate per-account restriction.
+
 ## Local player mail
 
 Set `g_userMail 1` to enable mail on this server (default 0). Players use their authenticated Xmod account. Account IDs remain stable across name changes. These are the N!tmod command names, with local Xmod accounts as recipients.

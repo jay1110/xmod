@@ -30,6 +30,7 @@ string& toString ( trType_t, string& );
 string  toString ( weapon_t );
 string& toString ( weapon_t, string& );
 
+bool    parseDurationSeconds(const char *text, int &seconds);
 int     toSeconds( const string&, bool = false );
 string  toStringSecondsRemaining( int, bool = false );
 string& toStringSecondsRemaining( int, string&, bool = false );

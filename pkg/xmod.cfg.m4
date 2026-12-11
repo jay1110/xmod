@@ -76,6 +76,9 @@ set g_axismaxlives "0"
 
 set g_banIPs ""
 
+// Optional relative text file of rotating announcements. Uses g_bannerTime and g_bannerLocation.
+set g_bannerFile ""
+
 // set banner location.
 set g_bannerLocation "0"
 
@@ -115,6 +118,12 @@ set g_canisterKickOwner "0"
 
 // enable/disable word-censor feature.
 set g_censor "0"
+
+// Chat penalty bit 8: -1 uses g_muteTime, 0 skips the mute, or specify positive seconds / 1h30m.
+set g_censorMuteTime "-1"
+
+// Comma- or space-separated terms masked in player names on connect and rename. Empty disables.
+set g_censorNames ""
 
 // set bitflags for censorship penalties.
 set g_censorPenalty "0"
@@ -535,6 +544,9 @@ set g_reviveSpreeOptions "1"
 
 // Give all classes their team's rifle and rifle-grenade launcher on spawn. 0 = off, 1 = on.
 set g_rifleGrenadeWar "0"
+
+// Optional relative text file for /rules. One line per rule; empty disables.
+set g_rulesFile ""
 
 // enables persistent stats across all the maps in a campaign.
 set g_saveCampaignStats "1"

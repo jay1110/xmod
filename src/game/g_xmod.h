@@ -65,6 +65,7 @@ extern vmCvar_t	g_slashKill;
 
 extern vmCvar_t g_censor;
 extern vmCvar_t g_censorPenalty;
+extern vmCvar_t g_censorNames, g_censorMuteTime, g_rulesFile, g_bannerFile;
 
 extern vmCvar_t g_moverScale;
 extern vmCvar_t g_watermark;
@@ -327,6 +328,8 @@ g_xmod.cpp
 */
 void     G_ApplyCustomRanks      ( gclient_t* );
 void     G_AuthCheck             ( gentity_t*, char* );
+void G_ReloadServerText();
+void G_PrintServerRules(int slot);
 void     G_Banners               ( );
 void     G_BinocWar              ( qboolean );
 void     G_ChatShortcuts         ( gentity_t* , string& );
@@ -359,7 +362,7 @@ void     G_XGetConfigstring    ( int csIndex, char *buffer, int bufferSize );
 void     G_ProcessPendingCommands ( void );
 void     G_UpdateUptime          ( );
 qboolean IsReflectable           ( int );
-bool     G_MutePlayer            ( gentity_t*, string, string = "" );
+bool     G_MutePlayer            ( gentity_t*, string, string = "", int durationOverride = -1 );
 bool     G_UnmutePlayer          ( gentity_t* );
 bool     G_NospamPlayer          ( gentity_t*, time_t = 0 );
 bool     G_UnnospamPlayer        ( gentity_t* );

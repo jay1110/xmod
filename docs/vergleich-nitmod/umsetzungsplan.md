@@ -109,6 +109,8 @@ Die [Einzelmatrix](befehle.md) dient als Arbeitsliste. Ein Alias mit denselben B
 
 **E3, Windows-Abnahme.** Unter x86 und x64 erhielt das abgemeldete Konto sechs Nachrichten über exakten Namen und Konto-ID. Das ähnlich benannte Absenderkonto konnte keine davon lesen oder löschen. Ein Mute verhinderte das Senden. Nach dem Serverneustart funktionierten Zustellung, Seitenwechsel, Löschen und die erneute Abfrage einer bereits gelöschten Nachricht.
 
+**E4, Windows-Abnahme.** Getestet mit zwei Clients auf Radar. Namensfilter griffen beim Verbinden und Umbenennen. Bei der Sprachstrafe ergab `1m2s` genau 62 Sekunden in SQLite. Der Drei-Sekunden-Mute lief im Spiel aus. Null und ungültige Werte lösten keinen Mute aus, der Standard übernahm 15 Sekunden aus der normalen Mute-Einstellung. Beide Architekturvarianten zeigten zwei Seiten Serverregeln, aktualisierten den Text mit `!dbload` und wechselten zwischen den beiden Ankündigungen. Eine cfg-Datei als Regelquelle wurde abgewiesen.
+
 | Paket | Änderung | Fertig, wenn … |
 |---|---|---|
 | E1 · Spielerwerkzeuge | Die sechs zusätzlichen Fadenkreuzvarianten, den manuell bedienbaren gegnerischen Spawntimer, getrennte Killfeed-Optionen, kompakten Klassenwechsel und auswählbare Klassen-/Team-/Karten-Autoexecs fachlich priorisieren. Siebte MOTD-Zeile und zusätzliche Browserfilter bei Bedarf mit abwärtskompatiblen Daten versorgen. | Hotkeys, Texte, Zeitformat, Menüwechsel und `vid_restart` funktionieren. Ein Spieler kann keine serverseitigen Klassenlimits umgehen. Ausgelieferte Clientkonfigurationen bleiben ohne neue Nutzerwahl nutzbar. |

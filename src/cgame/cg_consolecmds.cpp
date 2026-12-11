@@ -1354,6 +1354,7 @@ void CG_InitConsoleCommands( void ) {
 	trap_AddCommand ("campaigninfo");
 	trap_AddCommand ("records");
     trap_AddCommand("profileStats");
+    trap_AddCommand("rules");
     trap_AddCommand("mailto");
     trap_AddCommand("checkmails");
     trap_AddCommand("deletemail");

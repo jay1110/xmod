@@ -266,13 +266,82 @@ G_Banners
 Banner support
 ====================
 */
+namespace {
+struct ServerTextFile {
+    int revision = -1;
+    std::vector<std::string> lines;
+};
+ServerTextFile rulesText, bannerText;
+
+void ReadServerText(ServerTextFile &file, const vmCvar_t &setting, bool force) {
+    if (!force && file.revision == setting.modificationCount) return;
+    file.revision = setting.modificationCount;
+    file.lines.clear();
+    if (!*setting.string) return;
+    const std::string path(setting.string);
+    if (path.size() < 5 || Q_stricmp(path.c_str() + path.size() - 4, ".txt") ||
+        path[0] == '/' || path.find("..") != std::string::npos ||
+        path.find_first_of(":\\") != std::string::npos) {
+        G_Printf("[Server text] Expected a relative .txt file: %s\n", setting.string);
+        return;
+    }
+    fileHandle_t handle = 0;
+    const int size = trap_FS_FOpenFile(path.c_str(), &handle, FS_READ);
+    if (size < 0 || size > 65536 || !handle) {
+        if (handle) trap_FS_FCloseFile(handle);
+        G_Printf("[Server text] Missing or oversized file: %s\n", setting.string);
+        return;
+    }
+    std::string content(size, ' ');
+    if (size) trap_FS_Read(&content[0], size, handle);
+    trap_FS_FCloseFile(handle);
+    std::istringstream input(content);
+    std::string line;
+    while (std::getline(input, line)) {
+        const size_t first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#' || line.compare(first, 2, "//") == 0) continue;
+        line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
+        if (line.size() > 240 || file.lines.size() == 256) {
+            file.lines.clear();
+            G_Printf("[Server text] %s exceeds 256 lines or 240 bytes per line\n", setting.string);
+            return;
+        }
+        file.lines.push_back(XmodChatText(line, 240));
+    }
+}
+}
+
+void G_ReloadServerText() {
+    ReadServerText(rulesText, g_rulesFile, true);
+    ReadServerText(bannerText, g_bannerFile, true);
+    level.iBanner = 1;
+}
+
+void G_PrintServerRules(int slot) {
+    ReadServerText(rulesText, g_rulesFile, false);
+    char arg[16];
+    trap_Argv(1, arg, sizeof(arg));
+    const int page = trap_Argc() == 1 ? 1 : (strlen(arg) <= 2 ? atoi(arg) : 0);
+    const int pages = static_cast<int>((rulesText.lines.size() + 4) / 5);
+    if (!pages) trap_SendServerCommand(slot, "print \"No server rules have been published.\n\"");
+    else if (trap_Argc() > 2 || strlen(arg) > 2 || strspn(arg, "0123456789") != strlen(arg) || page < 1 || page > pages)
+        trap_SendServerCommand(slot, va("print \"Usage: rules [1-%d]\n\"", pages));
+    else {
+        trap_SendServerCommand(slot, va("print \"Server rules (%d/%d)\n\"", page, pages));
+        for (size_t i = (page - 1) * 5; i < rulesText.lines.size() && i < static_cast<size_t>(page * 5); ++i)
+            trap_SendServerCommand(slot, va("print \"%d. %s\n\"", static_cast<int>(i + 1), rulesText.lines[i].c_str()));
+    }
+}
+
 void G_Banners(void)
 {
 	char banner[BANNER_MAXLEN]; // use multiple banners if you want it longer!
 	char *bannercmd;
 
-	// No banners
-	if( !g_banners.integer )
+	ReadServerText(bannerText, g_bannerFile, false);
+    const bool useFile = *g_bannerFile.string != 0;
+    const int count = useFile ? static_cast<int>(bannerText.lines.size()) : g_banners.integer;
+    if (count < 1)
 		return;
 
 	// spam bad, mmmkaaay!
@@ -281,7 +350,7 @@ void G_Banners(void)
     }
 
 	// check if it is time to display a banner
-	if( level.time - level.bannerTime < g_bannerTime.integer * 1000 ) {
+	if( (static_cast<long long>(level.time) - level.bannerTime) < static_cast<long long>(g_bannerTime.integer < BANNER_MINTIME ? BANNER_MINTIME : g_bannerTime.integer) * 1000 ) {
 		return;
 	}
 
@@ -290,10 +359,12 @@ void G_Banners(void)
    
 	// get banner value
 	memset( banner, 0, sizeof( banner ));
-	trap_Cvar_VariableStringBuffer( va( "g_banner%d", level.iBanner ), banner, sizeof( banner ));
+	if (level.iBanner < 1 || level.iBanner > count) level.iBanner = 1;
+    if (useFile) Q_strncpyz(banner, bannerText.lines[level.iBanner - 1].c_str(), sizeof(banner));
+    else trap_Cvar_VariableStringBuffer(va("g_banner%d", level.iBanner), banner, sizeof(banner));
 
 	// move on to the next one
-	level.iBanner = ( level.iBanner < g_banners.integer ) ? level.iBanner + 1 : 1;
+	level.iBanner = ( level.iBanner < count ) ? level.iBanner + 1 : 1;
 
 	// empty banner... we are done
 	if( !*banner )
@@ -2495,7 +2566,7 @@ void G_UpdateUptime() {
     trap_Cvar_Set("sv_uptime", buffer);
 }
 
-bool G_MutePlayer(gentity_t* ent, string muter, string reason)
+bool G_MutePlayer(gentity_t* ent, string muter, string reason, int durationOverride)
 {
     int clientNum = ent - g_entities;
     
@@ -2509,7 +2580,8 @@ bool G_MutePlayer(gentity_t* ent, string muter, string reason)
     
     // Set additional mute info using global helper
     time_t muteTime = time(NULL);
-    time_t muteExpiry = g_muteTime.integer ? muteTime + str::toSeconds(g_muteTime.string) : 0;
+    const int seconds = durationOverride >= 0 ? durationOverride : str::toSeconds(g_muteTime.string);
+    const time_t muteExpiry = seconds > 0 ? muteTime + seconds : 0;
     ::xmod::setClientMuteData(clientNum, muteTime, reason, SanitizeString(muter, false), muter, muteExpiry);
 
     // Sync to SQLite database
@@ -2517,7 +2589,7 @@ bool G_MutePlayer(gentity_t* ent, string muter, string reason)
         xmod::g_sessions[clientNum] && xmod::g_sessions[clientNum]->isAuthenticated()) {
         int userId = xmod::g_sessions[clientNum]->getUserId();
         if (userId > 0) {
-            if (!xmod::g_database->setMuted(userId, true)) {
+            if (!xmod::g_database->setMuteData(userId, true, muteTime, muteExpiry, reason, muter)) {
                 G_Printf("^1G_MutePlayer: Failed to update muted status in SQLite for user %d\n", userId);
             }
         }
@@ -2548,7 +2620,7 @@ bool G_UnmutePlayer(gentity_t* ent)
         xmod::g_sessions[clientNum] && xmod::g_sessions[clientNum]->isAuthenticated()) {
         int userId = xmod::g_sessions[clientNum]->getUserId();
         if (userId > 0) {
-            if (!xmod::g_database->setMuted(userId, false)) {
+            if (!xmod::g_database->setMuteData(userId, false, 0, 0, "", "")) {
                 G_Printf("^1G_UnmutePlayer: Failed to update muted status in SQLite for user %d\n", userId);
             }
         }

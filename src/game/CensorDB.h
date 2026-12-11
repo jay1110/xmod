@@ -23,6 +23,7 @@ public:
     CensorDB    ( );
     ~CensorDB   ( );
 
+    static bool filterName(string &name, const char *list);
     void load   ( );
     bool filter (string&);
 

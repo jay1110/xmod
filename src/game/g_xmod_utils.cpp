@@ -339,6 +339,7 @@ void G_DbLoad()
 
     mapDB.load();
     censorDB.load();
+    G_ReloadServerText();
     customCommandDB.load();
     customvote::reload();
 }

@@ -124,6 +124,29 @@ CensorDB::isAlphaNum( char c ) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+bool CensorDB::filterName(string &name, const char *list) {
+    if (!*list) return false;
+    string normalized = name;
+    str::etDecolorize(normalized);
+    str::toLower(normalized);
+    bool changed = false;
+    string terms(list);
+    for (char &c : terms) if (c == ',') c = ' ';
+    istringstream words(terms);
+    string word;
+    while (words >> word) {
+        str::toLower(word);
+        size_t pos = 0;
+        while ((pos = normalized.find(word, pos)) != string::npos) {
+            normalized.replace(pos, word.size(), word.size(), '*');
+            pos += word.size();
+            changed = true;
+        }
+    }
+    if (changed) name = normalized;
+    return changed;
+}
+
 bool
 CensorDB::filterWord( string& word ) {
     string compare = word;
