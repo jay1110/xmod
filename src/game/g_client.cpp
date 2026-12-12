@@ -1927,7 +1927,8 @@ void ClientUserinfoChanged( int clientNum ) {
     if( g_developer.integer || *g_log.string || g_dedicated.integer ) 
 #endif
     {
-        G_LogPrintf("Userinfo: %s\n", userinfo);
+        G_LogPrintf("Userinfo: client %d rate %d snaps %d\n", clientNum,
+                    atoi(Info_ValueForKey(userinfo, "rate")), atoi(Info_ValueForKey(userinfo, "snaps")));
     }
 
     // check for local client
