@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Apply the positive medic pickup delay to packs from the same team, allowing immediate pickup of enemy packs.
   - Allow referee team placement with a negative team_maxplayers limit, matching regular joins.
   - Report level.db errors in !dbload and !dbsave, and reject admin level edits after a failed load.
   - Clear revives and headshots when resetting player match statistics.
@@ -100,6 +101,7 @@ Updated: 2026-12-11 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Document all eight g_damageweapons flags and the rocket health override.
   - Document how to apply percentage class limits through Windows ET Legacy RCON.
   - Document friendly-fire flags and reflected damage in the server configuration.
   - Separated the levelshot and campaign map on the loading screen. Grouped server rules beside a shorter progress bar and widened the mission briefing.
@@ -177,6 +179,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Die positive Medpack-Wartezeit gilt für Packs des eigenen Teams. Gegnerische Packs lassen sich sofort aufnehmen.
   - Bei negativem team_maxplayers können Referees Spieler wie beim normalen Beitritt ins Team setzen.
   - !dbload und !dbsave melden Fehler der level.db. Nach einem Ladefehler weisen !levadd und !levedit auf die Wiederherstellung hin.
   - Beim Zurücksetzen der Spielstatistik werden auch Wiederbelebungen und Kopftreffer gelöscht.
@@ -272,6 +275,7 @@ Stand: 11.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
 
 - **Modified:**
+  - Alle acht g_damageweapons-Bits und den Vorrang von g_missileHealth dokumentiert.
   - Anwendung prozentualer Klassenlimits per RCON unter Windows mit ET Legacy dokumentiert.
   - Die Serverkonfiguration erklärt die Friendly-Fire-Bits und die Berechnung des reflektierten Schadens.
   - Ladebildschirm mit getrenntem Mapbild und Kampagnenkarte, mehr Platz fürs Briefing und Serverregeln neben dem kürzeren Ladebalken.

@@ -150,7 +150,8 @@ set g_covertopsChargeTime "30000"
 // Minimum milliseconds spent crouching before the player may stand up. 0 disables the delay.
 set g_crouchStandDelay "0"
 
-// controls weapon damage modifications.
+// Damageable items: 1 grenades, 2 satchels, 4 airstrike markers, 8 smoke,
+// 16 bombs, 32 tripmines, 64 poison gas, 128 Panzerfaust (if g_missileHealth < 0).
 set g_damageweapons "0"
 
 // enables XP for weapons damage awarded based on damage inflicted.
