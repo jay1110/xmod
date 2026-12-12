@@ -4995,27 +4995,30 @@ static void CG_DrawNewCompass( void ) {
 		}
 	}
 
-    // Fireteam icons
-	for (int i = 0; i < snap->numEntities; i++) {
-		entityState_t *ent = &snap->entities[i];
+	// Fireteam icons
+	if (cg_drawBuddies.integer) {
+		for (int i = 0; i < snap->numEntities; i++) {
+			entityState_t *ent = &snap->entities[i];
 
-		if (ent->eType != ET_PLAYER) {
-			continue;
+			if (ent->eType != ET_PLAYER) {
+				continue;
+			}
+
+			if (ent->eFlags & EF_DEAD) {
+				continue;
+			}
+
+			if (!cgs.clientinfo[ent->clientNum].infoValid || cg.predictedPlayerState.persistant[PERS_TEAM] != cgs.clientinfo[ent->clientNum].team) {
+				continue;
+			}
+
+			if (!CG_IsOnSameFireteam(cg.clientNum, ent->clientNum)) {
+				continue;
+			}
+
+			CG_DrawCompassIcon( basex, basey, basew, baseh, cg.predictedPlayerState.origin, ent->pos.trBase, cgs.media.buddyShader );
 		}
 
-		if (ent->eFlags & EF_DEAD) {
-			continue;
-		}
-
-		if (!cgs.clientinfo[ent->clientNum].infoValid || cg.predictedPlayerState.persistant[PERS_TEAM] != cgs.clientinfo[ent->clientNum].team) {
-			continue;
-		}
-		
-		if (!CG_IsOnSameFireteam(cg.clientNum, ent->clientNum)) {
-			continue;
-		}
-
-		CG_DrawCompassIcon( basex, basey, basew, baseh, cg.predictedPlayerState.origin, ent->pos.trBase, cgs.media.buddyShader );
 	}
 
 	// Dropped flag (objective item) icons on compass

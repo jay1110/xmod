@@ -215,6 +215,7 @@ vmCvar_t	cg_voiceSpriteTime;	// DHM - Nerve
 vmCvar_t	cg_animState;
 
 vmCvar_t	cg_drawCompass;
+vmCvar_t	cg_drawBuddies;
 vmCvar_t	cg_drawObjectiveIndicators;
 vmCvar_t	cg_objectiveIndicatorMaxDist;
 vmCvar_t	cg_drawNotifyText;
@@ -521,6 +522,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_movespeed, "g_movespeed", "76", 0 }, // actual movespeed of player
 	{ &cg_animState, "cg_animState", "0", CVAR_CHEAT},
 	{ &cg_drawCompass, "cg_drawCompass", "1", CVAR_ARCHIVE },
+	{ &cg_drawBuddies, "cg_drawBuddies", "1", CVAR_ARCHIVE },
 	{ &cg_drawObjectiveIndicators, "cg_drawObjectiveIndicators", "2", CVAR_ARCHIVE },
 	{ &cg_objectiveIndicatorMaxDist, "cg_objectiveIndicatorMaxDist", "500", CVAR_ARCHIVE },
 	{ &cg_drawNotifyText, "cg_drawNotifyText", "1", CVAR_ARCHIVE },
