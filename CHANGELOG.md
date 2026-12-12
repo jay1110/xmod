@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Load censor.db when the chat filter is enabled during a match.
   - Honor the current tripmine damage flag when arming a mine placed before a setting change.
   - Apply the positive medic pickup delay to packs from the same team, allowing immediate pickup of enemy packs.
   - Allow referee team placement with a negative team_maxplayers limit, matching regular joins.
@@ -180,6 +181,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Beim Einschalten des Chatfilters im laufenden Spiel wird censor.db geladen.
   - Beim Scharfschalten gilt das aktuelle Schadensbit auch für bereits platzierte Stolperminen.
   - Die positive Medpack-Wartezeit gilt für Packs des eigenen Teams. Gegnerische Packs lassen sich sofort aufnehmen.
   - Bei negativem team_maxplayers können Referees Spieler wie beim normalen Beitritt ins Team setzen.
