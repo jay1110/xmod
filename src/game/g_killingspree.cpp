@@ -1,4 +1,8 @@
 #include <bgame/impl.h>
+#include <cerrno>
+#include <cctype>
+#include <climits>
+#include <cstdlib>
 
 /************************************************************
 *                                                           *
@@ -21,8 +25,8 @@ a losing spree, kills must be a negative number.
 */
 
 // Jaybird - Custom killing sprees
-int		killspreeLevels[6] = { 5,	10,	15,	20,	25,	30 };
-int		losespreeLevels[6] = { 10,	20,	30,	0,	0,	0 };
+int killspreeLevels[6];
+int losespreeLevels[6];
 
 /*
 ===============
@@ -57,58 +61,34 @@ Called on server load, so you cannot
 change this mid-map
 =====================
 */
+static void LoadSpreeLevels(const char *text, const int (&defaults)[6], int (&levels)[6]) {
+    memcpy(levels, defaults, sizeof(levels));
+    int parsed[6];
+    int previous = 0;
+    for (int &value : parsed) {
+        char *end;
+        errno = 0;
+        long threshold = strtol(text, &end, 0);
+        if (end == text || errno == ERANGE || threshold < 0 || threshold > INT_MAX ||
+            (*end && !isspace(static_cast<unsigned char>(*end)))) return;
+        if (threshold && threshold < previous) return;
+        value = static_cast<int>(threshold);
+        if (value) previous = value;
+        text = end;
+    }
+    while (isspace(static_cast<unsigned char>(*text))) ++text;
+    if (!*text) memcpy(levels, parsed, sizeof(parsed));
+}
+
 void G_InitKillSpreeLevels() {
-	int i, temp, scanned;
-	int levels[6];
-	qboolean valid = qtrue;
-
-	if( *g_killSpreeLevels.string ) {
-		scanned = sscanf(g_killSpreeLevels.string, "%i %i %i %i %i %i",
-			&levels[0],
-			&levels[1],
-			&levels[2],
-			&levels[3],
-			&levels[4],
-			&levels[5]
-		);
-
-		if( scanned == 6 ) {
-			temp = 0;
-			for( i = 0; i < 6; i++ ) {
-				if( levels[i] < temp )
-					valid = qfalse;
-			}
-			if( valid ) {
-				for( i = 0; i < 6; i++ ) {
-					killspreeLevels[i] = levels[i];
-				}
-			}
-		}
-	}
-
-	if( *g_loseSpreeLevels.string ) {
-		scanned = sscanf(g_loseSpreeLevels.string, "%i %i %i %i %i %i",
-			&levels[0],
-			&levels[1],
-			&levels[2],
-			&levels[3],
-			&levels[4],
-			&levels[5]
-		);
-
-		if( scanned == 6 ) {
-			temp = 0;
-			for( i = 0; i < 6; i++ ) {
-				if( levels[i] < temp )
-					valid = qfalse;
-			}
-			if( valid ) {
-				for( i = 0; i < 6; i++ ) {
-					losespreeLevels[i] = levels[i];
-				}
-			}
-		}
-	}
+    static const int killDefaults[6] = {5, 10, 15, 20, 25, 30};
+    static const int loseDefaults[6] = {10, 20, 30, 0, 0, 0};
+    LoadSpreeLevels(g_killSpreeLevels.string, killDefaults, killspreeLevels);
+    G_DPrintf("g_killSpreeLevels = %d %d %d %d %d %d\n",
+              killspreeLevels[0], killspreeLevels[1], killspreeLevels[2], killspreeLevels[3], killspreeLevels[4], killspreeLevels[5]);
+    LoadSpreeLevels(g_loseSpreeLevels.string, loseDefaults, losespreeLevels);
+    G_DPrintf("g_loseSpreeLevels = %d %d %d %d %d %d\n",
+              losespreeLevels[0], losespreeLevels[1], losespreeLevels[2], losespreeLevels[3], losespreeLevels[4], losespreeLevels[5]);
 }
 
 /*

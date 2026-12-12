@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Validate kill and losing spree thresholds independently and restore defaults on map load.
   - Allow trailing separators in the Lua module list.
   - Load default and per-map configs from directories with spaces.
   - Keep unlimited team respawns on late joins and skip time scaling on untimed maps.
@@ -185,6 +186,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Schwellen für Kill- und Niederlagenserien getrennt prüfen und Standardwerte beim Kartenstart wiederherstellen.
   - Abschließende Trennzeichen in der Lua-Modulliste zulassen.
   - Standard- und Kartenkonfigurationen aus Ordnern mit Leerzeichen laden.
   - Unbegrenzte Team-Respawns bleiben beim späten Beitritt erhalten. Auf Karten ohne Zeitlimit entfällt die Zeitskalierung.
