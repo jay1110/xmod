@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Preserve fractional server time limits when opening the voting menu.
   - Load censor.db when the chat filter is enabled during a match.
   - Honor the current tripmine damage flag when arming a mine placed before a setting change.
   - Apply the positive medic pickup delay to packs from the same team, allowing immediate pickup of enemy packs.
@@ -181,6 +182,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Beim Öffnen des Abstimmungsmenüs bleibt das Zeitlimit des Servers auch mit Nachkommastellen erhalten.
   - Beim Einschalten des Chatfilters im laufenden Spiel wird censor.db geladen.
   - Beim Scharfschalten gilt das aktuelle Schadensbit auch für bereits platzierte Stolperminen.
   - Die positive Medpack-Wartezeit gilt für Packs des eigenen Teams. Gegnerische Packs lassen sich sofort aufnehmen.
