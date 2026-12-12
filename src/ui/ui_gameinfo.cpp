@@ -253,15 +253,10 @@ void UI_LoadArenas( void ) {
 	ui_numArenas = 0;
 	uiInfo.mapCount = 0;
 
-/*	NERVE - SMF - commented out
-	trap_Cvar_Register( &arenasFile, "g_arenasFile", "", CVAR_INIT|CVAR_ROM );
-	if( *arenasFile.string ) {
-		UI_LoadArenasFromFile(arenasFile.string);
+	if (ui_arenasFile.string[0]) {
+		UI_LoadArenasFromFile(ui_arenasFile.string);
 	}
-	else {
-		UI_LoadArenasFromFile("scripts/arenas.txt");
-	}
-*/
+
 	// get all arenas from .arena files
 	numdirs = trap_FS_GetFileList("scripts", ".arena", dirlist, sizeof( dirlist ));
 	dirptr  = dirlist;
@@ -269,7 +264,9 @@ void UI_LoadArenas( void ) {
 		dirlen = strlen(dirptr);
 		strcpy(filename, "scripts/");
 		strcat(filename, dirptr);
-		UI_LoadArenasFromFile(filename);
+		if (Q_stricmp(filename, ui_arenasFile.string)) {
+			UI_LoadArenasFromFile(filename);
+		}
 	}
 //	trap_DPrint( va( "%i arenas parsed\n", ui_numArenas ) ); // JPW NERVE pulled per atvi req
 /*	if (UI_OutOfMemory()) {
