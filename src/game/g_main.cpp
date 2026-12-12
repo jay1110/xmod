@@ -2347,16 +2347,9 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// Jaybird - map-specific configs
 	if(g_mapConfigs.string[0]) {
-		Q_strncpyz(mapConfig, "exec ", sizeof(mapConfig));
-		Q_strcat(mapConfig, sizeof(mapConfig), g_mapConfigs.string);
-		Q_strcat(mapConfig, sizeof(mapConfig), "/default.cfg\n");
+		Com_sprintf(mapConfig, sizeof(mapConfig), "exec \"%s/default.cfg\"\n", g_mapConfigs.string);
 		trap_SendConsoleCommand(EXEC_APPEND, mapConfig);
-
-		Q_strncpyz(mapConfig, "exec ", sizeof(mapConfig));
-		Q_strcat(mapConfig, sizeof(mapConfig), g_mapConfigs.string);
-		Q_strcat(mapConfig, sizeof(mapConfig), "/");
-		Q_strcat(mapConfig, sizeof(mapConfig), level.rawmapname);
-		Q_strcat(mapConfig, sizeof(mapConfig), ".cfg\n");
+		Com_sprintf(mapConfig, sizeof(mapConfig), "exec \"%s/%s.cfg\"\n", g_mapConfigs.string, level.rawmapname);
 		trap_SendConsoleCommand(EXEC_APPEND, mapConfig);
 	}
 

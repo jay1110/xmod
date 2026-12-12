@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Load default and per-map configs from directories with spaces.
   - Keep unlimited team respawns on late joins and skip time scaling on untimed maps.
   - Preserve fractional server time limits when opening the voting menu.
   - Load censor.db when the chat filter is enabled during a match.
@@ -183,6 +184,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Standard- und Kartenkonfigurationen aus Ordnern mit Leerzeichen laden.
   - Unbegrenzte Team-Respawns bleiben beim späten Beitritt erhalten. Auf Karten ohne Zeitlimit entfällt die Zeitskalierung.
   - Beim Öffnen des Abstimmungsmenüs bleibt das Zeitlimit des Servers auch mit Nachkommastellen erhalten.
   - Beim Einschalten des Chatfilters im laufenden Spiel wird censor.db geladen.
