@@ -1789,6 +1789,9 @@ void G_UpdateCvars( void )
 
 			if(cv->modificationCount != cv->vmCvar->modificationCount) {
 				cv->modificationCount = cv->vmCvar->modificationCount;
+				if (cv->vmCvar == &g_censor && g_censor.integer) {
+					censorDB.load();
+				}
 				if (cv->vmCvar == &g_debugSkills) {
 					if (g_debugSkills.integer >= 2) G_DebugOpenSkillLog();
 					else G_DebugCloseSkillLog();
