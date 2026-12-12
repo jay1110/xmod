@@ -4781,7 +4781,8 @@ void UI_RunMenuScript(char **args) {
 				trap_Cvar_Set("ui_voteWarmupDamage", va("%d", ((atoi(info) & CV_SVS_WARMUPDMG) >> 2)));
 
 				trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
-				trap_Cvar_Set("ui_voteTimelimit", va("%i", atoi(Info_ValueForKey(info, "timelimit"))));
+				const char *limit = Info_ValueForKey(info, "timelimit");
+				trap_Cvar_Set("ui_voteTimelimit", *limit ? limit : "0");
 
 		} else if (Q_stricmp(name, "voteLeader") == 0) {
 			if (uiInfo.teamIndex >= 0 && uiInfo.teamIndex < uiInfo.myTeamCount) {
