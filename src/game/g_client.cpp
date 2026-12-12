@@ -2722,13 +2722,15 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 
 int G_ComputeMaxLives(gclient_t *cl, int maxRespawns)
 {
-	float scaled = (float)(maxRespawns - 1) * (1.0f - ((float)(level.time - level.startTime) / (g_timelimit.value * 60000.0f)));
-	int val = (int)scaled;
-
-	// rain - #102 - don't scale of the timelimit is 0
-	if (g_timelimit.value == 0.0) {
+	if (maxRespawns == 0) {
+		return -1;
+	}
+	if (g_timelimit.value == 0.0f) {
 		return maxRespawns - 1;
 	}
+
+	float scaled = (float)(maxRespawns - 1) * (1.0f - ((float)(level.time - level.startTime) / (g_timelimit.value * 60000.0f)));
+	int val = (int)scaled;
 
 	val += ((scaled - (float)val) < 0.5f) ? 0 : 1;
 	return(val);
@@ -2865,7 +2867,7 @@ void ClientBegin( int clientNum )
 		client->ps.stats[STAT_HEALTH] = 0;
 
 		if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
-			if( g_maxlives.integer > 0 ) {
+			if( client->ps.persistant[PERS_RESPAWNS_LEFT] >= 0 ) {
 				client->ps.persistant[PERS_RESPAWNS_LEFT]++;
 			}
 		}
