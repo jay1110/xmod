@@ -1670,7 +1670,7 @@ void Server::loadForceCvarConfig(const char* filename) {
                 if (!Q_stricmp(old.name, rule.name)) { old = rule; replaced = true; break; }
             }
             if (!replaced && parsed.size() < 256) parsed.push_back(rule);
-        } else if (!directive.empty()) {
+        } else if (!directive.empty() && !(directive == "configname" && !name.empty() && operation.empty())) {
             Com_Printf("JXAC: Ignoring invalid forced CVAR rule: %s\n", line);
         }
         line = strtok(NULL, "\n");

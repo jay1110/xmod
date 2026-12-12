@@ -242,7 +242,7 @@ void G_pause_cmd(gentity_t *ent, unsigned int dwCommand, qboolean fPause)
 				teamInfo[tteam].timeouts--;
 				level.match_pause = tteam + 128;
 				G_globalSound("sound/misc/referee.wav");
-				G_spawnPrintf(DP_PAUSEINFO, level.time + 15000, NULL);
+				G_spawnPauseInfo();
 				AP(va("print \"^3Match is ^1PAUSED^3!\n^7[%s^7: - %d Timeouts Remaining]\n\"", aTeams[tteam], teamInfo[tteam].timeouts));
 				AP(va("cp \"^3Match is ^1PAUSED^3! (%s^3)\n\"", aTeams[tteam])); // CHRUKER: b040 - Was only sending this to the client sending the command
 				level.server_settings |= CV_SVS_PAUSE;

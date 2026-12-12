@@ -67,9 +67,11 @@ Status::doExecute( Context& txt )
     const int   cLimit = MAX_INFO_STRING;
     const float cUsage = 100.0f * float(cUsed) / float(cLimit);
 
-    const int   pUsed  = level.numConnectedClients;
-    const int   pLimit = g_maxGameClients.integer < 1 ? MAX_CLIENTS : g_maxGameClients.integer;
-    const float pUsage = 100.0f * float(pUsed) / float(pLimit);
+    const int slotLimit = level.maxclients;
+    const int playLimit = g_maxGameClients.integer > 0 && g_maxGameClients.integer < slotLimit
+                        ? g_maxGameClients.integer : slotLimit;
+    const int playing = level.numNonSpectatorClients;
+    const int connected = level.numConnectedClients;
 
     int eUsed = 0;
     for (int i = MAX_CLIENTS; i < level.num_entities; i++) {
@@ -107,7 +109,8 @@ Status::doExecute( Context& txt )
     buf << xheader( "-SERVER STATUS" )
 << '\n' << colA("game" ) << xvalue( str::toString( (gametype_t)g_gametype.integer ))
         << '/' << xvalue( str::toString( (gamestate_t)cvars::gameState.ivalue ))
-<< '\n' << colA("players"   ) << colB(pUsed) << "/" << colC(pLimit) << colD(""     ) << "(" << colE(pUsage) << ')'
+<< '\n' << colA("players") << colB(playing) << "/" << colC(playLimit) << colD("") << "(" << colE(100.0f * playing / playLimit) << ')'
+<< '\n' << colA("connections") << colB(connected) << "/" << colC(slotLimit) << colD("") << "(" << colE(100.0f * connected / slotLimit) << ')'
 << '\n' << colA("entities"  ) << colB(eUsed) << "/" << colC(eLimit) << colD(""     ) << "(" << colE(eUsage) << ')'
         << " (" << xvalue(eHigh) << " high)"
 << '\n' << colA("gsdata"    ) << colB(sUsed) << "/" << colC(sLimit) << colD("bytes") << "(" << colE(sUsage) << ')'
