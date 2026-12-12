@@ -5051,12 +5051,7 @@ qboolean G_LuaInit(void)
                 }
             }
 
-            // Prepare for next iteration
-            if (i + 1 < len) {
-                crt = buff + i + 1;
-            } else {
-                crt = NULL;
-            }
+            crt = buff + i + 1;
         }
     }
 
