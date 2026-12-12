@@ -79,7 +79,8 @@ static void G_ProcessAntiwarpQueue( gentity_t *ent )
 		int totalDelta = latestTime - cmd->serverTime;
 		int timeDelta;
 
-		if ( ent->client->pers.pmoveFixed ) {
+		const bool fixedStep = pmove_fixed.integer || ent->client->pers.pmoveFixed;
+		if ( fixedStep ) {
 			serverTime = ((serverTime + pmove_msec.integer-1) / pmove_msec.integer) * pmove_msec.integer;
 		}
 
@@ -88,7 +89,7 @@ static void G_ProcessAntiwarpQueue( gentity_t *ent )
 		if ( totalDelta >= drop_threshold ) {
 			// zinx - whoops. too lagged.
 			drop_threshold = LAG_MIN_DROP_THRESHOLD;
-			lastTime = ent->client->ps.commandTime = cmd->serverTime;
+			lastTime = ent->client->ps.commandTime = serverTime;
 			goto drop_packet;
 		}
 
@@ -136,13 +137,21 @@ static void G_ProcessAntiwarpQueue( gentity_t *ent )
 			deltahax = qtrue;
 		}
 
+		if (deltahax && fixedStep) {
+			// Split on the movement grid without exceeding this frame's time budget.
+			timeDelta -= (lastTime + timeDelta) % pmove_msec.integer;
+			if (timeDelta <= 0) break;
+			delta = timeDelta * speed * scale;
+		}
+
 		client.cmdDelta += delta;
 
 		if ( deltahax ) {
 			savedTime = cmd->serverTime;
 			cmd->serverTime = lastTime + timeDelta;
 		} else {
-			savedTime = 0;	// zinx - shut up compiler
+			cmd->serverTime = serverTime;
+			savedTime = 0;
 		}
 
 		// zinx - erh.  hack, really. make it run for the proper amount of time.
