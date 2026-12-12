@@ -2131,6 +2131,7 @@ evilbanigoto:
 					traceEnt->die = G_MissileDie;
 				} else {
 					traceEnt->health = 0;
+					traceEnt->takedamage = qfalse;
 				}
 
 				// Jaybird - for fading effect

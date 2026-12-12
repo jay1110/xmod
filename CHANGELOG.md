@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Honor the current tripmine damage flag when arming a mine placed before a setting change.
   - Apply the positive medic pickup delay to packs from the same team, allowing immediate pickup of enemy packs.
   - Allow referee team placement with a negative team_maxplayers limit, matching regular joins.
   - Report level.db errors in !dbload and !dbsave, and reject admin level edits after a failed load.
@@ -179,6 +180,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Beim Scharfschalten gilt das aktuelle Schadensbit auch für bereits platzierte Stolperminen.
   - Die positive Medpack-Wartezeit gilt für Packs des eigenen Teams. Gegnerische Packs lassen sich sofort aufnehmen.
   - Bei negativem team_maxplayers können Referees Spieler wie beim normalen Beitritt ins Team setzen.
   - !dbload und !dbsave melden Fehler der level.db. Nach einem Ladefehler weisen !levadd und !levedit auf die Wiederherstellung hin.
