@@ -2688,8 +2688,13 @@ qboolean Item_ListBox_HandleKey( itemDef_t *item, int key, qboolean down, qboole
 	return qfalse;
 }
 
+static bool Item_CanActivateChoice(itemDef_t *item, int key) {
+	if (!(item->window.flags & WINDOW_HASFOCUS) || !item->cvar) return false;
+	return key == K_ENTER || Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory);
+}
+
 qboolean Item_CheckBox_HandleKey( itemDef_t *item, int key ) {
-	if( Rect_ContainsPoint( &item->window.rect, DC->cursorx, DC->cursory ) && item->window.flags & WINDOW_HASFOCUS && item->cvar ) {
+	if (Item_CanActivateChoice(item, key)) {
 		if( key == K_MOUSE1 || key == K_ENTER || key == K_MOUSE2 || key == K_MOUSE3 ) {
 			// ATVI Wolfenstein Misc #462
 			// added the flag to toggle via action script only
@@ -2710,7 +2715,7 @@ qboolean Item_CheckBox_HandleKey( itemDef_t *item, int key ) {
 }
 
 qboolean Item_YesNo_HandleKey(itemDef_t *item, int key) {
-  if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && item->window.flags & WINDOW_HASFOCUS && item->cvar) {
+  if (Item_CanActivateChoice(item, key)) {
 		if (key == K_MOUSE1 || key == K_ENTER || key == K_MOUSE2 || key == K_MOUSE3) {
 			// ATVI Wolfenstein Misc #462
 			// added the flag to toggle via action script only
@@ -2801,7 +2806,7 @@ const char *Item_Multi_Setting(itemDef_t *item) {
 qboolean Item_Multi_HandleKey(itemDef_t *item, int key) {
 	multiDef_t *multiPtr = (multiDef_t*)item->typeData;
 	if (multiPtr) {
-	  if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && item->window.flags & WINDOW_HASFOCUS && item->cvar) {
+	  if (Item_CanActivateChoice(item, key)) {
 			if (key == K_MOUSE1 || key == K_ENTER || key == K_MOUSE2 || key == K_MOUSE3) {
 				int current = Item_Multi_FindCvarByValue(item);
 				int max = Item_Multi_CountSettings(item);

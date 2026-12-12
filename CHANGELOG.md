@@ -5,7 +5,9 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
-  - Use the LMS team balance setting for team joins in Last Man Standing.
+  - Load the final IP mask from g_banIPs even without a trailing space.
+  - Enter activates focused checkboxes, yes/no options and selection lists when the pointer is elsewhere.
+  - Use the active mode's team balance rule for joins and server browser listings, including FFA and LMS.
   - Keep connection passwords out of Xmod userinfo logs.
   - Keep Axis and Allies in separate intermission columns, with adaptive rows and spectators below.
   - Publish the configured server website in server browser details.
@@ -162,7 +164,9 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
-  - In Last Man Standing gilt beim Teambeitritt die LMS-Einstellung zum Teamausgleich.
+  - Die letzte IP-Maske aus g_banIPs wird auch ohne abschließendes Leerzeichen geladen.
+  - Enter bedient fokussierte Kontrollkästchen, Ja/Nein-Optionen und Auswahllisten auch bei entferntem Mauszeiger.
+  - Teambeitritt und Serverbrowser verwenden die Teamausgleichsregel des aktiven Modus, auch in FFA und LMS.
   - Xmod protokolliert bei Userinfo-Meldungen nur Slot, Rate und Snaps.
   - In der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
   - Die konfigurierte Server-Website erscheint in den Serverbrowser-Daten.

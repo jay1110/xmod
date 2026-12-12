@@ -3888,6 +3888,11 @@ void CheckVote( void ) {
 	trap_SetConfigstring(CS_VOTE_TIME, "");
 }
 
+bool G_TeamBalanceEnabled() {
+	if (g_gametype.integer == GT_WOLF_DM) return false;
+	return (g_gametype.integer == GT_WOLF_LMS ? g_lms_teamForceBalance.integer : g_teamForceBalance.integer) != 0;
+}
+
 /*
 ==================
 CheckCvars
@@ -3895,8 +3900,6 @@ CheckCvars
 */
 void CheckCvars( void ) {
 	static int g_password_lastMod = -1;
-	static int g_teamForceBalance_lastMod = -1;
-	static int g_lms_teamForceBalance_lastMod = -1;
 
     if ( g_password.modificationCount != g_password_lastMod ) {
 		g_password_lastMod = g_password.modificationCount;
@@ -3907,24 +3910,9 @@ void CheckCvars( void ) {
 		}
 	}
 
-	if( g_gametype.integer == GT_WOLF_LMS ) {
-		if( g_lms_teamForceBalance.modificationCount != g_lms_teamForceBalance_lastMod ) {
-			g_lms_teamForceBalance_lastMod = g_lms_teamForceBalance.modificationCount;
-			if ( g_lms_teamForceBalance.integer ) {
-				trap_Cvar_Set( "g_balancedteams", "1" );
-			} else {
-				trap_Cvar_Set( "g_balancedteams", "0" );
-			}
-		}
-	} else {
-		if( g_teamForceBalance.modificationCount != g_teamForceBalance_lastMod ) {
-			g_teamForceBalance_lastMod = g_teamForceBalance.modificationCount;
-			if ( g_teamForceBalance.integer ) {
-				trap_Cvar_Set( "g_balancedteams", "1" );
-			} else {
-				trap_Cvar_Set( "g_balancedteams", "0" );
-			}
-		}
+	const bool balanced = G_TeamBalanceEnabled();
+	if (g_balancedteams.integer != static_cast<int>(balanced)) {
+		trap_Cvar_Set("g_balancedteams", balanced ? "1" : "0");
 	}
 }
 

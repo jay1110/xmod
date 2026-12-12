@@ -290,23 +290,19 @@ G_ProcessIPBans
 */
 void G_ProcessIPBans(void) 
 {
-	char *s, *t;
-	char str[MAX_CVAR_VALUE_STRING];
-
+	char list[MAX_CVAR_VALUE_STRING];
 	ipFilters.numIPFilters = 0;
-	Q_strncpyz( ipFilters.cvarIPList, "g_banIPs", sizeof(ipFilters.cvarIPList) );
+	Q_strncpyz(ipFilters.cvarIPList, "g_banIPs", sizeof(ipFilters.cvarIPList));
+	Q_strncpyz(list, g_banIPs.string, sizeof(list));
 
-	Q_strncpyz( str, g_banIPs.string, sizeof(str) );
-
-	for( t = s = g_banIPs.string; *t; /* */ ) {
-		s = strchr(s, ' ');
-		if( !s )
-			break;
-		while( *s == ' ' )
-			*s++ = 0;
-		if( *t )
-			AddIP( &ipFilters, t );
-		t = s;
+	char *cursor = list;
+	while (*cursor) {
+		cursor += strspn(cursor, " \t\r\n");
+		if (!*cursor) break;
+		char *mask = cursor;
+		cursor += strcspn(cursor, " \t\r\n");
+		if (*cursor) *cursor++ = '\0';
+		AddIP(&ipFilters, mask);
 	}
 }
 
