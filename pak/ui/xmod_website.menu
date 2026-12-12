@@ -11,9 +11,9 @@
 // Macros //
 
 #include "ui/menumacros.h"
-		
+
 // WWW Confirmation Menu //
-	
+
 menuDef
 {
 	name		"xmod_website"
@@ -22,16 +22,16 @@ menuDef
 	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
 	style		WINDOW_STYLE_GRADIENT
 	popup
-	
+
 	fadeClamp	0.5
-	
+
 	onOpen
 	{
 		setitemcolor background backcolor 0 0 0 0 ;
 		fadein background
 		exec "set cl_noprint 1;exec ui/xmod_website.cfg;set cl_noprint 0"
 	}
-	
+
 	onESC {
 		close xmod_website ;
 #ifdef FUI
@@ -40,7 +40,7 @@ menuDef
 		open xmod_options
 #endif // FUI
 	}
-	
+
 // Background //
 	itemDef {
 		name		"background"

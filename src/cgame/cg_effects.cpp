@@ -11,6 +11,7 @@ Bullets shot underwater
 ==================
 */
 void CG_BubbleTrail( vec3_t start, vec3_t end, float size, float spacing ) {
+	if (!cg_trailparticles.integer) return;
 	vec3_t		move;
 	vec3_t		vec;
 	float		len;

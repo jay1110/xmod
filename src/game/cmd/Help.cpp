@@ -55,7 +55,7 @@ Help::doExecute( Context& txt )
 
     InlineText col;
     col.flags |= ios::left;
-    col.width = 13;
+    col.width = 12;
 
     Buffer buf;
     buf << xheader( "-AVAILABLE COMMANDS" );
@@ -70,7 +70,7 @@ Help::doExecute( Context& txt )
         if (i++ % 5 == 0)
             buf << '\n';
 
-        buf << col( c._name );
+        buf << col( c._name ) << ' ';
     }
 
     if (i)

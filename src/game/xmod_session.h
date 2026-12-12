@@ -2,6 +2,7 @@
 #define GAME_XMOD_SESSION_H
 
 #include <string>
+#include <vector>
 #include <ctime>
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -42,6 +43,7 @@ private:
     time_t timestamp;  // time of last activity
     std::string greetingText;
     std::string greetingAudio;
+    std::vector<std::string> notes;
 
     bool validateGuid(const std::string& guid);
     bool validateHwid(const std::string& hwid);
@@ -84,6 +86,8 @@ public:
     const std::string& getMac() const { return mac; }
     time_t getTimestamp() const { return timestamp; }
     const std::string& getGreetingText() const { return greetingText; }
+    const std::vector<std::string>& getNotes() const { return notes; }
+    void setNotes(const std::vector<std::string>& value) { notes = value; }
     const std::string& getGreetingAudio() const { return greetingAudio; }
     
     // Setters for session attributes

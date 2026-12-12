@@ -794,7 +794,11 @@ CG_EventHandling
 */
 void CG_EventHandling( int type, qboolean fForced )
 {
-	if( cg.demoPlayback && type == CGAME_EVENT_NONE && !fForced ) {
+	const bool intermission = cg.snap && cg.snap->ps.pm_type == PM_INTERMISSION;
+	if (intermission && (type == CGAME_EVENT_GAMEVIEW || type == CGAME_EVENT_CAMPAIGNBREIFING))
+		return;
+
+	if( cg.demoPlayback && type == CGAME_EVENT_NONE && !fForced && !intermission ) {
 		type = CGAME_EVENT_DEMO;
 	}
 
@@ -819,7 +823,8 @@ void CG_EventHandling( int type, qboolean fForced )
 		case CGAME_EVENT_FIRETEAMMSG:
 		default:
 			// default handling (cleanup mostly)
-			if( (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_GAMEVIEW ) {
+			if( (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_GAMEVIEW || cg.showGameView ) {
+				BG_PanelButtons_SetFocusButton(NULL);
 				cg.showGameView = qfalse;
 				trap_S_FadeBackgroundTrack( 0.0f, 500, 0 );
 
@@ -841,7 +846,8 @@ void CG_EventHandling( int type, qboolean fForced )
 					return;
 				}
 			} else if( (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_CAMPAIGNBREIFING ) {
-				type = CGAME_EVENT_GAMEVIEW;
+				BG_PanelButtons_SetFocusButton(NULL);
+				type = intermission ? CGAME_EVENT_NONE : CGAME_EVENT_GAMEVIEW;
 			} else if( (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_FIRETEAMMSG ) {
 				cg.showFireteamMenu = qfalse;								
 				trap_Cvar_Set( "cl_bypassmouseinput", "0" );
@@ -863,7 +869,7 @@ void CG_EventHandling( int type, qboolean fForced )
 		}
 	} else if( type == CGAME_EVENT_GAMEVIEW ) {
 		cg.showGameView = qtrue;
-		CG_LimboPanel_Setup();
+		CG_LimboPanel_Setup(true);
 		trap_Key_SetCatcher(KEYCATCH_CGAME);
 		// Dismiss scoreboard when ESC opens the limbo panel
 		CG_ScoresUp_f();

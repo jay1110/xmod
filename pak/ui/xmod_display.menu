@@ -41,12 +41,12 @@ menuDef {
 	SLIDER( LEFT_X+2, 144, (SUBWINDOW_WIDTH)-4, 10, "^7Drawgun Alpha:",     .2, 8, "cg_drawgunalpha" 1 0 255, "Change visibility of the gun" )
 	YESNO(  LEFT_X+2, 156,  (SUBWINDOW_WIDTH)-4, 10, "^7Missile Cam:",     .2, 8, "cg_drawcam",     "^0Toggle Missile Cam for panzerfaust, mortar and rifle." )
 
-	
+
 
 	// HUD Options
 	SUBWINDOW( LEFT_X, 174, (SUBWINDOW_WIDTH), 116, "^oHUD" )
 	MULTI(  LEFT_X+2, 190, (SUBWINDOW_WIDTH)-4, 10, "^7Use Xmod-style HUD:",   .2, 8, "cg_althud",              cvarFloatList { "^2No" 0 "^dYes" 1 }, "Use the Xmod-style Heads-Up-Display." )
-	MULTI(  LEFT_X+2, 202, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Location:",    .2, 8, "cg_obituaryLocation",    cvarFloatList { "^dLeft Side" 0 "^dChat Area" 1 }, "The area of the screen you want obituaries to be displayed." )
+	MULTI(  LEFT_X+2, 202, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Location:",    .2, 8, "cg_obituaryLocation",    cvarFloatList { "^dLeft Side" 0 "^dChat Area" 1 "^dConsole" 2 "^dAttacker First" 3 "^dVictim First" 4 }, "The area of the screen you want obituaries to be displayed." )
 	MULTI(  LEFT_X+2, 214, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Filter:",      .2, 8, "cg_obituaryFilter",      cvarFloatList { "^dShow all" 0 "^dRelevant" 1 "^dShow None" 2 }, "Choose which obituaries you want to see." )
 	MULTI(  LEFT_X+2, 226, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Background Color:", .2, 8, "cg_hudBackgroundColor",  cvarStrList { "Default"; ".16 .2 .17 .8"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Background Color" )
 	MULTI(  LEFT_X+2, 238, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Border Color:",     .2, 8, "cg_hudBorderColor",      cvarStrList { "Default"; ".5 .5 .5 .5"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Border Color" )
@@ -61,7 +61,7 @@ menuDef {
 	//CHECKBOXACTIONBITFLAG( LEFT_X+210, 320, 60, 10, "Ranks", .2, 10, 8, "cg_drawCrosshairNames", 2, togglecvarbit cg_drawCrosshairNames 2, "Draw Player Ranks" )
 	YESNO(  LEFT_X+2, 324, (SUBWINDOW_WIDTH)-4, 10, "^7Wounded Player Names:",  .2, 8, "cg_woundedNames",        "Draw names above players waiting for revives" )
 	YESNO(  LEFT_X+2, 336, (SUBWINDOW_WIDTH)-4, 10, "^7Descriptive Text:",      .2, 8, "cg_descriptiveText",     "Show Spectator Info" )
-	MULTI(  LEFT_X+2, 348, (SUBWINDOW_WIDTH)-4, 10, "^7Spectator Names:",      .2, 8, "cg_drawSpectatorNames",      cvarFloatList { "^dOff" 0 "^dShow" 1 "^dShow" 2 }, "Show spectator names" )
+	YESNO(  LEFT_X+2, 348, (SUBWINDOW_WIDTH)-4, 10, "^7Spectator Names:",      .2, 8, "cg_drawSpectatorNames",      "Show player names while spectating, when permitted by the server" )
 	YESNO(  LEFT_X+2, 360, (SUBWINDOW_WIDTH)-4, 10, "^7Kill Notification:",      .2, 8, "cg_drawKillNotifications",     "Show kill notification" )
 	// RECHTE SPALTE //
 
@@ -88,12 +88,13 @@ menuDef {
 	SLIDER( RIGHT_X+2, 248, (SUBWINDOW_WIDTH)-4, 10, "^7Popup Fade:",        .2, 8, "cg_popupFadeTime" 2500 0 5000, "Popup fade time" )
 
 	// Fireteam & Location
-	SUBWINDOW( RIGHT_X, 264, (SUBWINDOW_WIDTH), 76, "^oFIRETEAM & LOCATION" )
+	SUBWINDOW( RIGHT_X, 264, (SUBWINDOW_WIDTH), 88, "^oFIRETEAM & HUD" )
 	MULTI(  RIGHT_X+2, 280, (SUBWINDOW_WIDTH)-4, 10, "^7Draw Location:",        .2, 8, "cg_locations",        cvarFloatList { "Coordinates only" 0 "Fire-Team only" 1 "Team-Chat only" 2 "Team-Chat+Fire-Team" 3 }, "Location display options" )
 	MULTI(  RIGHT_X+2, 292, (SUBWINDOW_WIDTH)-4, 10, "^7Fireteam Locations:",    .2, 8, "cg_locationMode",     cvarFloatList { "^dDefault (Names)" 0 "^dLocation Names" 1 "^dCoordinates" 2 "^dNames + Coords" 3 "^dNames, no PVS check" 5 "^dNames + Coords (PVS)" 7 "^dNames when Unknown" 9 "^dNames + Coords (Unknown)" 11 "^dNames (PVS)(Unknown)" 13 "^dNames + Coords (PVS)(Unknown)" 15 }, "Fireteam location display" )
 	SLIDER( RIGHT_X+2, 304, (SUBWINDOW_WIDTH)-4, 10, "^7Location Max Chars:",     .2, 8, "cg_locationMaxChars" 25 0 76, "Max characters for location names" )
 	MULTI(  RIGHT_X+2, 316, (SUBWINDOW_WIDTH)-4, 10, "^7Location Justify:",       .2, 8, "cg_locationJustify",  cvarFloatList { "^dLeft no padding" 0 "^dLeft with padding" -1 "^dRight with padding" 1 }, "^dLocation text justification" )
 	YESNO(  RIGHT_X+2, 328, (SUBWINDOW_WIDTH)-4, 10, "^7Auto Select FT Buddies:", .2, 8, "cg_FTAutoSelect",     "Auto-select fireteam buddies" )
+	YESNO( RIGHT_X+2, 340, (SUBWINDOW_WIDTH)-4, 10, "^7Round Combat Stats:", .2, 8, "cg_drawRoundStats", "Show kills, deaths, spree and hit regions for the current player" )
 
 	// Back Button
 	BUTTON( 6, 378, SUBWINDOW_WIDTH, 18, "BACK", .3, 14, close xmod_display ; open xmod_options )

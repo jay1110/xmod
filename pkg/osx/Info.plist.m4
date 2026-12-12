@@ -18,11 +18,11 @@ dnl
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.01c</string>
+    <string>__version</string>
     <key>CFBundleSignature</key>
     <string>JKAm</string>
     <key>CFBundleVersion</key>
-    <string>1.01c</string>
+    <string>__version</string>
     <key>CFPlugInDynamicRegisterFunction</key>
     <string></string>
     <key>CFPlugInDynamicRegistration</key>

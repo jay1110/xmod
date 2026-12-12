@@ -6,7 +6,7 @@
 #define WINDOW_Y		16
 //#define WINDOW_WIDTH	128
 #define WINDOW_WIDTH	160
-#define WINDOW_HEIGHT	272
+#define WINDOW_HEIGHT	296
 #define GROUP_NAME		"grpIngameMain"
 
 // Macros //
@@ -21,14 +21,14 @@ menuDef {
 	fullscreen	0
 	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
 	style		WINDOW_STYLE_FILLED
-  
+
 	onOpen {
 		// ydnar
 		conditionalscript ROldModeCheck 2
 			( "clearFocus ; open vid_confirm" )
 			( "clearFocus" )
 	}
-	
+
 	onEsc {
 		close ingame_main ;
 	}
@@ -36,7 +36,7 @@ menuDef {
 // LOGO //
 	itemDef {
 		name		"logoXmod"
-		rect		$evalfloat(0.5 * (WINDOW_WIDTH - 64)) 275 64 64
+		rect		$evalfloat(0.5 * (WINDOW_WIDTH - 64)) 299 64 64
 		style		WINDOW_STYLE_SHADER
 		background	"ui/assets/xmod"
 		forecolor	1 1 1 1
@@ -47,10 +47,10 @@ menuDef {
 // Window //
 
 	WINDOW( "MAIN", 50 )
-	
+
 // Buttons //
 
-	BUTTONEXT( 6, 32, WINDOW_WIDTH-12, 18, "^7VOTE", .3, 14, uiScript clientCheckVote ; 
+	BUTTONEXT( 6, 32, WINDOW_WIDTH-12, 18, "^7VOTE", .3, 14, uiScript clientCheckVote ;
 															conditionalScript cg_ui_novote 0
 																( "clearFocus ; open ingame_votedisabled" )
 																( "close ingame_main ; open ingame_vote" ),
@@ -66,5 +66,6 @@ menuDef {
 	BUTTON( 86, 176, WINDOW_WIDTH-92, 18, "^7CONSOLE", .3, 14, close ingame_main ; exec "toggleconsole" )
 	BUTTON( 6, 200, WINDOW_WIDTH-12, 18, "^7CLOSE MENU", .3, 14, close ingame_main  )
 	BUTTON( 6, 224, WINDOW_WIDTH-12, 18, "^9DISCONNECT", .3, 14, clearFocus ; open ingame_disconnect )
-	BUTTON( 6, 248, WINDOW_WIDTH-12, 18, "^9EXIT GAME", .3, 14, close ingame_main ; open quit )
+	BUTTON( 6, 248, WINDOW_WIDTH-12, 18, "MODERN VIEW", .3, 14, setcvar cg_uiStyle 1 )
+	BUTTON( 6, 272, WINDOW_WIDTH-12, 18, "^9EXIT GAME", .3, 14, close ingame_main ; open quit )
 }

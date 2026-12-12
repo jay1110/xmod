@@ -1,0 +1,12 @@
+// All menu callers enter the voting pages here, including external menu scripts.
+menuDef {
+    name "ingame_vote"
+    visible 0
+    onOpen {
+        uiScript voteInitToggles ;
+        close ingame_vote ;
+        conditionalScript authLevel 0
+            ( "open ingame_vote_misc_refrcon" )
+            ( "open ingame_vote_misc" ) ;
+    }
+}

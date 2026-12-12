@@ -209,30 +209,8 @@ void CG_Letterbox( float xsize, float ysize, qboolean center ) {
 }
 
 static void CG_CalcVrect (void) {
-	if ( cg.showGameView ) {
- 		float x, y, w, h;
- 		x = LIMBO_3D_X;
- 		y = LIMBO_3D_Y;
- 		w = LIMBO_3D_W;
- 		h = LIMBO_3D_H;
-
-		// the limbopanel is horizontally centered (ETLegacy widescreen)
-		x += cgs.wideXoffset;
-
- 		CG_AdjustFrom640( &x, &y, &w, &h );
-
- 		cg.refdef.x      = int( x );
- 		cg.refdef.y      = int( y );
- 		cg.refdef.width  = int( w );
- 		cg.refdef.height = int( h );
-
-		CG_Letterbox( (LIMBO_3D_W/640.f)*100, (LIMBO_3D_H/480.f)*100, qfalse );
-
-		// the limbopanel objective camera is always rendered at a 4:3 aspectratio (ETLegacy)
-		if( !Ccg_Is43Screen() ) {
-			cg.refdef.width = int( cg.refdef.width * cgs.r43da );
-		}
-
+	if (cg.showGameView) {
+		CG_LimboPanel_SetCameraViewport(cg.refdef);
 		return;
 	}
 
@@ -1801,6 +1779,13 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		return;
 	}
 
+	// Leave deployment before calculating the viewport or routing input for the first intermission frame.
+	if (cg.snap->ps.pm_type == PM_INTERMISSION &&
+		(cg.showGameView || (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_GAMEVIEW ||
+		 (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_CAMPAIGNBREIFING)) {
+		CG_EventHandling(CGAME_EVENT_NONE, qfalse);
+	}
+
 	// check for server set weapons we might not know about
 	// (FIXME: this is a hack for the time being since a scripted "selectweapon" does
 	// not hit the first snap, the server weapon set in cg_playerstate.c line 219 doesn't
@@ -1834,6 +1819,8 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 	// update cg.predictedPlayerState
 	CG_PredictPlayerState();
+	CG_AutoSelectFireteam();
+	CG_UpdateSpeed();
 
 	DEBUGTIME
 
@@ -1875,9 +1862,15 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 		DEBUGTIME
 
+		// Reserve the local view weapon's place before a crowded world scene
+		// reaches the renderer entity limit. Tank guns need the current turret tags;
+		// CG_AddPacketEntities prepares those before drawing the mounted view.
+		const qboolean earlyWeapon = !cg.hyperspace && !cg.showGameView && !cgs.dbShowing &&
+			!cg.snap->ps.persistant[PERS_HWEAPON_USE] &&
+			cg.predictedPlayerState.weapon != WP_SATCHEL_DET ? qtrue : qfalse;
 		// build the render lists
 		if ( !cg.hyperspace ) {
-			CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
+			CG_AddPacketEntities(earlyWeapon);			// adter calcViewValues, so predicted player state is correct
 			CG_AddMarks();
 
 			DEBUGTIME
@@ -1906,7 +1899,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		// Rafael mg42
 		if( !cg.showGameView && !cgs.dbShowing ) {
 			if( !cg.snap->ps.persistant[PERS_HWEAPON_USE] ) {
-				CG_AddViewWeapon( &cg.predictedPlayerState );
+				if (!earlyWeapon) CG_AddViewWeapon( &cg.predictedPlayerState );
 			} else {
 				if( cg.time - cg.predictedPlayerEntity.overheatTime < 3000 ) {
 					vec3_t muzzle;

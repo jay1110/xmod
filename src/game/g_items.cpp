@@ -523,6 +523,10 @@ static qboolean G_HasHeavyWeapon( gentity_t* ent ) {
 }
 
 qboolean G_CanPickupWeapon( weapon_t weapon, gentity_t* ent ) {
+    if (cvars::bg_rifleGrenadeWar.ivalue) {
+        const team_t team = ent->client->sess.sessionTeam;
+        return weapon == BG_RifleWarWeapon(team, false) || weapon == BG_RifleWarWeapon(team, true) ? qtrue : qfalse;
+    }
 	weapon_t originalWeapon = weapon;
 	
 	// g_pickAnyWeapon: Skip class restriction but still respect weapon restriction settings
@@ -614,6 +618,7 @@ int Pickup_Weapon( gentity_t *ent, gentity_t *other ) {
 					}
 				}
 				// Jaybird - shrubbot text shortcuts
+				other->client->pers.lastAmmoClient = ent->parent->s.number;
 				Q_strncpyz(other->client->pers.lastammo, ent->parent->client->pers.netname, sizeof(other->client->pers.lastammo));
 
 				ent->parent->client->PCSpecialPickedUpCount++;
@@ -758,11 +763,9 @@ int Pickup_Health (gentity_t *ent, gentity_t *other) {
 	int			max;
 //	int			quantity = 0;
 
-	// Jaybird - poison syringes
-	// do NOT let them pick up health that is either theirs or does not have an owner
-	// (i.e. dropped packs on death) when poisoned
-	if( G_IsPoisoned( other ) && ( !ent->parent || ent->parent == other ))
-		return 0;
+    const bool poisoned = G_IsPoisoned(other);
+    if (poisoned && (!ent->parent ||
+        (ent->parent == other && !(g_poisonCure.integer & CURE_OWN_PACK)))) return 0;
 
 	// if medic isn't giving ammo to self or another medic or the enemy, give him some props
 	if( other->client->ps.stats[STAT_PLAYER_CLASS] != PC_MEDIC ) {
@@ -772,6 +775,7 @@ int Pickup_Health (gentity_t *ent, gentity_t *other) {
 				G_LogPrintf("Health_Pack: %d %d\n", (int)(ent->parent - g_entities), (int)(other - g_entities));	// OSP
 			}
 			// Jaybird - shrubbot text shortcuts
+			other->client->pers.lastHealthClient = ent->parent->s.number;
 			Q_strncpyz(other->client->pers.lasthealth, ent->parent->client->pers.netname, sizeof(other->client->pers.lasthealth));
 
 			if (cvars::gameState.ivalue == GS_PLAYING) ent->parent->client->pers.roundAwards.heals++;
@@ -781,10 +785,7 @@ int Pickup_Health (gentity_t *ent, gentity_t *other) {
 		}
 	}	
 	
-	// Jaybird - clear poison
-	//G_ResetPoisonEvents( other );
-	if( G_IsPoisoned( other ) && (!ent->parent || ent->parent != other ))
-		G_ResetOnePoisonEvent( other );
+
 
 	max = other->client->ps.stats[STAT_MAX_HEALTH];
 	if( other->client->sess.playerType == PC_MEDIC ) {
@@ -806,6 +807,11 @@ int Pickup_Health (gentity_t *ent, gentity_t *other) {
 	if ( other->health >= max )
 		return 0;
 
+    if (poisoned && ent->parent->client) {
+        const poisonCureSource_t source = ent->parent == other ? CURE_OWN_PACK :
+            OnSameTeam(ent->parent, other) ? CURE_TEAM_PACK : CURE_ENEMY_PACK;
+        G_CurePoisonFromHealth(other, ent->parent, source);
+    }
 	other->health += ent->item->quantity;
 	if (other->health > max ) {
 		other->health = max;
@@ -946,9 +952,6 @@ void Touch_Item( gentity_t *ent, gentity_t *other, trace_t *trace ) {
             return;
         }
 
-        // do not let medic unpoison themselves
-        if (ent->parent && ent->parent->client && other->s.clientNum == ent->parent->s.clientNum && G_IsPoisoned(ent))
-            return;
     }
 
 	// the same pickup rules are used for client side and server side

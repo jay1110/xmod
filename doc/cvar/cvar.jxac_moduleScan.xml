@@ -7,7 +7,7 @@
 
 <refnamediv>
     <refname>jxac_moduleScan</refname>
-    <refpurpose>enables JXAC module scanning to detect known cheat modules loaded by clients</refpurpose>
+    <refpurpose>enables loaded-module hashes and supported native memory fingerprint checks</refpurpose>
 </refnamediv>
 
 <refsynopsisdiv>
@@ -30,7 +30,19 @@
 <title>Description</title>
 <para>
     <command>jxac_moduleScan</command>
-    enables JXAC module scanning to detect known cheat modules loaded by clients.
+    enables loaded-module MD5 checks against the local server denylist and
+    known memory fingerprints on Windows clients. Only the game process is
+    scanned. Clients report fixed rule identifiers, never raw memory contents.
+    A confirmed fingerprint match requests a screenshot before enforcement:
+    jxac_autoBan 1 creates a permanent SQLite admin ban; otherwise the player is
+    kicked, including when jxac_autoKick is disabled. Screenshot failure does
+    not cancel a confirmed detection and is not itself cheat evidence.
+    Server and client modules must both be updated.
+</para>
+<para>
+    Use <command>!jxac_status</command> to inspect each client's reported scan
+    state. Unsupported, partial or missing scans do not prove cheating or a
+    clean client. Browser clients cannot inspect native operating-system memory.
 </para>
 </refsection>
 

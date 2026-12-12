@@ -7,7 +7,11 @@
 
 #include <bgame/impl.h>
 #include <bgame/surfaceflags.h>
+#include <game/lua_module_sha1.h>
 #include <game/g_lua.h>
+#include <game/g_customvote.h>
+#include <game/g_spawn_fields.h>
+#include <game/g_lua_entityfields.h>
 #include <game/xmod_globals.h>
 
 // Forward declarations for external functions
@@ -653,239 +657,178 @@ static void _et_pushvec3(lua_State* L, vec3_t vec)
     lua_rawseti(L, -2, 3);
 }
 
-// et.gentity_get(entnum, fieldname) - Get a field from an entity
-static int _et_gentity_get(lua_State* L)
+// A closure upvalue enables the original field protections for individual imported modules.
+static bool LuaOriginalFields(lua_State *L)
 {
-    int entnum = (int)luaL_checkinteger(L, 1);
-    const char* fieldname = luaL_checkstring(L, 2);
-    gentity_t* ent;
-    
-    if (entnum < 0 || entnum >= MAX_GENTITIES) {
-        lua_pushnil(L);
-        return 1;
-    }
-    
-    ent = &g_entities[entnum];
-    
-    if (!ent->inuse) {
-        lua_pushnil(L);
-        return 1;
-    }
-    
-    // Handle entity fields
-    if (!Q_stricmp(fieldname, "classname")) {
-        lua_pushstring(L, ent->classname ? ent->classname : "");
-    } else if (!Q_stricmp(fieldname, "targetname")) {
-        lua_pushstring(L, ent->targetname ? ent->targetname : "");
-    } else if (!Q_stricmp(fieldname, "target")) {
-        lua_pushstring(L, ent->target ? ent->target : "");
-    } else if (!Q_stricmp(fieldname, "health")) {
-        lua_pushinteger(L, ent->health);
-    } else if (!Q_stricmp(fieldname, "damage")) {
-        lua_pushinteger(L, ent->damage);
-    } else if (!Q_stricmp(fieldname, "spawnflags")) {
-        lua_pushinteger(L, ent->spawnflags);
-    } else if (!Q_stricmp(fieldname, "clipmask")) {
-        lua_pushinteger(L, ent->clipmask);
-    } else if (!Q_stricmp(fieldname, "count")) {
-        lua_pushinteger(L, ent->count);
-    } else if (!Q_stricmp(fieldname, "flags")) {
-        lua_pushinteger(L, ent->flags);
-    } else if (!Q_stricmp(fieldname, "inuse")) {
-        lua_pushinteger(L, ent->inuse);
-    } else if (!Q_stricmp(fieldname, "origin")) {
-        _et_pushvec3(L, ent->r.currentOrigin);
-    } else if (!Q_stricmp(fieldname, "angles")) {
-        _et_pushvec3(L, ent->r.currentAngles);
-    } else if (!Q_stricmp(fieldname, "mins")) {
-        _et_pushvec3(L, ent->r.mins);
-    } else if (!Q_stricmp(fieldname, "maxs")) {
-        _et_pushvec3(L, ent->r.maxs);
-    } else if (!Q_stricmp(fieldname, "s.eType")) {
-        lua_pushinteger(L, ent->s.eType);
-    } else if (!Q_stricmp(fieldname, "s.eFlags")) {
-        lua_pushinteger(L, ent->s.eFlags);
-    } else if (!Q_stricmp(fieldname, "s.number")) {
-        lua_pushinteger(L, ent->s.number);
-    } else if (!Q_stricmp(fieldname, "s.clientNum")) {
-        lua_pushinteger(L, ent->s.clientNum);
-    } else if (!Q_stricmp(fieldname, "s.weapon")) {
-        lua_pushinteger(L, ent->s.weapon);
-    } else if (!Q_stricmp(fieldname, "s.teamNum")) {
-        lua_pushinteger(L, ent->s.teamNum);
-    } else if (!Q_stricmp(fieldname, "s.modelindex")) {
-        lua_pushinteger(L, ent->s.modelindex);
-    } else if (!Q_stricmp(fieldname, "s.modelindex2")) {
-        lua_pushinteger(L, ent->s.modelindex2);
-    } else if (ent->client) {
-        // Client fields
-        gclient_t* client = ent->client;
-        if (!Q_stricmp(fieldname, "pers.netname")) {
-            lua_pushstring(L, client->pers.netname);
-        } else if (!Q_stricmp(fieldname, "sess.sessionTeam")) {
-            lua_pushinteger(L, client->sess.sessionTeam);
-        } else if (!Q_stricmp(fieldname, "sess.playerType")) {
-            lua_pushinteger(L, client->sess.playerType);
-        } else if (!Q_stricmp(fieldname, "sess.playerWeapon")) {
-            lua_pushinteger(L, client->sess.playerWeapon);
-        } else if (!Q_stricmp(fieldname, "ps.stats")) {
-            // Return as table
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_STATS) {
-                lua_pushinteger(L, client->ps.stats[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.persistant")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_PERSISTANT) {
-                lua_pushinteger(L, client->ps.persistant[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.powerups")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_POWERUPS) {
-                lua_pushinteger(L, client->ps.powerups[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammo")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                lua_pushinteger(L, client->ps.ammo[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammoclip")) {
-            int arrayindex = (int)luaL_optinteger(L, 3, 0);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                lua_pushinteger(L, client->ps.ammoclip[arrayindex]);
-            } else {
-                lua_pushnil(L);
-            }
-        } else if (!Q_stricmp(fieldname, "ps.weapon")) {
-            lua_pushinteger(L, client->ps.weapon);
-        } else if (!Q_stricmp(fieldname, "ps.pm_type")) {
-            lua_pushinteger(L, client->ps.pm_type);
-        } else if (!Q_stricmp(fieldname, "ps.pm_flags")) {
-            lua_pushinteger(L, client->ps.pm_flags);
-        } else if (!Q_stricmp(fieldname, "ps.origin")) {
-            _et_pushvec3(L, client->ps.origin);
-        } else if (!Q_stricmp(fieldname, "ps.velocity")) {
-            _et_pushvec3(L, client->ps.velocity);
-        } else if (!Q_stricmp(fieldname, "ps.viewangles")) {
-            _et_pushvec3(L, client->ps.viewangles);
-        } else {
-            lua_pushnil(L);
-        }
-    } else {
-        lua_pushnil(L);
-    }
-    
-    return 1;
+    return lua_toboolean(L, lua_upvalueindex(1)) != 0;
 }
 
-// et.gentity_set(entnum, fieldname, value) - Set a field on an entity
-static int _et_gentity_set(lua_State* L)
+static const LuaEntityField *LuaFindEntityField(lua_State *L, gentity_t *ent, byte *&base)
 {
-    int entnum = (int)luaL_checkinteger(L, 1);
-    const char* fieldname = luaL_checkstring(L, 2);
-    gentity_t* ent;
-    
-    if (entnum < 0 || entnum >= MAX_GENTITIES) {
-        return 0;
-    }
-    
-    ent = &g_entities[entnum];
-    
-    if (!ent->inuse) {
-        return 0;
-    }
-    
-    // Handle entity fields
-    if (!Q_stricmp(fieldname, "health")) {
-        ent->health = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "damage")) {
-        ent->damage = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "spawnflags")) {
-        ent->spawnflags = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "clipmask")) {
-        ent->clipmask = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "count")) {
-        ent->count = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "flags")) {
-        ent->flags = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "origin")) {
-        _et_getvec3(L, 3, ent->r.currentOrigin);
-    } else if (!Q_stricmp(fieldname, "angles")) {
-        _et_getvec3(L, 3, ent->r.currentAngles);
-    } else if (!Q_stricmp(fieldname, "mins")) {
-        _et_getvec3(L, 3, ent->r.mins);
-    } else if (!Q_stricmp(fieldname, "maxs")) {
-        _et_getvec3(L, 3, ent->r.maxs);
-    } else if (!Q_stricmp(fieldname, "s.eType")) {
-        ent->s.eType = (entityType_t)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.eFlags")) {
-        ent->s.eFlags = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.weapon")) {
-        ent->s.weapon = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.teamNum")) {
-        ent->s.teamNum = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.modelindex")) {
-        ent->s.modelindex = (int)luaL_checkinteger(L, 3);
-    } else if (!Q_stricmp(fieldname, "s.modelindex2")) {
-        ent->s.modelindex2 = (int)luaL_checkinteger(L, 3);
-    } else if (ent->client) {
-        // Client fields
-        gclient_t* client = ent->client;
-        if (!Q_stricmp(fieldname, "ps.stats")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_STATS) {
-                client->ps.stats[arrayindex] = value;
+    const char *name = luaL_checkstring(L, 2);
+    if (ent->client && (LuaOriginalFields(L) || Q_stricmp(name, "origin"))) {
+        for (const LuaEntityField &field : clientFields) {
+            if (!Q_stricmp(name, field.name)) {
+                base = reinterpret_cast<byte *>(ent->client);
+                return &field;
             }
-        } else if (!Q_stricmp(fieldname, "ps.persistant")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_PERSISTANT) {
-                client->ps.persistant[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.powerups")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_POWERUPS) {
-                client->ps.powerups[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammo")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                client->ps.ammo[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.ammoclip")) {
-            int arrayindex = (int)luaL_checkinteger(L, 3);
-            int value = (int)luaL_checkinteger(L, 4);
-            if (arrayindex >= 0 && arrayindex < MAX_WEAPONS) {
-                client->ps.ammoclip[arrayindex] = value;
-            }
-        } else if (!Q_stricmp(fieldname, "ps.weapon")) {
-            client->ps.weapon = (int)luaL_checkinteger(L, 3);
-        } else if (!Q_stricmp(fieldname, "ps.pm_type")) {
-            client->ps.pm_type = (int)luaL_checkinteger(L, 3);
-        } else if (!Q_stricmp(fieldname, "ps.pm_flags")) {
-            client->ps.pm_flags = (int)luaL_checkinteger(L, 3);
-        } else if (!Q_stricmp(fieldname, "ps.origin")) {
-            _et_getvec3(L, 3, client->ps.origin);
-        } else if (!Q_stricmp(fieldname, "ps.velocity")) {
-            _et_getvec3(L, 3, client->ps.velocity);
-        } else if (!Q_stricmp(fieldname, "ps.viewangles")) {
-            _et_getvec3(L, 3, client->ps.viewangles);
         }
     }
-    
-    return 0;
+    for (const LuaEntityField &field : entityFields) {
+        if (!Q_stricmp(name, field.name)) {
+            base = reinterpret_cast<byte *>(ent);
+            return &field;
+        }
+    }
+    return NULL;
 }
+
+static void LuaPushTrajectory(lua_State *L, trajectory_t &tr)
+{
+    lua_createtable(L, 0, 5);
+    lua_pushinteger(L, tr.trType); lua_setfield(L, -2, "trType");
+    lua_pushinteger(L, tr.trTime); lua_setfield(L, -2, "trTime");
+    lua_pushinteger(L, tr.trDuration); lua_setfield(L, -2, "trDuration");
+    _et_pushvec3(L, tr.trBase); lua_setfield(L, -2, "trBase");
+    _et_pushvec3(L, tr.trDelta); lua_setfield(L, -2, "trDelta");
+}
+
+static void LuaReadTrajectory(lua_State *L, trajectory_t &tr)
+{
+    trajectory_t next = {};
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua_getfield(L, 3, "trType");
+    const lua_Integer type = luaL_checkinteger(L, -1);
+    luaL_argcheck(L, type >= TR_STATIONARY && type <= TR_LINEAR_PATH, 3, "invalid trajectory type");
+    next.trType = static_cast<trType_t>(type);
+    lua_pop(L, 1);
+    lua_getfield(L, 3, "trTime"); next.trTime = static_cast<int>(lua_tointeger(L, -1)); lua_pop(L, 1);
+    lua_getfield(L, 3, "trDuration"); next.trDuration = static_cast<int>(lua_tointeger(L, -1)); lua_pop(L, 1);
+    lua_getfield(L, 3, "trBase"); _et_getvec3(L, lua_gettop(L), next.trBase); lua_pop(L, 1);
+    lua_getfield(L, 3, "trDelta"); _et_getvec3(L, lua_gettop(L), next.trDelta); lua_pop(L, 1);
+    tr = next;
+}
+
+static int LuaEntityFieldAccess(lua_State *L, bool write)
+{
+    const lua_Integer slot = luaL_checkinteger(L, 1);
+    gentity_t *ent = slot >= 0 && slot < MAX_GENTITIES ? &g_entities[slot] : NULL;
+    byte *base = NULL;
+    const LuaEntityField *field = ent && ent->inuse ? LuaFindEntityField(L, ent, base) : NULL;
+    if (!field) {
+        if (LuaOriginalFields(L) && ent && ent->inuse) return luaL_argerror(L, 2, "unknown field");
+        lua_pushnil(L);
+        return write ? 0 : 1;
+    }
+    if (write && (field->access == LuaFieldAccess::ReadOnly ||
+                  (field->access == LuaFieldAccess::LegacyWrite && LuaOriginalFields(L)))) {
+        if (!LuaOriginalFields(L)) return 0;
+        return luaL_error(L, "field '%s' is read only", field->name);
+    }
+    byte *data = base + field->offset;
+    switch (field->kind) {
+    case LuaFieldKind::Integer: {
+        int value;
+        if (field->size != sizeof(value)) return luaL_error(L, "incompatible integer field");
+        if (write) {
+            value = static_cast<int>(luaL_checkinteger(L, 3));
+            memcpy(data, &value, sizeof(value));
+        } else {
+            memcpy(&value, data, sizeof(value));
+            lua_pushinteger(L, value);
+        }
+        break;
+    }
+    case LuaFieldKind::Float:
+        if (write) *reinterpret_cast<float *>(data) = static_cast<float>(luaL_checknumber(L, 3));
+        else lua_pushnumber(L, *reinterpret_cast<float *>(data));
+        break;
+    case LuaFieldKind::String: {
+        char *&value = *reinterpret_cast<char **>(data);
+        if (write) {
+            const char *text = luaL_checkstring(L, 3);
+            if (!value || strcmp(text, value)) value = G_NewString(text);
+        } else {
+            const bool emptyDefault = !LuaOriginalFields(L) && (!Q_stricmp(field->name, "classname") ||
+                !Q_stricmp(field->name, "target") || !Q_stricmp(field->name, "targetname"));
+            lua_pushstring(L, !value && emptyDefault ? "" : value);
+        }
+        break;
+    }
+    case LuaFieldKind::StringBuffer:
+        if (write) Q_strncpyz(reinterpret_cast<char *>(data), luaL_checkstring(L, 3), field->size);
+        else lua_pushstring(L, reinterpret_cast<char *>(data));
+        break;
+    case LuaFieldKind::Mute:
+        if (write) ::xmod::setClientMuted(static_cast<int>(slot), luaL_checkinteger(L, 3) != 0);
+        else lua_pushinteger(L, ::xmod::isClientMuted(static_cast<int>(slot)));
+        break;
+    case LuaFieldKind::RifleGrenade:
+        lua_pushinteger(L, COM_BitCheck(ent->client->ps.weapons, WP_GPG40) ||
+                           COM_BitCheck(ent->client->ps.weapons, WP_M7));
+        break;
+    case LuaFieldKind::Item:
+        lua_pushstring(L, ent->item ? ent->item->classname : NULL);
+        break;
+    case LuaFieldKind::Entity: {
+        gentity_t *&value = *reinterpret_cast<gentity_t **>(data);
+        if (write) {
+            const lua_Integer index = luaL_checkinteger(L, 3);
+            luaL_argcheck(L, index >= -1 && index < MAX_GENTITIES, 3, "invalid entity reference");
+            value = index < 0 ? NULL : &g_entities[index];
+        } else {
+            lua_pushinteger(L, value ? value - g_entities : -1);
+        }
+        break;
+    }
+    case LuaFieldKind::Vector:
+        if (write) {
+            vec3_t vec;
+            luaL_checktype(L, 3, LUA_TTABLE);
+            _et_getvec3(L, 3, vec);
+            memcpy(data, vec, sizeof(vec));
+        } else {
+            _et_pushvec3(L, reinterpret_cast<float *>(data));
+        }
+        break;
+    case LuaFieldKind::Trajectory:
+        if (write) LuaReadTrajectory(L, *reinterpret_cast<trajectory_t *>(data));
+        else LuaPushTrajectory(L, *reinterpret_cast<trajectory_t *>(data));
+        break;
+    case LuaFieldKind::WeaponStats:
+    case LuaFieldKind::FloatArray:
+    case LuaFieldKind::IntegerArray: {
+        const lua_Integer index = write ? luaL_checkinteger(L, 3) : luaL_optinteger(L, 3, 0);
+        const size_t stride = field->kind == LuaFieldKind::WeaponStats ? sizeof(weapon_stat_t) : sizeof(int);
+        if (index < 0 || static_cast<size_t>(index) >= field->size / stride) {
+            if (LuaOriginalFields(L)) return luaL_argerror(L, 3, "array index out of range");
+            lua_pushnil(L);
+            return write ? 0 : 1;
+        }
+        data += index * stride;
+        if (field->kind == LuaFieldKind::WeaponStats) {
+            const weapon_stat_t &stats = *reinterpret_cast<weapon_stat_t *>(data);
+            const unsigned int counters[] = {stats.atts, stats.subshots, stats.deaths, stats.hits, stats.kills};
+            lua_createtable(L, 5, 0);
+            for (int i = 0; i < 5; ++i) {
+                lua_pushinteger(L, counters[i]);
+                lua_rawseti(L, -2, i + 1);
+            }
+        } else if (field->kind == LuaFieldKind::FloatArray) {
+            if (write) *reinterpret_cast<float *>(data) = static_cast<float>(luaL_checknumber(L, 4));
+            else lua_pushnumber(L, *reinterpret_cast<float *>(data));
+        } else {
+            if (write) *reinterpret_cast<int *>(data) = static_cast<int>(luaL_checkinteger(L, 4));
+            else lua_pushinteger(L, *reinterpret_cast<int *>(data));
+        }
+        break;
+    }
+    }
+    return write ? 0 : 1;
+}
+
+static int _et_gentity_get(lua_State *L) { return LuaEntityFieldAccess(L, false); }
+static int _et_gentity_set(lua_State *L) { return LuaEntityFieldAccess(L, true); }
 
 // et.G_SetOrigin(entnum, origin) - Set entity origin
 static int _et_G_SetOrigin(lua_State* L)
@@ -1404,9 +1347,7 @@ static int _et_GetNumPlayingClients(lua_State* L)
 // et.G_IsVotingEnabled() - Check if voting is enabled
 static int _et_G_IsVotingEnabled(lua_State* L)
 {
-    char buff[8];
-    trap_Cvar_VariableStringBuffer("g_allowVote", buff, sizeof(buff));
-    lua_pushboolean(L, atoi(buff));
+    lua_pushboolean(L, voteFlags.integer != VOTING_DISABLED || customvote::anyConfigured());
     return 1;
 }
 
@@ -1607,6 +1548,87 @@ static int _et_G_GetClientLevel(lua_State* L)
     // Use xmod's session-aware getClientLevel function
     int level = ::xmod::getClientLevel(clientnum);
     lua_pushinteger(L, level);
+    return 1;
+}
+
+static int _et_G_PlayerCount(lua_State *L)
+{
+    const lua_Integer team = luaL_optinteger(L, 1, -1);
+    luaL_argcheck(L, team <= TEAM_SPECTATOR, 1, "invalid team");
+    int count = 0;
+    for (int i = 0; i < level.maxclients; ++i) {
+        const gentity_t &ent = g_entities[i];
+        if (!ent.inuse || !ent.client) continue;
+        if (team == 0 ? ent.client->pers.connected == CON_CONNECTED : ent.client->sess.sessionTeam == team) ++count;
+    }
+    lua_pushinteger(L, count);
+    return 1;
+}
+
+static int _et_G_AdminLevelName(lua_State *L)
+{
+    const lua_Integer slot = luaL_optinteger(L, 1, -1);
+    luaL_argcheck(L, slot >= -1 && slot < MAX_CLIENTS, 1, "invalid client index");
+    const int number = slot >= 0 ? ::xmod::getClientLevel(static_cast<int>(slot)) : 0;
+    const auto found = levelDB.mapLEVEL.find(number);
+    lua_pushstring(L, found == levelDB.mapLEVEL.end() ? "" : found->second.namex.c_str());
+    return 1;
+}
+
+static const Privilege *LuaBehaviorPermission(const string &key)
+{
+    if (key == "all") return &priv::pseudo::all;
+    if (key == "permban") return &priv::base::banPermanent;
+    if (key == "noreason") return &priv::base::reasonNone;
+    if (key == "silentcmds") return &priv::base::commandSilent;
+    if (key == "nocensorflood") return &priv::base::censorImmunity;
+    if (key == "teamcmds") return &priv::base::commandChat;
+    const auto &rights = PrivilegeSet::REGISTRY._indexName;
+    auto found = rights.find(key.compare(0, 2, "b/") == 0 || (!key.empty() && key[0] == '@')
+                            ? key : "b/" + key);
+    return found == rights.end() ? NULL : found->second;
+}
+
+static int _et_G_shrubbot_permission(lua_State *L)
+{
+    const lua_Integer slot = luaL_optinteger(L, 1, -1);
+    const char *name = luaL_checkstring(L, 2);
+    luaL_argcheck(L, slot >= -1 && slot < MAX_CLIENTS, 1, "invalid client index");
+    if (slot >= 0 && (!g_entities[slot].inuse || !::xmod::g_sessions[slot] ||
+                      !::xmod::g_sessions[slot]->isAuthenticated())) {
+        lua_pushinteger(L, 0);
+        return 1;
+    }
+
+    string key = str::toLowerCopy(name);
+    bool allowed = false;
+    const Privilege *right = LuaBehaviorPermission(key);
+    if (right) {
+        allowed = slot == -1 || ::xmod::hasClientPrivilege(static_cast<int>(slot), *right);
+    } else {
+        const bool builtin = key.compare(0, 2, "c/") == 0;
+        const bool custom = key.compare(0, 2, "x/") == 0;
+        if (builtin || custom) key.erase(0, 2);
+        if (key == "showbans" && !custom) key = "banlist";
+        const auto found = cmd::registry.find(key);
+        if (found != cmd::registry.end()) {
+            cmd::AbstractCommand *command = found->second;
+            if ((!builtin || command->_privilege._type == Privilege::TYPE_COMMAND) &&
+                (!custom || command->_privilege._type == Privilege::TYPE_CUSTOM)) {
+                cmd::AbstractCommand::Context context(slot == -1 ? NULL : &g_clientObjects[slot]);
+                allowed = command->hasPermission(context);
+            }
+        }
+    }
+    lua_pushinteger(L, allowed);
+    return 1;
+}
+
+static int _et_ClientIsFlooding(lua_State *L)
+{
+    const lua_Integer slot = luaL_checkinteger(L, 1);
+    luaL_argcheck(L, slot >= 0 && slot < MAX_CLIENTS, 1, "invalid client index");
+    lua_pushinteger(L, ::xmod::clientIsFlooding(static_cast<int>(slot)));
     return 1;
 }
 
@@ -2423,19 +2445,94 @@ static int _et_playerstate_set(lua_State* L)
     return 0;
 }
 
-// et.G_GetSpawnVar(index, key) - Get spawn variable value
-static int _et_G_GetSpawnVar(lua_State* L)
+// These three Lua field names have no corresponding key in the BSP entity parser.
+static const spawnField_t *LuaSpawnField(lua_State *L)
 {
-    // Stub - spawn vars are only available during spawn
-    lua_pushnil(L);
+    static const spawnField_t aliases[] = {
+        { "name", FOFS(targetname), F_LSTRING },
+        { "baseAngle", FOFS(s.apos.trBase), F_VECTOR },
+        { "baseOrigin", FOFS(s.pos.trBase), F_VECTOR }
+    };
+    const char *name = luaL_checkstring(L, 2);
+    for (const spawnField_t &alias : aliases) {
+        if (!Q_stricmp(name, alias.name)) return &alias;
+    }
+    const spawnField_t *field = G_FindSpawnField(name);
+    if (!field) luaL_argerror(L, 2, "unknown spawn field");
+    return field;
+}
+
+static gentity_t *LuaSpawnEntity(lua_State *L)
+{
+    const lua_Integer index = luaL_checkinteger(L, 1);
+    luaL_argcheck(L, index >= 0 && index < MAX_GENTITIES, 1, "invalid entity index");
+    return &g_entities[index];
+}
+
+static int _et_G_GetSpawnVar(lua_State *L)
+{
+    gentity_t *ent = LuaSpawnEntity(L);
+    const spawnField_t *field = LuaSpawnField(L);
+    byte *data = reinterpret_cast<byte *>(ent) + field->ofs;
+    if (!ent->inuse || field->type == F_IGNORE) {
+        lua_pushnil(L);
+        return 1;
+    }
+    switch (field->type) {
+    case F_INT: {
+        int value;
+        memcpy(&value, data, sizeof(value));
+        lua_pushinteger(L, value);
+        break;
+    }
+    case F_FLOAT: lua_pushnumber(L, *reinterpret_cast<float *>(data)); break;
+    case F_LSTRING: lua_pushstring(L, *reinterpret_cast<char **>(data)); break;
+    case F_VECTOR:
+    case F_ANGLEHACK: _et_pushvec3(L, reinterpret_cast<float *>(data)); break;
+    default: lua_pushnil(L); break;
+    }
     return 1;
 }
 
-// et.G_SetSpawnVar(index, key, value) - Set spawn variable value
-static int _et_G_SetSpawnVar(lua_State* L)
+static int _et_G_SetSpawnVar(lua_State *L)
 {
-    // Stub - spawn vars are only available during spawn
-    return 0;
+    gentity_t *ent = LuaSpawnEntity(L);
+    const spawnField_t *field = LuaSpawnField(L);
+    byte *data = reinterpret_cast<byte *>(ent) + field->ofs;
+    if (!ent->inuse || field->type == F_IGNORE) {
+        lua_pushnil(L);
+        return 1;
+    }
+    switch (field->type) {
+    case F_INT: {
+        const int value = static_cast<int>(luaL_checkinteger(L, 3));
+        memcpy(data, &value, sizeof(value));
+        break;
+    }
+    case F_FLOAT:
+        *reinterpret_cast<float *>(data) = static_cast<float>(luaL_checknumber(L, 3));
+        break;
+    case F_LSTRING: {
+        const char *value = luaL_checkstring(L, 3);
+        char *&slot = *reinterpret_cast<char **>(data);
+        if (!slot || strcmp(slot, value)) slot = G_NewString(value);
+        if (field->ofs == FOFS(targetname)) G_SetTargetName(ent, slot);
+        break;
+    }
+    case F_VECTOR:
+    case F_ANGLEHACK: {
+        vec3_t value;
+        luaL_checktype(L, 3, LUA_TTABLE);
+        _et_getvec3(L, 3, value);
+        memcpy(data, value, sizeof(value));
+        break;
+    }
+    default:
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushvalue(L, 3);
+    return 1;
 }
 
 // et.G_FireTeamCount(team) - Count fire teams for a team
@@ -2547,11 +2644,15 @@ static int _et_G_NextMap(lua_State* L)
     return 0;
 }
 
-// et.G_SetWinner(team) - Set the winning team
+qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params);
+
+// et.G_SetWinner(et.TEAM_AXIS | et.TEAM_ALLIES | et.TEAM_FREE)
 static int _et_G_SetWinner(lua_State* L)
 {
-    int team = (int)luaL_checkinteger(L, 1);
-    trap_SetConfigstring(CS_MULTI_INFO, va("%d", team));
+    const int team = (int)luaL_checkinteger(L, 1);
+    if (team != TEAM_AXIS && team != TEAM_ALLIES && team != TEAM_FREE)
+        return luaL_argerror(L, 1, "expected TEAM_AXIS, TEAM_ALLIES or TEAM_FREE");
+    G_ScriptAction_SetWinner(NULL, va("%d", team == TEAM_FREE ? -1 : team - TEAM_AXIS));
     return 0;
 }
 
@@ -3823,6 +3924,10 @@ static const luaL_Reg etlib[] = {
     { "G_GetClientPing",         _et_G_GetClientPing         },
     { "G_GetClientGuid",         _et_G_GetClientGuid         },
     { "G_GetClientLevel",        _et_G_GetClientLevel        },
+    { "G_PlayerCount",           _et_G_PlayerCount           },
+    { "G_AdminLevelName",        _et_G_AdminLevelName        },
+    { "G_shrubbot_permission",   _et_G_shrubbot_permission   },
+    { "ClientIsFlooding",        _et_ClientIsFlooding        },
     { "G_shrubbot_level",        _et_G_GetClientLevel        },
     { "G_IsClientSpectator",     _et_G_IsClientSpectator     },
     { "G_ClientIsBot",           _et_G_ClientIsBot           },
@@ -4543,6 +4648,98 @@ qboolean G_LuaGetNamedFunction(lua_vm_t* vm, const char* name)
 // G_LuaStartVM - Start a Lua VM
 ///////////////////////////////////////////////////////////////////////////////
 
+static bool LuaListContains(const char *list, const char *entry)
+{
+    const char *separators = " ,;\t\r\n";
+    const size_t wanted = strlen(entry);
+    while (*list) {
+        list += strspn(list, separators);
+        const size_t length = strcspn(list, separators);
+        if (length && length == wanted && !Q_stricmpn(list, entry, length)) return true;
+        list += length;
+    }
+    return false;
+}
+
+// Return chunk, error, found. A malformed file must stop require's search.
+static int LuaLoadVirtualFile(lua_State *L)
+{
+    const char *path = luaL_checkstring(L, 1);
+    fileHandle_t file = 0;
+    int length = -1;
+    if (*path && *path != '/' && !strchr(path, ':') && !strchr(path, '\\')) {
+        length = trap_FS_FOpenFile(path, &file, FS_READ);
+    }
+    if (!file || length < 0 || length > LUA_MAX_FSIZE) {
+        if (file) trap_FS_FCloseFile(file);
+        lua_pushnil(L);
+        lua_pushfstring(L, "cannot load game file '%s'", path);
+        lua_pushboolean(L, length > LUA_MAX_FSIZE);
+        return 3;
+    }
+    char *source = static_cast<char *>(malloc(length + 1));
+    if (!source) {
+        trap_FS_FCloseFile(file);
+        return luaL_error(L, "out of memory loading %s", path);
+    }
+    trap_FS_Read(source, length, file);
+    trap_FS_FCloseFile(file);
+    source[length] = 0;
+    int start = length >= 3 && !memcmp(source, "\xef\xbb\xbf", 3) ? 3 : 0;
+    if (source[start] == '#') {
+        while (start < length && source[start] != '\n') ++start;
+    }
+    const int result = luaL_loadbufferx(L, source + start, length - start, va("@%s", path), "t");
+    free(source);
+    if (result != LUA_OK) {
+        lua_pushnil(L);
+        lua_insert(L, -2);
+    } else {
+        lua_pushnil(L);
+    }
+    lua_pushboolean(L, 1);
+    return 3;
+}
+
+static bool LuaInstallVirtualLoader(lua_State *L)
+{
+    // Keep the 5.4 interpreter. Provide 5.1 script names and resolve PK3 or loose helpers via the game.
+    static const char setup[] = R"lua(
+local read = ...
+local nativeLoad = loadfile
+function loadfile(path, mode, env)
+    if type(path) ~= "string" then return nativeLoad(path, mode, env) end
+    local chunk, err, found = read(path)
+    if not found then
+        if env == nil then return nativeLoad(path, mode) end
+        return nativeLoad(path, mode, env)
+    end
+    if chunk and env ~= nil then debug.setupvalue(chunk, 1, env) end
+    return chunk, err
+end
+function dofile(path)
+    local chunk, err = loadfile(path)
+    if not chunk then error(err, 2) end
+    return chunk()
+end
+table.insert(package.searchers, 2, function(name)
+    local base = name:gsub("%.", "/")
+    for _, path in ipairs({base .. ".lua", "lualibs/" .. base .. ".lua", base .. "/init.lua"}) do
+        local chunk, err, found = read(path)
+        if chunk then return chunk, path end
+        if found then error(err, 2) end
+    end
+    return "no game module '" .. name .. "'"
+end)
+package.loaders = package.searchers
+unpack = table.unpack
+loadstring = load
+)lua";
+    if (luaL_loadbuffer(L, setup, sizeof(setup) - 1, "=xmod Lua compatibility") != LUA_OK) return false;
+    lua_pushcfunction(L, LuaLoadVirtualFile);
+    return lua_pcall(L, 1, 0, 0) == LUA_OK;
+}
+
 qboolean G_LuaStartVM(lua_vm_t* vm)
 {
     int res;
@@ -4597,6 +4794,27 @@ qboolean G_LuaStartVM(lua_vm_t* vm)
 
     // Register et library
     luaL_newlib(vm->L, etlib);
+    vm->inSkillHook = false;
+    if (vm->nitmodCompatibility) {
+        lua_pushboolean(vm->L, 1);
+        lua_pushcclosure(vm->L, _et_gentity_get, 1);
+        lua_setfield(vm->L, -2, "gentity_get");
+        lua_pushboolean(vm->L, 1);
+        lua_pushcclosure(vm->L, _et_gentity_set, 1);
+        lua_setfield(vm->L, -2, "gentity_set");
+        if (!LuaInstallVirtualLoader(vm->L)) {
+            G_Printf("Lua API: failed to initialize compatibility for %s: %s\n", vm->file_name, lua_tostring(vm->L, -1));
+            return qfalse;
+        }
+    }
+#if defined(__EMSCRIPTEN__)
+    lua_pushliteral(vm->L, "wasm32");
+#elif defined(_WIN32)
+    lua_pushliteral(vm->L, "WIN32");
+#else
+    lua_pushliteral(vm->L, "UNIX");
+#endif
+    lua_setfield(vm->L, -2, "HOSTARCH");
     lua_setglobal(vm->L, "et");
     
     // Register game constants
@@ -4730,8 +4948,7 @@ qboolean G_LuaRunIsolated(const char* modName)
     *(code + flen) = '\0';
     trap_FS_FCloseFile(f);
 
-    // Compute signature hash for the code
-    // Using a simple hash algorithm since SHA1 is not available
+    // Preserve the module ID reported by existing Xmod scripts.
     {
         unsigned long hash1 = 5381;
         unsigned long hash2 = 0;
@@ -4753,20 +4970,19 @@ qboolean G_LuaRunIsolated(const char* modName)
             hash1 & 0xFFFFFFFF, hash2 & 0xFFFFFFFF);
     }
 
-    // Check ACL if lua_allowedModules is set
-    if (allowedModules[0] != '\0') {
-        char signatureUpper[41];
-        
-        Q_strncpyz(signatureUpper, signature, sizeof(signatureUpper));
-        Q_strupr(signatureUpper);
-        
-        // ETLegacy uses simple strstr substring matching
-        if (!strstr(allowedModules, signatureUpper)) {
-            // Module signature not in allowed list
-            G_Printf("Lua API: Lua module [%s] [%s] disallowed by ACL\n", filename, signature);
-            free(code);
-            return qfalse;
-        }
+    char compatibilityModules[MAX_CVAR_VALUE_STRING];
+    trap_Cvar_VariableStringBuffer("lua_nitmodModules", compatibilityModules, sizeof(compatibilityModules));
+    const bool imported = LuaListContains(compatibilityModules, filename);
+    const string sha1 = luaModuleSha1(code, flen);
+    if (*allowedModules && !LuaListContains(allowedModules, sha1.c_str()) &&
+        !LuaListContains(allowedModules, signature)) {
+        G_Printf("Lua API: Lua module [%s] [%s] disallowed by ACL\n", filename, signature);
+        free(code);
+        return qfalse;
+    }
+    if (imported) {
+        Q_strncpyz(signature, sha1.c_str(), sizeof(signature));
+        Q_strupr(signature);
     }
 
     // Init lua_vm_t struct
@@ -4777,7 +4993,8 @@ qboolean G_LuaRunIsolated(const char* modName)
         return qfalse;
     }
 
-    vm->id = -1;
+    vm->id = freeVM;
+    vm->nitmodCompatibility = imported;
     Q_strncpyz(vm->file_name, filename, sizeof(vm->file_name));
     Q_strncpyz(vm->mod_name, "", sizeof(vm->mod_name));
     Q_strncpyz(vm->mod_signature, signature, sizeof(vm->mod_signature));
@@ -4787,9 +5004,8 @@ qboolean G_LuaRunIsolated(const char* modName)
     vm->L = NULL;
 
     // Start lua virtual machine
+    lVM[freeVM] = vm;
     if (G_LuaStartVM(vm)) {
-        vm->id = freeVM;
-        lVM[freeVM] = vm;
         return qtrue;
     } else {
         G_LuaStopVM(vm);
@@ -4958,6 +5174,7 @@ void G_LuaStackDump(void)
     vm->code_size = 0;
     vm->err = 0;
     vm->id = -1;
+    vm->nitmodCompatibility = false;
     vm->L = NULL;
     Q_strncpyz(vm->mod_name, "", sizeof(vm->mod_name));
     Q_strncpyz(vm->mod_signature, "", sizeof(vm->mod_signature));
@@ -5139,7 +5356,7 @@ void G_LuaHook_ClientDisconnect(int clientNum)
 }
 
 // G_LuaHook_ClientBegin - Called when a client begins
-void G_LuaHook_ClientBegin(int clientNum)
+void G_LuaHook_ClientBegin(int clientNum, bool notifyImported)
 {
     int i;
     lua_vm_t* vm;
@@ -5147,7 +5364,7 @@ void G_LuaHook_ClientBegin(int clientNum)
     for (i = 0; i < LUA_NUM_VM; i++) {
         vm = lVM[i];
         if (vm) {
-            if (vm->id < 0) {
+            if (vm->id < 0 || (vm->nitmodCompatibility && !notifyImported)) {
                 continue;
             }
             if (!G_LuaGetNamedFunction(vm, "et_ClientBegin")) {
@@ -5164,7 +5381,7 @@ void G_LuaHook_ClientBegin(int clientNum)
 }
 
 // G_LuaHook_ClientUserinfoChanged - Called when a client's userinfo changes
-void G_LuaHook_ClientUserinfoChanged(int clientNum)
+void G_LuaHook_ClientUserinfoChanged(int clientNum, bool notifyImported)
 {
     int i;
     lua_vm_t* vm;
@@ -5172,7 +5389,7 @@ void G_LuaHook_ClientUserinfoChanged(int clientNum)
     for (i = 0; i < LUA_NUM_VM; i++) {
         vm = lVM[i];
         if (vm) {
-            if (vm->id < 0) {
+            if (vm->id < 0 || (vm->nitmodCompatibility && !notifyImported)) {
                 continue;
             }
             if (!G_LuaGetNamedFunction(vm, "et_ClientUserinfoChanged")) {
@@ -5206,8 +5423,8 @@ void G_LuaHook_ClientSpawn(int clientNum, qboolean revived, qboolean teamChange,
             // Arguments
             lua_pushinteger(vm->L, clientNum);
             lua_pushinteger(vm->L, (int)revived);
-            lua_pushinteger(vm->L, (int)teamChange);
-            lua_pushinteger(vm->L, (int)restoreHealth);
+            lua_pushinteger(vm->L, vm->nitmodCompatibility ? teamChange : 0);
+            lua_pushinteger(vm->L, vm->nitmodCompatibility ? restoreHealth : 0);
             // Call
             if (!G_LuaCall(vm, "et_ClientSpawn", 4, 0)) {
                 continue;
@@ -5286,55 +5503,41 @@ qboolean G_LuaHook_ConsoleCommand(char* command)
 }
 
 // G_LuaHook_Print - Called when text is printed
-void G_LuaHook_Print(char* text)
+void G_LuaHook_Print(char *text)
 {
-    int i;
-    lua_vm_t* vm;
-
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
-            }
-            if (!G_LuaGetNamedFunction(vm, "et_Print")) {
-                continue;
-            }
-            // Arguments
-            lua_pushstring(vm->L, text);
-            // Call
-            if (!G_LuaCall(vm, "et_Print", 1, 0)) {
-                continue;
-            }
-        }
+    static bool printing = false;
+    if (printing) return;
+    printing = true;
+    for (lua_vm_t *vm : lVM) {
+        if (!vm || vm->id < 0 || !G_LuaGetNamedFunction(vm, "et_Print")) continue;
+        lua_pushstring(vm->L, text);
+        G_LuaCall(vm, "et_Print", 1, 0);
     }
+    printing = false;
 }
 
 // G_LuaHook_Obituary - Called when a player dies
-void G_LuaHook_Obituary(int victim, int killer, int meansOfDeath)
+qboolean G_LuaHook_Obituary(int victim, int killer, int meansOfDeath)
 {
-    int i;
-    lua_vm_t* vm;
-
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
+    for (lua_vm_t *vm : lVM) {
+        if (!vm || vm->id < 0 || !G_LuaGetNamedFunction(vm, "et_Obituary")) continue;
+        lua_pushinteger(vm->L, victim);
+        lua_pushinteger(vm->L, killer);
+        lua_pushinteger(vm->L, meansOfDeath);
+        if (!G_LuaCall(vm, "et_Obituary", 3, 1)) continue;
+        if (vm->nitmodCompatibility && lua_type(vm->L, -1) == LUA_TSTRING) {
+            char text[MAX_STRING_CHARS - 16];
+            Q_strncpyz(text, lua_tostring(vm->L, -1), sizeof(text));
+            lua_pop(vm->L, 1);
+            for (char *p = text; *p; ++p) {
+                if (static_cast<unsigned char>(*p) < 32 || *p == '"' || *p == '\\') *p = ' ';
             }
-            if (!G_LuaGetNamedFunction(vm, "et_Obituary")) {
-                continue;
-            }
-            // Arguments
-            lua_pushinteger(vm->L, victim);
-            lua_pushinteger(vm->L, killer);
-            lua_pushinteger(vm->L, meansOfDeath);
-            // Call
-            if (!G_LuaCall(vm, "et_Obituary", 3, 0)) {
-                continue;
-            }
+            trap_SendServerCommand(-1, va("cpm \"%s\n\"", text));
+            return qtrue;
         }
+        lua_pop(vm->L, 1);
     }
+    return qfalse;
 }
 
 // G_LuaHook_Damage - Called when damage is dealt
@@ -5476,79 +5679,37 @@ void G_LuaHook_Revive(int clientNum, int reviverNum)
     }
 }
 
-// G_LuaHook_SetPlayerSkill - Called when a player's skill is set
-// Returns qtrue if skill change should be blocked
-qboolean G_LuaHook_SetPlayerSkill(int clientNum, int skill, int level)
+static qboolean LuaSkillHook(const char *hook, int clientNum, int skill, int nextLevel, bool upgrade)
 {
-    int i;
-    lua_vm_t* vm;
+    for (lua_vm_t *vm : lVM) {
+        if (!vm || vm->id < 0 || vm->inSkillHook || !G_LuaGetNamedFunction(vm, hook)) continue;
+        // The original UpgradeSkill callback encodes the player as a negated slot.
+        lua_pushinteger(vm->L, upgrade && vm->nitmodCompatibility ? -clientNum : clientNum);
+        lua_pushinteger(vm->L, skill);
+        const bool includeLevel = !upgrade && !vm->nitmodCompatibility;
+        if (includeLevel) lua_pushinteger(vm->L, nextLevel);
 
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
-            }
-            if (!G_LuaGetNamedFunction(vm, "et_SetPlayerSkill")) {
-                continue;
-            }
-            // Arguments
-            lua_pushinteger(vm->L, clientNum);
-            lua_pushinteger(vm->L, skill);
-            lua_pushinteger(vm->L, level);
-            // Call
-            if (!G_LuaCall(vm, "et_SetPlayerSkill", 3, 1)) {
-                continue;
-            }
-            // Return values - return 1 to block skill change
-            if (lua_isnumber(vm->L, -1)) {
-                if (lua_tointeger(vm->L, -1) == 1) {
-                    lua_pop(vm->L, 1);
-                    return qtrue;
-                }
-            }
-            lua_pop(vm->L, 1);
-        }
+        // A script may award XP while handling a skill change.
+        vm->inSkillHook = true;
+        const bool called = G_LuaCall(vm, hook, includeLevel ? 3 : 2, 1);
+        vm->inSkillHook = false;
+        if (!called) continue;
+        const int veto = includeLevel ? 1 : -1;
+        const bool blocked = lua_isnumber(vm->L, -1) && lua_tointeger(vm->L, -1) == veto;
+        lua_pop(vm->L, 1);
+        if (blocked) return qtrue;
     }
     return qfalse;
 }
 
-// G_LuaHook_UpgradeSkill - Called when a player gets a skill upgrade
-// Returns qtrue if skill upgrade should be blocked
-// NOTE: ETLegacy API uses -1 as the blocking return value for this callback,
-// while other fire callbacks use 1. This is intentional for ETLegacy compatibility.
+qboolean G_LuaHook_SetPlayerSkill(int clientNum, int skill, int nextLevel)
+{
+    return LuaSkillHook("et_SetPlayerSkill", clientNum, skill, nextLevel, false);
+}
+
 qboolean G_LuaHook_UpgradeSkill(int clientNum, int skill)
 {
-    int i;
-    lua_vm_t* vm;
-
-    for (i = 0; i < LUA_NUM_VM; i++) {
-        vm = lVM[i];
-        if (vm) {
-            if (vm->id < 0) {
-                continue;
-            }
-            if (!G_LuaGetNamedFunction(vm, "et_UpgradeSkill")) {
-                continue;
-            }
-            // Arguments
-            lua_pushinteger(vm->L, clientNum);
-            lua_pushinteger(vm->L, skill);
-            // Call
-            if (!G_LuaCall(vm, "et_UpgradeSkill", 2, 1)) {
-                continue;
-            }
-            // Return values - return -1 to block skill upgrade
-            if (lua_isnumber(vm->L, -1)) {
-                if (lua_tointeger(vm->L, -1) == -1) {
-                    lua_pop(vm->L, 1);
-                    return qtrue;
-                }
-            }
-            lua_pop(vm->L, 1);
-        }
-    }
-    return qfalse;
+    return LuaSkillHook("et_UpgradeSkill", clientNum, skill, 0, true);
 }
 
 // G_LuaHook_FixedMGFire - Called when a fixed MG42 is fired

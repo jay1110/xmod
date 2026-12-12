@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <game/xmod_globals.h>
 #include <cstdio>
 #ifdef _WIN32
 #include <windows.h>
@@ -15,7 +16,7 @@ bool replaceLevelFile(const string& temporary, const string& destination)
 #endif
 }
 
-bool writeLevelFile(const string& destination, const string& contents)
+bool stageLevelFile(const string& destination, const string& contents)
 {
     const string temporary = destination + ".tmp";
     ofstream output(temporary.c_str(), ios::binary | ios::trunc);
@@ -24,8 +25,7 @@ bool writeLevelFile(const string& destination, const string& contents)
     output.flush();
     const bool written = output.good();
     output.close();
-    if (!written || output.fail()) return false;
-    return replaceLevelFile(temporary, destination);
+    return written && !output.fail();
 }
 }
 
@@ -35,6 +35,7 @@ bool writeLevelFile(const string& destination, const string& contents)
 LevelDB::LevelDB()
     : Database ( "level.db", "level" )
     , _canSave ( false )
+    , _hasNewLevels ( false )
     , mapLEVEL ( _mapLEVEL )
 {
 }
@@ -82,6 +83,7 @@ LevelDB::fetchByKey( int key, string& err, bool create )
     }
 
     // create
+    _hasNewLevels = true;
     Level& lev = _mapLEVEL[ key ];
     lev._level      = key;
     lev.privGranted = Level::DEFAULT.privGranted;
@@ -200,29 +202,84 @@ LevelDB::load()
     _lastGoodContents = original.str();
     _loadedPath = filename;
     _canSave = true;
+    _hasNewLevels = false;
     trap_Printf(va("Reading: %s, %d levels\n", filename.c_str(), int(_mapLEVEL.size())));
 
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 
-uint32
-LevelDB::remove( Level& obj, const Level& migrate )
+bool
+LevelDB::remove(int from, int to, int& migrated, string& error)
 {
-    // Legacy userDB.migrateAuth removed - auth levels are managed in SQLite
-    // This function now only removes the level from the level database
-    _mapLEVEL.erase( obj.level );
-    return 0;  // No users migrated (handled by SQLite)
+    migrated = 0;
+    if (from == to || from < Level::CUSTOM_MIN || from > Level::CUSTOM_MAX ||
+        !_mapLEVEL.count(from) || !_mapLEVEL.count(to)) {
+        error = "Invalid source or destination level.";
+        return false;
+    }
+    if (!xmod::g_database || !xmod::g_database->isOpened()) {
+        error = "The SQLite user database is unavailable.";
+        return false;
+    }
+
+    // Both definitions must exist durably before any account is moved. If the
+    // process stops between stores, every level referenced by SQLite still exists.
+    string contents;
+    if ((_hasNewLevels && !save()) || !stageSave(from, contents)) {
+        error = "Could not prepare level.db for deletion. No users were migrated.";
+        return false;
+    }
+    vector<string> guids;
+    if (!xmod::g_database->migrateLevel(from, to, guids)) {
+        std::remove((_loadedPath + ".tmp").c_str());
+        error = "SQLite could not migrate the users. The level was retained.";
+        return false;
+    }
+    migrated = static_cast<int>(guids.size());
+    // Use confirmed identities, including offline users still in UserManager.
+    // A cached level or a client slot alone does not establish account ownership.
+    set<string> changed;
+    for (string& guid : guids) {
+        str::toLower(guid);
+        changed.insert(guid);
+        string lookupError;
+        User& user = userManager.fetchByKey(guid, lookupError);
+        if (!user.isNull()) user.authLevel = to;
+    }
+    for (int slot = 0; slot < MAX_CLIENTS; ++slot) {
+        xmod::Session* session = xmod::g_sessions[slot];
+        if (!session || !session->isAuthenticated()) continue;
+        string guid = session->getGuid();
+        str::toLower(guid);
+        if (changed.count(guid)) session->setUserLevel(to);
+    }
+    if (!publishSave(contents, int(_mapLEVEL.size()) - 1)) {
+        ostringstream message;
+        message << "Migrated " << migrated << " users to level " << to
+                << ". The source level remains defined. Fix the file error and retry.";
+        error = message.str();
+        return false;
+    }
+    _mapLEVEL.erase(from);
+    return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void
+bool
 LevelDB::save()
+{
+    string contents;
+    return stageSave(-1, contents) && publishSave(contents, int(_mapLEVEL.size()));
+}
+
+bool
+LevelDB::stageSave(int omittedLevel, string& contents)
 {
     if (!_canSave) {
         trap_Printf("WARNING: level.db save skipped: no successful load. Restore the file and use !dbload.\n");
-        return;
+        return false;
     }
     char home[MAX_CVAR_VALUE_STRING], game[MAX_CVAR_VALUE_STRING];
     trap_Cvar_VariableStringBuffer("fs_homepath", home, sizeof(home));
@@ -230,7 +287,7 @@ LevelDB::save()
     const string filename = string(home) + "/" + game + "/" + _filename;
     if (filename != _loadedPath) {
         trap_Printf("WARNING: level.db path changed; save skipped.\n");
-        return;
+        return false;
     }
 
     ostringstream output;
@@ -240,31 +297,44 @@ LevelDB::save()
     output << "###############################################################################"
         << '\n' << "## " << XMOD_title << " -- " << _filename
         << '\n' << "## updated: " << fnow
-        << '\n' << "## levels:  " << _mapLEVEL.size()
+        << '\n' << "## levels:  " << _mapLEVEL.size() - _mapLEVEL.count(omittedLevel)
         << '\n' << "###############################################################################";
     int recnum = 0;
-    for (mapLEVEL_t::iterator it = _mapLEVEL.begin(); it != _mapLEVEL.end(); ++it)
-        it->second.encode(output, recnum++);
+    for (mapLEVEL_t::iterator it = _mapLEVEL.begin(); it != _mapLEVEL.end(); ++it) {
+        if (it->first != omittedLevel) it->second.encode(output, recnum++);
+    }
     output << '\n';
     if (!output.good()) {
         trap_Printf("WARNING: level.db serialization failed; file unchanged.\n");
-        return;
+        return false;
     }
 
     // Both replacements stay on the same filesystem. Never truncate level.db.
-    if (!writeLevelFile(filename + ".bak", _lastGoodContents)) {
+    const string backup = filename + ".bak";
+    if (!stageLevelFile(backup, _lastGoodContents) || !replaceLevelFile(backup + ".tmp", backup)) {
         trap_Printf("WARNING: level.db backup failed; file unchanged.\n");
-        return;
+        return false;
     }
-    const string contents = output.str();
-    if (!writeLevelFile(filename, contents)) {
-        trap_Printf("WARNING: level.db replacement failed; previous file retained.\n");
-        return;
+    contents = output.str();
+    if (!stageLevelFile(filename, contents)) {
+        trap_Printf("WARNING: level.db temporary write failed; previous file retained.\n");
+        return false;
     }
-    _lastGoodContents = contents;
-    trap_Printf(va("Writing: %s, %d levels (backup: level.db.bak)\n",
-        filename.c_str(), int(_mapLEVEL.size())));
+    return true;
+}
 
+bool
+LevelDB::publishSave(string& contents, int count)
+{
+    if (!replaceLevelFile(_loadedPath + ".tmp", _loadedPath)) {
+        trap_Printf("WARNING: level.db replacement failed; previous file retained.\n");
+        return false;
+    }
+    _lastGoodContents.swap(contents);
+    _hasNewLevels = false;
+    trap_Printf(va("Writing: %s, %d levels (backup: level.db.bak)\n",
+        _loadedPath.c_str(), count));
+    return true;
 }
 
 ///////////////////////////////////////////////////////////////////////////////

@@ -42,6 +42,8 @@ namespace objects {
     Cvar bg_weapons         ( "g_weapons",        "0",  CVAR_XMODINFO );
     Cvar bg_wolfrof         ( "g_wolfrof",        "0",  CVAR_XMODINFO );
 
+    Cvar bg_rifleGrenadeWar ( "g_rifleGrenadeWar", "0", CVAR_XMODINFO );
+    Cvar bg_maxSoldiers    ( "team_maxSoldiers", "-1", CVAR_XMODINFO );
     Cvar bg_maxEngineers    ( "team_maxEngineers","-1", CVAR_XMODINFO );
     Cvar bg_maxMedics       ( "team_maxMedics",   "-1", CVAR_XMODINFO );
     Cvar bg_maxFieldOps     ( "team_maxFieldOps", "-1", CVAR_XMODINFO );
@@ -76,6 +78,9 @@ namespace objects {
     Cvar bg_fixedphysicsfps    ( "g_fixedphysicsfps",     "125", CVAR_XMODINFO );
 
     Cvar bg_proneDelay         ( "g_proneDelay",          "0",   CVAR_XMODINFO );
+    Cvar bg_crouchStandDelay   ( "g_crouchStandDelay",    "0",   CVAR_ARCHIVE | CVAR_XMODINFO );
+    Cvar bg_standCrouchDelay   ( "g_standCrouchDelay",    "0",   CVAR_ARCHIVE | CVAR_XMODINFO );
+    Cvar g_tankMountDelay      ( "g_tankMountDelay",      "0",   CVAR_ARCHIVE );
 
     Cvar bg_doubleJump         ( "g_doubleJump",          "0",   CVAR_XMODINFO );
     Cvar bg_djHeight           ( "g_djHeight",            "1.4", CVAR_XMODINFO );
@@ -183,6 +188,12 @@ namespace priv {
             inactivity      ( Privilege::TYPE_BEHAVIORAL, "inactivity" ),
             reasonNone      ( Privilege::TYPE_BEHAVIORAL, "reasonNone" ),
             specChat        ( Privilege::TYPE_BEHAVIORAL, "specChat" ),
+            immunity        ( Privilege::TYPE_BEHAVIORAL, "immunity", false, true ),
+            incognito       ( Privilege::TYPE_BEHAVIORAL, "incognito", false, true ),
+            noPm            ( Privilege::TYPE_BEHAVIORAL, "noPm", false, true ),
+            pmSpec          ( Privilege::TYPE_BEHAVIORAL, "pmSpec", false, true ),
+            noVote          ( Privilege::TYPE_BEHAVIORAL, "noVote", false, true ),
+            noVoteLimit     ( Privilege::TYPE_BEHAVIORAL, "noVoteLimit" ),
             voteAny         ( Privilege::TYPE_BEHAVIORAL, "voteAny" ),
             voteImmunity    ( Privilege::TYPE_BEHAVIORAL, "voteImmunity" );
     } // namespace base
@@ -238,7 +249,9 @@ namespace builtins {
     BanInfo          banInfo;
     BanList          banList;
     BanUser          banUser;
-    CancelVote       cancelVote;
+    VoteDecision     cancelVote(VoteDecision::Cancel);
+    VoteDecision     passVote(VoteDecision::Pass);
+    Warn             warn;
     Chicken          chicken;
     CrazyGravity     crazygravity;
     CryBaby          crybaby;
@@ -267,6 +280,7 @@ namespace builtins {
     ListPlayers      listPlayers;
     Lock             lock;
     Lol              lol;
+    Lol              nade("nade");
     LsPlayers        lsPlayers;
     Mute             mute;
     News             news;
@@ -282,6 +296,7 @@ namespace builtins {
     PutTeam          putTeam;
     Rename           rename;
     Records          records;
+    DelRecords       delRecords;
     Reset            reset;
     ResetXp          resetXp;
     ResetmyXp        resetmyXp;
@@ -293,15 +308,25 @@ namespace builtins {
     Shake            shake;
     Shuffle          shuffle;
     Slap             slap;
+    Blind            blind(true), unblind(false);
+    Give             give;
+    Disguise         disguise;
+    PlayerEffect     ammoPack("ammopack", PlayerEffect::AMMO_PACK);
+    PlayerEffect     medPack("medpack", PlayerEffect::HEALTH_PACK);
+    PlayerEffect     poison("poison", PlayerEffect::POISON);
+    PlayerEffect     gibMe("gibme", PlayerEffect::GIB_SELF);
     Smite            smite;
+    Smite            burn("burn");
     SniperWar        sniperwar;
     Spec             spec;
     Spec999          spec999;
     Splat            splat;
     Splata           splata;
     Stats            stats;
+    SmgStats         smgStats;
     Status           status;
     Swap             swap;
+    Swap             swapRestart(true);
     Throw            throw_;
     Throwa           throwa;
     Time             time;

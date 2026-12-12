@@ -1,0 +1,23 @@
+<refentry id="cvar.jxac_md5File">
+<refmeta><refentrytitle>jxac_md5File</refentrytitle><manvolnum>cvar</manvolnum></refmeta>
+<refnamediv>
+    <refname>jxac_md5File</refname>
+    <refpurpose>sets the local MD5 denylist for loaded native client modules</refpurpose>
+</refnamediv>
+<refsynopsisdiv><cmdsynopsis>
+    <command>jxac_md5File</command><arg><replaceable>"filename"</replaceable></arg>
+</cmdsynopsis></refsynopsisdiv>
+<refsection><title>Default</title><para><literal>jxac/jxac_md5.cfg</literal></para></refsection>
+<refsection><title>Description</title>
+<para>One 32-digit MD5 per line, followed by an optional label. Blank lines and comments
+starting with # or // are allowed. A matching module is detected regardless of its
+filename and causes a GAMEHACK response after a screenshot attempt: a permanent
+SQLite admin ban with jxac_autoBan 1, otherwise a kick even when jxac_autoKick is
+disabled. Screenshot failure does not cancel a confirmed match. Requires
+jxac_enable and jxac_moduleScan, and an updated native client module.</para>
+<para>Keep this file outside the PK3. Reload with !jxac_reload; existing cached
+module reports are rechecked immediately. Missing or invalid files preserve the
+previous list; an empty valid file clears it. No masterserver is used.</para>
+<para>Browser/WASM clients cannot enumerate native operating-system modules.</para>
+</refsection>
+</refentry>

@@ -1,4 +1,4 @@
-// XMOD Menu by ETc|#Jay.# 
+// XMOD Menu by ETc|#Jay.#
 // https://xmod.etclan.de https://discord.etclan.de
 // EXXTREM TERROR CLAN © since 2004
 #include "ui/menudef.h"
@@ -14,9 +14,9 @@
 // Macros //
 
 #include "ui/menumacros.h"
-        
+
 // WWW Confirmation Menu //
-    
+
 menuDef
 {
     name        "xmod_devserver"
@@ -25,21 +25,21 @@ menuDef
     rect        WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
     style       WINDOW_STYLE_GRADIENT
     popup
-    
+
     fadeClamp   1.5
-    
+
     onOpen
     {
         setitemcolor background backcolor 0 0 0 0 ;
         fadein background
     }
-    
+
     onESC
     {
         close xmod_devserver ;
         open xmod_options
     }
-    
+
 // Background //
     itemDef {
         name        "background"

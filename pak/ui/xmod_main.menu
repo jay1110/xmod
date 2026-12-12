@@ -21,14 +21,14 @@ menuDef {
 	fullscreen	0
 	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
 	style		WINDOW_STYLE_FILLED
-  
+
 	onOpen {
 		// ydnar
 		conditionalscript ROldModeCheck 2
 			( "clearFocus ; open vid_confirm" )
 			( "clearFocus" )
 	}
-	
+
 	onEsc {
 		close xmod_main ;
 		open ingame_main
@@ -37,7 +37,7 @@ menuDef {
 // Window //
 
 	WINDOW( "^dX^4MOD", 50 )
-	
+
 // Buttons //
 
 	BUTTON( 6, 32, WINDOW_WIDTH-12, 18, "DISPLAY", .3, 14, close xmod_main ; open xmod_display )

@@ -1,0 +1,92 @@
+#include "ui/menudef.h"
+
+// Defines //
+
+#define WINDOW_X 8
+#define WINDOW_Y 12
+#define WINDOW_WIDTH 624
+#define WINDOW_HEIGHT 370
+#define GROUP_NAME		"grpOptionsCustomiseGame"
+
+// Macros //
+
+#include "ui/menumacros.h"
+
+// Customise Game Menu //
+
+menuDef {
+	name		"options_customise_game"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onESC {
+		close options_customise_game ;
+		open options_back
+	}
+
+// Window //
+
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE options_customise_game
+#define OPTIONS_INDEX 0
+#include "ui/xmod_optiontabs.h"
+
+// Subwindows //
+
+//#define SUBWINDOW_WIDTH		.5*(WINDOW_WIDTH-18)
+#define SUBWINDOW_WIDTH 298
+
+// Player //
+
+	SUBWINDOW( 8, 38, (SUBWINDOW_WIDTH), 38, "PLAYER" )
+	EDITFIELD( 13, 60, (SUBWINDOW_WIDTH)-10, 14, "Player Alias:", .21, 10, "name", 36, 18, "Enter the name that you wish to be known by to others on servers" )
+
+// Physics //
+
+	SUBWINDOW( 8, 92, (SUBWINDOW_WIDTH), 55, "PHYSICS" )
+	YESNO( 13, 114, (SUBWINDOW_WIDTH)-10, 14, "Always Run:", .21, 10, "cl_run", "" )
+	MULTI( 13, 130, (SUBWINDOW_WIDTH)-10, 14, "Double-Tap Prone:", .21, 10, "cl_doubletapdelay", cvarFloatList { "Yes" 350 "No" 0 }, "" )
+
+// Weapons //
+
+	SUBWINDOW( 8, 164, (SUBWINDOW_WIDTH), 71, "WEAPONS" )
+	YESNO( 13, 186, (SUBWINDOW_WIDTH)-10, 14, "Automatic Reload:", .21, 10, "cg_autoReload", "Automatically reload when ammunition clip runs out" )
+	YESNO( 13, 202, (SUBWINDOW_WIDTH)-10, 14, "Autoswitch:", .21, 10, "cg_noAmmoAutoSwitch", "Automatically switch to a new weapon when out of ammunition" )
+	YESNO( 13, 219, (SUBWINDOW_WIDTH)-10, 14, "Weapon Icon Flash:", .21, 10, "cg_drawWeaponIconFlash", "Flash weapon icon when firing, reloading, or switching" )
+
+// Binoculars //	FIXME - isn't this really a 'scopes' section?
+
+	SUBWINDOW( 8, 258, (SUBWINDOW_WIDTH), 71, "SCOPE" )
+	MULTI( 13, 280, (SUBWINDOW_WIDTH)-10, 14, "Use Weapon Cycle for Zoom:", .21, 10, "cg_useWeapsForZoom", cvarFloatList { "Off" 0 "On (normal)" 1 "On (reverse)" 2 }, "Weapon switch will zoom in and out while scoped, rather than switch weapons" )
+	MULTI( 13, 296, (SUBWINDOW_WIDTH)-10, 14, "Default Zoom Level:", .21, 10, "cg_zoomdefaultsniper", cvarFloatList { "All the way Out" 20 "Near" 16 "Far" 8 "All the Way In" 4 }, "Set the default zoom level for scopes" )
+	MULTI( 13, 313, (SUBWINDOW_WIDTH)-10, 14, "Zoom Levels:", .21, 10, "cg_zoomstepsniper", cvarFloatList { "4 Levels of Zoom" 4 "8 Levels of Zoom" 2 }, "Specifies the increments you zoom by" )
+
+// Chat //
+
+	SUBWINDOW( 316, 38, (SUBWINDOW_WIDTH), 55, "CHAT" )
+	MULTI( 321, 60, (SUBWINDOW_WIDTH)-10, 14, "Quick Chat Mode:", .21, 10, "cg_quickMessageAlt", cvarFloatList { "Alpha" 0 "Numeric" 1 }, "Use alpha or numeric keys to send radio messages" )
+	MULTI( 321, 76, (SUBWINDOW_WIDTH)-10, 14, "Chat Icon Time:", .21, 10, "cg_voicespritetime", cvarFloatList { "Short" 3000 "Normal" 6000 "Long" 12000 "Really Long" 24000 }, "Specify how long the chat icon appears above other players' heads" )
+
+// Downloads //
+
+	SUBWINDOW( 316, 110, (SUBWINDOW_WIDTH), 71, "DOWNLOADS" )
+	YESNO( 321, 132, (SUBWINDOW_WIDTH)-10, 14, "Check for Updates on Start-Up:", .21, 10, "cl_autoupdate", "" )
+	YESNO( 321, 148, (SUBWINDOW_WIDTH)-10, 14, "Get Missing Files from Server:", .21, 10, "cl_allowDownload", "" )
+	YESNO( 321, 165, (SUBWINDOW_WIDTH)-10, 14, "Use HTTP/FTP Downloads:", .21, 10, "cl_wwwDownload", "" )
+
+// Miscellaneous //
+
+	SUBWINDOW( 316, 204, (SUBWINDOW_WIDTH), 104, "MISCELLANEOUS" )
+	MULTI( 321, 226, (SUBWINDOW_WIDTH)-10, 14, "Complaint PopUp:", .21, 10, "cg_complaintPopUp", cvarFloatList { "Off" 0 "On" 1 }, "Display the option to file complaints about teammates who kill you" )
+//	YESNO( 321, 259, (SUBWINDOW_WIDTH)-10, 14, "Announcer:", .21, 10, "cg_announcer", "Enables or disables the in-game Commander" )
+	YESNO( 321, 242, (SUBWINDOW_WIDTH)-10, 14, "Log Important Messages:", .21, 10, "cg_printObjectiveInfo", "Prints important game messages to the console" )
+	MULTI( 321, 259, (SUBWINDOW_WIDTH)-10, 14, "Auto-Action:", .21, 10, "cg_autoAction", cvarFloatList { "None" 0 "Demo" 1 "Screenshot" 2 "Stats Dump" 4 "Demo + SS" 3 "Demo + Stats" 5 "SS + Stats" 6 "Demo + SS + Stats" 7 }, "Automatically performs actions at the start or end of a round" )
+	YESNO( 321, 275, (SUBWINDOW_WIDTH)-10, 14, "Use JPEG for AutoScreenshots:", .21, 10, "cg_useScreenshotJPEG", "Switches between .tga and .jpg picture types for the \"autoscreenshot\" command" )
+	YESNO( 321, 292, (SUBWINDOW_WIDTH)-10, 14, "Show Tool Tips :", .21, 10, "ui_showtooltips", "Display Tool Tips in the UI" )
+
+// Buttons //
+
+	BUTTON( 8, WINDOW_HEIGHT-31, 140, 23, "BACK", .3, 14, close options_customise_game ; open options_back )
+}

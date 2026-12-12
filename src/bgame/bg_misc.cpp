@@ -71,10 +71,10 @@ qboolean BG_ParseWeaponScriptInfo(int weapon, const char* info) {
     if (*values) {
         char* end;
         unsigned long mask = strtoul(values, &end, 10);
-        if (end == values || mask >= (1u << WSF_COUNT)) return qfalse;
+        if (end == values || mask >= (1u << WSF_CLIENT_FIELD_COUNT)) return qfalse;
         parsed.present = (unsigned int)mask;
         values = end;
-        for (int i = 0; i < WSF_COUNT; ++i) {
+        for (int i = 0; i < WSF_CLIENT_FIELD_COUNT; ++i) {
             if (*values++ != ',') return qfalse;
             const char* numberEnd = values;
             while (*numberEnd && *numberEnd != ',') ++numberEnd;
@@ -3597,7 +3597,11 @@ qboolean	BG_CanItemBeGrabbed( const entityState_t *ent, const playerState_t *ps,
 
 	switch( item->giType ) {
 	case IT_WEAPON:
-		if ((item->giTag == WP_BOMB && teamNum != TEAM_AXIS) ||
+#if defined(CGAMEDLL) || defined(GAMEDLL)
+        if (cvars::bg_rifleGrenadeWar.ivalue && item->giTag != WP_AMMO && item->giTag != WP_KNIFE &&
+            item->giTag != BG_RifleWarWeapon(teamNum, false) && item->giTag != BG_RifleWarWeapon(teamNum, true)) return qfalse;
+#endif
+        if ((item->giTag == WP_BOMB && teamNum != TEAM_AXIS) ||
 		    (item->giTag == WP_BOMB_ALLIES && teamNum != TEAM_ALLIES)) {
 			return qfalse;
 		}
@@ -5270,7 +5274,15 @@ const voteType_t voteToggles[] =
 		{ "vote_allow_muting",			CV_SVF_MUTING },
 		{ "vote_allow_generic",			CV_SVF_GENERIC },
 		{ "vote_allow_matchrestart",	CV_SVF_MATCHRESTART },
-		{ "vote_allow_startmatch",		CV_SVF_STARTMATCH }
+		{ "vote_allow_startmatch",		CV_SVF_STARTMATCH },
+		{ "vote_allow_poll", CV_SVF_POLL },
+		{ "vote_allow_antilag", CV_SVF_ANTILAG },
+		{ "vote_allow_nextcampaign", CV_SVF_NEXTCAMPAIGN },
+		{ "vote_allow_restartcampaign", CV_SVF_RESTARTCAMPAIGN },
+		{ "vote_allow_surrender", CV_SVF_SURRENDER },
+		{ "vote_allow_shuffleteams", CV_SVF_RANDOMSHUFFLE },
+		{ "vote_allow_shuffleteams_norestart", CV_SVF_RANDOMSHUFFLE_NORESTART },
+		{ "vote_allow_swapteamsrestart", CV_SVF_SWAPTEAMSRESTART },
 	};
 
 int numVotesAvailable = sizeof(voteToggles) / sizeof(voteType_t);

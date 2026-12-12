@@ -6,6 +6,7 @@
 */
 
 #include <bgame/impl.h>
+#include <game/g_lua.h>
 #include <omnibot/et/g_etbot_interface.h>
 
 extern void BotRecordKill( int client, int enemy );
@@ -192,21 +193,19 @@ void TossClientItems( gentity_t *self ) {
 	
 	// Jaybird - Drop ammo or health on death for respective class
 	if (self->client->sess.playerType == PC_MEDIC) {
-		for (i = 0; i < g_dropHealth.integer; i++) {
+		for (i = 0; i < g_dropHealth.integer && G_AvailableEntitySlots() > MAX_CLIENTS; i++) {
 			item = BG_FindItemForClassName("item_health");
 			ent = Drop_Item(self, item, crandom() * 360, qfalse);
-			ent->think=MagicSink;
-			ent->nextthink = level.time + 30000;
+			G_SchedulePackSink(ent, g_medPackSinkDelay.integer);
 		}
 	}
 
 	if (self->client->sess.playerType == PC_FIELDOPS) {
 
-		for (i = 0; i < g_dropAmmo.integer; i++) {
+		for (i = 0; i < g_dropAmmo.integer && G_AvailableEntitySlots() > MAX_CLIENTS; i++) {
 			item = BG_FindItemForClassName("weapon_magicammo");
 			ent = Drop_Item(self, item, crandom() * 360, qfalse);
-			ent->think=MagicSink;
-			ent->nextthink = level.time + 30000;
+			G_SchedulePackSink(ent, g_ammoPackSinkDelay.integer);
 			ent->count = 1;
 			ent->s.density = 1;
 		}
@@ -502,6 +501,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	// OSP
 
 	self->client->ps.pm_type = PM_DEAD;
+	if (g_gametype.integer == GT_WOLF_DM)
+		G_DMRecordDeath(self, attacker, meansOfDeath);
 
 	G_AddEvent( self, EV_STOPSTREAMINGSOUND, 0);
 
@@ -536,9 +537,13 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	
 	//////////////////////////////////////////////////////////////////////////
 
-	// broadcast the death event to everyone
-	// Skip obituary for bot self-kills (suicide, /kill, etc.)
-	if (!((self->r.svFlags & SVF_BOT) && killer == self->s.number)) {
+	self->client->pers.lastKillerClient = attacker && attacker->client ? attacker->s.number : -1;
+	if (meansOfDeath == MOD_FALLING) ++self->client->pers.fallingDeaths;
+	if (attacker && attacker->client) attacker->client->pers.lastVictimClient = self->s.number;
+
+	// Run scripts before sending the default obituary to clients.
+	const bool replaced = G_LuaHook_Obituary(self->s.number, killer, meansOfDeath);
+	if (!replaced && !((self->r.svFlags & SVF_BOT) && killer == self->s.number)) {
 		ent = G_TempEntity( vec3_origin, EV_OBITUARY );
 		ent->s.eventParm = meansOfDeath;
 		ent->s.otherEntityNum = self->s.number;
@@ -610,7 +615,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 			// DHM - Nerve :: Complaint lodging
 			// Jaybird - shrubbot immunity
-			if( attacker != self && !level.warmupEndTime && cvars::gameState.ivalue == GS_PLAYING && !cmd::entityHasPermission( attacker, priv::base::voteImmunity )) {
+			if( attacker != self && !level.warmupEndTime && cvars::gameState.ivalue == GS_PLAYING && !cmd::entityHasPermission( attacker, priv::base::voteImmunity ) &&
+                !cmd::entityHasPermission( attacker, priv::base::immunity )) {
 				if( attacker->client->pers.localClient )
 				{
 					if(attacker->r.svFlags & SVF_BOT)
@@ -641,7 +647,10 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 			}
 		} else {
 
-			//G_AddExperience( attacker, 1 );
+			if (g_gametype.integer == GT_WOLF_TDM && (g_TDMOptions.integer & 1) &&
+			    (self->client->sess.sessionTeam == TEAM_AXIS || self->client->sess.sessionTeam == TEAM_ALLIES)) {
+				G_AddTDMScore(attacker->client->sess.sessionTeam, 1);
+			}
 
 			// JPW NERVE -- mostly added as conveneience so we can tweak from the #defines all in one place
 			AddScore(attacker, WOLF_FRAG_BONUS);
@@ -847,9 +856,21 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 	G_FadeItems( self, MOD_SATCHEL );
 
+	if (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 16) &&
+	    cvars::gameState.ivalue == GS_PLAYING && !level.intermissionQueued &&
+	    attacker && attacker->client && attacker != self && meansOfDeath != MOD_SWITCHTEAM &&
+	    meansOfDeath != MOD_FALLING && meansOfDeath != MOD_GOOMBA && meansOfDeath != MOD_UNKNOWN) {
+		vec3_t origin, velocity = {0, 0, 100};
+		VectorCopy(self->r.currentOrigin, origin);
+		origin[2] += 16;
+		fire_grenade(self, origin, velocity, self->client->sess.sessionTeam == TEAM_AXIS ? WP_GRENADE_LAUNCHER : WP_GRENADE_PINEAPPLE);
+	}
+
 	CalculateRanks();
 
-	if( killedintank /*Gordon: automatically go to limbo from tank*/ ) {
+	if (g_gametype.integer == GT_WOLF_DM) {
+		limbo(self, self->health > GIB_HEALTH && !killedintank ? qtrue : qfalse);
+	} else if( killedintank /*Gordon: automatically go to limbo from tank*/ ) {
 		limbo( self, qfalse ); // but no corpse
 	} else if (( meansOfDeath == MOD_SUICIDE || meansOfDeath == MOD_FEAR ) && cvars::gameState.ivalue == GS_PLAYING ) {
 		limbo( self, qtrue );
@@ -961,6 +982,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 		attacker = &g_entities[ENTITYNUM_WORLD];
 	}
 
+    if (cvars::gameState.ivalue != GS_PLAYING && match_warmupDamage.integer == 1 &&
+        targ != attacker && targ->client && attacker->client && OnSameTeam(targ, attacker)) {
+        return;
+    }
+
 	// Arnout: invisible entities can't be damaged
 	if( targ->entstate == STATE_INVISIBLE ||
 		targ->entstate == STATE_UNDERCONSTRUCTION ) {
@@ -1003,7 +1029,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 		}
 
 		// check for team
-		if( G_GetTeamFromEntity( inflictor ) == G_GetTeamFromEntity( targ ) ) {
+		if( !(g_friendlyFire.integer & FF_AFFECTS_MOVERS) && G_GetTeamFromEntity( inflictor ) == G_GetTeamFromEntity( targ ) ) {
 			return;
 		}
 	} else if ( targ->s.eType == ET_EXPLOSIVE ) {
@@ -1097,7 +1123,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 		knockback = int( knockback * 0.5f );
 
 	// Friendly fire knockback - disable unless FF_KNOCKBACK flag is set
-	if( targ->client && (g_friendlyFire.integer & FF_ENABLE) && OnSameTeam(targ, attacker) && !(g_friendlyFire.integer & FF_KNOCKBACK) ) {
+	const bool friendlyDamageEnabled = (g_friendlyFire.integer & FF_ENABLE) ||
+        (mod == MOD_LANDMINE && targ->client && (g_friendlyFire.integer & FF_LANDMINE_HURT));
+	if( targ->client && friendlyDamageEnabled && OnSameTeam(targ, attacker) && !(g_friendlyFire.integer & FF_KNOCKBACK) ) {
 		knockback = 0;
 	}
 	
@@ -1150,7 +1178,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
     if (!(dflags & DAMAGE_NO_PROTECTION)
         && targ != attacker
         && OnSameTeam( targ, attacker )
-        && !(g_friendlyFire.integer & FF_ENABLE))
+        && !friendlyDamageEnabled)
     {
         return;
     }

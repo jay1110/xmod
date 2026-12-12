@@ -183,7 +183,8 @@
     <ClCompile Include="cmd/BanInfo.cpp" />
     <ClCompile Include="cmd/BanList.cpp" />
     <ClCompile Include="cmd/BanUser.cpp" />
-    <ClCompile Include="cmd/CancelVote.cpp" />
+    <ClCompile Include="cmd/VoteDecision.cpp" />
+    <ClCompile Include="cmd/Warn.cpp" />
     <ClCompile Include="cmd/Chicken.cpp" />
     <ClCompile Include="cmd/CrazyGravity.cpp" />
     <ClCompile Include="cmd/CryBaby.cpp" />
@@ -234,6 +235,7 @@
     <ClCompile Include="cmd/Shake.cpp" />
     <ClCompile Include="cmd/Shuffle.cpp" />
     <ClCompile Include="cmd/Slap.cpp" />
+    <ClCompile Include="cmd/PlayerEffect.cpp" />
     <ClCompile Include="cmd/Smite.cpp" />
     <ClCompile Include="cmd/SniperWar.cpp" />
     <ClCompile Include="cmd/Spec.cpp" />
@@ -267,12 +269,16 @@
     <ClCompile Include="g_cmds.cpp" />
     <ClCompile Include="g_cmds_ext.cpp" />
     <ClCompile Include="g_combat.cpp" />
+    <ClCompile Include="g_deathmatch.cpp" />
     <ClCompile Include="g_config.cpp" />
+    <ClCompile Include="g_customvote.cpp" />
     <ClCompile Include="g_fireteams.cpp" />
     <ClCompile Include="g_items.cpp" />
     <ClCompile Include="g_killingspree.cpp" />
     <ClCompile Include="g_lua.cpp" />
     <ClCompile Include="g_main.cpp" />
+    <ClCompile Include="g_mapvote.cpp" />
+    <ClCompile Include="g_mapvote_pool.cpp" />
     <ClCompile Include="g_match.cpp" />
     <ClCompile Include="g_mem.cpp" />
     <ClCompile Include="g_misc.cpp" />
@@ -287,6 +293,7 @@
     <ClCompile Include="g_session.cpp" />
     <ClCompile Include="g_spawn.cpp" />
     <ClCompile Include="g_stats.cpp" />
+    <ClCompile Include="g_mail.cpp" />
     <ClCompile Include="g_sv_entities.cpp" />
     <ClCompile Include="g_svcmds.cpp" />
     <ClCompile Include="g_syscalls.cpp" />
@@ -387,7 +394,8 @@
     <ClInclude Include="cmd/BanInfo.h" />
     <ClInclude Include="cmd/BanList.h" />
     <ClInclude Include="cmd/BanUser.h" />
-    <ClInclude Include="cmd/CancelVote.h" />
+    <ClInclude Include="cmd/VoteDecision.h" />
+    <ClInclude Include="cmd/Warn.h" />
     <ClInclude Include="cmd/Chicken.h" />
     <ClInclude Include="cmd/CrazyGravity.h" />
     <ClInclude Include="cmd/CryBaby.h" />
@@ -438,6 +446,7 @@
     <ClInclude Include="cmd/Shake.h" />
     <ClInclude Include="cmd/Shuffle.h" />
     <ClInclude Include="cmd/Slap.h" />
+    <ClInclude Include="cmd/PlayerEffect.h" />
     <ClInclude Include="cmd/Smite.h" />
     <ClInclude Include="cmd/SniperWar.h" />
     <ClInclude Include="cmd/Spec.h" />
@@ -465,8 +474,11 @@
     <ClInclude Include="cvar/util.h" />
     <ClInclude Include="etpro_mdx.h" />
     <ClInclude Include="etpro_mdx_lut.h" />
+    <ClInclude Include="g_customvote.h" />
     <ClInclude Include="g_local.h" />
     <ClInclude Include="g_lua.h" />
+    <ClInclude Include="g_mapvote.h" />
+    <ClInclude Include="g_mapvote_pool.h" />
     <ClInclude Include="g_molotov.h" />
     <ClInclude Include="g_public.h" />
     <ClInclude Include="g_team.h" />

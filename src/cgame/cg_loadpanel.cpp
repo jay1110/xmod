@@ -212,11 +212,173 @@ const char* CG_LoadPanel_GameTypeName( gametype_t gt ) {
 			return "Campaign";
 		case GT_WOLF_LMS:
 			return "Last Man Standing";
+		case GT_WOLF_MAPVOTE:
+			return "Map Voting";
+		case GT_WOLF_TDM: return "Team Deathmatch";
+		case GT_WOLF_DM: return "Deathmatch";
 		default:
 			break;
 	}
 
 	return "Invalid";
+}
+
+static float loadPanelWidth() { return Ccg_WideX(640); }
+static float loadPanelHeight() { return cgs.glconfig.vidHeight; }
+static displayContextDef_t &loadPanelContext() { return *DC; }
+#include <bgame/loadpanel_layout.h>
+
+static void drawMissionPin(float x, float y, qhandle_t shader, bool current)
+{
+    // Some custom arenas omit map coordinates. Keep their name in the list.
+    if (x <= 0 && y <= 0) return;
+    const float px = Com_Clamp(9, theaterSize - 9, theaterSize * x / 1024.f);
+    const float py = Com_Clamp(9, theaterSize - 9, theaterSize * y / 1024.f);
+    if (current)
+        DC->drawRect(panelX(theaterX + px - 9), panelY(theaterY + py - 9),
+                     18 * panelScale(), 18 * panelScale(), panelScale(), tceModernAmber);
+    CG_DrawPic(panelX(theaterX + px - 6), panelY(theaterY + py - 6),
+               12 * panelScale(), 12 * panelScale(), shader);
+}
+
+static void drawMissionList(bool campaign, const char *title)
+{
+    const int count = campaign ? cgs.campaignData.mapCount : (cgs.arenaInfoLoaded ? 1 : 0);
+    const int axisWins = atoi(CG_ConfigString(CS_ROUNDSCORES1));
+    const int alliedWins = atoi(CG_ConfigString(CS_ROUNDSCORES2));
+    TCE_ModernText(586, 99, .18f, 226, tceModernAmber,
+                   campaign ? "CAMPAIGN MAP" : "MISSION MAP", 1);
+    const char *name = campaign ? DC->nameForCampaign() : CG_LoadPanel_GameTypeName(cgs.gametype);
+    if (name && *name) TCE_ModernText(586, 124, .28f, 226, tceModernWhite, name, 1);
+    const float step = count > 6 ? 15.f : 21.f;
+    qhandle_t currentPin = 0;
+    const arenaInfo_t *currentArena = NULL;
+    for (int i = 0; i < count; ++i) {
+        const auto &arena = campaign ? cgs.campaignData.arenas[i] : cgs.arenaData;
+        const bool current = !campaign || i == cgs.currentCampaignMap;
+        const int bit = 1 << i;
+        qhandle_t pin = campaign && (axisWins & bit) ? bg_axispin :
+                        campaign && (alliedWins & bit) ? bg_alliedpin : bg_neutralpin;
+        if (current) {
+            currentPin = pin;
+            currentArena = &arena;
+        } else {
+            drawMissionPin(arena.mappos[0], arena.mappos[1], pin, false);
+        }
+        const float y = 137 + i * step;
+        if (current) {
+            TCE_ModernPanel(582, y, 234, step, .96f);
+            DC->fillRect(panelX(582), panelY(y), 2 * panelScale(), step * panelScale(), tceModernAmber);
+        }
+        const float centerY = y + step * .5f;
+        CG_DrawPic(panelX(590), panelY(centerY - 6), 12 * panelScale(), 12 * panelScale(), pin);
+        TCE_ModernText(608, centerY + 4, .21f, 202, current ? tceModernWhite : tceModernMuted,
+                       *arena.longname ? arena.longname : title, current);
+    }
+    if (currentArena)
+        drawMissionPin(currentArena->mappos[0], currentArena->mappos[1], currentPin, true);
+    if (campaign && count <= 6 && cgs.currentCampaignMap >= 0 && cgs.currentCampaignMap < count)
+        TCE_ModernText(586, 275, .17f, 226, tceModernMuted,
+                       va("MISSION %d OF %d", cgs.currentCampaignMap + 1, count), 0);
+}
+
+static void drawServerRules(const char *info, float top)
+{
+    const bool lives = cgs.gametype != GT_WOLF_LMS &&
+                       (atoi(Info_ValueForKey(info, "g_alliedmaxlives")) ||
+                        atoi(Info_ValueForKey(info, "g_axismaxlives")) ||
+                        atoi(Info_ValueForKey(info, "g_maxlives")));
+    const char *heavy = Info_ValueForKey(info, "g_heavyWeaponRestriction");
+    const bool restricted = *heavy && atoi(heavy) != 100;
+    const struct { const char *label; qhandle_t icon; int classicX; bool enabled; } rules[] = {
+        { "Friendly fire", bg_filter_ff, 461, atoi(Info_ValueForKey(info, "g_friendlyfire")) != 0 },
+        { "Anti-lag", bg_filter_al, 575, atoi(Info_ValueForKey(info, "g_antilag")) != 0 },
+        { "Team balance", bg_filter_bt, 604, atoi(Info_ValueForKey(info, "g_balancedteams")) != 0 },
+        { "Limited lives", bg_filter_lv, 489, lives },
+        { "Weapon limits", bg_filter_hw, 546, restricted },
+        { "PunkBuster", bg_filter_pb, 518, atoi(Info_ValueForKey(info, "sv_punkbuster")) != 0 }
+    };
+    int slot = 0;
+    for (const auto &rule : rules) {
+        if (!rule.enabled) continue;
+        if (!cg_uiStyle.integer) {
+            CG_DrawPic(cgs.wideXoffset + rule.classicX, 417, 16, 16, rule.icon);
+            continue;
+        }
+        const float x = 526 + (slot % 3) * 96;
+        const float y = top + (slot / 3) * 15;
+        CG_DrawPic(panelX(x), panelY(y), 13 * panelScale(), 13 * panelScale(), rule.icon);
+        TCE_ModernText(x + 16, y + 11, .16f, 77, tceModernMuted, rule.label, 0);
+        ++slot;
+    }
+}
+
+static void drawClassicLoadPanel(const char *info) {
+    CG_FillRect(-10, -10, Ccg_WideX(SCREEN_WIDTH) + 20, 490, colorBlack);
+    BG_PanelButtonsRender(loadpanelButtons);
+    const float center = 540 + cgs.wideXoffset;
+    if (*info) {
+        vec4_t tint = { 1.f, 1.f, 1.f, .6f };
+        CG_Text_Paint_Centred_Ext(center, 322, .22f, .22f, tint, XMOD_titlex, 0, 0, 0, &bg_loadscreenfont1);
+        const char *host = Info_ValueForKey(info, "sv_hostname");
+        CG_Text_Paint_Centred_Ext(center, 340, .2f, .2f, colorWhite, *host ? host : "ETHost", 0, 26, 0, &bg_loadscreenfont2);
+        for (int i = 0; i < MAX_MOTDLINES; ++i) {
+            const char *line = CG_ConfigString(CS_CUSTMOTD + i);
+            if (!*line) continue;
+            CG_Text_Paint_Centred_Ext(center, 354 + 10 * i, .2f, .2f, colorWhite, line, 0, 26, 0, &bg_loadscreenfont2);
+        }
+        drawServerRules(info, 417);
+    }
+    if (!*cgs.rawmapname) return;
+    const float x = 16 + cgs.wideXoffset;
+    trap_R_SetColor(colorBlack);
+    CG_DrawPic(x + 1, 3, 192, 144, bg_mappic);
+    trap_R_SetColor(NULL);
+    CG_DrawPic(x, 2, 192, 144, bg_mappic);
+    CG_DrawPic(x + 80, 8, 20, 20, bg_pin);
+}
+
+static void drawModernLoadPanel(const char *buffer) {
+    const bool campaign = cgs.gametype == GT_WOLF_CAMPAIGN && cgs.campaignInfoLoaded;
+    const char *title = cgs.rawmapname;
+    if (cgs.arenaInfoLoaded && *cgs.arenaData.longname)
+        title = cgs.arenaData.longname;
+    else if (campaign && cgs.currentCampaignMap >= 0 && cgs.currentCampaignMap < cgs.campaignData.mapCount &&
+             *cgs.campaignData.arenas[cgs.currentCampaignMap].longname)
+        title = cgs.campaignData.arenas[cgs.currentCampaignMap].longname;
+    char heading[MAX_STRING_CHARS];
+    if (*cgs.rawmapname && Q_stricmp(title, cgs.rawmapname))
+        Com_sprintf(heading, sizeof(heading), "%s   /   %s", XMOD_title, cgs.rawmapname);
+    else
+        Q_strncpyz(heading, XMOD_title, sizeof(heading));
+    TCE_LoadHeader(heading, *title ? title : "Preparing mission");
+    TCE_LoadMaps(bg_mappic);
+    drawMissionList(campaign, title);
+
+    TCE_ModernPanel(24, 300, 475, 167, .96f);
+    TCE_ModernText(38, 322, .19f, 446, tceModernAmber, "MISSION BRIEFING", 1);
+    const char *description = campaign ? DC->descriptionForCampaign() :
+                              cgs.gametype == GT_WOLF_LMS ? cgs.arenaData.lmsdescription : cgs.arenaData.description;
+    char mission[MAX_STRING_CHARS];
+    Q_strncpyz(mission, description ? description : "", sizeof(mission));
+    for (char *ch = mission; *ch; ++ch) if (*ch == '*') *ch = '\n';
+    TCE_ModernParagraph(38, 343, .22f, 446, 14, 9, tceModernWhite, mission);
+
+    TCE_ModernPanel(509, 300, 319, 167, .96f);
+    TCE_ModernText(526, 320, .18f, 66, tceModernAmber, "SERVER", 1);
+    const char *host = Info_ValueForKey(buffer, "sv_hostname");
+    TCE_ModernText(586, 320, .22f, 226, tceModernWhite, *host ? host : "ETHost", 1);
+    int line = 0;
+    for (int i = 0; i < MAX_MOTDLINES; ++i) {
+        const char *motd = CG_ConfigString(CS_CUSTMOTD + i);
+        if (*motd) TCE_ModernText(526, 334 + line++ * 10.5f, .17f, 286, tceModernMuted, motd, 0);
+    }
+    drawServerRules(buffer, 338 + line * 9.f);
+    int used = 0, expected = 0;
+    trap_GetHunkData(&used, &expected);
+    const float progress = TCE_ModernProgress(used, expected);
+    TCE_LoadMeter(*cg.infoScreenText ? cg.infoScreenText : "Loading game assets", progress,
+                  progress < 0 ? "Preparing assets" : va("%d%%", int(progress * 100)));
 }
 
 void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
@@ -235,11 +397,10 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 
 	inside = qtrue;
 
+	registerLoadPanelFonts(cg_uiStyle.integer != 0);
 	if( !bg_loadscreeninited ) {
 		trap_Cvar_Set( "ui_connecting", "0" );
 
-		DC->registerFont( "ariblk", 27, &bg_loadscreenfont1 );
-		DC->registerFont( "courbd", 30, &bg_loadscreenfont2 );
 
 		bg_axispin =	DC->registerShaderNoMip( "gfx/loading/pin_axis" );
 		bg_alliedpin =	DC->registerShaderNoMip( "gfx/loading/pin_allied" );
@@ -263,128 +424,14 @@ void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {
 		bg_loadscreeninited = qtrue;
 	}
 
-	// Black out the background (use full widescreen width)
-	CG_FillRect( -10, -10, Ccg_WideX(SCREEN_WIDTH) + 20, 490, colorBlack );
-
-	BG_PanelButtonsRender( loadpanelButtons );
-
-	if( interactive ) {
-		DC->drawHandlePic( DC->cursorx, DC->cursory, 32, 32, DC->Assets.cursor );
-	}
-
-	DC->getConfigString( CS_SERVERINFO, buffer, sizeof( buffer ) );
-	if( *buffer ) {
-		const char *str;
-		qboolean enabled = qfalse;
-		float x, y;
-		int i;
-//		vec4_t clr1 = { 41/255.f,	51/255.f,	43/255.f,	204/255.f };
-//		vec4_t clr2 = { 0.f,		0.f,		0.f,		225/255.f };
-		vec4_t clr3 = { 1.f,		1.f,		1.f,		.6f };
-
-/*		CG_FillRect( 8, 8, 230, 16, clr1 );
-		CG_DrawRect_FixedBorder( 8, 8, 230, 16, 1, colorMdGrey );
-
-		CG_FillRect( 8, 23, 230, 210, clr2 );
-		CG_DrawRect_FixedBorder( 8, 23, 230, 216, 1, colorMdGrey );*/
-
-		y = 322;
-		CG_Text_Paint_Centred_Ext( 540 + cgs.wideXoffset, y, 0.22f, 0.22f, clr3, XMOD_titlex, 0, 0, 0, &bg_loadscreenfont1 );
-		
-		y = 340;
-		str = Info_ValueForKey( buffer, "sv_hostname" );
-		CG_Text_Paint_Centred_Ext( 540 + cgs.wideXoffset, y, 0.2f, 0.2f, colorWhite, str && *str ? str : "ETHost", 0, 26, 0, &bg_loadscreenfont2 );
-		
-		
-		y += 14;
-		for( i = 0; i < MAX_MOTDLINES; i++) {
-			str = CG_ConfigString( CS_CUSTMOTD + i );
-			if( !str || !*str ) {
-				break;
-			}
-
-			CG_Text_Paint_Centred_Ext( 540 + cgs.wideXoffset, y, 0.2f, 0.2f, colorWhite, str, 0, 26, 0, &bg_loadscreenfont2 );
-
-			y += 10;
-		}
-
-		y = 417;
-
-		str = Info_ValueForKey( buffer, "g_friendlyfire" );
-		if( str && *str && atoi( str ) ) {
-			x = 461 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_ff );
-		}
-
-		if( atoi( Info_ValueForKey( buffer, "g_gametype" ) ) != GT_WOLF_LMS ) {
-			str = Info_ValueForKey( buffer, "g_alliedmaxlives" );
-			if( str && *str && atoi( str ) ) {
-				enabled = qtrue;
-			} else {
-				str = Info_ValueForKey( buffer, "g_axismaxlives" );
-				if( str && *str && atoi( str ) ) {
-					enabled = qtrue;
-				} else {
-					str = Info_ValueForKey( buffer, "g_maxlives" );
-					if( str && *str && atoi( str ) ) {
-						enabled = qtrue;
-					}
-				}
-			}
-		}
-
-		if( enabled ) {
-			x = 489 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_lv );
-		}
-		
-		str = Info_ValueForKey( buffer, "sv_punkbuster" );
-		if( str && *str && atoi( str ) ) {
-			x = 518 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_pb );
-		}
-
-		str = Info_ValueForKey( buffer, "g_heavyWeaponRestriction" );
-		if( str && *str && atoi( str ) != 100 ) {
-			x = 546 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_hw );
-		}
-
-		str = Info_ValueForKey( buffer, "g_antilag" );
-		if( str && *str && atoi( str ) ) {
-			x = 575 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_al );
-		}
-
-		str = Info_ValueForKey( buffer, "g_balancedteams" );
-		if( str && *str && atoi( str ) ) {
-			x = 604 + cgs.wideXoffset;
-			CG_DrawPic( x, y, 16, 16, bg_filter_bt );
-		}
-	}
-
-	if( *cgs.rawmapname ) {
-		float x;
-		
-		if( !bg_mappic ) {
-			bg_mappic = DC->registerShaderNoMip( va( "levelshots/%s", cgs.rawmapname ) );
-
-			if( !bg_mappic ) {
-				bg_mappic = DC->registerShaderNoMip( "levelshots/unknownmap" );	
-			}
-		}
-
-		x = 16 + cgs.wideXoffset + 1;
-		trap_R_SetColor( colorBlack );
-		CG_DrawPic( x, 2+1, 192, 144, bg_mappic );
-
-		trap_R_SetColor( NULL );
-		x = 16 + cgs.wideXoffset;
-		CG_DrawPic( x, 2, 192, 144, bg_mappic );
-
-		x = 16 + cgs.wideXoffset + 80;
-		CG_DrawPic( x, 2+6, 20, 20, bg_pin );
-	}
+    DC->getConfigString(CS_SERVERINFO, buffer, sizeof(buffer));
+    if (!bg_mappic && *cgs.rawmapname) {
+        bg_mappic = DC->registerShaderNoMip(va("levelshots/%s", cgs.rawmapname));
+        if (!bg_mappic) bg_mappic = DC->registerShaderNoMip("levelshots/unknownmap");
+    }
+    if (cg_uiStyle.integer) drawModernLoadPanel(buffer);
+    else drawClassicLoadPanel(buffer);
+    if (interactive) DC->drawHandlePic(DC->cursorx,DC->cursory,32,32,DC->Assets.cursor);
 
 	if( forcerefresh ) {
 		DC->updateScreen();
@@ -474,7 +521,11 @@ void CG_LoadPanel_RenderMissionDescriptionText( panel_button_t* button ) {
 
 //	DC->fillRect( button->rect.x, button->rect.y, button->rect.w, button->rect.h, colorRed );
 
-	if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
+	if (cgs.gametype == GT_WOLF_DM) {
+		cs = "Every player is an opponent. Earn frags to lead the individual standings.";
+	} else if (cgs.gametype == GT_WOLF_TDM) {
+		cs = "Score points for your team. Use /tdminfo to see the target and scoring rules.";
+	} else if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
 
 		cs = DC->descriptionForCampaign();
 		if( !cs ) {
@@ -581,7 +632,7 @@ void CG_LoadPanel_RenderCampaignPins( panel_button_t* button ) {
 	s = Info_ValueForKey( buffer, "g_gametype" );
 	gametype = atoi(s);*/
 
-	if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF ) {
+	if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF || cgs.gametype == GT_WOLF_MAPVOTE || cgs.gametype == GT_WOLF_TDM || cgs.gametype == GT_WOLF_DM ) {
 		float px, py;
 
 		if( !cgs.arenaInfoLoaded ) {

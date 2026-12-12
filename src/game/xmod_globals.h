@@ -33,6 +33,13 @@ void shutdownXmod();
 // Update session for client
 void updateClientSession(int clientNum);
 
+// Preserve confirmed identity across module reloads, never cached admin levels.
+int authenticatedAccountId(int slot);
+void saveClientAuthentication(int clientNum);
+void clearClientAuthentication(int clientNum);
+// Returns false only when a valid saved identity fails database authentication.
+bool restoreClientAuthentication(int clientNum, const char* userinfo, bool firstTime);
+
 ///////////////////////////////////////////////////////////////////////////////
 // Global helper functions for accessing session data
 // These provide safe access with fallback to connectedUsers for backward compatibility
@@ -65,6 +72,7 @@ void setClientNospamLastChat(int clientNum, time_t lastChat);
 // Check if a nospammed player is allowed to chat (rate limit: 1 per 60s)
 // Returns true if allowed, false if rate-limited
 bool isClientNospamAllowed(int clientNum);
+bool clientIsFlooding(int clientNum);
 bool checkClientNospam(int clientNum);
 bool saveClientNospam(int clientNum, time_t expiry);
 

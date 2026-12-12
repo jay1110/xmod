@@ -1,0 +1,11 @@
+<refentry id="cmd.records">
+<refmeta><refentrytitle>records</refentrytitle><manvolnum>1</manvolnum></refmeta>
+<refnamediv><refname>records</refname><refpurpose>show saved records for the current map</refpurpose></refnamediv>
+<refsynopsisdiv><cmdsynopsis><command>!records</command></cmdsynopsis></refsynopsisdiv>
+<refsection><title>Description</title>
+<para>Use /records in the player console or !records in chat. With g_mapRecords
+enabled, each line shows the best kill spree, total frags or revive spree for
+this map, together with its holder and date. A tie keeps the earlier record.
+Round results are saved at intermission or map shutdown.</para>
+</refsection>
+</refentry>

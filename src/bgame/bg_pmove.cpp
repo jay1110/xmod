@@ -2163,6 +2163,12 @@ PM_CheckDuck
 Sets mins, maxs, and pm->ps->viewheight
 ==============
 */
+static void PM_SetStanceDelay(int milliseconds) {
+	const unsigned until = milliseconds > 0 ? unsigned(pm->cmd.serverTime) + unsigned(milliseconds) : 0;
+	pm->ps->stats[STAT_STANCE_UNTIL_LOW] = static_cast<short>(until & 0xffffu);
+	pm->ps->stats[STAT_STANCE_UNTIL_HIGH] = static_cast<short>(until >> 16);
+}
+
 static void PM_CheckDuck (void)
 {
 	trace_t	trace;
@@ -2182,9 +2188,20 @@ static void PM_CheckDuck (void)
 		return;
 	}
 
-	if( (pm->cmd.upmove < 0 && !(pm->ps->eFlags & EF_MOUNTEDTANK) && !(pm->ps->pm_flags & PMF_LADDER) ) || pm->ps->weapon == WP_MORTAR_SET )
+	const bool ducked = (pm->ps->pm_flags & PMF_DUCKED) != 0;
+	const bool playing = pm->ps->persistant[PERS_TEAM] != TEAM_SPECTATOR;
+	const int delay = ducked ? cvars::bg_crouchStandDelay.ivalue : cvars::bg_standCrouchDelay.ivalue;
+	const unsigned until = (unsigned(pm->ps->stats[STAT_STANCE_UNTIL_HIGH]) << 16)
+	                     | (unsigned(pm->ps->stats[STAT_STANCE_UNTIL_LOW]) & 0xffffu);
+	const unsigned remaining = until - unsigned(pm->cmd.serverTime);
+	const bool holding = playing && delay > 0 && until && remaining && remaining <= 0x7fffffffu;
+	if (until && !holding) PM_SetStanceDelay(0);
+
+	const bool wantsDuck = holding ? ducked : pm->cmd.upmove < 0;
+	if( (wantsDuck && !(pm->ps->eFlags & EF_MOUNTEDTANK) && !(pm->ps->pm_flags & PMF_LADDER)) || pm->ps->weapon == WP_MORTAR_SET )
 	{	// duck
 		pm->ps->pm_flags |= PMF_DUCKED;
+		if (!ducked && playing) PM_SetStanceDelay(cvars::bg_crouchStandDelay.ivalue);
 	}
 	else
 	{	// stand up if possible
@@ -2193,8 +2210,10 @@ static void PM_CheckDuck (void)
 			// try to stand up
 			pm->maxs[2] = pm->ps->maxs[2];
 			PM_TraceAll( &trace, pm->ps->origin, pm->ps->origin );
-			if (!trace.allsolid)
+			if (!trace.allsolid) {
 				pm->ps->pm_flags &= ~PMF_DUCKED;
+				if (playing) PM_SetStanceDelay(cvars::bg_standCrouchDelay.ivalue);
+			}
 		}
 	}
 
@@ -6272,6 +6291,8 @@ void PmoveSingle (pmove_t *pmove) {
 
 	if( !PM_CheckPlayDead() && !PM_CheckProne() ) {
 		PM_CheckDuck();
+	} else {
+		PM_SetStanceDelay(0);
 	}
 
 	// set groundentity

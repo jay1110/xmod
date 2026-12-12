@@ -221,6 +221,7 @@ This must be the very first function compiled into the .qvm file
 ================
 */
 vmCvar_t  ui_new;
+static vmCvar_t ui_style;
 vmCvar_t  ui_debug;
 vmCvar_t  ui_initialized;
 vmCvar_t  ui_teamArenaFirstRun;
@@ -306,17 +307,7 @@ void AssetCache() {
 	uiInfo.uiDC.Assets.fxPic[4] = trap_R_RegisterShaderNoMip( ART_FX_BLUE );
 	uiInfo.uiDC.Assets.fxPic[5] = trap_R_RegisterShaderNoMip( ART_FX_CYAN );
 	uiInfo.uiDC.Assets.fxPic[6] = trap_R_RegisterShaderNoMip( ART_FX_WHITE );
-	uiInfo.uiDC.Assets.scrollBar = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR );
-	uiInfo.uiDC.Assets.scrollBarArrowDown = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWDOWN );
-	uiInfo.uiDC.Assets.scrollBarArrowUp = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWUP );
-	uiInfo.uiDC.Assets.scrollBarArrowLeft = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWLEFT );
-	uiInfo.uiDC.Assets.scrollBarArrowRight = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWRIGHT );
-	uiInfo.uiDC.Assets.scrollBarThumb = trap_R_RegisterShaderNoMip( ASSET_SCROLL_THUMB );
-	uiInfo.uiDC.Assets.sliderBar = trap_R_RegisterShaderNoMip( ASSET_SLIDER_BAR );
-	uiInfo.uiDC.Assets.sliderThumb = trap_R_RegisterShaderNoMip( ASSET_SLIDER_THUMB );
-	uiInfo.uiDC.Assets.checkboxCheck = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK );
-	uiInfo.uiDC.Assets.checkboxCheckNot = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK_NOT );
-	uiInfo.uiDC.Assets.checkboxCheckNo = trap_R_RegisterShaderNoMip( ASSET_CHECKBOX_CHECK_NO );
+	UI_CacheControlShaders(&uiInfo.uiDC, ui_style.integer != 0);
 
 	for( n = 0; n < NUM_CROSSHAIRS; n++ ) {
 		uiInfo.uiDC.Assets.crosshairShader[n] = trap_R_RegisterShaderNoMip( va("gfx/2d/crosshair%c", 'a' + n ) );
@@ -970,6 +961,9 @@ void _UI_Refresh( int realtime )
 	}
 
 	UI_UpdateCvars();
+    // Reload between input events, after the old button has finished its script.
+    if (uiInfo.uiDC.modernStyle != (ui_style.integer != 0))
+        UI_Load();
 
 	if( trap_Cvar_VariableValue( "ui_connecting" ) ) {
 		UI_DrawLoadPanel( qtrue, qfalse, qtrue );
@@ -1296,6 +1290,8 @@ void UI_LoadMenus( const char *menuFile, qboolean reset ) {
 	start = trap_Milliseconds();
 	trap_GetClientState( &cstate );
 
+    trap_PC_RemoveAllGlobalDefines();
+    if (uiInfo.uiDC.modernStyle) trap_PC_AddGlobalDefine("XMOD_MODERN_UI");
 	if( cstate.connState <= CA_DISCONNECTED ) {
 		trap_PC_AddGlobalDefine( "FUI" );
 	}
@@ -1341,25 +1337,33 @@ void UI_LoadMenus( const char *menuFile, qboolean reset ) {
 }
 
 void UI_Load() {
-	char lastName[1024];
-	menuDef_t *menu = Menu_GetFocused();
-	char *menuSet = UI_Cvar_VariableString("ui_menuFiles");
-	if (menu && menu->window.name) {
-		strcpy(lastName, menu->window.name);
-	}
-	if (menuSet == NULL || menuSet[0] == '\0') {
-		menuSet = "ui/menus.txt";
-	}
+    char lastName[MAX_QPATH] = "";
+    char menuSet[MAX_QPATH];
+    const menuDef_t *menu = Menu_GetFocused();
+    if (menu && menu->window.name)
+        Q_strncpyz(lastName, menu->window.name, sizeof(lastName));
+    trap_Cvar_VariableStringBuffer("ui_menuFiles", menuSet, sizeof(menuSet));
 
-	String_Init();
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    const bool frontend = state.connState <= CA_DISCONNECTED;
+    const bool menuOpen = (trap_Key_GetCatcher() & KEYCATCH_UI) != 0;
+    const bool styleChanged = uiInfo.uiDC.modernStyle != (ui_style.integer != 0);
+    if (styleChanged) UI_CacheControlShaders(&uiInfo.uiDC, ui_style.integer != 0);
 
-	UI_ParseGameInfo("gameinfo.txt");
-	UI_LoadArenas();
-	UI_LoadCampaigns();
+    Menus_CloseAll();
+    String_Init();
+    UI_ParseGameInfo("gameinfo.txt");
+    UI_LoadArenas();
+    UI_LoadCampaigns();
+    UI_LoadMenus(*menuSet ? menuSet : "ui/menus.txt", qtrue);
+    Menus_CloseAll();
 
-	UI_LoadMenus(menuSet, qtrue);
-	Menus_CloseAll();
-	Menus_ActivateByName(lastName, qtrue);
+    if (!menuOpen) return;
+    if (frontend) Menus_ActivateByName("background_1", qfalse);
+    // Keep shared submenus open across a theme reload. Custom menus can exist in only one theme.
+    const char *root = frontend ? "main" : "ingame_main";
+    Menus_ActivateByName(*lastName && Menus_FindByName(lastName) ? lastName : root, qtrue);
 }
 
 static const char *handicapValues[] = {"None","95","90","85","80","75","70","65","60","55","50","45","40","35","30","25","20","15","10","5",NULL};
@@ -2141,13 +2145,19 @@ static void UI_DrawCampaignMapPreview(rectDef_t *rect, float scale, vec4_t color
 	}
 }
 
-static void UI_DrawMissionBriefingMap( rectDef_t* rect ) {
-	char buffer[64];
-	static qhandle_t image = -1;
+static const char* UI_MissionMapName() {
+	char info[MAX_INFO_STRING];
+	trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
+	return Info_ValueForKey(info, "mapname");
+}
 
-	if(image == -1) {
-		trap_Cvar_VariableStringBuffer( "mapname", buffer, 64 );
-		image = trap_R_RegisterShaderNoMip( va( "levelshots/%s_cc.tga", buffer ) );
+static void UI_DrawMissionBriefingMap( rectDef_t* rect ) {
+	static char cachedMap[MAX_QPATH];
+	static qhandle_t image;
+	const char* map = UI_MissionMapName();
+	if (Q_stricmp(cachedMap, map)) {
+		Q_strncpyz(cachedMap, map, sizeof(cachedMap));
+		image = *map ? trap_R_RegisterShaderNoMip(va("levelshots/%s_cc.tga", map)) : 0;
 	}
 
 	if(image) {
@@ -2158,12 +2168,10 @@ static void UI_DrawMissionBriefingMap( rectDef_t* rect ) {
 }
 
 static void UI_DrawMissionBriefingTitle(rectDef_t *rect, float scale, vec4_t color, int textStyle) {
-	char buffer[64];
 	mapInfo* mi;
 
-	trap_Cvar_VariableStringBuffer( "mapname", buffer, 64 );
 	
-	mi = UI_FindMapInfoByMapname( buffer );
+	mi = UI_FindMapInfoByMapname( UI_MissionMapName() );
 	if(!mi) {
 		return;
 	}
@@ -2178,12 +2186,10 @@ static void UI_DrawMissionBriefingObjectives(rectDef_t *rect, float scale, vec4_
 	float y;
 	rectDef_t textRect;
 
-	char buffer[64];
 	mapInfo* mi;
 
-	trap_Cvar_VariableStringBuffer( "mapname", buffer, 64 );
 	
-	mi = UI_FindMapInfoByMapname( buffer );
+	mi = UI_FindMapInfoByMapname( UI_MissionMapName() );
 	if(!mi) {
 		return;
 	}
@@ -4713,7 +4719,11 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "cl_paused", "0" );
 			Menus_CloseAll();
 		} else if (Q_stricmp(name, "voteGeneric") == 0) {
-			trap_Cmd_ExecuteText( EXEC_APPEND, va( "callvote generic \"%s\"\n", UI_Cvar_VariableString( "ui_voteGeneric" ) ) );
+			const char *question = UI_Cvar_VariableString("ui_voteGeneric");
+			trap_Cvar_VariableStringBuffer("cg_ui_voteFlags", buff, sizeof(buff));
+			if (*question && !(atoi(buff) & CV_SVF_GENERIC)) {
+				trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote generic \"%s\"\n", question));
+			}
 			trap_Cvar_Set( "ui_voteGeneric", "" );
 		} else if (Q_stricmp(name, "voteMap") == 0) {
 			if( ui_netGameType.integer == GT_WOLF_CAMPAIGN ) {
@@ -5231,7 +5241,8 @@ void UI_RunMenuScript(char **args) {
 			// we use ui_finalURL as an auxiliary variable to gather URLs from various sources
 			trap_openURL( UI_Cvar_VariableString("ui_finalURL") );
 		} else if (Q_stricmp(name, "clientCheckVote") == 0) {
-			int flags = int( trap_Cvar_VariableValue( "cg_ui_voteFlags" ));
+			trap_Cvar_VariableStringBuffer("cg_ui_voteFlags", buff, sizeof(buff));
+			const int flags = atoi(buff);
 
 			if(flags == VOTING_DISABLED) trap_Cvar_SetValue("cg_ui_novote", 1);
 			else trap_Cvar_SetValue("cg_ui_novote", 0);
@@ -5515,9 +5526,12 @@ static int UI_MapCountByGameType(qboolean singlePlayer) {
 			}
 		}
 	} else {
+		int supported = game >= 0 && game < GT_MAX_GAME_TYPE ? 1 << game : 0;
+		if (game == GT_WOLF_MAPVOTE || game == GT_WOLF_TDM || game == GT_WOLF_DM)
+			supported |= 1 << GT_WOLF;
 		for (i = 0; i < uiInfo.mapCount; i++) {
 			uiInfo.mapList[i].active = qfalse;
-			if ( uiInfo.mapList[i].typeBits & (1 << game)) {
+			if (uiInfo.mapList[i].typeBits & supported) {
 				if (singlePlayer) {
 					continue;
 				}
@@ -7277,6 +7291,20 @@ static void UI_ParseGameInfo(const char *teamFile) {
 //		}
 
 	}
+
+	// The engine's gameinfo lists the stock modes. Keep descriptions supplied by custom packs.
+	const gameTypeInfo extra[] = {
+		{ "Map Voting", "MapVote", GT_WOLF_MAPVOTE, "Play the map objectives, then vote for the next map during intermission." },
+		{ "Team Deathmatch", "TDM", GT_WOLF_TDM, "Score points for your team. The server sets the target and scoring rules." },
+		{ "Deathmatch", "DM", GT_WOLF_DM, "Every player competes for individual frags." },
+	};
+	for (const gameTypeInfo &mode : extra) {
+		bool present = false;
+		for (int i = 0; i < uiInfo.numGameTypes; ++i)
+			if (uiInfo.gameTypes[i].gtEnum == mode.gtEnum) present = true;
+		if (!present && uiInfo.numGameTypes < MAX_GAMETYPES)
+			uiInfo.gameTypes[uiInfo.numGameTypes++] = mode;
+	}
 }
 
 static void UI_Pause(qboolean b) {
@@ -7415,7 +7443,6 @@ void _UI_Init( qboolean inGameLoad ) {
 	UI_RegisterCvars();
 
 	UI_InitMemory();
-	trap_PC_RemoveAllGlobalDefines();
 
 	trap_Cvar_Set( "ui_menuFiles", "ui/menus.txt" ); // NERVE - SMF - we need to hardwire for wolfMP
 
@@ -7811,6 +7838,12 @@ void _UI_SetActiveMenu( uiMenuCommand_t menu ) {
 			return;
 
 		// NERVE - SMF
+        case UIMENU_XMOD_QUICKCLASS:
+            trap_Key_SetCatcher(KEYCATCH_UI);
+            Menus_CloseAll();
+            Menus_OpenByName("xmod_quickclass");
+            return;
+
 		case UIMENU_WM_QUICKMESSAGE:
 			uiInfo.uiDC.cursorx = 639;
 			uiInfo.uiDC.cursory = 479;
@@ -8454,6 +8487,17 @@ cvarTable_t		cvarTable[] = {
 
 
 	{ &g_gameType,	"g_gameType",	"4", CVAR_SERVERINFO | CVAR_LATCH },
+	{ NULL, "cg_tracers", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_smokeparticles", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_impactparticles", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_trailparticles", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_woundedNames", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_locations", "3", CVAR_ARCHIVE },
+	{ NULL, "cg_FTAutoSelect", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_tkSounds", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_goatSound", "3", CVAR_ARCHIVE },
+	{ NULL, "cg_shoveSounds", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_drawSpectatorNames", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_drawBuddies", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_drawRoundTimer", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_showblood", "1", CVAR_ARCHIVE },
@@ -8503,6 +8547,7 @@ cvarTable_t		cvarTable[] = {
 
 	// OSP
 	// cgame mappings
+	{ &ui_style, "cg_uiStyle", "1", CVAR_ARCHIVE },
 	{ &ui_blackout, "ui_blackout", "0", CVAR_ROM },
 	{ &cg_crosshairAlpha, "cg_crosshairAlpha", "1.0", CVAR_ARCHIVE },
 	{ &cg_crosshairAlphaAlt, "cg_crosshairAlphaAlt", "1.0", CVAR_ARCHIVE },

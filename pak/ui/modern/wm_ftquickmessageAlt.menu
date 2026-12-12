@@ -1,0 +1,105 @@
+#include "ui/xmod_radio.h"
+
+QM_MENU_START( "wm_ftquickmessageAlt", "FIRETEAM / MESSAGES", 7 )
+
+	QM_MENU_ITEM( 	"^31.^7 Statements", 	close wm_ftquickmessageAlt; 	open wm_ftquickstatements_alt, 	"1", 0 )
+	QM_MENU_ITEM( 	"^32.^7 Requests", 		close wm_ftquickmessageAlt; 	open wm_ftquickrequests_alt, 		"2", 1 )
+	QM_MENU_ITEM( 	"^33.^7 Commands", 		close wm_ftquickmessageAlt; 	open wm_ftquickcommand_alt, 		"3", 2 )
+	QM_MENU_ITEM( 	"^34.^7 Talk",		 	close wm_ftquickmessageAlt; 	open wm_ftquickmisc_alt, 			"4", 3 )
+	QM_MENU_ITEM( 		"^35.^7 Global",	 	close wm_ftquickmessageAlt; 	open wm_ftquickglobal_alt, 		"5", 4 )
+	QM_MENU_ITEM( 	"^36.^7 Function", 		exec "wm_ftsayPlayerClass"; 	close wm_ftquickmessageAlt,		"6", 5 )
+	QM_MENU_ITEM( 	"^37.^7 Objectives", 	close wm_ftquickmessageAlt; 	open wm_ftquickobjectives_alt, 	"7", 6 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickstatements_alt", "FIRETEAM / STATEMENTS", 10 )
+
+	QM_MENU_ITEM( "^31.^7 Path Cleared.", 		exec "VoiceFireteamChat PathCleared"; 		close wm_ftquickstatements_alt,	"1", 0 )
+	QM_MENU_ITEM( "^32.^7 Enemy Weak!", 		exec "VoiceFireteamChat EnemyWeak"; 		close wm_ftquickstatements_alt, 	"2", 1 )
+	QM_MENU_ITEM( "^33.^7 All Clear", 			exec "VoiceFireteamChat AllClear"; 			close wm_ftquickstatements_alt,	"3", 2 )
+	QM_MENU_ITEM( "^34.^7 Incoming", 			exec "VoiceFireteamChat Incoming"; 			close wm_ftquickstatements_alt,	"4", 3 )
+	QM_MENU_ITEM( "^35.^7 Fire In The Hole!", 	exec "VoiceFireteamChat FireInTheHole"; 	close wm_ftquickstatements_alt,	"5", 4 )
+	QM_MENU_ITEM( "^36.^7 I'm Defending.", 	exec "VoiceFireteamChat OnDefense"; 		close wm_ftquickstatements_alt,	"6", 5 )
+	QM_MENU_ITEM( "^37.^7 I'm Attacking.", 	exec "VoiceFireteamChat OnOffense"; 		close wm_ftquickstatements_alt,	"7", 6 )
+	QM_MENU_ITEM( "^38.^7 Taking Fire!", 		exec "VoiceFireteamChat TakingFire"; 		close wm_ftquickstatements_alt,	"8", 7 )
+	QM_MENU_ITEM( "^39.^7 Mines Cleared", 		exec "VoiceFireteamChat MinesCleared"; 		close wm_ftquickstatements_alt,	"9", 8 )
+	QM_MENU_ITEM( "^30.^7 Enemy Disguised", 	exec "VoiceFireteamChat EnemyDisguised";	close wm_ftquickstatements_alt,	"0", 9 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickrequests_alt", "FIRETEAM / REQUESTS", 8 )
+
+	QM_MENU_ITEM( "^31.^7 Need Medic!", 		exec "VoiceFireteamChat Medic"; 		close wm_ftquickrequests_alt,	"1", 0 )
+	QM_MENU_ITEM( "^32.^7 Need Ammo!", 		exec "VoiceFireteamChat NeedAmmo"; 		close wm_ftquickrequests_alt,	"2", 1 )
+	QM_MENU_ITEM( "^33.^7 Need Backup!", 		exec "VoiceFireteamChat NeedBackup"; 	close wm_ftquickrequests_alt,	"3", 2 )
+	QM_MENU_ITEM( "^34.^7 Need Engineer!", 	exec "VoiceFireteamChat NeedEngineer"; 	close wm_ftquickrequests_alt,	"4", 3 )
+	QM_MENU_ITEM( "^35.^7 Cover Me!", 			exec "VoiceFireteamChat CoverMe"; 		close wm_ftquickrequests_alt,	"5", 4 )
+	QM_MENU_ITEM( "^36.^7 Hold Fire!",			exec "VoiceFireteamChat HoldFire";	 	close wm_ftquickrequests_alt, "6", 5 )
+	QM_MENU_ITEM( "^37.^7 Where To?", 			exec "VoiceFireteamChat WhereTo"; 		close wm_ftquickrequests_alt,	"7", 6 )
+	QM_MENU_ITEM( "^38.^7 Need Covert Ops!", 	exec "VoiceFireteamChat NeedOps"; 		close wm_ftquickrequests_alt,	"8", 7 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickcommand_alt", "FIRETEAM / COMMANDS", 9 )
+
+	QM_MENU_ITEM( "^31.^7 Follow Me!", 		exec "VoiceFireteamChat FollowMe"; 			close wm_ftquickcommand_alt, 	"1", 0 )
+	QM_MENU_ITEM( "^32.^7 Let's Go!", 			exec "VoiceFireteamChat LetsGo"; 			close wm_ftquickcommand_alt, 	"2", 1 )
+	QM_MENU_ITEM( "^33.^7 Move!", 				exec "VoiceFireteamChat Move"; 				close wm_ftquickcommand_alt, 	"3", 2 )
+	QM_MENU_ITEM( "^34.^7 Clear The Path!", 	exec "VoiceFireteamChat ClearPath"; 		close wm_ftquickcommand_alt, 	"4", 3 )
+	QM_MENU_ITEM( "^35.^7 Defend Objective!", 	exec "VoiceFireteamChat DefendObjective"; 	close wm_ftquickcommand_alt, 	"5", 4 )
+	QM_MENU_ITEM( "^36.^7 Disarm Dynamite!", 	exec "VoiceFireteamChat DisarmDynamite"; 	close wm_ftquickcommand_alt, 	"6", 5 )
+	QM_MENU_ITEM( "^37.^7 Clear Mines!", 		exec "VoiceFireteamChat ClearMines"; 		close wm_ftquickcommand_alt, 	"7", 6 )
+	QM_MENU_ITEM( "^38.^7 Reinforce Offense", 	exec "VoiceFireteamChat ReinforceOffense"; 	close wm_ftquickcommand_alt,	"8", 7 )
+	QM_MENU_ITEM( "^39.^7 Reinforce Defense", 	exec "VoiceFireteamChat ReinforceDefense"; 	close wm_ftquickcommand_alt,	"9", 8 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickmisc_alt", "FIRETEAM / TALK", 6 )
+
+	QM_MENU_ITEM( "^31.^7 Yes",			exec "VoiceFireteamChat Affirmative"; 	close wm_ftquickmisc_alt, "1", 0 )
+	QM_MENU_ITEM( "^32.^7 No",				exec "VoiceFireteamChat Negative"; 		close wm_ftquickmisc_alt, "2", 1 )
+	QM_MENU_ITEM( "^33.^7 Thanks",			exec "VoiceFireteamChat Thanks"; 		close wm_ftquickmisc_alt, "3", 2 )
+	QM_MENU_ITEM( "^34.^7 Welcome",		exec "VoiceFireteamChat Welcome"; 		close wm_ftquickmisc_alt, "4", 3 )
+	QM_MENU_ITEM( "^35.^7 Sorry",			exec "VoiceFireteamChat Sorry"; 		close wm_ftquickmisc_alt, "5", 4 )
+	QM_MENU_ITEM( "^36.^7 Oops", 			exec "VoiceFireteamChat Oops"; 			close wm_ftquickmisc_alt, "6", 5 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickglobal_alt", "FIRETEAM / GLOBAL", 8 )
+
+	QM_MENU_ITEM( "^31.^7 Yes",				exec "VoiceChat Affirmative"; 	close wm_ftquickglobal_alt, 	"1", 0 )
+	QM_MENU_ITEM( "^32.^7 No",				exec "VoiceChat Negative"; 		close wm_ftquickglobal_alt, 	"2", 1 )
+	QM_MENU_ITEM( "^33.^7 Enemy Weak",		exec "VoiceChat EnemyWeak";		close wm_ftquickglobal_alt, 	"3", 2 )
+	QM_MENU_ITEM( "^34.^7 Hi",				exec "VoiceChat Hi"; 			close wm_ftquickglobal_alt, 	"4", 3 )
+	QM_MENU_ITEM( "^35.^7 Bye",				exec "VoiceChat Bye"; 			close wm_ftquickglobal_alt, 	"5", 4 )
+	QM_MENU_ITEM( "^36.^7 Great Shot",		exec "VoiceChat GreatShot"; 	close wm_ftquickglobal_alt, 	"6", 5 )
+	QM_MENU_ITEM( "^37.^7 Cheer",			exec "VoiceChat Cheer"; 		close wm_ftquickglobal_alt, 	"7", 6 )
+	QM_MENU_ITEM( "^38.^7 More Globals",	close wm_ftquickglobal_alt;		open wm_ftquickglobal2_alt, 	"8", 7 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickglobal2_alt", "FIRETEAM / GLOBAL", 6 )
+
+	QM_MENU_ITEM( "^31.^7 Thanks",		exec "VoiceChat Thanks";	close wm_ftquickglobal2_alt, 	"1", 0 )
+	QM_MENU_ITEM( "^32.^7 Welcome",		exec "VoiceChat Welcome"; 	close wm_ftquickglobal2_alt, 	"2", 1 )
+	QM_MENU_ITEM( "^33.^7 Oops",		exec "VoiceChat Oops"; 		close wm_ftquickglobal2_alt, 	"3", 2 )
+	QM_MENU_ITEM( "^34.^7 Sorry",		exec "VoiceChat Sorry"; 	close wm_ftquickglobal2_alt, 	"4", 3 )
+	QM_MENU_ITEM( "^35.^7 Hold Fire!",	exec "VoiceChat HoldFire";	close wm_ftquickglobal2_alt, 	"5", 4 )
+	QM_MENU_ITEM( "^36.^7 Good Game",	exec "VoiceChat GoodGame";	close wm_ftquickglobal2_alt, 	"6", 5 )
+
+QM_MENU_END
+
+QM_MENU_START( "wm_ftquickobjectives_alt", "FIRETEAM / OBJECTIVES", 10 )
+
+	QM_MENU_ITEM( "^31.^7 Command Acknowledged",		exec "VoiceFireteamChat CommandAcknowledged"; 		close wm_ftquickobjectives_alt, 	"1", 0 )
+	QM_MENU_ITEM( "^32.^7 Command Declined",			exec "VoiceFireteamChat CommandDeclined";			close wm_ftquickobjectives_alt, 	"2", 1 )
+	QM_MENU_ITEM( "^33.^7 Command Completed",			exec "VoiceFireteamChat CommandCompleted";			close wm_ftquickobjectives_alt, 	"3", 2 )
+	QM_MENU_ITEM( "^34.^7 Destroy Primary Objective",	exec "VoiceFireteamChat DestroyPrimary"; 			close wm_ftquickobjectives_alt,	"4", 3 )
+	QM_MENU_ITEM( "^35.^7 Destroy Secondary Objective",	exec "VoiceFireteamChat DestroySecondary";		close wm_ftquickobjectives_alt,	"5", 4 )
+	QM_MENU_ITEM( "^36.^7 Destroy Construction",		exec "VoiceFireteamChat DestroyConstruction";		close wm_ftquickobjectives_alt,	"6", 5 )
+	QM_MENU_ITEM( "^37.^7 Commencing Construction",	exec "VoiceFireteamChat ConstructionCommencing";	close wm_ftquickobjectives_alt, 	"7", 6 )
+	QM_MENU_ITEM( "^38.^7 Repair Vehicle",				exec "VoiceFireteamChat RepairVehicle";				close wm_ftquickobjectives_alt,	"8", 7 )
+	QM_MENU_ITEM( "^39.^7 Disable Vehicle",			exec "VoiceFireteamChat DestroyVehicle";			close wm_ftquickobjectives_alt,	"9", 8 )
+	QM_MENU_ITEM( "^30.^7 Escort Vehicle",				exec "VoiceFireteamChat EscortVehicle";				close wm_ftquickobjectives_alt,	"0", 9 )
+
+QM_MENU_END

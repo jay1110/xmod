@@ -207,6 +207,8 @@ static void UI_LoadArenasFromFile( char *filename ) {
 				if( strstr( token.string, "wolflms" ) ) {
 					uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_WOLF_LMS);
 				}
+				if (strstr(token.string, "wolftdm")) uiInfo.mapList[uiInfo.mapCount].typeBits |= 1 << GT_WOLF_TDM;
+				if (strstr(token.string, "wolfdm")) uiInfo.mapList[uiInfo.mapCount].typeBits |= 1 << GT_WOLF_DM;
 				if( strstr( token.string, "wolfmp" ) ) {
 					uiInfo.mapList[uiInfo.mapCount].typeBits |= (1 << GT_WOLF);
 				}

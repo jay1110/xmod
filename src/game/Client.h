@@ -17,7 +17,7 @@ public:
     ~Client();
 
     void recordHit( AbstractHitVolume::zone_t, bool );
-    void addStats ( AbstractHitVolume::zone_t, int  );
+    hitRegion_t addStats ( AbstractHitVolume::zone_t, int  );
 
     void takeBulletDamageFrom( const TraceContext&, Client&, int, bool, const int mod );
 
@@ -61,6 +61,10 @@ public:
     // Authentication
     bool   authenticated;
     bool   authWarningShown;
+    // A real reconnect may age an XP snapshot; a map reconnect may reuse the slot session.
+    time_t xpConnectedAt = 0;
+    bool xpSessionLoaded = false;
+    string xpLoadedGuid;
     string authGuid;
     string authHwid;
 

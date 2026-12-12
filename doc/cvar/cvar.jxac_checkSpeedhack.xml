@@ -7,7 +7,7 @@
 
 <refnamediv>
     <refname>jxac_checkSpeedhack</refname>
-    <refpurpose>enables JXAC speedhack detection</refpurpose>
+    <refpurpose>is reserved for compatibility with existing server configurations</refpurpose>
 </refnamediv>
 
 <refsynopsisdiv>
@@ -30,7 +30,7 @@
 <title>Description</title>
 <para>
     <command>jxac_checkSpeedhack</command>
-    enables JXAC speedhack detection.
+    is reserved. The current client has no speed detector attached to this switch.
 </para>
 </refsection>
 

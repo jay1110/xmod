@@ -29,6 +29,8 @@ typedef struct lua_vm_s {
     int           code_size;
     int           err;
     lua_State*    L;
+    bool          nitmodCompatibility;
+    bool          inSkillHook;
 } lua_vm_t;
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -94,10 +96,10 @@ qboolean G_LuaHook_ClientConnect(int clientNum, qboolean firstTime, qboolean isB
 void G_LuaHook_ClientDisconnect(int clientNum);
 
 // Called when a client begins
-void G_LuaHook_ClientBegin(int clientNum);
+void G_LuaHook_ClientBegin(int clientNum, bool notifyImported);
 
 // Called when a client's userinfo changes
-void G_LuaHook_ClientUserinfoChanged(int clientNum);
+void G_LuaHook_ClientUserinfoChanged(int clientNum, bool notifyImported);
 
 // Called when a client spawns
 void G_LuaHook_ClientSpawn(int clientNum, qboolean revived, qboolean teamChange, qboolean restoreHealth);
@@ -112,7 +114,7 @@ qboolean G_LuaHook_ConsoleCommand(char* command);
 void G_LuaHook_Print(char* text);
 
 // Called when a player dies (obituary)
-void G_LuaHook_Obituary(int victim, int killer, int meansOfDeath);
+qboolean G_LuaHook_Obituary(int victim, int killer, int meansOfDeath);
 
 // Called when damage is dealt
 qboolean G_LuaHook_Damage(int target, int attacker, int damage, int dflags, int mod);

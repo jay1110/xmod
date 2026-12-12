@@ -147,7 +147,7 @@ Erweitere den `create-release` Job um macOS-Artefakte:
 Nach erfolgreichem Build:
 1. Gehe zu GitHub → Actions → Dein Workflow Run
 2. Scrolle zu "Artifacts"
-3. Lade `xmod-2.0.4.zip` herunter
+3. Lade `xmod-2.0.5.zip` herunter
 
 ### Unterschiedliche macOS Runner
 
@@ -800,7 +800,7 @@ build.osx64-release/            # Release build
 ```
 etmain/
 └── xmod/
-    ├── xmod-2.0.4.pk3           # Enthält cgame + ui
+    ├── xmod-2.0.5.pk3           # Enthält cgame + ui
     └── qagame.mp.x86_64.dylib   # Server-Modul
 ```
 

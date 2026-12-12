@@ -9,7 +9,7 @@ protected:
     PostAction doExecute( Context& );
 
 public:
-    Smite();
+    explicit Smite(const char* name = "smite");
     ~Smite();
 };
 

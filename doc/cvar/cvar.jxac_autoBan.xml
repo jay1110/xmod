@@ -30,7 +30,39 @@
 <title>Description</title>
 <para>
     <command>jxac_autoBan</command>
-    enables automatic banning of players detected cheating by JXAC.
+    enables automatic banning of players detected cheating by JXAC. A confirmed
+    GAMEHACK detection first requests a screenshot, then creates a permanent ban
+    through the normal SQLite admin ban system. With this setting disabled,
+    confirmed GAMEHACK detections still kick, even when jxac_autoKick is disabled.
+</para>
+<para>
+    The server waits for the image to be saved or the capture/transfer to fail,
+    with a 30-second inactivity limit and a 180-second overall limit. A pending
+    ban survives disconnects and map changes using the identity saved at detection.
+    Screenshot failure alone is not cheat evidence and does not cancel a
+    previously confirmed detection.
+</para>
+<para>
+    A permanent ban requires an authenticated player identity and a writable
+    SQLite database. If either is unavailable or saving fails, JXAC logs that
+    the ban was not saved and kicks the connected player instead.
+</para>
+<para>
+    Legacy signature and cheat-cvar rules retain their explicit kick, ban, log
+    or none action. This setting does not override those actions. Other
+    tamper, wallhack and checksum violations also attempt a screenshot before
+    configured automatic sanctions. With jxac_autoBan and jxac_autoKick both
+    disabled, those other violations remain log-only.
+</para>
+<para>
+    Forced CVAR mismatches and built-in CVAR limits are corrected with a player
+    notice instead of a kick or ban.
+</para>
+<para>
+    Heartbeat and screenshot-transport failures alone never create permanent
+    cheat bans. Automatic enforcement may still kick for those failures. An
+    already confirmed cheat detection remains enforceable if its screenshot
+    cannot be obtained.
 </para>
 </refsection>
 

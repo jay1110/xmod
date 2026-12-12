@@ -5,6 +5,9 @@
 */
 
 #include <bgame/impl.h>
+#include <omnibot/et/g_etbot_interface.h>
+
+void InitTrigger(gentity_t *self);
 
 // TAT 11/13/2002
 //		The SP uses entities that have no physical manifestation in the game, are are used simply
@@ -141,23 +144,194 @@ g_serverEntity_t *FindServerEntity( g_serverEntity_t *from, int fieldofs, char *
 	return NULL;
 }
 
-// We have to hardcode the setup functions for these
+// Use the ET player footprint with crouching headroom. The mapper can keep the
+// exact coordinates (e.g. on a ledge) with the NODROP flag.
+static void DropMarkerToFloor(vec3_t origin, int passEntity) {
+	extern vec3_t playerMins, playerMaxs;
+	vec3_t mins = { playerMins[0]+1, playerMins[1]+1, playerMins[2] };
+	vec3_t maxs = { playerMaxs[0]-1, playerMaxs[1]-1, 0 };
+	vec3_t start, end;
+	VectorCopy(origin, start);
+	VectorCopy(origin, end);
+	end[2] -= 4096;
+	for (int lift = 1; lift <= 49; lift += 4) {
+		start[2] = origin[2] + lift;
+		trace_t trace;
+		trap_Trace(&trace, start, mins, maxs, end, passEntity, MASK_PLAYERSOLID);
+		if (!trace.startsolid) {
+			if (trace.fraction < 1) VectorCopy(trace.endpos, origin);
+			break;
+		}
+	}
+}
+
+static void LinkCoverChild(g_serverEntity_t *parent, g_serverEntity_t *child) {
+	if (parent == child || child->parent || Q_stricmp(parent->classname, child->classname)) return;
+	child->parent = parent;
+	g_serverEntity_t **next = &parent->target_ent;
+	while (*next) next = &(*next)->chain;
+	*next = child;
+}
+
+static void ConnectCoverSpot(g_serverEntity_t *spot) {
+	g_serverEntity_t *other = NULL;
+	if (spot->name) {
+		while ((other = FindServerEntity(other, SE_FOFS(target), spot->name))) {
+			LinkCoverChild(other, spot);
+		}
+	}
+	if (spot->target) {
+		other = NULL;
+		while ((other = FindServerEntity(other, SE_FOFS(name), spot->target))) {
+			LinkCoverChild(spot, other);
+		}
+	}
+}
+
+// External server entities have no temporary gentity from which to copy a
+// floor-adjusted origin.
 void InitServerEntitySetupFunc(g_serverEntity_t *ent)
 {
-	if (strcmp(ent->classname, "ai_marker") == 0)
-	{
-        // Removed
-	}
-	else if (strcmp(ent->classname, "bot_seek_cover_spot") == 0)
-	{
-		// set the team to allies
+	if (!Q_stricmp(ent->classname, "bot_seek_cover_spot")) {
 		ent->team = TEAM_ALLIES;
-	}
-	else if (strcmp(ent->classname, "bot_axis_seek_cover_spot") == 0)
-	{
-		// set the team to axis
+	} else if (!Q_stricmp(ent->classname, "bot_axis_seek_cover_spot")) {
 		ent->team = TEAM_AXIS;
+	} else if (Q_stricmp(ent->classname, "ai_marker")) {
+		return;
 	}
+	if (!(ent->spawnflags & 1)) DropMarkerToFloor(ent->origin, ENTITYNUM_NONE);
+	if (ent->team) ConnectCoverSpot(ent);
+}
+
+static void SetupBotPoint(gentity_t *ent) {
+	if (!(ent->spawnflags & 1)) DropMarkerToFloor(ent->s.origin, ent->s.number);
+	G_SetOrigin(ent, ent->s.origin);
+	G_SetAngle(ent, ent->s.angles);
+	ent->r.svFlags |= SVF_NOCLIENT;
+}
+
+void SP_ai_marker(gentity_t *ent) {
+	SetupBotPoint(ent);
+	CreateServerEntity(ent);
+	G_FreeEntity(ent);
+}
+
+static void ResolveCoverSequence(gentity_t *ent);
+
+static void SpawnCoverSpot(gentity_t *ent, team_t team) {
+	if (ent->targetname && *ent->targetname) {
+		SetupBotPoint(ent);
+		ent->aiTeam = team;
+		ConnectCoverSpot(CreateServerEntity(ent));
+		if (!level.spawning) {
+			// A later script may supply another entry point for an existing brush.
+			gentity_t *sequence = NULL;
+			while ((sequence = G_Find(sequence, FOFS(target), ent->targetname))) {
+				if (!Q_stricmp(sequence->classname, "bot_seek_cover_sequence"))
+					ResolveCoverSequence(sequence);
+			}
+		}
+	}
+	G_FreeEntity(ent);
+}
+
+void SP_bot_seek_cover_spot(gentity_t *ent) {
+	SpawnCoverSpot(ent, TEAM_ALLIES);
+}
+
+void SP_bot_axis_seek_cover_spot(gentity_t *ent) {
+	SpawnCoverSpot(ent, TEAM_AXIS);
+}
+
+static void TouchCoverSequence(gentity_t *self, gentity_t *other, trace_t *) {
+	if (!other->client) return;
+	gentity_t *sequence = self->serverEntity ? self : NULL;
+	if (other->teamchain != sequence) {
+		other->teamchain = sequence;
+		Bot_Util_SendTrigger(self, other, self->targetname ? self->targetname : self->classname,
+			sequence ? "cover_start" : "cover_end");
+	}
+}
+
+static void ResolveCoverSequence(gentity_t *ent) {
+	if (!ent->target || !*ent->target) return; // a brush with no target ends a sequence
+	g_serverEntity_t **next = &ent->serverEntity;
+	g_serverEntity_t *spot = NULL;
+	while ((spot = FindServerEntity(spot, SE_FOFS(name), ent->target))) {
+		if (Q_stricmp(spot->classname, "bot_seek_cover_spot") &&
+		    Q_stricmp(spot->classname, "bot_axis_seek_cover_spot")) continue;
+		*next = spot;
+		next = &spot->nextServerEntity;
+	}
+	*next = NULL;
+	if (!ent->serverEntity) G_Printf("bot_seek_cover_sequence: missing cover target '%s'\n", ent->target);
+}
+
+static void FreeCoverSequence(gentity_t *ent) {
+	for (int i = 0; i < level.maxclients; ++i) {
+		if (g_entities[i].teamchain == ent) g_entities[i].teamchain = NULL;
+	}
+}
+
+void SP_bot_seek_cover_sequence(gentity_t *ent) {
+	if (!ent->model || !*ent->model) {
+		G_Printf("bot_seek_cover_sequence requires a brush model\n");
+		G_FreeEntity(ent);
+		return;
+	}
+	ent->touch = TouchCoverSequence;
+	ent->free = FreeCoverSequence;
+	ent->think = ResolveCoverSequence;
+	ent->nextthink = level.time + 500;
+	InitTrigger(ent);
+	trap_LinkEntity(ent);
+}
+
+void SP_bot_sniper_spot(gentity_t *ent) {
+	SetupBotPoint(ent);
+	ent->aiInactive = 0;
+	ent->s.eType = ET_SNIPER_HINT;
+}
+
+void SP_bot_attractor(gentity_t *ent) {
+	SetupBotPoint(ent);
+	ent->aiInactive = 0;
+	ent->s.eType = ET_ATTRACTOR_HINT;
+}
+
+static void ResolveMineSpottingTarget(gentity_t *ent) {
+	gentity_t *target = G_FindByTargetname(NULL, ent->target);
+	if (!target) {
+		G_FreeEntity(ent);
+		return;
+	}
+	VectorCopy(target->s.origin, ent->s.origin2);
+}
+
+void SP_bot_landminespot_spot(gentity_t *ent) {
+	if (!ent->target || !*ent->target) {
+		G_FreeEntity(ent);
+		return;
+	}
+	SetupBotPoint(ent);
+	ent->s.eType = ET_LANDMINESPOT_HINT;
+	ent->think = ResolveMineSpottingTarget;
+	ent->nextthink = level.time + FRAMETIME;
+}
+
+void SP_bot_landmine_area(gentity_t *ent) {
+	if (!ent->model || !*ent->model) {
+		G_Printf("bot_landmine_area requires a brush model\n");
+		G_FreeEntity(ent);
+		return;
+	}
+	G_SpawnInt("count", "2", &ent->count);
+	trap_SetBrushModel(ent, ent->model);
+	ent->r.contents = 0;
+	ent->r.svFlags = SVF_NOCLIENT;
+	ent->aiInactive = 0;
+	ent->s.eType = ET_LANDMINE_HINT;
+	trap_LinkEntity(ent);
 }
 
 

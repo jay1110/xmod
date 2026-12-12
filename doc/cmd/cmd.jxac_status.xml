@@ -21,7 +21,10 @@
 <title>Description</title>
 <para>
     <command>jxac_status</command>
-    Show JXAC status for all players or a specific player.
+    Shows JXAC activity, loaded MD5 rules, received module hashes and the
+    client's reported memory scan state. A heartbeat or completed scan is
+    not proof that a client is cheat-free. Unsupported or incomplete scans
+    are displayed explicitly and do not cause a kick by themselves.
 </para>
 </refsection>
 

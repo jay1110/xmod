@@ -1,0 +1,10 @@
+# Xmod custom votes. Install as xmod/votes.db, beside qagame.
+# /callvote maprecords starts a normal yes/no vote. /callvote maprecords ? shows help.
+# Set levels = 0 2 4 to restrict who can start a vote to those exact admin levels.
+# Commands are fixed server console lines. Player arguments are not substituted.
+**********
+name = maprecords
+message = Show how to view map records?
+help = Announce the map records command.
+passtext = Use /records in the player console to see this map's records.
+exec = echo Map records are available with /records

@@ -2,6 +2,7 @@
 // -------------------------
 //
 
+#include <game/xp_score.h>
 #include <bgame/impl.h>
 
 
@@ -233,7 +234,7 @@ void G_addStats(gentity_t *targ, gentity_t *attacker, int dmg_ref, int mod)
 
 	// Player team stats
 	if(g_gametype.integer >= GT_WOLF &&
-	  targ->client->sess.sessionTeam == attacker->client->sess.sessionTeam) {
+	  OnSameTeam(targ, attacker)) {
 		attacker->client->sess.team_damage += dmg;
 
 		// Jaybird - track friendly hits
@@ -256,6 +257,8 @@ void G_addStats(gentity_t *targ, gentity_t *attacker, int dmg_ref, int mod)
 		if(targ->health <= 0) {
 			attacker->client->sess.kills++;
 			targ->client->sess.deaths++;
+            G_RecordProfileEvent(attacker, ProfileEvent::Kill);
+            G_RecordProfileEvent(targ, ProfileEvent::Death);
 		}
 	}
 
@@ -444,7 +447,7 @@ char *G_createStats(gentity_t *refEnt, bool logPrint)
 	for(i=SK_BATTLE_SENSE; i<SK_NUM_SKILLS; i++) {
 		if(refEnt->client->sess.skillpoints[i] != 0) { // CHRUKER: b037 - Need to add negative skillpoints too
 			dwSkillPointMask |= (1 << i);
-			Q_strcat(strSkillInfo, sizeof(strSkillInfo), va(" %d", (int)refEnt->client->sess.skillpoints[i]));
+			Q_strcat(strSkillInfo, sizeof(strSkillInfo), va(" %d", xpScore::bounded(refEnt->client->sess.skillpoints[i])));
 		}
 	}
 

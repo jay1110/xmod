@@ -447,6 +447,9 @@ typedef enum {
 	GT_WOLF_STOPWATCH,
 	GT_WOLF_CAMPAIGN,	// Exactly the same as GT_WOLF, but uses campaign roulation (multiple maps form one virtual map)
 	GT_WOLF_LMS,
+	GT_WOLF_MAPVOTE,
+	GT_WOLF_TDM,
+	GT_WOLF_DM,
 	GT_MAX_GAME_TYPE
 } gametype_t;
 
@@ -832,6 +835,9 @@ typedef enum {
 	STAT_CAPTUREHOLD_RED,			// REMOVE: JPW NERVE - red team score
 	STAT_CAPTUREHOLD_BLUE,			// REMOVE: JPW NERVE - blue team score
 	STAT_XP,						// Gordon: "realtime" version of xp that doesnt need to go thru the scoreboard
+	// Prediction and snapshots share the stance deadline as two signed 16-bit stats.
+	STAT_STANCE_UNTIL_LOW,
+	STAT_STANCE_UNTIL_HIGH,
 } statIndex_t;
 
 // player_state->persistant[] indexes
@@ -853,6 +859,7 @@ typedef enum {
 
 	// Rafael - mg42		// (SA) I don't understand these here.  can someone explain?
 	PERS_HWEAPON_USE,
+	PERS_DM_FRAGS,
 } persEnum_t;
 
 
@@ -904,6 +911,9 @@ typedef enum {
 #define BG_PlayerMounted( eFlags ) (( eFlags & EF_MG42_ACTIVE ) || ( eFlags & EF_MOUNTEDTANK ) || ( eFlags & EF_AAGUN_ACTIVE ))
 
 // !! NOTE: only place flags that don't need to go to the client beyond 0x00800000
+// PW_BLACKOUT bits 1 and 2 identify locked teams.
+#define BLACKOUT_ADMIN 4
+
 typedef enum {
 	PW_NONE,
 
@@ -1046,6 +1056,8 @@ typedef enum {
 	WP_NUM_WEAPONS			// WolfMP: 32 WolfXP: 50
 							// NOTE: this cannot be larger than 64 for AI/player weapons!
 } weapon_t;
+
+weapon_t BG_RifleWarWeapon(int team, bool launcher);
 
 // JPW NERVE moved from cg_weapons (now used in g_active) for drop command, actual array in bg_misc.c
 extern int weapBanksMultiPlayer[MAX_WEAP_BANKS_MP][MAX_WEAPS_IN_BANK_MP];
@@ -2200,6 +2212,7 @@ typedef enum {
 	UIMENU_INGAME_MESSAGEMODE,
 	UIMENU_INGAME_PRIVATEMESSAGE,
 	UIMENU_INGAME_ADMINCHAT,
+    UIMENU_XMOD_QUICKCLASS,
 } uiMenuCommand_t;
 
 void BG_AdjustAAGunMuzzleForBarrel( vec_t* origin, vec_t* forward, vec_t* right, vec_t* up, int barrel );

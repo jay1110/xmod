@@ -73,8 +73,6 @@
 #define	GIANT_WIDTH			32
 #define	GIANT_HEIGHT		48
 
-#define	NUM_CROSSHAIRS		10
-
 // Ridah, trails
 #define	STYPE_STRETCH	0
 #define	STYPE_REPEAT	1
@@ -551,6 +549,7 @@ typedef struct clientInfo_s {
 	int				powerups;		// so can display quad/flag status
 	int				breathPuffTime;
 	int				cls;
+	int				latchedClass;
 	int				blinkTime;	//----(SA)	
 
 	int				handshake;
@@ -1268,6 +1267,9 @@ typedef struct {
 
     // Speed
     float lastSpeed;
+    float maxSpeed;
+    int profileClass, profileTeam;
+    int speedClient;
     int speedTime;
 
     // Auto rate
@@ -1831,6 +1833,8 @@ typedef struct {
 	qhandle_t		medal_back;
 
 	// Gordon: new limbo stuff
+	fontInfo_t		scoreboardFont;
+	fontInfo_t		hudAmmoFont;
 	fontInfo_t		limboFont1;
 	fontInfo_t		limboFont1_lo;
 	fontInfo_t		limboFont2;	
@@ -2057,6 +2061,10 @@ typedef struct {
 
 	// parsed from serverinfo
 	gametype_t		gametype;
+	int tdmLimit, tdmFlags, tdmBonus;
+	int xpCycleLimit;
+	int dmLimit, dmFlags, dmWinner, dmWinnerFrags;
+	char dmWinnerName[MAX_NAME_LENGTH];
 	int				antilag;
 
 	float			timelimit;				// NERVE - SMF - made this a float
@@ -2066,6 +2074,7 @@ typedef struct {
 	char			redTeam[MAX_QPATH];		// A team
 	char			blueTeam[MAX_QPATH];	// B team
 	float			weaponRestrictions;
+	bool            knifeOnly;
 
 	int				voteTime;
 	int				voteYes;
@@ -2246,6 +2255,8 @@ typedef struct {
 	int					dbPlayerListOffset;
 	int					dbWeaponListOffset;
 	cg_weaponstats_t	dbWeaponStats[WS_MAX];
+    int hudStatsSubject, hudStatsRequestedAt, hudStatsReceivedAt;
+    int hudStatsKills, hudStatsDeaths, hudStatsSpree, hudStatsHead, hudStatsOther;
 	int					dbChatMode;
 
 	int					tdbAxisMapsXP[SK_NUM_SKILLS][MAX_MAPS_PER_CAMPAIGN];
@@ -2325,6 +2336,7 @@ extern	vmCvar_t		cg_shadows;
 extern	vmCvar_t		cg_gibs;
 extern	vmCvar_t		cg_draw2D;
 extern	vmCvar_t		cg_drawFPS;
+extern vmCvar_t cg_drawRoundStats;
 extern	vmCvar_t		cg_drawPing;
 extern	vmCvar_t		cg_drawSnapshot;
 extern	vmCvar_t		cg_drawCrosshair;
@@ -2464,6 +2476,7 @@ extern vmCvar_t			cg_crosshairAlphaAlt;
 extern vmCvar_t			cg_crosshairColor;
 extern vmCvar_t			cg_crosshairColorAlt;
 extern vmCvar_t			cg_crosshairPulse;
+extern vmCvar_t cg_TDMScorePos;
 extern vmCvar_t			cg_drawReinforcementTime;
 extern vmCvar_t			cg_drawWeaponIconFlash;
 extern vmCvar_t			cg_muzzleFlash;
@@ -2493,6 +2506,9 @@ extern vmCvar_t			cg_refereePassword;
 extern	vmCvar_t		cg_atmosphericEffects;
 // START Mad Doc - TDF
 extern vmCvar_t			cg_drawRoundTimer;
+extern vmCvar_t cg_spawnTimer_set, cg_spawnTimer_period;
+extern vmCvar_t cg_autoexec;
+bool CG_ExecPlayerProfile(const char *stem);
 // END Mad Doc - TDF
 extern vmCvar_t			cg_debugSkills;
 extern vmCvar_t			cg_drawFireteamOverlay;
@@ -2518,6 +2534,8 @@ extern	vmCvar_t		cg_pmsounds;
 extern	vmCvar_t		cg_obituaryLocation;
 extern	vmCvar_t		cg_obituaryFilter;
 extern	vmCvar_t		cg_watermarkOpacity;
+extern vmCvar_t cg_uiStyle;
+extern vmCvar_t cg_limboLayout;
 extern	vmCvar_t		cg_althud;
 extern	vmCvar_t		cg_drawDisconnectIcon;
 extern	vmCvar_t		cg_popupTime;
@@ -2529,6 +2547,17 @@ extern	vmCvar_t		cg_muzzleFlash;
 extern  vmCvar_t        cg_mapZoom;
 
 extern  vmCvar_t         cg_locationMode;
+extern vmCvar_t cg_tracers;
+extern vmCvar_t cg_smokeparticles;
+extern vmCvar_t cg_impactparticles;
+extern vmCvar_t cg_trailparticles;
+extern vmCvar_t cg_woundedNames;
+extern vmCvar_t cg_locations;
+extern vmCvar_t cg_FTAutoSelect;
+extern vmCvar_t cg_tkSounds;
+extern vmCvar_t cg_goatSound;
+extern vmCvar_t cg_shoveSounds;
+extern vmCvar_t cg_drawSpectatorNames;
 extern  vmCvar_t         cg_locationMaxChars;
 extern  vmCvar_t         cg_locationJustify;
 
@@ -2590,6 +2619,7 @@ void CG_QueueMusic( void );
 
 void CG_UpdateCvars( void );
 void CG_ClearForcedCvars();
+void CG_ReadSnapshotRate();
 void CG_UpdateForcedCvars();
 void CG_ReceiveForcedCvar(bool range);
 
@@ -2642,6 +2672,7 @@ void CG_LerpColor3(vec4_t color1, vec4_t color2, vec4_t color3, vec4_t result, f
 void CG_ColorForPercent( float percent, vec4_t hcolor );
 void CG_AdjustFrom640( float *x, float *y, float *w, float *h );
 void CG_FillRect( float x, float y, float width, float height, const float *color );
+void CG_FillRectGradient( float x, float y, float width, float height, const float *color, const float *gradcolor, int gradientType );
 void CG_HorizontalPercentBar( float x, float y, float width, float height, float percent );
 void CG_DrawPic( float x, float y, float width, float height, qhandle_t hShader );
 void CG_DrawPicST( float x, float y, float width, float height, float s0, float t0, float s1, float t1, qhandle_t hShader );
@@ -2795,6 +2826,9 @@ void CG_Trace_World( trace_t *result, const vec3_t start, const vec3_t mins, con
 //Jaybird - cg_obituaryLocation defines
 #define		OBIT_CHAT		1
 #define		OBIT_CPM		0
+#define OBIT_CONSOLE 2
+#define OBIT_ATTACKER_FIRST 3
+#define OBIT_VICTIM_FIRST 4
 
 void CG_CheckEvents( centity_t *cent );
 void CG_EntityEvent( centity_t *cent, vec3_t position );
@@ -2806,7 +2840,7 @@ void CG_PrecacheFXSounds( void );
 // cg_ents.c
 //
 void CG_SetEntitySoundPosition( centity_t *cent );
-void CG_AddPacketEntities( void );
+void CG_AddPacketEntities(qboolean drawViewWeapon = qfalse);
 void CG_Beam( centity_t *cent );
 void CG_AdjustPositionForMover( const vec3_t in, int moverNum, int fromTime, int toTime, vec3_t out, vec3_t outDeltaAngles );
 void CG_AddCEntity( centity_t *cent );
@@ -3159,6 +3193,10 @@ void CG_scores_cmd(void);
 // cg_playerstate.c
 //
 void CG_Respawn( qboolean revived );
+void CG_ClassMenu_f();
+void CG_RoundStats_f();
+void CG_QuickPick_f();
+void CG_QuickClass_f();
 void CG_TransitionPlayerState( playerState_t *ps, playerState_t *ops );
 
 //
@@ -3465,6 +3503,7 @@ void CG_FitTextToWidth_SingleLine( char* instr, float scale, float w, int size);
 
 void CG_LocateCampaign( void );
 void CG_LocateArena( void );
+qboolean CG_FindArenaInfo(const char* filename, const char* mapname, arenaInfo_t* info);
 const char* CG_DescriptionForCampaign( void );
 const char* CG_NameForCampaign( void );
 void CG_CloseMenus();
@@ -3553,6 +3592,8 @@ fireteamData_t* CG_FireTeamForPosition(			int pos, int max );
 clientInfo_t*	CG_FireTeamPlayerForPosition(	int pos, int max );
 
 void CG_SortClientFireteam();
+void CG_AutoSelectFireteam();
+void CG_UpdateSpeed();
 
 void CG_DrawFireTeamOverlay( rectDef_t* rect );
 clientInfo_t* CG_SortedFireTeamPlayerForPosition(int pos, int max);
@@ -3682,7 +3723,7 @@ void CG_LimboPanelRenderText_SkillsText( panel_button_t* button );
 
 void CG_LimboPanel_NameEditFinish( panel_button_t* button );
 
-void CG_LimboPanel_Setup( void );
+void CG_LimboPanel_Setup(bool opening = false);
 void CG_LimboPanel_Init( void );
 
 void				CG_LimboPanel_GetWeaponCardIconData	( weapon_t weap, qhandle_t* shader, float* w, float* h, float* s0, float* t0, float* s1, float* t1 );
@@ -3701,9 +3742,7 @@ bg_playerclass_t*	CG_LimboPanel_GetPlayerClass		( void );
 weapon_t			CG_LimboPanel_GetSelectedWeapon		( void );
 weapon_t			CG_LimboPanel_GetWeaponForNumber	( int number, int slot, qboolean ignoreDisabled );
 extWeaponStats_t	CG_LimboPanel_GetSelectedWeaponStat	( void );
-qboolean			CG_LimboPanel_WeaponIsDisabled		( int weap );
 qboolean			CG_LimboPanel_RealWeaponIsDisabled	( weapon_t weap );
-int					CG_LimboPanel_GetWeaponNumberForPos	( int pos );
 
 
 void				CG_LimboPanel_SetSelectedWeaponNumForSlot	( int index, int number );
@@ -3726,12 +3765,13 @@ void CG_InitMapEntities();
 int CG_CurLayerForZ( int z );
 void CG_DrawMap( float x, float y, float w, float h, int mEntFilter, mapScissor_t *scissor, qboolean interactive, float alpha, qboolean borderblend );
 void CG_CommandMap_DrawHighlightText( void );
-qboolean CG_CommandCentreSpawnPointClick( void );
+qboolean CG_CommandCentreSpawnPointClick(const rectDef_t &map);
+void CG_LimboPanel_SetCameraViewport(refdef_t &view);
 
 #define LIMBO_3D_X	287	//%	280
-#define LIMBO_3D_Y	382
-#define LIMBO_3D_W	128
-#define LIMBO_3D_H	96	//%	94
+#define LIMBO_3D_Y	361
+#define LIMBO_3D_W	84
+#define LIMBO_3D_H	63
 
 #define CC_2D_X 64
 #define CC_2D_Y 23
@@ -3757,7 +3797,8 @@ void CG_DrawPlayerHead( rectDef_t *rect, bg_character_t* character, bg_character
 void CG_InitPM( void );
 void CG_InitPMGraphics( void );
 void CG_UpdatePMLists( void );
-void CG_AddPMItem( popupMessageType_t type, const char* message, qhandle_t shader, int flags );
+void CG_AddPMItem(popupMessageType_t type, const char *message, qhandle_t shader, int flags,
+                  const char *first = NULL, const char *second = NULL);
 void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t shader );
 void CG_DrawPMItems( void );
 void CG_DrawPMItemsBig( void );
@@ -3788,6 +3829,20 @@ qboolean CG_Debriefing_ReadyButton_KeyDown( panel_button_t* button, int key );
 qboolean CG_Debriefing_QCButton_KeyDown( panel_button_t* button, int key );
 qboolean CG_Debriefing_NextButton_KeyDown( panel_button_t* button, int key );
 
+void CG_MapVote_Reset();
+bool CG_MapVote_Enabled();
+bool CG_MapVote_Request();
+void CG_ParseDeathmatchInfo(const char *info);
+void CG_DeathmatchInfo_f();
+void CG_DrawDeathmatchHUD();
+int CG_DrawTDMHeading(int x, int y, int width, float fade);
+void CG_DrawDeathmatchStandings(float fade);
+const char *CG_DeathmatchResult();
+qboolean CG_MapVote_ServerCommand(const char* cmd);
+void CG_MapVote_DrawTab(bool tabs);
+void CG_MapVote_Draw();
+bool CG_MapVote_Key(int key, bool tabs);
+void CG_PanelButtonsRender_Window_Ext(rectDef_t* r, const char* text, int align, int innerheight, float fontscale, int yofs);
 void CG_PanelButtonsRender_Button_Ext( rectDef_t* r, const char* text );
 
 void CG_Debriefing_PlayerName_Draw( panel_button_t* button );

@@ -77,6 +77,8 @@ qboolean G_ScriptAction_SetHQStatus( gentity_t *ent, char *params );
 qboolean G_ScriptAction_PrintAccum(gentity_t *ent, char *params );
 qboolean G_ScriptAction_PrintGlobalAccum(gentity_t *ent, char *params );
 qboolean G_ScriptAction_BotDebugging(gentity_t *ent, char *params );
+qboolean G_ScriptAction_SpawnBot(gentity_t *ent, char *params);
+qboolean G_ScriptAction_RemoveBot(gentity_t *ent, char *params);
 qboolean G_ScriptAction_ObjectiveStatus( gentity_t *ent, char *params );
 qboolean G_ScriptAction_SetModelFromBrushmodel( gentity_t *ent, char *params );
 qboolean G_ScriptAction_SetPosition( gentity_t *ent, char *params );
@@ -181,6 +183,8 @@ g_script_stack_action_t gScriptActions[] =
 	{"printaccum",						G_ScriptAction_PrintAccum},
 	{"printglobalaccum",				G_ScriptAction_PrintGlobalAccum},
 	{"botgebugging",					G_ScriptAction_BotDebugging},
+	{"spawnbot",						G_ScriptAction_SpawnBot},
+	{"removebot",						G_ScriptAction_RemoveBot},
 	{"cvar",							G_ScriptAction_Cvar},
 	{"abortifwarmup",					G_ScriptAction_AbortIfWarmup},
 	{"abortifnotsingleplayer",			G_ScriptAction_AbortIfNotSinglePlayer},
@@ -345,7 +349,6 @@ void G_Script_ScriptLoad( void ) {
 	vmCvar_t		mapname;
 	fileHandle_t	f;
 	int				len;
-	qboolean		found = qfalse;
 
 	trap_Cvar_Register( &g_scriptDebug, "g_scriptDebug", "0", 0 );
 
@@ -358,35 +361,22 @@ void G_Script_ScriptLoad( void ) {
 		trap_Cvar_Register( &mapname, "mapname", "", CVAR_SERVERINFO | CVAR_ROM );
 	}
 
-	// Jaybird - etpro mapscripts
-	// Check for custom mapscript first
-	if(g_mapScriptDirectory.string[0]) {
-		Q_strncpyz(filename,
-			g_mapScriptDirectory.string,
-			sizeof(filename));
-		Q_strcat(filename, sizeof(filename), "/");
-		Q_strcat( filename, sizeof(filename), mapname.string );
-		if ( g_gametype.integer == GT_WOLF_LMS ) {
-			Q_strcat( filename, sizeof(filename), "_lms" );
+	const char *suffix = "";
+	if (g_gametype.integer == GT_WOLF_DM) suffix = "_dm";
+	else if (g_gametype.integer == GT_WOLF_LMS) suffix = "_lms";
+	len = -1;
+	f = 0;
+	if (g_mapScriptDirectory.string[0]) {
+		Com_sprintf(filename, sizeof(filename), "%s/%s%s.script", g_mapScriptDirectory.string, mapname.string, suffix);
+		len = trap_FS_FOpenFile(filename, &f, FS_READ);
+		if (len <= 0 && f) {
+			trap_FS_FCloseFile(f);
+			f = 0;
 		}
-		Q_strcat( filename, sizeof(filename), ".script" );
-		len = trap_FS_FOpenFile( filename, &f, FS_READ );
-		if(len > 0)
-			found = qtrue; 
 	}
-
-	// If it wasn't found, run the standard script
-	if(!found) {
-		Q_strncpyz( filename, "maps/", sizeof(filename) );
-		Q_strcat( filename, sizeof(filename), mapname.string );
-
-		if ( g_gametype.integer == GT_WOLF_LMS ) {
-			Q_strcat( filename, sizeof(filename), "_lms" );
-		}
-
-		Q_strcat( filename, sizeof(filename), ".script" );
-
-		len = trap_FS_FOpenFile( filename, &f, FS_READ );
+	if (len <= 0) {
+		Com_sprintf(filename, sizeof(filename), "maps/%s%s.script", mapname.string, suffix);
+		len = trap_FS_FOpenFile(filename, &f, FS_READ);
 	}
 
 	// make sure we clear out the temporary scriptname
@@ -423,7 +413,7 @@ G_Script_ParseSpawnbot
 */
 void G_Script_ParseSpawnbot( char **ppScript, char params[], int paramsize )
 {
-	qboolean	parsingCharacter = qfalse;
+	bool characterOption = false;
 	char		*token;
 
 	token = COM_ParseExt(ppScript, qfalse );
@@ -432,27 +422,12 @@ void G_Script_ParseSpawnbot( char **ppScript, char params[], int paramsize )
 		// a custom character, which we will need to precache on the client
 
 		// did we just see a '/character' parm?
-		if( parsingCharacter ) {
-
-			parsingCharacter = qfalse;
-
+		if( token[0] == '/' ) {
+			characterOption = !Q_stricmp(token, "/character");
+		} else if( characterOption && Q_stricmp(token, "or") ) {
+			// Publish the path now. Parsing the character here would reenter the
+			// mapscript tokenizer before the animation tables have been initialized.
 			G_CharacterIndex( token );
-
-			if( !BG_FindCharacter( token ) ) {
-				bg_character_t *character = BG_FindFreeCharacter( token );
-
-				Q_strncpyz( character->characterFile, token, sizeof(character->characterFile) );
-
-				if( !G_RegisterCharacter( token, character ) ) {
-					G_Error( "ERROR: G_Script_ParseSpawnbot: failed to load character file '%s'\n", token );
-				}
-			}
-
-#ifdef DEBUG
-			G_DPrintf( "precached character %s\n", token );
-#endif
-		} else if( !Q_stricmp( token, "/character" ) ) {
-			parsingCharacter = qtrue;
 		}
 
 		if( strlen( params ) )		// add a space between each param
@@ -633,7 +608,7 @@ void G_Script_ScriptParse( gentity_t *ent )
 					}
 				} else
 				// hackly precaching of custom characters
-				if( !Q_stricmp(token, "spawnbot") )	{
+				if( !Q_stricmp(action->actionString, "spawnbot") ) {
 					// this is fairly indepth, so I'll move it to a separate function for readability
 					G_Script_ParseSpawnbot( &pScript, params, MAX_INFO_STRING );
 				} else 	{
@@ -816,11 +791,11 @@ G_Script_ScriptEvent
 void G_Script_ScriptEvent( gentity_t *ent, const char* eventStr, const char* params )
 {
     // Capture labels before map handlers can remove or mutate the objective.
-    if (ent && (g_logOptions.integer & LOGOPTS_OBJECTIVE)) {
+    if (ent) {
         if (!Q_stricmp(eventStr, "trigger") && params && !Q_stricmp(params, "dropped") && ent->item && ent->item->giType == IT_TEAM) {
             const char* team = ent->item->giTag == PW_REDFLAG ? "allies" : "axis";
-            G_LogPrintf("xmod popup: %s dropped \"%s\"\n", team, G_ObjectiveLogName(ent));
-        } else if (!Q_stricmp(eventStr, "destroyed") || !Q_stricmp(eventStr, "exploded")) {
+            G_ObjectiveEvent(va("xmod popup: %s dropped \"%s\"\n", team, G_ObjectiveLogName(ent)));
+        } else if ((g_logOptions.integer & LOGOPTS_OBJECTIVE) && (!Q_stricmp(eventStr, "destroyed") || !Q_stricmp(eventStr, "exploded"))) {
             G_LogPrintf("xmod objective: %s \"%s\"\n", eventStr, G_ObjectiveLogName(ent));
         }
     }

@@ -153,7 +153,8 @@ const ScriptProperty properties[] = {
     {"coolRate", WSF_COOLRATE}, {"headshotWeapon", WSF_HEADSHOT},
     {"bulletReflection", WSF_REFLECTION}, {"DistanceFalloff", WSF_FALLOFF},
     {"GibbingWeapon", WSF_GIBBING}, {"movementSpeedScale", WSF_MOVESPEED},
-    {"uses", WSF_USES}
+    {"uses", WSF_USES}, {"minHeadshotDamage", WSF_MIN_HEADSHOT_DAMAGE},
+    {"headshotRatio", WSF_HEADSHOT_RATIO}
 };
 
 bool parseBoth(ScriptLexer& lexer, weaponScriptDef_t& script, const char* filename) {
@@ -206,8 +207,8 @@ bool parseBoth(ScriptLexer& lexer, weaponScriptDef_t& script, const char* filena
             }
         } else {
             if (!XmodParseFiniteDecimal(token, value) || !(value >= 0 && value <= 65535)) return false;
-            if (field != WSF_SPREAD_RATIO && field != WSF_MOVESPEED && value != (int)value) return false;
-            if ((field == WSF_SPREAD_RATIO || field == WSF_MOVESPEED) && value > 100) return false;
+            const bool fractional = field == WSF_SPREAD_RATIO || field == WSF_MOVESPEED || field == WSF_HEADSHOT_RATIO;
+            if (fractional ? value > 100 : value != (int)value) return false;
         }
         script.present |= 1u << field;
         script.values[field] = (float)value;
@@ -323,8 +324,8 @@ void G_BuildWeaponScriptInfo(int weapon, char* info, int size) {
     if (script->killMessage2[0]) Info_SetValueForKey(info,"l",script->killMessage2);
     if (script->selfKillMessage[0]) Info_SetValueForKey(info,"s",script->selfKillMessage);
     char values[384];
-    Com_sprintf(values,sizeof(values),"%u",script->present);
-    for (int i = 0; i < WSF_COUNT; ++i) Q_strcat(values,sizeof(values),va(",%.9g",script->values[i]));
+    Com_sprintf(values,sizeof(values),"%u",script->present & ((1u << WSF_CLIENT_FIELD_COUNT) - 1));
+    for (int i = 0; i < WSF_CLIENT_FIELD_COUNT; ++i) Q_strcat(values,sizeof(values),va(",%.9g",script->values[i]));
     Info_SetValueForKey(info,"v",values);
 }
 

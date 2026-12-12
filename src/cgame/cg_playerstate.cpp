@@ -212,6 +212,23 @@ A respawn happened this snapshot
 ================
 */
 void CG_Respawn( qboolean revived ) {
+    if (!revived && !cg.demoPlayback && cg.snap->ps.clientNum == cg.clientNum) {
+        static const char *const classes[] = { "Soldier", "Medic", "Engineer", "Fieldops", "Covertops" };
+        static const char *const teams[] = { "free", "axis", "allies", "spectator" };
+        const int team = cg.snap->ps.persistant[PERS_TEAM];
+        const int cls = cg.snap->ps.stats[STAT_PLAYER_CLASS];
+        if ((team == TEAM_AXIS || team == TEAM_ALLIES) && cls >= 0 && cls < NUM_PLAYER_CLASSES) {
+            if ((cg_autoexec.integer & 2) && cg.profileClass != cls)
+                CG_ExecPlayerProfile(classes[cls]);
+            cg.profileClass = cls;
+        }
+        if (team >= TEAM_FREE && team <= TEAM_SPECTATOR) {
+            if ((cg_autoexec.integer & 4) && cg.profileTeam != team)
+                CG_ExecPlayerProfile(teams[team]);
+            cg.profileTeam = team;
+        }
+    }
+
 	cg.serverRespawning = qfalse;	// Arnout: just in case
 
 	// no error decay on player movement

@@ -1,12 +1,64 @@
-# Xmod 2.0.4
+# Xmod 2.0.5
 
 ## English
 
-Updated: 2026-10-09 · Unreleased
+Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
-  - Fixed macOS architecture checks and Universal packaging in GitHub Actions; added missing Alpine Linux headers.
+  - Keep Axis and Allies in separate intermission columns, with adaptive rows and spectators below.
+  - Publish the configured server website in server browser details.
+  - Open and close the skill debug log when g_debugSkills changes during a round.
+  - Send JXAC heartbeats over the available binary channel as well, so HUD traffic can no longer suppress the only heartbeat.
+  - Restore default XP thresholds when a custom skill table decreases, including across disabled levels.
+  - Keep /ma messages private when admin chat is disabled and accept quoted chat input.
+  - Separate long command names in the admin help list.
+  - Lua reports whether built-in or custom server votes are enabled.
+  - The Next Campaign button uses the campaign vote and its own permission in both menu styles.
+  - Preserve all 27 vote restriction bits when opening the voting menu or submitting a question.
+  - Restore forced-cvar test coverage and verify the Antirush v5 presets.
+  - Apply legacy Antirush changes during the current round and prevent long protection timers from expiring immediately.
+  - Restore every saved fireteam member across map changes, including the last slot.
+  - Validate numeric votes for toggles, warmup damage and time limits.
+  - Preserve fractional XP rates when shuffling teams by XP and handle zero elapsed play time.
+  - Reject gametype votes with trailing text in the mode number.
+  - Reserve entity slots when dropping health or ammo packs on death or disconnect.
+  - Show later server MOTD lines after empty entries on the Classic loading screen.
+  - Explicit snaps rules take priority. Without a rule, clients follow the snapshot rate advertised by the server.
+  - Mission briefings and the campaign limbo map check use the connected server's map name.
+  - The vote mask updates immediately when match start or match restart voting is toggled.
+  - Admin account lookup resolves offline GUIDs after a restart and rejects ambiguous suffixes.
+  - Warmup damage mode 1 protects teammates even with friendly fire enabled.
+  - Friendly-fire bit 8 enables explosive damage to friendly vehicles. Bit 64 allows landmine damage to teammates when general team damage is off.
+  - `!useredit` saves admin levels, greeting text, greeting audio and notes across server restarts. Note edits validate line numbers.
+  - Fixed `!unban` removing an unrelated ban when an argument or GUID started with its numeric ID.
+  - Lua can read and update live entity spawn fields, including rotation and target names.
+  - Fixed immediate admin cancellation for timed public votes.
+  - Map scripts can create entities and change their class after map startup.
+  - Release PK3s now embed the same staged client binaries as the ZIP.
+  - Custom bullet hit models recognize enemies in free-for-all with friendly fire disabled.
+  - Fixed Linux server build errors from `min` and `max` macros, including the XP calculation on x86 and x64. Incremental Make builds refresh server objects after entity layout changes.
+  - `!levdelete` migrates online and offline accounts to the target level and updates permissions immediately.
+  - Fixed active players being moved to spectator when a former camera target died.
+  - Fixed Deathmatch script syntax on SP Delivery TE, V2 Base and Warbell.
+  - Restored the loading-door switch sounds and timed alarm on SP Delivery TE.
+  - Removed the truck crate collision barrier when Supply starts in Deathmatch.
+  - Fixed missing Deathmatch camera targets on Caen, Caen2 and Braundorf B4, including Braundorf's end-of-round view.
+  - Connected ten display and sound settings, including tracers, team locations and spectator names. Fixed speedometer units and peak speeds.
+  - Applied JXAC scan timing, warning limits and the configured screenshot quality.
+  - Restored authenticated admin levels from SQLite across map changes and module reloads; new connections cannot inherit another player's session.
+  - Fixed the XP display after rejoining a team, retained fractional XP across map changes, and preserved new XP on manual restarts in a map-vote cycle.
+  - Fixed the campaign-start XP reset for saved accounts when `g_xpSave` includes bit 2.
+  - Restored saved XP when warmup restarts the map during a player's first GUID check.
+  - Saved final session data and XP before closing SQLite during map shutdown.
+  - Prevented delayed first spawns after warmup or map restarts from forcing players into another respawn wave.
+  - Fixed macOS Universal packaging and Alpine Linux headers. All three packaged Mac modules passed native load tests on Intel and Apple Silicon.
   - Fixed configuration documentation lookup on case-sensitive filesystems to unblock Linux documentation builds.
+  - Kept heartbeat and screenshot transport failures out of permanent cheat bans.
+  - Detected CCHookReloaded 1.4.0 with DEP disabled on Windows x86; confirmed a GAMEHACK kick in a local live test.
+  - Windows screenshots copy the displayed image before readback; interrupted captures are marked unverified, and confirmed cheat reports precede image uploads.
+  - Stopped labelling connected JXAC clients as clean without evidence; restored in-game status output with reported memory scan coverage.
+  - Bounded native module scanning, synchronized live JXAC toggles and preserved legacy signature log/kick/ban actions.
+  - JXAC corrects built-in cvar limits instead of kicking or banning; explicit rules take precedence, disabled checks clear their limits and unavailable cvars are tolerated.
   - Removed a duplicate cvar reference that broke Read the Docs builds on Linux.
   - Store relative admin and JXAC logs in the mod directory; default JXAC logs use `jxac/jxac.log`.
   - Prevented duplicate archive members when rebuilding WASM libraries.
@@ -19,18 +71,29 @@ Updated: 2026-10-09 · Unreleased
   - Fixed loading issues caused by oversized MD3 surfaces.
   - Both bombs can be thrown on either team after `/give all`.
   - Fixed Limbo and intermission panels drifting after map changes.
+  - Close an open Limbo menu when the match ends so the intermission accepts input immediately.
   - Fireteam data is correctly reset and reloaded after `vid_restart`.
-  - Corrected the PPSH graphic in the Limbo menu.
+  - Corrected the PPSH weapon card and centered weapon previews at their original proportions.
+  - Limbo locks unavailable weapons and respects reserved class slots and percentage limits.
+  - Restored the selected primary and sidearm after a video restart, including the optional Sten and akimbo pistols.
   - Applied custom weapon settings consistently on the server and client, including zero values and disabled flags.
-  - Reapplied forced cvars continuously and restored them after client restarts.
+  - Reapplied forced cvars continuously and after client restarts, with a visible notice showing corrected values.
   - Preserved chat text and special characters; limited JXAC bulk traffic and adapted UDP screenshot chunks to engine limits.
   - Fixed false JXAC heartbeat timeouts after connecting, map changes and client restarts; cleared stale client state.
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Document how to apply percentage class limits through Windows ET Legacy RCON.
+  - Document friendly-fire flags and reflected damage in the server configuration.
+  - Separated the levelshot and campaign map on the loading screen. Grouped server rules beside a shorter progress bar and widened the mission briefing.
+  - Fit the command map, objectives and loadout on one Limbo screen. The pause menu has two rows. Settings tabs retain pending changes when switching pages.
+  - Restyled server browsing, radio menus and match reports. Standings, mission and player stats have direct tabs.
+  - Scoreboard headers follow the team in each column. First-person weapons and the occupied tank MG render early in crowded scenes.
+  - Show all 64 players on one scoreboard, including spectators. Restyled the fireteam roster and weapon stats. The HUD uses continuous gauges and the original ammo readout over the game world.
+  - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.
-  - Updated mod version, build metadata and PK3/release names to 2.0.4.
+  - Updated mod version, build metadata (including macOS bundles) and PK3/release names to 2.0.5.
   - Separate Axis and Allies bombs with dedicated models and weapon scripts.
   - Nitmod-style intermission with twelve awards, icons and result values.
   - The game world remains visible behind the intermission menu.
@@ -38,30 +101,119 @@ Updated: 2026-10-09 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Added separate tripmine cleanup, Sniper War loadout options and configurable Panzer flight, speed and projectile health.
+  - Health and ammo packs accept fractional throw distances. Servers can select which healing sources remove a poison stack.
+  - Added a compact class and weapon selector plus console-only and graphical killfeed modes.
+  - Added six two-color crosshairs, a manual reinforcement timer and optional map, class and team profiles.
+  - Added selected-player hit regions, round SMG rankings, an optional stats HUD and local lifetime profiles.
+  - Added local offline mail for authenticated players.
+  - Added name filtering, timed language penalties, paged server rules and file-based announcements.
+  - Added an offline N!tmod account, role, XP, ban and mute import with a dry run and repeat protection.
+  - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
+  - Exposed the 184 N!tmod entity and player field entries to Lua, with per-module write protection and player-origin compatibility.
+  - Added Lua obituary replacements, skill vetoes, SHA-1 module allow-lists, startup IPC and loading helpers from PK3 files.
+  - Added targeted item grants, class disguises and reversible player blackouts.
+  - Added admin commands to drop health and ammo packs, poison a player or gib yourself.
+  - Added independent `!burn` and `!nade` rights, explicit all-player targets and an entity capacity check for grenade commands.
+  - Added separate vote, private-message, incognito and team-damage rights. Spectators need an explicit PM observer grant.
+  - Added `!swap_restart` to swap teams and restart the match during warmup or play.
+  - Added offline account filters for level, IP and MAC and direct paging for user and ban lists.
+  - Added separate admin rights for `!warn` and `!passvote` and ban-list filters for issuer and reason.
+  - Switch between Classic Xmod and Modern from the main or pause menu. The game remembers the choice.
+  - Five Modern Limbo layouts with larger command maps and compact loadouts. Voting has tabs for maps, players and other settings.
+  - Map scripts can spawn and remove individual Omni-bots by script name. Maps can define bot markers for sniping, defense and mine placement.
+  - Classic and Modern Limbo show Soldier limits and Rifle-Grenade-War loadouts for all five classes.
+  - Added online and offline XP decay with per-skill floors and configurable exemptions.
+  - Added per-skill level caps, an upgrade switch and a personal total-XP reset threshold.
+  - Added an optional map-vote XP reset cycle with a warning in Classic and Modern.
+  - Added separate airstrike and artillery cooldowns, charge refunds and health/ammo pack lifetimes.
+  - Added optional precise mine contact, per-weapon headshot minimum and multiplier, crouch/stand delays and a tank MG remount delay.
+  - Maps can remove spawn protection on contact with `trigger_removeProtection`.
+  - Classic and Modern intermission map voting with previews, live totals, optional ranked ballots and persistent map history (`g_gametype 6`).
+  - Team Deathmatch with XP or frag scoring, objective bonuses, score HUD and team results in both UI styles (`g_gametype 7`).
+  - Free-for-all Deathmatch with individual frags, independent spawns and ranked standings in both UI styles (`g_gametype 8`).
+  - Bundled 20 N!tmod Deathmatch map scripts, including all 22 green spawn points on Rail Gun.
+  - Public votes for surrender, campaign control, team shuffle/swap, anti-lag and polls. Custom votes load from the server’s editable `votes.db`.
+  - Documented the Xmod and N!tmod feature comparison, original binary evidence and implementation roadmap.
+  - Local MD5 cheat denylist with filename-independent GAMEHACK detection and `!jxac_reload`, without a masterserver.
+  - Bounded Windows memory checks for a compound, source-derived CCHookReloaded fingerprint, including eligible unlisted allocations.
+  - Nitmod-style renderer tamper checks with restart-safe, single-report handling.
   - Complete `server.cfg`, `xmod.cfg` and a blank `server-private.cfg` template in release archives.
   - Sphinx documentation and Read the Docs configuration with searchable command and cvar references.
   - Built-in Antirush and VPN admin commands with permissions, help and audit logs.
   - Persistent VPN IP/range lists and authenticated Xmod GUID exemptions, compatible with the old Java database.
-  - Native Antirush with 30 map presets, objective/trickplant protection, bot holds, class charge drain and an authenticated GUID editor.
+  - Native Antirush with 32 map presets including Railgun and Tramfight, objective/trickplant protection, bot holds, class charge drain and an authenticated GUID editor.
   - Integrated PR #192 VPN providers with bundled JsonCpp and native Windows, Linux and macOS support.
   - Extended VPN release builds to Linux x86/x64/ARM64, macOS Intel/Apple Silicon and separate Alpine/musl modules.
   - `weaponcard03.tga` for the PPSH in the Limbo menu.
   - Round counters for sprees, healing, revives and class achievements.
   - Local Linux 32/64-bit builds on Windows without WSL.
-  - Updated Windows, Linux 32/64-bit and WASM32 builds.
-  - Gitignore rules for the test environment, local tests, screenshots and logs.
-  - `/records`, `!records` and `!stats`, with SQLite map records controlled by `g_mapRecords` (default: 1).
+  - Updated Windows, Linux 32/64-bit and WASM32 builds; rebuilt Windows x86/x64 test DLLs and matching PK3 for 2.0.5.
+  - Gitignore rules for the test environment, local tests, screenshots, logs and cheat samples.
+  - `/records`, `!records` and `!stats`, with SQLite records for kill sprees, frags and revive sprees (`g_mapRecords`, default 1). Admins can clear records with `!delrecords`.
 
 - **Removed:**
   - Obsolete bomb models replaced by the new models.
 
 ## Deutsch
 
-Stand: 09.10.2026 · Noch nicht veröffentlicht
+Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
-  - macOS-Architekturprüfung und Universal-Pakete in GitHub Actions korrigiert; fehlende Alpine-Linux-Header ergänzt.
+  - In der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
+  - Die konfigurierte Server-Website erscheint in den Serverbrowser-Daten.
+  - Das Skill-Debuglog folgt einem Wechsel von g_debugSkills auch in der laufenden Runde.
+  - JXAC sendet Heartbeats zus�tzlich �ber den freien Bin�rkanal, damit HUD-Abfragen nicht die einzige Meldung verdr�ngen.
+  - Fallende XP-Schwellen setzen die jeweilige Fertigkeit auf Standardwerte zur�ck, auch �ber deaktivierte Stufen hinweg.
+  - Nachrichten an /ma bleiben bei deaktiviertem Adminchat privat. Eingaben in Anf�hrungszeichen werden unterst�tzt.
+  - Lange Befehlsnamen in der Adminhilfe werden getrennt angezeigt.
+  - Lua meldet, ob eingebaute oder benutzerdefinierte Serverabstimmungen verfügbar sind.
+  - Die Schaltfläche für die nächste Kampagne verwendet in beiden Menüansichten den Kampagnenbefehl und die zugehörige Abstimmungsfreigabe.
+  - Beim Öffnen des Abstimmungsmenüs und beim Absenden einer Frage bleiben alle 27 Sperrbits erhalten.
+  - Forcecvar-Test repariert und Tests an die Antirush-v5-Kartenregeln angepasst.
+  - Änderungen am klassischen Antirush greifen in der laufenden Runde. Lange Schutzzeiten laufen beim Aktivieren nicht mehr sofort ab.
+  - Beim Kartenwechsel bleiben alle gespeicherten Fireteam-Mitglieder bis zum letzten Platz erhalten.
+  - Abstimmungen akzeptieren nur zulässige Zahlenwerte für Schalter, Aufwärmschaden und Zeitlimit.
+  - XP-Teamverteilung wertet auch kleine XP-Raten aus und behandelt Spieler ohne verstrichene Spielzeit.
+  - Spielmodus-Abstimmungen mit Text hinter der Modusnummer werden abgewiesen.
+  - Bei Paketabwürfen nach Tod oder Verbindungsabbruch bleiben Entity-Plätze für den Spielbetrieb frei.
+  - Der Classic-Ladebildschirm zeigt weitere MOTD-Zeilen auch nach leeren Einträgen.
+  - Explizite snaps-Regeln haben Vorrang. Ohne Regel folgt der Client der vom Server gemeldeten Snapshotrate.
+  - Missionsbriefing und Kartenprüfung im Kampagnen-Limbo verwenden den Kartennamen des verbundenen Servers.
+  - Die Abstimmungsmaske aktualisiert Matchstart und Matchneustart sofort nach einer Konfigurationsänderung.
+  - Adminbefehle finden Offline-Konten nach einem Neustart per GUID und weisen mehrdeutige Kurz-IDs zurück.
+  - Warmup-Schadensmodus 1 schützt Mitspieler auch bei aktiviertem Friendly Fire.
+  - Friendly-Fire-Bit 8 erlaubt Explosionsschaden an eigenen Fahrzeugen. Bit 64 erlaubt Landminenschaden an Teammitgliedern bei ausgeschaltetem allgemeinem Teamschaden.
+  - `!useredit` speichert Adminlevel, Begrüßungstext, Begrüßungsaudio und Notizen über Serverneustarts hinweg. Notizbefehle prüfen die Zeilennummer.
+  - `!unban` entfernt bei Argumenten oder GUIDs mit vorangestellter Bann-ID keinen fremden Bann mehr.
+  - Lua kann Spawnfelder aktiver Entities lesen und ändern, einschließlich Drehbewegung und Zielnamen.
+  - Sofortigen Abbruch zeitgesteuerter öffentlicher Abstimmungen durch Admins korrigiert.
+  - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
+  - Die Release-PK3 enthält dieselben bereitgestellten Clientmodule wie das ZIP.
+  - Eigene Treffermodelle erkennen Gegner im Free-for-all auch bei deaktiviertem Friendly Fire.
+  - Buildfehler durch `min`- und `max`-Makros im Linux-Server behoben, auch in der XP-Berechnung auf x86 und x64. Inkrementelle Make-Builds erneuern die Serverobjekte bei geänderter Entity-Struktur.
+  - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und übernimmt die Rechte sofort.
+  - Aktive Spieler bleiben im Spiel, wenn ein zuvor mit der Zuschauerkamera verfolgter Spieler stirbt.
+  - Syntaxfehler in den Deathmatch-Kartenskripten für SP Delivery TE, V2 Base und Warbell behoben.
+  - Auf SP Delivery TE funktionieren die Hebelgeräusche und der zeitgesteuerte Alarm der Ladetore wieder.
+  - Die unsichtbare Sperre der Lkw-Ladung wird beim Deathmatch-Start auf Supply entfernt.
+  - Fehlende Deathmatch-Kameraziele auf Caen, Caen2 und Braundorf B4 behoben, einschließlich der Ansicht zum Rundenende auf Braundorf.
+  - Zehn Anzeige- und Soundoptionen angebunden, darunter Leuchtspuren, Teampositionen und Zuschauernamen. Einheiten und Spitzenwerte des Tachos korrigiert.
+  - JXAC berücksichtigt Prüfzeiten, Warngrenze und eingestellte Screenshot-Qualität.
+  - Bestätigte Adminlevel nach Mapwechseln und Modulneuladungen aus SQLite wiederhergestellt; neue Verbindungen übernehmen keine fremde Sitzung.
+  - XP-Anzeige beim erneuten Teambeitritt korrigiert, XP-Nachkommastellen bei Kartenwechseln und neue XP bei manuellen Neustarts im Kartenwahlzyklus erhalten.
+  - XP-Reset gespeicherter Konten beim Kampagnenstart mit `g_xpSave`-Bit 2 korrigiert.
+  - Gespeicherte XP werden auch geladen, wenn die Karte während der ersten GUID-Prüfung nach dem Warmup neu startet.
+  - Abschließende Sitzungsdaten und XP beim Mapende vor dem Schließen von SQLite gespeichert.
+  - Verspätete erste Spawns nach Warmup oder Map-Restarts schicken Spieler nicht mehr in eine zusätzliche Respawn-Welle.
+  - macOS-Universal-Pakete und Alpine-Linux-Header korrigiert. Alle drei gepackten Mac-Module bestanden die nativen Ladetests auf Intel und Apple Silicon.
   - Config-Dokumentation auch auf Dateisystemen mit Groß-/Kleinschreibung korrekt gefunden; Linux-Dokumentationsbuilds repariert.
+  - Heartbeat- und Screenshot-Übertragungsfehler von permanenten Cheatsperren ausgenommen.
+  - CCHookReloaded 1.4.0 unter Windows x86 mit deaktiviertem DEP erkannt; GAMEHACK-Kick im lokalen Live-Test bestätigt.
+  - Windows-Screenshots kopieren das angezeigte Bild vor dem Auslesen; unterbrochene Aufnahmen gelten als ungeprüft, bestätigte Cheatmeldungen haben Vorrang vor Bilduploads.
+  - Verbundene JXAC-Clients nicht mehr unbelegt als sauber markiert; Statusausgabe im Spiel samt gemeldeter Speicherprüfung wiederhergestellt.
+  - Native Modulprüfung begrenzt, laufende JXAC-Umschaltungen synchronisiert und Log-/Kick-/Ban-Aktionen alter Signaturen getrennt.
+  - JXAC korrigiert eingebaute Cvar-Grenzen statt zu kicken oder zu bannen; ausdrückliche Regeln haben Vorrang, deaktivierte Prüfungen entfernen ihre Grenzen und fehlende Cvars werden toleriert.
   - Doppelte Cvar-Referenz entfernt, die Read-the-Docs-Builds unter Linux verhinderte.
   - Relative Admin- und JXAC-Logs im Mod-Verzeichnis abgelegt; JXAC verwendet standardmäßig `jxac/jxac.log`.
   - Doppelte Archiveinträge beim erneuten Bauen der WASM-Bibliotheken verhindert.
@@ -74,18 +226,29 @@ Stand: 09.10.2026 · Noch nicht veröffentlicht
   - Ladeprobleme durch zu große MD3-Modellflächen behoben.
   - Beide Bomben nach `/give all` unabhängig vom Team verwendbar.
   - Verschieben von Limbo- und Intermission-Panels bei Mapwechseln behoben.
+  - Ein offenes Limbo-Menü schließt sich am Matchende, damit der Abschlussbildschirm sofort Eingaben annimmt.
   - Fireteam-Daten nach `vid_restart` korrekt zurückgesetzt und neu geladen.
-  - Fehlerhafte PPSH-Grafik im Limbo-Menü korrigiert.
+  - PPSH-Waffenkarte korrigiert und Waffenvorschauen mit ihren ursprünglichen Proportionen zentriert.
+  - Limbo sperrt nicht verfügbare Waffen und berücksichtigt reservierte Klassenplätze sowie prozentuale Limits.
+  - Primärwaffe und Seitenwaffe nach einem Grafikneustart wiederhergestellt, einschließlich optionaler Sten und Akimbo-Pistolen.
   - Eigene Waffeneinstellungen auf Server und Client durchgängig angewendet, einschließlich Nullwerten und deaktivierten Flags.
-  - Erzwungene Cvars laufend durchgesetzt und nach Client-Neustarts wiederhergestellt.
+  - Erzwungene Cvars laufend und nach Client-Neustarts durchgesetzt, mit sichtbarer Meldung der korrigierten Werte.
   - Chattext und Sonderzeichen erhalten; JXAC-Massendaten gedrosselt und UDP-Screenshot-Blöcke an Engine-Grenzen angepasst.
   - Falsche JXAC-Heartbeat-Timeouts nach Verbindung, Mapwechseln und Client-Neustarts behoben; veraltete Clientzustände bereinigt.
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
 
 - **Modified:**
+  - Anwendung prozentualer Klassenlimits per RCON unter Windows mit ET Legacy dokumentiert.
+  - Die Serverkonfiguration erklärt die Friendly-Fire-Bits und die Berechnung des reflektierten Schadens.
+  - Ladebildschirm mit getrenntem Mapbild und Kampagnenkarte, mehr Platz fürs Briefing und Serverregeln neben dem kürzeren Ladebalken.
+  - Kommandokarte, Ziele und Ausrüstung auf einer Limbo-Seite. Das ESC-Menü hat zwei Reihen. Beim Reiterwechsel bleiben ausstehende Einstellungen erhalten.
+  - Serverbrowser, Funkmenüs und Spielauswertung überarbeitet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
+  - Scoreboard-Überschriften folgen dem Team in jeder Spalte. Die eigene Waffe und das besetzte Tank-MG werden bei voller Szene früh gezeichnet.
+  - Alle 64 Spieler einschließlich Zuschauer auf einem Scoreboard sichtbar. Fireteam-Liste und Waffenstatistik überarbeitet. Das HUD zeigt durchgehende Balken und die ursprüngliche Munitionsanzeige direkt über der Spielwelt.
+  - JXAC versucht vor bestätigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
   - Bearbeitbare Antirush-Regeln neben den Servermodulen statt in der PK3 ausgeliefert.
-  - Modversion, Build-Metadaten und PK3-/Release-Namen auf 2.0.4 angehoben.
+  - Modversion, Build-Metadaten (einschließlich macOS-Bundles) und PK3-/Release-Namen auf 2.0.5 angehoben.
   - Eigene Bomben für Axis und Allies mit getrennten Modellen und Waffenskripten.
   - Intermission mit zwölf Auszeichnungen, Icons und Ergebniswerten im Nitmod-Stil.
   - Spielwelt bleibt hinter dem Intermission-Menü sichtbar.
@@ -93,19 +256,56 @@ Stand: 09.10.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Separate Stolperminen-Bereinigung, Sniper-War-Ausrüstung sowie Panzer-Flugmodus, Tempo und Projektil-HP ergänzt.
+  - Wurfweiten von Heil- und Munitionspacks akzeptieren Dezimalwerte. Server können einstellen, welche Heilquellen eine Giftwirkung aufheben.
+  - Kompakte Klassen- und Waffenwahl sowie Killfeed mit Konsolenausgabe und wählbarer Namensreihenfolge ergänzt.
+  - Sechs zweifarbige Fadenkreuze, einen manuellen Verstärkungstimer und optionale Karten-, Klassen- und Teamprofile ergänzt.
+  - Trefferzonen des ausgewählten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergänzt.
+  - Lokale Offline-Post für authentifizierte Spieler ergänzt.
+  - Namensfilter, zeitliche Sprachstrafen, blätterbare Serverregeln und Ankündigungen aus Textdateien ergänzt.
+  - Offline-Import für N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergänzt.
+  - Lua-Abfragen für Teamgrößen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergänzt. Serverweite Chatlimits sind optional.
+  - Alle 184 N!tmod-Feldeinträge für Entities und Spieler in Lua verfügbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.
+  - Lua kann Todesmeldungen ersetzen, Skilländerungen stoppen, Module per SHA-1 freigeben, beim Laden per IPC senden und Hilfsdateien aus PK3 lesen.
+  - Gezielte Gegenstandsvergabe, Klassenverkleidung und ein- und ausschaltbare Sichtblenden ergänzt.
+  - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergänzt.
+  - Eigene Rechte für `!burn` und `!nade`, ein ausdrückliches Ziel für alle Spieler und eine Kapazitätsprüfung für Granatenbefehle ergänzt.
+  - Eigene Rechte für Votes, Privatnachrichten, verdeckte Adminlevel und Teamschaden ergänzt. Zuschauer brauchen ein ausdrückliches Recht zum Mitlesen von PMs.
+  - `!swap_restart` tauscht die Teams und startet die Partie im Warmup oder im Spiel neu.
+  - Offlinekonten lassen sich nach Level, IP und MAC filtern. Benutzer- und Banlisten unterstützen direkte Seitenwahl.
+  - Eigene Adminrechte für `!warn` und `!passvote` sowie Banlistenfilter für Ersteller und Grund ergänzt.
+  - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
+  - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.
+  - Kartenskripte können einzelne Omni-bots per Skriptname erzeugen und entfernen. Karten können Botziele für Scharfschützen, Verteidigung und Minenlegen festlegen.
+  - Klassisches und modernes Limbo zeigen Soldier-Limits und die Gewehrgranaten-Ausrüstung für alle fünf Klassen.
+  - Optionalen Online- und Offline-XP-Verfall mit Untergrenze je Skill und einstellbaren Ausnahmen ergänzt.
+  - Stufengrenzen je Skill, eine Aufstiegssperre und eine Reset-Schwelle für persönliche Gesamt-XP ergänzt.
+  - Optionalen XP-Reset im Kartenwahlzyklus mit Ankündigung in Classic und Modern ergänzt.
+  - Separate Wartezeiten für Luftangriffe und Artillerie, Ladungserstattung und Lebensdauer für Gesundheits- und Munitionspakete ergänzt.
+  - Präzisen Minenkontakt, Kopftreffer-Minimum und -Faktor je Waffe sowie Wartezeiten für Haltungswechsel und erneutes Besteigen des Tank-MG ergänzt.
+  - Karten können den Spawnschutz bei Berührung von `trigger_removeProtection` aufheben.
+  - Kartenwahl am Rundenende in beiden UI-Stilen mit Vorschau, Live-Stimmenstand, optionaler Rangwahl und dauerhaftem Kartenverlauf (`g_gametype 6`).
+  - Team Deathmatch mit XP- oder Fragwertung, Zielboni, Punkteanzeige und Teamergebnis in beiden UI-Stilen (`g_gametype 7`).
+  - Free-for-all Deathmatch mit eigener Fragwertung, unabhängigen Spawns und Rangliste in beiden UI-Stilen (`g_gametype 8`).
+  - 20 N!tmod-Kartenskripte für Deathmatch mitgeliefert, einschließlich aller 22 grünen Spawnpunkte auf Rail Gun.
+  - Öffentliche Votes für Teamaufgabe, Kampagnen, Teammischung/-tausch, Antilag und Umfragen. Eigene Votes lädt der Server aus der editierbaren `votes.db`.
+  - Funktionsvergleich Xmod/N!tmod mit Belegen aus den Originalmodulen und priorisiertem Umsetzungsplan dokumentiert.
+  - Lokale MD5-Cheatliste mit dateinamenunabhängiger GAMEHACK-Erkennung und `!jxac_reload`, ohne Masterserver.
+  - Begrenzte Windows-Speicherprüfung für einen kombinierten, aus dem Quellcode abgeleiteten CCHookReloaded-Fingerabdruck ergänzt, auch in passenden nicht gelisteten Speicherblöcken.
+  - Render-Manipulationsprüfung nach Nitmod-Vorbild mit sauberem Neustart und einmaliger Meldung.
   - Vollständige `server.cfg`, `xmod.cfg` und leere Vorlage `server-private.cfg` in Release-Archiven.
   - Sphinx-Dokumentation und Read-the-Docs-Konfiguration mit durchsuchbarer Befehls- und Cvar-Referenz.
   - Antirush- und VPN-Befehle im Adminsystem mit Rechten, Hilfe und Protokollierung.
   - Gespeicherte VPN-IP-/Bereichslisten und authentifizierte Xmod-GUID-Ausnahmen, kompatibel mit der alten Java-Datenbank.
-  - Natives Antirush mit 30 Map-Vorgaben, Objective-/Trickplant-Schutz, Bot-Sperren, Klassenladungsentzug und Editor mit authentifizierten GUID-Rechten.
+  - Natives Antirush mit 32 Map-Vorgaben einschließlich Railgun und Tramfight, Objective-/Trickplant-Schutz, Bot-Sperren, Klassenladungsentzug und Editor mit authentifizierten GUID-Rechten.
   - VPN-Anbieter aus PR #192 mit gebündeltem JsonCpp und nativer Windows-, Linux- und macOS-Unterstützung übernommen.
   - VPN-Release-Builds um Linux x86/x64/ARM64, macOS Intel/Apple Silicon und getrennte Alpine-/musl-Module erweitert.
   - `weaponcard03.tga` für die PPSH im Limbo-Menü.
   - Rundenzähler für Spree-, Heilungs-, Wiederbelebungs- und Klassenleistungen.
   - Lokale Linux-32-/64-Bit-Builds unter Windows ohne WSL.
-  - Aktualisierte Windows-, Linux-32-/64-Bit- und WASM32-Builds.
-  - Gitignore-Regeln für Testumgebung, lokale Tests, Screenshots und Logs.
-  - `/records`, `!records` und `!stats` mit SQLite-Maprekorden über `g_mapRecords` (Standard: 1).
+  - Aktualisierte Windows-, Linux-32-/64-Bit- und WASM32-Builds; Windows-x86/x64-Test-DLLs und passende PK3 für 2.0.5 neu gebaut.
+  - Gitignore-Regeln für Testumgebung, lokale Tests, Screenshots, Logs und Cheat-Dateien.
+  - `/records`, `!records` und `!stats` mit SQLite-Rekorden für Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins können Rekorde mit `!delrecords` löschen.
 
 - **Removed:**
   - Alte, ersetzte Bombenmodelle.

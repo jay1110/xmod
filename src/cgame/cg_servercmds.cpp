@@ -37,8 +37,10 @@ static void CG_ParseScore( team_t team ) {
 	if( team == TEAM_AXIS ) {
 		cg.numScores = 0;
 		
-		cg.teamScores[0] = atoi( CG_Argv( 1 ) );
-		cg.teamScores[1] = atoi( CG_Argv( 2 ) );
+		if (cgs.gametype != GT_WOLF_TDM) {
+			cg.teamScores[0] = atoi( CG_Argv( 1 ) );
+			cg.teamScores[1] = atoi( CG_Argv( 2 ) );
+		}
 		
 		offset = 4;
 	} else {
@@ -126,6 +128,7 @@ void CG_ParseServerinfo( void ) {
 
 	info = CG_ConfigString( CS_SERVERINFO );
 	cg_gameType.integer = cgs.gametype = (gametype_t)atoi( Info_ValueForKey( info, "g_gametype" ) );
+	cgs.xpCycleLimit = atoi(Info_ValueForKey(info, "g_resetXPMapCount"));
 	cg_antilag.integer = cgs.antilag = atoi( Info_ValueForKey( info, "g_antilag" ) );
 	if ( !cgs.localServer ) {
 		trap_Cvar_Set("g_gametype", va("%i", cgs.gametype));
@@ -265,6 +268,13 @@ CG_ParseXmodinfo
 Jaybird
 ==================
 */
+static void CG_ReadTeamLimit(Cvar &limit, const char *wire, bool percent = false) {
+	const size_t length = strlen(wire);
+	if (!length) limit.set("-1");
+	else if (percent || wire[length - 1] == 'p') limit.set(va("%d%%", atoi(wire)));
+	else limit.set(wire);
+}
+
 void CG_ParseXmodinfo( void) {
     const char* const info = cgs.rpcsXmodinfo;
 
@@ -291,20 +301,24 @@ void CG_ParseXmodinfo( void) {
     cvars::bg_weapons.set        ( Info_ValueForKey( info, "c" ));
     cvars::bg_wolfrof.set        ( Info_ValueForKey( info, "d" ));
 
-    // Class Restrictions
-    cvars::bg_maxEngineers.set ( Info_ValueForKey( info, "e" ));
-   	cvars::bg_maxMedics.set    ( Info_ValueForKey( info, "f" ));
-   	cvars::bg_maxFieldOps.set  ( Info_ValueForKey( info, "g" ));
-   	cvars::bg_maxCovertOps.set ( Info_ValueForKey( info, "h" ));
+    cvars::bg_rifleGrenadeWar.set(Info_ValueForKey(info, "rgw"));
+    cvar::Cvar *const limits[] = { &cvars::bg_maxSoldiers, &cvars::bg_maxMedics,
+        &cvars::bg_maxEngineers, &cvars::bg_maxFieldOps, &cvars::bg_maxCovertOps };
+    const char *const keys[] = { "sl", "f", "e", "g", "h" };
+    const int percentMask = atoi(Info_ValueForKey(info, "cpct"));
+    for (int c = 0; c < NUM_PLAYER_CLASSES; ++c) {
+        CG_ReadTeamLimit(*limits[c], Info_ValueForKey(info, keys[c]), (percentMask & (1 << c)) != 0);
+    }
 
 	// Max weapons
-	cvars::bg_maxPanzers.set       ( Info_ValueForKey( info, "i" ));
-	cvars::bg_maxMG42s.set         ( Info_ValueForKey( info, "j" ));
-	cvars::bg_maxMortars.set       ( Info_ValueForKey( info, "k" ));
-	cvars::bg_maxGrenLaunchers.set ( Info_ValueForKey( info, "l" ));
-	cvars::bg_maxFlamers.set       ( Info_ValueForKey( info, "m" ));
-	cvars::bg_maxM97s.set          ( Info_ValueForKey( info, "n" ));
-	cvars::bg_maxPPSHs.set         ( Info_ValueForKey( info, "K" ));
+	CG_ReadTeamLimit(cvars::bg_maxPanzers, Info_ValueForKey( info, "i" ));
+	CG_ReadTeamLimit(cvars::bg_maxMG42s, Info_ValueForKey( info, "j" ));
+	const char *mortarLimit = Info_ValueForKey(info, "mt");
+	CG_ReadTeamLimit(cvars::bg_maxMortars, *mortarLimit ? mortarLimit : Info_ValueForKey(info, "k"));
+	CG_ReadTeamLimit(cvars::bg_maxGrenLaunchers, Info_ValueForKey( info, "l" ));
+	CG_ReadTeamLimit(cvars::bg_maxFlamers, Info_ValueForKey( info, "m" ));
+	CG_ReadTeamLimit(cvars::bg_maxM97s, Info_ValueForKey( info, "n" ));
+	CG_ReadTeamLimit(cvars::bg_maxPPSHs, Info_ValueForKey( info, "K" ));
 
     // Skill-5 cvar propagation.
     cvars::bg_sk5_battle.set    ( Info_ValueForKey( info, "o" ));
@@ -341,7 +355,17 @@ void CG_ParseXmodinfo2( void) {
 
     cvars::bg_doubleJump.set      ( Info_ValueForKey( info, "A" ));
     cvars::bg_djHeight.set        ( Info_ValueForKey( info, "B" ));
+    const int crouchStand = atoi(Info_ValueForKey(info, "csd"));
+    const int standCrouch = atoi(Info_ValueForKey(info, "scd"));
+    if (crouchStand != cvars::bg_crouchStandDelay.ivalue || standCrouch != cvars::bg_standCrouchDelay.ivalue) {
+        cvars::bg_crouchStandDelay.set(crouchStand);
+        cvars::bg_standCrouchDelay.set(standCrouch);
+        cg.lastPredictedCommand = 0;
+        cg.backupStateTail = cg.backupStateTop;
+        cg.lastPhysicsTime = -1;
+    }
     cvars::bg_weaponsenable.set   ( Info_ValueForKey( info, "C" ));
+    cgs.knifeOnly = atoi(Info_ValueForKey(info, "knife")) != 0;
 
     // g_noReload and g_noCharge synced for bgame
     cvars::g_noReload.set         ( Info_ValueForKey( info, "D" ));
@@ -670,6 +694,7 @@ Called on load to set the initial values from configure strings
 ================
 */
 void CG_SetConfigValues( void ) {
+	CG_ParseDeathmatchInfo(CG_ConfigString(CS_MULTI_INFO));
 	cgs.levelStartTime = atoi( CG_ConfigString( CS_LEVEL_START_TIME ) );
 	cgs.intermissionStartTime = atoi( CG_ConfigString( CS_INTERMISSION_START_TIME ) );		
 	cg.warmupEndTime = atoi( CG_ConfigString( CS_WARMUP ) );
@@ -862,6 +887,9 @@ void CG_ConfigStringModified( void )
             CG_QueueMusic();
             return;
 
+        case CS_SYSTEMINFO:
+            CG_ReadSnapshotRate();
+            break;
         case CS_SERVERINFO:
             CG_ParseServerinfo();
             return;
@@ -872,6 +900,10 @@ void CG_ConfigStringModified( void )
 
         case CS_WOLFINFO:
             CG_ParseWolfinfo();
+            return;
+
+        case CS_MULTI_INFO:
+            CG_ParseDeathmatchInfo(csval);
             return;
 
         case CS_FIRSTBLOOD:
@@ -1187,6 +1219,7 @@ require a reload of all the media
 ===============
 */
 static void CG_MapRestart( void ) {
+    trap_Cvar_Set("cg_spawnTimer_set", "-1");
 	if ( cg_showmiss.integer ) {
 		CG_Printf( "CG_MapRestart\n" );
 	}
@@ -1678,6 +1711,7 @@ void CG_VoiceChatLocal( int mode, qboolean voiceOnly, int clientNum, int teamNum
 	sfxHandle_t snd;
 	qhandle_t	sprite;
 	bufferedVoiceChat_t vchat;
+	std::string location;
 	const char *loc = " ";			// NERVE - SMF
 
 /*	// NERVE - SMF - don't do this in wolfMP
@@ -1713,7 +1747,8 @@ void CG_VoiceChatLocal( int mode, qboolean voiceOnly, int clientNum, int teamNum
 
 			if( mode != SAY_ALL ) {
 				// NERVE - SMF - get location
-				loc = BG_GetLocationString( origin );
+				loc = (cg_locations.integer & 2) && locationDB.getLocation(origin, location)
+				    ? location.c_str() : BG_GetLocationString(origin);
 				if( !loc || !*loc ) {
 					loc = " ";
 				}
@@ -1913,7 +1948,7 @@ void CG_topshotsParse_cmd(qboolean doBest)
 		if(ts->cWeapons < WS_MAX * 2) {
 			BG_cleanName(cgs.clientinfo[cnum].name, name, 17, qfalse);
 			Q_strncpyz(ts->strWS[ts->cWeapons++],
-						va("%-12s %5.1f %4d/%-4d %5d  %s",
+						va("%s\t%.1f\t%d/%d\t%d\t%s",
 															aWeaponInfo[iWeap-1].pszName,
 															acc, hits, atts,
 															kills,
@@ -1981,18 +2016,18 @@ void CG_parseWeaponStatsGS_cmd(void)
 				int nDeaths = atoi(CG_Argv(iArg++));
 				int nHeadshots = atoi(CG_Argv(iArg++));
 
-				Q_strncpyz(strName, va("%-12s  ", aWeaponInfo[i].pszName), sizeof(strName));
+				Q_strncpyz(strName, va("%s\t", aWeaponInfo[i].pszName), sizeof(strName));
 				if((nShots > 0 || nHits > 0) && i != WS_GOOMBA) {
 					int shots = nSubShots ? nSubShots : nShots;
-					Q_strcat(strName, sizeof(strName), va("%5.1f %4d/%-4d ",
+					Q_strcat(strName, sizeof(strName), va("%.1f\t%d/%d\t",
 														((shots == 0) ? 0.0f : (float)(nHits*100.0f/(float)shots)),
 														nHits, nShots));
 				} else {
-					Q_strcat(strName, sizeof(strName), va("                "));
+					Q_strcat(strName, sizeof(strName), "\t\t");
 				}
 
 				Q_strncpyz(gs->strWS[gs->cWeapons++],
-						   va("%s%5d %6d%s", strName, nKills, nDeaths, ((aWeaponInfo[i].fHasHeadShots) ? va(" %9d", nHeadshots) : "")),
+						   va("%s%d\t%d%s", strName, nKills, nDeaths, ((aWeaponInfo[i].fHasHeadShots) ? va("\t%d", nHeadshots) : "")),
 						   sizeof(gs->strWS[0]));
 
 				if(nShots > 0 || nHits > 0 || nKills > 0 || nDeaths) {
@@ -2020,7 +2055,7 @@ void CG_parseWeaponStatsGS_cmd(void)
 		}
 	}
 
-	Q_strncpyz(gs->strRank, va("%-13s %d", ((ci->team == TEAM_AXIS) ? rankNames_Axis : rankNames_Allies)[ci->rank], xp), sizeof(gs->strRank));
+	Q_strncpyz(gs->strRank, va("%s\t%d", ((ci->team == TEAM_AXIS) ? rankNames_Axis : rankNames_Allies)[ci->rank], xp), sizeof(gs->strRank));
 
 	if(skillMask != 0) {
 		char *str;
@@ -2043,18 +2078,18 @@ void CG_parseWeaponStatsGS_cmd(void)
 				if (skillLevels[i][ci->skill[i]+j] == -1)
 					str = va(" %d", ci->skillpoints[i]);
 				else
-					str = va("%4d/%-4d", ci->skillpoints[i], skillLevels[i][ci->skill[i]+j]);
+					str = va("%d/%d", ci->skillpoints[i], skillLevels[i][ci->skill[i]+j]);
 			} else {
 				// CHRUKER: b023 - Fixing indentation
-				str = va(" %-8d", ci->skillpoints[i]);
+				str = va("%d", ci->skillpoints[i]);
 			}
 
 			if(cgs.gametype == GT_WOLF_CAMPAIGN) {
 				// CHRUKER: b023 - Fixing indentation
-				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%-15s %3d %-15s %6d", skillNames[i], ci->skill[i], str, ci->medals[i]), sizeof(gs->strSkillz[0]));
+				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%s\t%d\t%s\t%d", skillNames[i], ci->skill[i], str, ci->medals[i]), sizeof(gs->strSkillz[0]));
 			} else {
 				// CHRUKER: b023 - Fixing indentation
-				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%-15s %3d %-15s", skillNames[i], ci->skill[i], str),	sizeof(gs->strSkillz[0]));
+				Q_strncpyz(gs->strSkillz[gs->cSkills++], va("%s\t%d\t%s", skillNames[i], ci->skill[i], str),	sizeof(gs->strSkillz[0]));
 			}
 		}
 	}
@@ -2112,7 +2147,7 @@ void CG_parseWeaponStats_cmd(void (txt_dump)(char *))
 														((shots == 0) ? 0.0f : (float)(hits*100.0f/(float)shots)),
 														hits, atts));
 				} else {
-					Q_strcat(strName, sizeof(strName), va("                "));
+					Q_strcat(strName, sizeof(strName), "                ");
 					if(kills > 0 || deaths > 0) fHasStats = qtrue;
 				}
 
@@ -2394,6 +2429,18 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
+    if (!strcmp(cmd, "roundhud")) {
+        if (trap_Argc() == 7 && cg.snap && atoi(CG_Argv(1)) == cg.snap->ps.clientNum) {
+            cgs.hudStatsSubject = cg.snap->ps.clientNum;
+            cgs.hudStatsKills = atoi(CG_Argv(2));
+            cgs.hudStatsDeaths = atoi(CG_Argv(3));
+            cgs.hudStatsSpree = atoi(CG_Argv(4));
+            cgs.hudStatsHead = atoi(CG_Argv(5));
+            cgs.hudStatsOther = atoi(CG_Argv(6));
+            cgs.hudStatsReceivedAt = cg.time;
+        }
+        return;
+    }
     if (!strcmp( cmd, "pmR" )) {
         CG_TextPrint( TPRINT_PM, true );
         return;
@@ -2456,6 +2503,19 @@ static void CG_ServerCommand( void ) {
 		jxac::Client::handleScreenshotRequest( quality );
 		return;
 	}
+
+    if (!strcmp(cmd, "jxac_scan_cvar")) {
+        if (trap_Argc() == 3 && jxac::Client::isEnabled()) {
+            char ticket[32], name[64], value[MAX_CVAR_VALUE_STRING];
+            trap_Argv(1, ticket, sizeof(ticket));
+            trap_Argv(2, name, sizeof(name));
+            if (*ticket && strlen(ticket) <= 10 && strspn(ticket, "0123456789") == strlen(ticket)) {
+                trap_Cvar_VariableStringBuffer(name, value, sizeof(value));
+                trap_SendClientCommand(va("jxac_scan_result %s %d", ticket, value[0] != '\0'));
+            }
+        }
+        return;
+    }
 
 	// JXAC: Handle CVAR request from server
 	if (!strcmp( cmd, "jxac_cvar_req" )) {
@@ -2825,19 +2885,23 @@ static void CG_ServerCommand( void ) {
 	}
 
 	if ( !Q_stricmp( cmd, "tchat" ) ) {
-		const char *s;
-        int team;
-
-        // Jaybird - also track team
-        team = atoi(CG_Argv(4));
-
-		if ( atoi( CG_Argv( 3 ) ) ) {
-			s = CG_LocalizeServerCommand( CG_Argv( 1 ) );
-		} else {
-			s = CG_Argv( 1 );
+		const int team = atoi(CG_Argv(4));
+		std::string message = CG_Argv(1);
+		if ((cg_locations.integer & 2) && trap_Argc() == 9) {
+			const int start = atoi(CG_Argv(5));
+			vec3_t origin;
+			for (int i = 0; i < 3; ++i) origin[i] = atoi(CG_Argv(6 + i));
+			if (start > 0 && size_t(start) < message.size() && message[start - 1] == '(') {
+				const size_t end = message.find("): ", start);
+				std::string name;
+				if (end != std::string::npos && locationDB.getLocation(origin, name) &&
+				    message.size() - (end - start) + name.size() < sizeof(text)) {
+					message.replace(start, end - start, name);
+				}
+			}
 		}
 
-		Q_strncpyz( text, s, sizeof(text) );
+		Q_strncpyz(text, atoi(CG_Argv(3)) ? CG_LocalizeServerCommand(message.c_str()) : message.c_str(), sizeof(text));
 		CG_RemoveChatEscapeChar( text );
 		CG_AddToTeamChat(text, atoi(CG_Argv(2)), team);
 		CG_Printf( "%s\n", text ); // JPW NERVE

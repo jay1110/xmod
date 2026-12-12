@@ -1,5 +1,7 @@
 #include <bgame/impl.h>
 #include <game/xmod_globals.h>
+#include <climits>
+#include <cstdlib>
 
 namespace cmd {
 
@@ -30,8 +32,11 @@ Unban::doExecute( Context& txt )
     
     if (::xmod::g_database && ::xmod::g_database->isOpened()) {
         // First try as numeric ban ID (this is what !banlist shows)
-        int banId = atoi(id.c_str());
-        if (banId > 0 && ::xmod::g_database->unbanById(banId)) {
+        // A GUID may start with decimal digits. Match the entire ban ID.
+        const bool numericId = !id.empty() && id.size() < 32 &&
+                               id.find_first_not_of("0123456789") == string::npos;
+        const long long banId = numericId ? std::strtoll(id.c_str(), nullptr, 10) : 0;
+        if (banId > 0 && banId <= INT_MAX && ::xmod::g_database->unbanById(static_cast<int>(banId))) {
             Buffer buf;
             buf << _name << ": Ban ID " << xvalue( id ) << " removed.";
             printCpm( txt._client, buf, true );

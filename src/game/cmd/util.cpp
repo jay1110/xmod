@@ -77,6 +77,8 @@ commandForName( const string& name )
     if (found != registry.end())
         return found->second;
 
+    if (key == "showbans") return registry.at("banlist");
+
     // exact match was not found so we search for unique partially-qualified
     int num = 0;
     const Registry::iterator max = registry.end();
@@ -230,7 +232,7 @@ process( Client* actor, bool silent, string* str )
         return false;
 
     // prepare Context
-    AbstractCommand::Context txt( actor );
+    AbstractCommand::Context txt( actor, silent );
 
     // populate args
     if (str)

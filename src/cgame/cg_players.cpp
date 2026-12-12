@@ -178,6 +178,8 @@ void CG_NewClientInfo( int clientNum ) {
 	// class
 	v = Info_ValueForKey( configstring, "c" );
 	newInfo.cls = atoi( v );
+	v = Info_ValueForKey( configstring, "lc" );
+	newInfo.latchedClass = *v ? atoi(v) : newInfo.cls;
 
 	// rank
 	v = Info_ValueForKey( configstring, "r" );
@@ -1361,6 +1363,12 @@ static void CG_PlayerSprites( centity_t *cent ) {
 
 	if ( cg_drawDisconnectIcon.integer && (cent->currentState.eFlags & EF_CONNECTION) ) {
 		CG_PlayerFloatSprite( cent, cgs.media.disconnectShader, 56 );
+		return;
+	}
+
+	if (cgs.gametype == GT_WOLF_DM && cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR) {
+		if (cent->currentState.powerups & (1 << PW_INVULNERABLE))
+			CG_PlayerFloatSprite(cent, cgs.media.spawnInvincibleShader, 56);
 		return;
 	}
 
@@ -2904,6 +2912,8 @@ void CG_DrawPlayer_Limbo( float x, float y, float w, float h, playerInfo_t *pi, 
 }
 
 weaponType_t weaponTypes[] = {
+    { WP_GPG40, "GPG40" },
+    { WP_M7, "M7" },
 	{ WP_MP40,					"MP 40"			},
 	{ WP_THOMPSON,				"THOMPSON"		},
 	{ WP_STEN,					"STEN",			},

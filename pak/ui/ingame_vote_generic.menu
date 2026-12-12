@@ -11,9 +11,9 @@
 // Macros //
 
 #include "ui/menumacros.h"
-		
+
 // Ingame MessageMode Menu //
-	
+
 menuDef
 {
 	name		"ingame_vote_generic"
@@ -23,24 +23,24 @@ menuDef
 	style		WINDOW_STYLE_FILLED
 	// popup
 	// modal
-	
+
 	onOpen
 	{
 		closeAllOtherMenus ;
 		setEditFocus "efleftQuestion:"	// note this depends on the macro + item name
 	}
-	
+
 	onESC
 	{
 		close ingame_vote_generic ;
 	}
-	
+
 	onEnter
 	{
 		close ingame_vote_generic ;
 		uiScript voteGeneric ;
 	}
-	
+
 // Subwindows //
 
 #define SUBWINDOW_WIDTH		320
@@ -49,9 +49,9 @@ menuDef
 #define SUBWINDOW_Y			.5*(WINDOW_HEIGHT-SUBWINDOW_HEIGHT)
 
 	SUBWINDOWBLACK( SUBWINDOW_X, SUBWINDOW_Y, SUBWINDOW_WIDTH, SUBWINDOW_HEIGHT, "ASK A QUESTION" )
-	
+
 	// EDITFIELDLEFT( SUBWINDOW_X+9, SUBWINDOW_Y+16, (SUBWINDOW_WIDTH)-8, 10, "Say:", .2, 8, "cg_messageText", 128, 32 )
-	
+
 	itemDef {
 		name		"efleftbackQuestion:"
 		group		GROUP_NAME
@@ -63,7 +63,7 @@ menuDef
 	}
 	EDITFIELDLEFT( SUBWINDOW_X+4, SUBWINDOW_Y+16, (SUBWINDOW_WIDTH)-12, 10,
 		"Question:", .2, 8, "ui_voteGeneric" onEsc { close ingame_vote_generic }, 128, 128, "Enter your question you want to ask." )
-	
+
 	BUTTON( SUBWINDOW_X+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24, .5*(SUBWINDOW_WIDTH-18), 18,
 		"CANCEL", .3, 14, close ingame_vote_generic ; )
 	BUTTON( SUBWINDOW_X+6+.5*(SUBWINDOW_WIDTH-18)+6, SUBWINDOW_Y+SUBWINDOW_HEIGHT-24, .5*(SUBWINDOW_WIDTH-18), 18,

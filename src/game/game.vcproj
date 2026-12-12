@@ -784,7 +784,11 @@
 						>
 					</File>
 					<File
-						RelativePath=".\cmd\CancelVote.h"
+						RelativePath=".\cmd\VoteDecision.h"
+						>
+					</File>
+					<File
+						RelativePath=".\cmd\Warn.h"
 						>
 					</File>
 					<File
@@ -1628,7 +1632,11 @@
 						>
 					</File>
 					<File
-						RelativePath=".\cmd\CancelVote.cpp"
+						RelativePath=".\cmd\VoteDecision.cpp"
+						>
+					</File>
+					<File
+						RelativePath=".\cmd\Warn.cpp"
 						>
 					</File>
 					<File

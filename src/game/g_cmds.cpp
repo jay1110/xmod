@@ -1,8 +1,11 @@
+#include <game/xp_score.h>
 #include <bgame/impl.h>
 #include <bgame/chat_text.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_lua.h>
 #include <game/g_antirush.h>
+#include <game/g_customvote.h>
+#include <game/g_mapvote.h>
 #include <game/jxac/jxac_server.h>
 #include <bgame/xm_auth_shared.h>
 #include <game/xmod_globals.h>
@@ -89,8 +92,8 @@ void G_SendScore( gentity_t *ent ) {
 //unlagged - true ping
 			}
 
-			if( g_gametype.integer == GT_WOLF_LMS ) {
-				int score = cl->ps.persistant[PERS_SCORE];
+			if( g_gametype.integer == GT_WOLF_LMS || g_gametype.integer == GT_WOLF_DM ) {
+				int score = g_gametype.integer == GT_WOLF_DM ? cl->pers.dmFrags : cl->ps.persistant[PERS_SCORE];
 
 				// Hide score for spectators to prevent revealing who they are spectating
 				if( cl->sess.sessionTeam == TEAM_SPECTATOR ) {
@@ -101,16 +104,8 @@ void G_SendScore( gentity_t *ent ) {
 					(level.time - cl->pers.enterTime) / 60000, g_entities[level.sortedClients[i]].s.powerups, playerClass, respawnsLeft,
 					cl->sess.kills, cl->sess.deaths );
 			} else {
-				int j, totalXP;
-
 				// Hide XP for spectators to prevent revealing who they are spectating
-				if( cl->sess.sessionTeam == TEAM_SPECTATOR ) {
-					totalXP = 0;
-				} else {
-					for( totalXP = 0, j = 0; j < SK_NUM_SKILLS; j++ ) {
-						totalXP += int( cl->sess.skillpoints[j] );
-					}
-				}
+				int totalXP = cl->sess.sessionTeam == TEAM_SPECTATOR ? 0 : G_TotalSkillXP(cl);
 
 				Com_sprintf (entry, sizeof(entry), " %i %i %i %i %i %i %i %i %i", level.sortedClients[i], totalXP, ping, 
 					(level.time - cl->pers.enterTime) / 60000, g_entities[level.sortedClients[i]].s.powerups, playerClass, respawnsLeft,
@@ -340,46 +335,31 @@ void Cmd_Give_f (gentity_t *ent)
 
     string s_subcmd;
     SEngine::argv( 1, s_subcmd );
-    const bool all = (str::toLower( s_subcmd ) == "all");
-
     string s_number;
     SEngine::argv( 2, s_number );
-    const int i_number = atoi( s_number.c_str() );
+    const int amount = atoi(s_number.c_str());
+    G_GivePlayer(ent, str::toLower(s_subcmd), amount, amount != 0);
+}
 
-    if (s_subcmd == "xp") {
-        const int amount = i_number ? i_number : 100;
-            for (int i = 0; i < SK_NUM_SKILLS; i++) {
-                const skillType_t sk = (skillType_t)i;
-                G_AddSkillPoints( ent, sk, amount );
-                G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
+bool G_GivePlayer(gentity_t* ent, const string& s_subcmd, int i_number, bool specificSkill)
+{
+    const bool all = s_subcmd == "all";
+    if (s_subcmd == "xp" || s_subcmd == "skill") {
+        if (s_subcmd == "skill" && specificSkill && (i_number < 0 || i_number >= SK_NUM_SKILLS)) return false;
+        for (int i = 0; i < SK_NUM_SKILLS; ++i) {
+            const skillType_t sk = static_cast<skillType_t>(i);
+            int amount = i_number ? i_number : 100;
+            if (s_subcmd == "skill") {
+                if (specificSkill && i != i_number) continue;
+                const int current = ent->client->sess.skill[sk];
+                amount = current < NUM_SKILL_LEVELS-1
+                    ? xpScore::bounded(skillLevels[sk][current + 1] - static_cast<double>(ent->client->sess.skillpoints[sk]))
+                    : 20;
             }
-        return;
-    }
-
-    if (s_subcmd == "skill") {
-        if (i_number) {
-            // bump specific skill
-            if (i_number >= 0 && i_number < SK_NUM_SKILLS) {
-                const skillType_t sk = (skillType_t)i_number;
-                int amount = 20;
-                if (ent->client->sess.skill[sk] < NUM_SKILL_LEVELS-1)
-                    amount = int( skillLevels[sk][ent->client->sess.skill[sk] + 1] - ent->client->sess.skillpoints[sk] );
-                
-                G_AddSkillPoints( ent, sk, amount );
-                G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
-            }
-        } else {
-            // bump all skills
-            for (int i = 0; i < SK_NUM_SKILLS; i++) {
-                const skillType_t sk = (skillType_t)i;
-                int amount = 20;
-                if (ent->client->sess.skill[sk] < NUM_SKILL_LEVELS-1)
-                    amount = int( skillLevels[sk][ent->client->sess.skill[sk] + 1] - ent->client->sess.skillpoints[sk] );
-                G_AddSkillPoints( ent, sk, amount );
-                G_DebugAddSkillPoints( ent, sk, amount, "give skill" );
-            }
+            G_AddSkillPoints(ent, sk, amount);
+            G_DebugAddSkillPoints(ent, sk, amount, "give skill");
         }
-        return;
+        return true;
     }
 
     if (s_subcmd == "medal") {
@@ -389,12 +369,12 @@ void Cmd_Give_f (gentity_t *ent)
         }
 
         ClientUserinfoChanged( ent-g_entities );
-        return;
+        return true;
     }
 
     if (all || s_subcmd == "health") {
         if (i_number)
-            ent->health += i_number;
+            ent->health = xpScore::bounded(static_cast<double>(ent->health) + i_number);
         else
             ent->health = ent->client->ps.stats[STAT_MAX_HEALTH];
     }
@@ -431,6 +411,8 @@ void Cmd_Give_f (gentity_t *ent)
     if (all || s_subcmd == "keys") {
         ent->client->ps.stats[STAT_KEYS] = (1 << KEY_NUM_KEYS) - 2;
     }
+    return all || s_subcmd == "health" || s_subcmd == "weapons" || s_subcmd == "ammo" ||
+           s_subcmd == "allammo" || s_subcmd == "keys";
 }
 
 
@@ -567,6 +549,11 @@ void Cmd_Kill_f( gentity_t *ent )
 	gentity_t *attacker;
 
 	// Jaybird - slashkill
+	if ((g_gametype.integer == GT_WOLF_TDM && (g_TDMOptions.integer & 2)) ||
+	    (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 4))) {
+		trap_SendServerCommand(ent - g_entities, "print \"Self-kill is disabled for this game mode.\n\"");
+		return;
+	}
 	if (g_slashKill.integer == KILL_DISABLE)
 		return;
 
@@ -608,6 +595,7 @@ void Cmd_Kill_f( gentity_t *ent )
 
 	// Jaybird - #42 - /kill counts as a death
 	ent->client->sess.deaths++;
+        G_RecordProfileEvent(ent, ProfileEvent::Death);
 }
 
 void G_TeamDataForString( const char* teamstr, int clientNum, team_t* team, spectatorState_t* sState, int* specClient ) {
@@ -695,7 +683,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 			return qfalse;	// ignore the request
 		}
 
-		if ( ( (g_gametype.integer == GT_WOLF_LMS && g_lms_teamForceBalance.integer) || g_teamForceBalance.integer ) && !force ) {
+		if ( g_gametype.integer != GT_WOLF_DM && ( (g_gametype.integer == GT_WOLF_LMS && g_lms_teamForceBalance.integer) || g_teamForceBalance.integer ) && !force ) {
 			int		counts[TEAM_NUM_TEAMS];
 
 			counts[TEAM_ALLIES] = TeamCount( ent-g_entities, TEAM_ALLIES );
@@ -728,7 +716,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 	}
 
 	// NERVE - SMF - prevent players from switching to regain deployments
-	if( g_gametype.integer != GT_WOLF_LMS ) {
+	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 		if( ( g_maxlives.integer > 0 || 
 			( g_alliedmaxlives.integer > 0 && ent->client->sess.sessionTeam == TEAM_ALLIES ) || 
 			( g_axismaxlives.integer > 0 && ent->client->sess.sessionTeam == TEAM_AXIS ) ) 
@@ -775,9 +763,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 
 	G_LeaveTank( ent, qfalse );
 	G_RemoveClientFromFireteams( clientNum, qtrue, qfalse );
-	if( g_landminetimeout.integer ) {
-		G_ExplodeMines( ent );
-	}
+	G_LeaveTeamMines(ent);
 	G_FadeItems(ent, MOD_SATCHEL);
 
 	// remove ourself from teamlists
@@ -822,7 +808,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 	}
 
 	if( setweapons ) {
-		G_SetClientWeapons( ent, w1, w2, qfalse );
+		G_SetClientWeapons( ent, w1, w2 );
 	}
 
 	// get and distribute relevent paramters
@@ -878,7 +864,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 	ent->client->pers.autofireteamJoinEndTime = 0;
 
 	if( client->sess.sessionTeam == TEAM_AXIS || client->sess.sessionTeam == TEAM_ALLIES ) {
-		if( g_autoFireteams.integer ) {
+		if( g_autoFireteams.integer && g_gametype.integer != GT_WOLF_DM ) {
 			fireteamData_t* ft = G_FindFreePublicFireteam( client->sess.sessionTeam );
 
 			if( ft ) {
@@ -985,7 +971,7 @@ qboolean G_IsHeavyWeapon( weapon_t weap ) {
 	return qfalse;
 }
 
-int G_PlayerCount( gentity_t* ent, int playerType ) {
+static int G_PlayerCount( gentity_t* ent, team_t team, int playerType ) {
 	int i, j, cnt;
 
 	if( playerType == -1 ) { // we aint checking for a class, so always include ourselves
@@ -1001,7 +987,7 @@ int G_PlayerCount( gentity_t* ent, int playerType ) {
 			continue;
 		}
 
-		if( level.clients[j].sess.sessionTeam != ent->client->sess.sessionTeam ) {
+		if( level.clients[j].sess.sessionTeam != team ) {
 			continue;
 		}
 
@@ -1049,94 +1035,16 @@ int G_TeamCount( gentity_t* ent, weapon_t weap ) {
 	return cnt;
 }
 
-// Note - we do not check soldiers because they are the default fallback class
-bool G_IsClassDisabled( gentity_t* ent, int playerType, bool quiet )
-{
-    int count, pcount;
-    char* msg1 = "^7Sorry, all available^1";
-    char* msg2 = " ^7positions are taken.";
+bool G_IsClassFull(gentity_t *ent, team_t team, int playerClass) {
+    return BG_ClassLimitReached(playerClass, G_PlayerCount(ent, team, -1), G_PlayerCount(ent, team, playerClass));
+}
 
-    if (ent->client->sess.sessionTeam == TEAM_SPECTATOR)
-        return true;
-
-
-    count = G_PlayerCount( ent, -1 );
-    pcount = G_PlayerCount( ent, playerType );
-
-    switch (playerType) {
-	case PC_ENGINEER:
-		if (cvars::bg_maxEngineers.ivalue == -1)
-			return false;
-
-        if (BG_IsPercent(cvars::bg_maxEngineers.svalue)) {
-            int percent = cvars::bg_maxEngineers.ivalue;
-
-            if (pcount >= ceil(count * percent * 0.01f))
-                return true;
-        } else {
-		    if (pcount >= cvars::bg_maxEngineers.ivalue) {
-			    if (!quiet)
-				    CP(va("cp \"%s %s%s\" 1", msg1, "SOLDIER", msg2));
-			    return true;
-		    }
-        }
-		break;
-	case PC_MEDIC:
-		if (cvars::bg_maxMedics.ivalue == -1)
-			return false;
-
-        if (BG_IsPercent(cvars::bg_maxMedics.svalue)) {
-            int percent = cvars::bg_maxMedics.ivalue;
-
-            if (pcount >= ceil(count * percent * 0.01f))
-                return true;
-        } else {
-		    if (pcount >= cvars::bg_maxMedics.ivalue) {
-			    if (!quiet)
-				    CP(va("cp \"%s %s%s\" 1", msg1, "MEDIC", msg2));
-			    return true;
-		    }
-        }
-		break;
-	case PC_FIELDOPS:
-		if (cvars::bg_maxFieldOps.ivalue == -1)
-			return false;
-
-        if (BG_IsPercent(cvars::bg_maxFieldOps.svalue)) {
-            int percent = cvars::bg_maxFieldOps.ivalue;
-
-            if (pcount >= ceil(count * percent * 0.01f))
-                return true;
-        } else {
-		    if (pcount >= cvars::bg_maxFieldOps.ivalue) {
-			    if (!quiet)
-				    CP(va("cp \"%s %s%s\" 1", msg1, "FIELD OPS", msg2));
-			    return true;
-		    }
-        }
-		break;
-	case PC_COVERTOPS:
-		if (cvars::bg_maxCovertOps.ivalue == -1)
-			return false;
-
-        if (BG_IsPercent(cvars::bg_maxCovertOps.svalue)) {
-            int percent = cvars::bg_maxCovertOps.ivalue;
-
-            if (pcount >= ceil(count * percent * 0.01f))
-                return true;
-        } else {
-		    if (pcount >= cvars::bg_maxCovertOps.ivalue) {
-			    if (!quiet)
-				    CP(va("cp \"%s %s%s\" 1", msg1, "COVERT OPS", msg2));
-			    return true;
-		    }
-        }
-		break;
-    default:
-        return false;
+int G_AvailableClass(gentity_t *ent, team_t team, int preferred) {
+    if (!G_IsClassFull(ent, team, preferred)) return preferred;
+    for (int c = PC_SOLDIER; c < NUM_PLAYER_CLASSES; ++c) {
+        if (!G_IsClassFull(ent, team, c)) return c;
     }
-
-    return false;
+    return -1;
 }
 
 /*
@@ -1306,7 +1214,7 @@ qboolean G_IsWeaponDisabled( gentity_t* ent, weapon_t weapon, qboolean quiet ) {
 	return qfalse;
 }
 
-void G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2, qboolean updateclient ) {
+qboolean G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2 ) {
 	qboolean changed = qfalse;
 
 	if( ent->client->sess.latchPlayerWeapon2 != w2 ) {
@@ -1326,9 +1234,7 @@ void G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2, qboolean upda
 		}		
 	}
 
-	if( updateclient && changed ) {
-		ClientUserinfoChanged( ent-g_entities );
-	}
+	return changed;
 }
 
 
@@ -1374,18 +1280,31 @@ void Cmd_Team_f( gentity_t *ent, unsigned int dwCommand, qboolean fValue ) {
 	w =		(weapon_t)atoi( weap );
 	w2 =	(weapon_t)atoi( weap2 );
 
-	ent->client->sess.latchPlayerType =	atoi( ptype );
-	if( ent->client->sess.latchPlayerType < PC_SOLDIER || ent->client->sess.latchPlayerType > PC_COVERTOPS ) {
-		ent->client->sess.latchPlayerType = PC_SOLDIER;
-	}
-
-	if( ent->client->sess.latchPlayerType < PC_SOLDIER || ent->client->sess.latchPlayerType > PC_COVERTOPS ) {
-		ent->client->sess.latchPlayerType = PC_SOLDIER;
-	}
-
-	if( !SetTeam( ent, s, qfalse, w, w2, qtrue ) ) {
-		G_SetClientWeapons( ent, w, w2, qtrue );
-	}
+    team_t team;
+    spectatorState_t specState;
+    G_TeamDataForString(s, ent - g_entities, &team, &specState, NULL);
+    const int oldClass = ent->client->sess.latchPlayerType;
+    if (team == TEAM_AXIS || team == TEAM_ALLIES) {
+        int wanted = BG_ForcedWarClass();
+        if (wanted < 0) wanted = atoi(ptype);
+        if (!*ptype || wanted < 0 || wanted >= NUM_PLAYER_CLASSES)
+            wanted = G_AvailableClass(ent, team, PC_SOLDIER);
+        if (wanted < 0 || G_IsClassFull(ent, team, wanted)) {
+            CP("cp \"The requested class is full or disabled.\"");
+            return;
+        }
+        ent->client->sess.latchPlayerType = wanted;
+        Q_strncpyz(s, team == TEAM_AXIS ? "axis" : "allies", sizeof(s));
+    }
+    if (!SetTeam(ent, s, qfalse, w, w2, qtrue)) {
+        if (ent->client->sess.sessionTeam != team) {
+            ent->client->sess.latchPlayerType = oldClass;
+            return;
+        }
+        const qboolean weaponsChanged = G_SetClientWeapons(ent, w, w2);
+        if (weaponsChanged || oldClass != ent->client->sess.latchPlayerType)
+            ClientUserinfoChanged(ent - g_entities);
+    }
 }
 
 void Cmd_ResetSetup_f( gentity_t* ent ) {
@@ -1395,7 +1314,10 @@ void Cmd_ResetSetup_f( gentity_t* ent ) {
 		return;
 	}
 
-	ent->client->sess.latchPlayerType =		ent->client->sess.playerType;
+	if (ent->client->sess.latchPlayerType != ent->client->sess.playerType) {
+		ent->client->sess.latchPlayerType = ent->client->sess.playerType;
+		changed = qtrue;
+	}
 	
 	if( ent->client->sess.latchPlayerWeapon != ent->client->sess.playerWeapon ) {
 		ent->client->sess.latchPlayerWeapon = ent->client->sess.playerWeapon;
@@ -1440,6 +1362,7 @@ void Cmd_TeamBot_f(gentity_t *foo)
 	trap_Argv( 1, entNumStr, sizeof( entNumStr ) );
 	entNum = atoi(entNumStr);
 
+	if (entNum < 0 || entNum >= level.maxclients) return;
 	ent = g_entities + entNum;
 
 	trap_Argv( 3, ptype, sizeof( ptype ) );
@@ -1448,8 +1371,10 @@ void Cmd_TeamBot_f(gentity_t *foo)
 
 
 
-	ent->client->sess.latchPlayerType = atoi( ptype );
-	ent->client->sess.latchPlayerWeapon = atoi( weap );
+	const int wanted = atoi(ptype);
+    if (!ent->client || !IsBot(ent) || G_IsClassFull(ent, ent->client->sess.sessionTeam, wanted)) return;
+    ent->client->sess.latchPlayerType = wanted;
+    ent->client->sess.latchPlayerWeapon = atoi( weap );
 	ent->client->sess.latchPlayerWeapon2 = 0;
 	ent->client->sess.playerType = atoi( ptype );
 	ent->client->sess.playerWeapon = atoi( weap );
@@ -1699,7 +1624,19 @@ void G_SayTo( gentity_t *ent, gentity_t *other, int mode, int color, const strin
 			}
 		}
 
-		trap_SendServerCommand(other-g_entities, XmodChatCommand(mode == SAY_TEAM || mode == SAY_BUDDY ? "tchat" : "chat", prefix, message, suffix).c_str());
+		const bool teamChat = mode == SAY_TEAM || mode == SAY_BUDDY;
+		std::string command = XmodChatCommand(teamChat ? "tchat" : "chat", prefix, message, suffix);
+		if (teamChat) {
+			const size_t location = name.rfind(" (");
+			if (location != std::string::npos) {
+				// Old clients display the grid in the text. New clients can look up the location
+				// even when the sender is outside their snapshot. Always give chat text priority.
+				const vec_t *origin = ent->r.currentOrigin;
+				const std::string extra = va(" %i %i %i %i", int(location + 2), int(origin[0]), int(origin[1]), int(origin[2]));
+				if (command.size() + extra.size() <= 1022) command += extra;
+			}
+		}
+		trap_SendServerCommand(other-g_entities, command.c_str());
 
 		// Omni-bot: Tell the bot about the chat message
 		Bot_Event_ChatMessage(other-g_entities, ent, mode, message.c_str());
@@ -1782,6 +1719,7 @@ void G_Say( gentity_t *ent, gentity_t *target, int mode, const char *chatText ) 
 	// Shrubbot command check
     // Preserve the AutoAdmin semicolon aliases through the same chat, access,
     // help and logging path as every other admin command.
+    if (mode != SAY_ALL && !cmd::entityHasPermission(ent, priv::base::commandChat)) return;
     string adminText = text;
     const size_t first = adminText.find_first_not_of(" \t");
     if (first != string::npos && adminText[first] == ';') {
@@ -1801,12 +1739,21 @@ Cmd_Say_f
 void Cmd_Say_f( gentity_t *ent, int mode, qboolean arg0 )
 {
 	if(trap_Argc() < 2 && !arg0) return;
+    if (!arg0 && mode == SAY_ALL) {
+        const string message = ConcatArgs(1);
+        const size_t start = message.find_first_not_of(" \t");
+        if (start != string::npos) {
+            const size_t end = message.find_first_of(" \t", start);
+            if (!Q_stricmp(message.substr(start, end - start).c_str(), "/ma")) {
+                const size_t body = message.find_first_not_of(" \t", end);
+                G_AdminChat(ent, body == string::npos ? "" : message.c_str() + body);
+                return;
+            }
+        }
+    }
 	// Jaybird - private messaging
 	if(g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /m ")) {
 		G_PrivateMessage(ent);
-    } else if(g_adminChat.integer && strstr(Q_SayConcatArgs(0), "say /ma ")) {
-		// Admin chat
-		G_AdminChat(ent);
     } else if(g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /pmhistory")) {
 		// PM history
 		g_clientObjects[ent - g_entities].showPmHistory();
@@ -2148,6 +2095,7 @@ qboolean Cmd_CallVote_f( gentity_t *ent, unsigned int dwCommand, qboolean fRefCo
 	int		i;
 	char	arg1[MAX_STRING_TOKENS];
 	char	arg2[MAX_STRING_TOKENS];
+	trap_Argv(1, arg1, sizeof(arg1));
 
 	// Normal checks, if its not being issued as a referee command
 	// CHRUKER: b067 - Was using the cpm command, but these needs to be displayed immediately.
@@ -2162,10 +2110,14 @@ qboolean Cmd_CallVote_f( gentity_t *ent, unsigned int dwCommand, qboolean fRefCo
 			G_printFull("Cannot callvote during intermission.", ent);
 			return qfalse;
 		} else if( !ent->client->sess.referee ) {
-			if( voteFlags.integer == VOTING_DISABLED ) {
+			if (cmd::entityHasPermission(ent, priv::base::noVote)) {
+                G_printFull("Your account may not call votes.", ent);
+                return qfalse;
+            } else if( voteFlags.integer == VOTING_DISABLED && !customvote::exists(arg1) ) {
 				G_printFull("Voting not enabled on this server.", ent);
 				return qfalse;
-			} else if( vote_limit.integer > 0 && ent->client->pers.voteCount >= vote_limit.integer ) {
+			} else if( vote_limit.integer > 0 && ent->client->pers.voteCount >= vote_limit.integer &&
+                       !cmd::entityHasPermission(ent, priv::base::noVoteLimit) ) {
 				G_printFull(va("You have already called the maximum number of votes (%d).", vote_limit.integer), ent);
 				return qfalse;
 			} else if( ent->client->sess.sessionTeam == TEAM_SPECTATOR) {
@@ -2176,7 +2128,6 @@ qboolean Cmd_CallVote_f( gentity_t *ent, unsigned int dwCommand, qboolean fRefCo
 	} // b067
 
 	// make sure it is a valid command to vote on
-	trap_Argv( 1, arg1, sizeof( arg1 ) );
 	trap_Argv( 2, arg2, sizeof( arg2 ) );
 
 	char badChars[] = {';', '\r', '\n'};
@@ -2289,7 +2240,13 @@ void Cmd_Vote_f( gentity_t *ent ) {
 			return;
 		if ( cl->pers.connected != CON_CONNECTED )
 			return;
-		if ( cl->pers.localClient ) {
+		if (cmd::entityHasPermission(other, priv::base::immunity) || cmd::entityHasPermission(other, priv::base::voteImmunity)) {
+            ent->client->pers.complaintEndTime = -1;
+            ent->client->pers.complaintClient = -1;
+            trap_SendServerCommand(ent-g_entities, "complaint -2");
+            return;
+        }
+        if ( cl->pers.localClient ) {
 			trap_SendServerCommand( ent-g_entities, "complaint -3" );
 			return;
 		}
@@ -2495,7 +2452,14 @@ void Cmd_Vote_f( gentity_t *ent ) {
 		trap_SendServerCommand( ent-g_entities, "print \"No vote in progress.\n\"" );
 		return;
 	}
-	if ( ent->client->ps.eFlags & EF_VOTED ) {
+	const bool surrender = level.voteInfo.vote_fn == G_Surrender_v;
+	if (surrender && (ent->client->sess.sessionTeam != level.voteInfo.surrenderTeam ||
+		level.voteInfo.surrenderVotes[ent-g_entities] == -2)) {
+		trap_SendServerCommand(ent-g_entities, "print \"Only members of the surrendering team can vote.\n\"");
+		return;
+	}
+	if ((ent->client->ps.eFlags & EF_VOTED) ||
+		(surrender && level.voteInfo.surrenderVotes[ent-g_entities] != 0)) {
 		trap_SendServerCommand( ent-g_entities, "print \"Vote already cast.\n\"" );
 		return;
 	}
@@ -2522,7 +2486,9 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 	trap_Argv( 1, msg, sizeof( msg ) );
 
-	if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+	const bool yes = msg[0] == 'y' || msg[0] == 'Y' || msg[0] == '1';
+	if (surrender) level.voteInfo.surrenderVotes[ent-g_entities] = yes ? 1 : -1;
+	if (yes) {
 		level.voteInfo.voteYes++;
 		trap_SetConfigstring( CS_VOTE_YES, va("%i", level.voteInfo.voteYes ) );
 	} else {
@@ -2687,7 +2653,7 @@ qboolean G_TankIsOccupied( gentity_t* ent ) {
 	return qtrue;
 }
 
-qboolean G_TankIsMountable( gentity_t* ent, gentity_t* other ) {
+static qboolean TankIsUsable( gentity_t* ent, gentity_t* other ) {
 	if( !(ent->spawnflags & 128) ) {
 		return qfalse;
 	}
@@ -2709,6 +2675,16 @@ qboolean G_TankIsMountable( gentity_t* ent, gentity_t* other ) {
 	}
 
 	return qtrue;
+}
+
+static int TankWaitSeconds(const gclient_t *client) {
+	const long long remaining = client->pers.tankMountAllowedTime - level.time;
+	if (cvars::g_tankMountDelay.ivalue <= 0 || remaining <= 0) return 0;
+	return static_cast<int>((remaining + 999) / 1000);
+}
+
+qboolean G_TankIsMountable( gentity_t* ent, gentity_t* other ) {
+	return TankIsUsable(ent, other) && !TankWaitSeconds(other->client) ? qtrue : qfalse;
 }
 
 // Rafael
@@ -2817,7 +2793,12 @@ qboolean Do_Activate_f(gentity_t *ent, gentity_t *traceEnt) {
 			}
 
 			found = qtrue;
-		} else if ( traceEnt->s.eType == ET_MOVER && G_TankIsMountable( traceEnt, ent ) ) {
+		} else if ( traceEnt->s.eType == ET_MOVER && TankIsUsable( traceEnt, ent ) ) {
+			const int wait = TankWaitSeconds(ent->client);
+			if (wait) {
+				trap_SendServerCommand(ent->s.number, va("cp \"Wait %d second%s before mounting the tank again.\"", wait, wait == 1 ? "" : "s"));
+				return qtrue;
+			}
 			G_Script_ScriptEvent( traceEnt, "mg42", "mount" );
 			ent->tagParent = traceEnt->nextTrain;
 			Q_strncpyz( ent->tagName, "tag_player", MAX_QPATH );
@@ -3012,6 +2993,11 @@ void Cmd_Activate_f( gentity_t *ent ) {
 		return;
 	} else if( ent->client->ps.eFlags & EF_MOUNTEDTANK && ent->s.eFlags & EF_MOUNTEDTANK && !level.disableTankExit ) {
 		G_LeaveTank( ent, qtrue );
+		// Script, death and team-change exits use G_LeaveTank directly.
+		if (!ent->tankLink) {
+			const int delay = cvars::g_tankMountDelay.ivalue;
+			ent->client->pers.tankMountAllowedTime = delay > 0 ? level.time + 1000LL * delay : 0;
+		}
 		return;
 	}
 
@@ -3364,27 +3350,28 @@ void Cmd_WeaponStat_f ( gentity_t* ent ) {
         va( "rws %i %i", ent->client->sess.aWeaponStats[stat].atts, ent->client->sess.aWeaponStats[stat].hits ));
 }
 
-void Cmd_IntermissionWeaponStats_f ( gentity_t* ent ) {
-	char buffer[1024];
-	int i, clientNum;
-
-	if( !ent || !ent->client ) {
-		return;
-	}
-
-	trap_Argv( 1, buffer, sizeof( buffer ) );
-
-	clientNum = atoi( buffer );
-	if( clientNum < 0 || clientNum > MAX_CLIENTS ) {
-		return;
-	}
-
-	Q_strncpyz( buffer, "imws ", sizeof( buffer ) );
-	for( i = 0; i < WS_MAX; i++ ) {
-		Q_strcat( buffer, sizeof( buffer ), va( "%i %i %i ", level.clients[clientNum].sess.aWeaponStats[i].atts, level.clients[clientNum].sess.aWeaponStats[i].hits, level.clients[clientNum].sess.aWeaponStats[i].kills ) );
-	}
-
-	trap_SendServerCommand( ent-g_entities, buffer );
+void Cmd_IntermissionWeaponStats_f(gentity_t *ent) {
+    char slot[16], sequence[16], buffer[MAX_STRING_CHARS];
+    if (!ent || !ent->client || (trap_Argc() != 2 && trap_Argc() != 3)) return;
+    trap_Argv(1, slot, sizeof(slot));
+    if (!*slot || strlen(slot) > 2 || strspn(slot, "0123456789") != strlen(slot)) return;
+    const int clientNum = atoi(slot);
+    if (clientNum >= level.maxclients || level.clients[clientNum].pers.connected != CON_CONNECTED) return;
+    const gclient_t &player = level.clients[clientNum];
+    if (trap_Argc() == 3) {
+        trap_Argv(2, sequence, sizeof(sequence));
+        if (!*sequence || strlen(sequence) > 9 || strspn(sequence, "0123456789") != strlen(sequence)) return;
+        Com_sprintf(buffer, sizeof(buffer), "imws2 %d %s", clientNum, sequence);
+        for (int i = 0; i < HR_NUM_HITREGIONS; ++i)
+            Q_strcat(buffer, sizeof(buffer), va(" %d", player.pers.playerStats.hitRegions[i]));
+    } else {
+        Q_strncpyz(buffer, "imws", sizeof(buffer));
+    }
+    for (int i = 0; i < WS_MAX; ++i) {
+        const auto &stat = player.sess.aWeaponStats[i];
+        Q_strcat(buffer, sizeof(buffer), va(" %d %d %d", stat.atts, stat.hits, stat.kills));
+    }
+    trap_SendServerCommand(ent - g_entities, buffer);
 }
 
 void G_MakeReady( gentity_t* ent ) {
@@ -3661,6 +3648,8 @@ void ClientCommand( int clientNum ) {
 		return;		// not fully in game yet
 	}
 
+	if (G_MailCommand(ent, cmd)) return;
+
 	if (antirush::clientCommand(ent)) {
 		return;
 	}
@@ -3669,6 +3658,7 @@ void ClientCommand( int clientNum ) {
 	if (G_LuaHook_ClientCommand(clientNum, cmd)) {
 		return;  // Command was handled by Lua
 	}
+	if (mapvote::clientCommand(clientNum, cmd)) return;
 
     if (!Q_stricmp(cmd, "say") || !Q_stricmp(cmd, "say_team") || !Q_stricmp(cmd, "say_buddy")) {
         if (!::xmod::isClientMuted(clientNum)) {
@@ -3765,6 +3755,27 @@ void ClientCommand( int clientNum ) {
         return;
 	}
 
+    if (!Q_stricmp(cmd, "rules")) {
+        G_PrintServerRules(clientNum);
+        return;
+    }
+    if (!Q_stricmp(cmd, "profileStats")) {
+        G_PrintPlayerProfile(ent);
+        return;
+    }
+    if (!Q_stricmp(cmd, "roundhud")) {
+        if (ent->client->pers.nextStatsHudTime > level.time) return;
+        ent->client->pers.nextStatsHudTime = level.time + 700;
+        const int viewed = ent->client->ps.clientNum;
+        if (viewed < 0 || viewed >= level.maxclients ||
+            (viewed != clientNum && !(ent->client->ps.pm_flags & PMF_FOLLOW))) return;
+        const gclient_t &cl = level.clients[viewed];
+        if (cl.pers.connected != CON_CONNECTED || cl.sess.sessionTeam == TEAM_SPECTATOR) return;
+        const int *hr = cl.pers.playerStats.hitRegions;
+        trap_SendServerCommand(clientNum, va("roundhud %d %d %d %d %d %d", viewed, cl.sess.kills, cl.sess.deaths,
+            cl.pers.killspreekills, hr[HR_HEAD], hr[HR_BODY] + hr[HR_ARMS] + hr[HR_LEGS]));
+        return;
+    }
     if (!Q_stricmp(cmd, "records")) {
         G_PrintMapRecords(clientNum);
         return;
@@ -3784,7 +3795,7 @@ void ClientCommand( int clientNum ) {
 
 	// Admin chat
 	if (!Q_stricmp(cmd, "ma")) {
-		G_AdminChat(ent);
+		G_AdminChat(ent, ConcatArgs(1));
 		return;
 	}
 
@@ -3867,9 +3878,12 @@ void G_CensorPenalize(gentity_t *ent)
 
     // Mute the offender
 	if (g_censorPenalty.integer & CNSRPNLTY_TMPMUTE) {
-        G_MutePlayer(ent, "censor");
-
-        CPx(ent-g_entities, "chat \"^1You've been auto-muted for language.\"");
+        int seconds = -1;
+        const bool inherit = !strcmp(g_censorMuteTime.string, "-1");
+        if ((inherit || (str::parseDurationSeconds(g_censorMuteTime.string, seconds) && seconds > 0)) &&
+            G_MutePlayer(ent, "censor", "language", seconds)) {
+            CPx(ent-g_entities, "chat \"^1You've been auto-muted for language.\"");
+        }
 	}
 
     // Kill the offender

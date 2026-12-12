@@ -11,9 +11,9 @@
 // Macros //
 
 #include "ui/menumacros.h"
-        
+
 // WWW Confirmation Menu //
-    
+
 menuDef
 {
     name        "xmod_discord"
@@ -22,16 +22,16 @@ menuDef
     rect        WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
     style       WINDOW_STYLE_GRADIENT
     popup
-    
+
     fadeClamp   0.5
-    
+
     onOpen
     {
         setitemcolor background backcolor 0 0 0 0 ;
         fadein background
         exec "set cl_noprint 1;exec ui/xmod_discord.cfg;set cl_noprint 0"
     }
-    
+
     onESC {
         close xmod_discord ;
 #ifdef FUI
@@ -40,7 +40,7 @@ menuDef
         open xmod_options
 #endif // FUI
     }
-    
+
 // Background //
     itemDef {
         name        "background"
@@ -100,7 +100,7 @@ menuDef
         visible     1
         decoration
     }
-	
+
 	    LABEL( SUBWINDOW_X+2, SUBWINDOW_Y+115, (SUBWINDOW_WIDTH)-4, 10,
            "^7https://discord.etclan.de", .22, ITEM_ALIGN_CENTER, .5*((SUBWINDOW_WIDTH)-4), 8 )
 

@@ -81,6 +81,7 @@ void Session::reset() {
     timestamp = 0;
     greetingText.clear();
     greetingAudio.clear();
+    notes.clear();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -139,6 +140,9 @@ bool Session::guidReceived(const std::string& hashedGuid, const std::string& has
         // Existing user
         userId = userData.id;
         userLevel = userData.level;
+        greetingText = userData.greeting;
+        greetingAudio = userData.greetingAudio;
+        notes = userData.notes;
         authenticated = true;
         fakeguid = false;
 
@@ -172,6 +176,9 @@ bool Session::guidReceived(const std::string& hashedGuid, const std::string& has
             if (db->getUserData(guid, userData)) {
                 userId = userData.id;
                 userLevel = userData.level;
+                greetingText = userData.greeting;
+                greetingAudio = userData.greetingAudio;
+                notes = userData.notes;
                 authenticated = true;
                 fakeguid = false;
                 G_Printf("^2[SQLite] SUCCESS: New user created (ID=%d, level=%d)\n", userId, userLevel);
@@ -213,6 +220,16 @@ bool Session::guidReceived(const std::string& hashedGuid, const std::string& has
                 str::toLower(mac);
             }
             
+            // Retain the authenticated host without its ephemeral UDP port.
+            std::string host = ip;
+            const size_t colon = host.find(':');
+            if (!host.empty() && host[0] == '[' && host.find(']') != std::string::npos)
+                host = host.substr(1, host.find(']') - 1);
+            else if (colon != std::string::npos && colon == host.rfind(':'))
+                host.resize(colon);
+            if (!db->saveConnectionAddress(userId, host, mac))
+                G_Printf("Could not save connection address for account %d\n", userId);
+
             // Store session data locally for quick access
             muted = userData.muted;
             muteTime = userData.muteTime;
@@ -284,6 +301,9 @@ bool Session::getUserAndLevelData() {
     UserData userData;
     if (db->getUserDataById(userId, userData)) {
         userLevel = userData.level;
+        greetingText = userData.greeting;
+        greetingAudio = userData.greetingAudio;
+        notes = userData.notes;
         return true;
     }
 

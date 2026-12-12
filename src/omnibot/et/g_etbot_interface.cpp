@@ -10,6 +10,7 @@
 #include <omnibot/common/BotExports.h>
 #include <omnibot/et/ET_Config.h>
 #include <omnibot/et/ET_Messages.h>
+#include <deque>
 
 #define OMNIBOT_MIN_ENG 2
 #define OMNIBOT_MIN_MED 2
@@ -36,6 +37,7 @@ struct BotEntity
 	obint16	m_HandleSerial;
 	bool	m_NewEntity : 1;
 	bool	m_Used : 1;
+	int		m_MarkerTeams;
 };
 
 BotEntity		m_EntityHandles[MAX_GENTITIES];
@@ -339,6 +341,8 @@ static qboolean weaponCharged(playerState_t* ps, team_t team, int weapon, int* s
 		}
 		break;
 	case WP_SMOKE_MARKER:
+		if (!G_SupportAvailable(team, SUPPORT_AIRSTRIKE)) return qfalse;
+		if (g_noCharge.integer) return qtrue;
 		if ( skill[SK_SIGNALS] >= 2 )
 		{
 			if ( WC_WEAPON_TIME_LEFT < WC_FIELDOPS_TIME * 0.66f)
@@ -359,6 +363,8 @@ static qboolean weaponCharged(playerState_t* ps, team_t team, int weapon, int* s
 		switch (ps->stats[ STAT_PLAYER_CLASS ])
 		{
 		case PC_FIELDOPS:
+			if (!G_SupportAvailable(team, SUPPORT_ARTILLERY)) return qfalse;
+			if (g_noCharge.integer) return qtrue;
 			if ( skill[SK_SIGNALS] >= 2 )
 			{
 				if ( WC_WEAPON_TIME_LEFT <= WC_FIELDOPS_TIME * 0.66f )
@@ -1155,6 +1161,13 @@ gentity_t *Bot_EntInvisibleBySmokeBomb(vec3_t start, vec3_t end)
 
 void Bot_Util_AddGoal(const char *_type, gentity_t *_ent, int _team, const char *_tag, const char *_extrakey = 0, obUserData *_extraval = 0)
 {
+	// Keep combat, ammo and health goals. Objective tasks only earn a team result
+	// in modes that play objectives or award a TDM objective bonus.
+	if (g_gametype.integer == GT_WOLF_DM || (g_gametype.integer == GT_WOLF_TDM && g_TDMObjBonus.integer <= 0)) {
+		const char *const objectives[] = {"flag", "flagreturn", "build", "plant", "explode", "satcheltarget", "mover", "checkpoint", "explosive", "defuse"};
+		for (const char *objective : objectives) if (!strcmp(_type, objective)) return;
+		if (g_gametype.integer == GT_WOLF_DM && !strcmp(_type, "revive")) return;
+	}
 	if(IsOmnibotLoaded())
 	{
 		MapGoalDef goaldef;
@@ -1170,6 +1183,63 @@ void Bot_Util_AddGoal(const char *_type, gentity_t *_ent, int _team, const char 
 		}
 		g_BotFunctions.pfnAddGoal(goaldef);
 	}
+}
+
+void Bot_UpdateMapMarkerGoal(gentity_t *ent)
+{
+	if (!g_GoalSubmitReady || !IsOmnibotLoaded()) return;
+
+	const char *type;
+	int teams = (1 << ET_TEAM_AXIS) | (1 << ET_TEAM_ALLIES);
+	switch (ent->s.eType) {
+	case ET_SNIPER_HINT:
+		type = "SNIPE";
+		if (ent->aiTeam == TEAM_AXIS || ent->aiTeam == TEAM_ALLIES)
+			teams = 1 << Bot_TeamGameToBot(ent->aiTeam);
+		break;
+	case ET_ATTRACTOR_HINT:
+		type = "DEFEND";
+		break;
+	case ET_LANDMINE_HINT:
+		type = "PLANTMINE";
+		if ((ent->spawnflags & 3) == 1) teams = 1 << ET_TEAM_AXIS;
+		if ((ent->spawnflags & 3) == 2) teams = 1 << ET_TEAM_ALLIES;
+		if (ent->count <= 0 || (g_gametype.integer == GT_WOLF_DM && !(g_DMOptions.integer & 256)))
+			teams = 0;
+		break;
+	default:
+		return;
+	}
+	if (ent->aiInactive & (1 << TEAM_AXIS)) teams &= ~(1 << ET_TEAM_AXIS);
+	if (ent->aiInactive & (1 << TEAM_ALLIES)) teams &= ~(1 << ET_TEAM_ALLIES);
+
+	BotEntity &handle = m_EntityHandles[ent->s.number];
+	if (teams == handle.m_MarkerTeams) return;
+	// BSPs can have multiple identical (or empty) targetnames. Interface goals
+	// must be unique, including when a mapper toggles one team's availability.
+	char tag[KeyVals::MaxStringLength], fullName[128];
+	Com_sprintf(tag, sizeof(tag), "marker_%d", ent->s.number);
+	if (handle.m_MarkerTeams) {
+		Com_sprintf(fullName, sizeof(fullName), "%s_%s", type, tag);
+		g_BotFunctions.pfnDeleteGoal(fullName);
+	}
+	handle.m_MarkerTeams = teams;
+	if (!teams) return;
+
+	MapGoalDef goal;
+	goal.Props.SetString("Type", type);
+	goal.Props.SetEntity("Entity", HandleFromEntity(ent));
+	goal.Props.SetString("TagName", tag);
+	goal.Props.SetInt("Team", teams);
+	goal.Props.SetInt("InterfaceGoal", 1);
+	if (ent->s.eType != ET_LANDMINE_HINT) {
+		vec3_t forward;
+		AngleVectors(ent->s.angles, forward, NULL, NULL);
+		goal.Props.SetVector("Facing", forward);
+		if (ent->s.eType == ET_SNIPER_HINT && (ent->spawnflags & 2))
+			goal.Props.SetString("Stance", "crouch");
+	}
+	g_BotFunctions.pfnAddGoal(goal);
 }
 
 static int _GetEntityTeam(gentity_t *_ent)
@@ -1189,6 +1259,9 @@ static int _GetEntityTeam(gentity_t *_ent)
 		return Bot_TeamGameToBot(_ent->client->sess.sessionTeam);
 	case ET_CORPSE:
 		return Bot_TeamGameToBot(BODY_TEAM(_ent));
+	case ET_SNIPER_HINT:
+	case ET_LANDMINESPOT_HINT:
+		return Bot_TeamGameToBot(_ent->aiTeam);
 	case ET_MISSILE:
 		if(_ent->s.weapon == WP_LANDMINE || _ent->s.weapon == WP_DYNAMITE)
 			return Bot_TeamGameToBot(G_LandmineTeam(_ent));
@@ -1405,6 +1478,10 @@ static int _GetEntityClass(gentity_t *_ent)
 		{
 			return ET_CLASSEX_AMMOCABINET;
 		}
+	case ET_SNIPER_HINT:
+	case ET_LANDMINESPOT_HINT:
+	case ET_ATTRACTOR_HINT:
+	case ET_LANDMINE_HINT:
 	case ET_OID_TRIGGER:
 		{
 			return ENT_CLASS_GENERIC_GOAL;
@@ -1495,6 +1572,7 @@ void Bot_Util_CheckForGoalEntity(GameEntity _ent)
 
 		if(pEnt->inuse)
 		{
+			Bot_UpdateMapMarkerGoal(pEnt);
 			switch(pEnt->s.eType)
 			{
 			case ET_ITEM:
@@ -1554,13 +1632,69 @@ qboolean InFieldOfVision(vec3_t viewangles, float fov, vec3_t angles)
 	return qtrue;
 }
 
+// Map scripts can run before the external library is initialized. Only keep
+// requests for the current map, and associate metadata with the synchronous
+// AddBot callback rather than guessing a client slot from the display name.
+static std::deque<MapScriptBot> pendingMapBots;
+static const MapScriptBot *addingMapBot;
+static const int botStartupDelay = 10000;
+
+void Bot_QueueMapScriptBot(const MapScriptBot &bot)
+{
+	if (!g_OmniBotEnable.integer) return;
+	if (pendingMapBots.size() >= (size_t)level.maxclients) {
+		G_Printf("spawnbot: queue full for '%s'\n", bot.scriptName);
+		return;
+	}
+	pendingMapBots.push_back(bot);
+}
+
+void Bot_RemoveMapScriptBot(const char *scriptName)
+{
+	for (int i = 0; i < level.maxclients; ++i) {
+		gentity_t *bot = &g_entities[i];
+		if (bot->inuse && bot->client && IsBot(bot) && bot->client->pers.connected != CON_DISCONNECTED &&
+		    !Q_stricmp(scriptName, bot->client->pers.botScriptName)) {
+			trap_DropClient(i, "removed by map script", 0);
+			return;
+		}
+	}
+	for (std::deque<MapScriptBot>::iterator it = pendingMapBots.begin(); it != pendingMapBots.end(); ++it) {
+		if (!Q_stricmp(scriptName, it->scriptName)) {
+			pendingMapBots.erase(it);
+			return;
+		}
+	}
+}
+
+static void AddPendingMapBots()
+{
+	if (g_dedicated.integer && level.time - level.startTime < botStartupDelay) return;
+	// Connecting a bot can trigger other map events. Leave newly queued
+	// requests for the next update and allow removebot to cancel pending ones.
+	for (size_t n = pendingMapBots.size(); n && !pendingMapBots.empty(); --n) {
+		const MapScriptBot bot = pendingMapBots.front();
+		pendingMapBots.pop_front();
+		Arguments args;
+		Q_strncpyz(args.m_Args[0], "bot", Arguments::MaxArgLength);
+		Q_strncpyz(args.m_Args[1], "addbot", Arguments::MaxArgLength);
+		Com_sprintf(args.m_Args[2], Arguments::MaxArgLength, "%d", bot.team ? Bot_TeamGameToBot(bot.team) : -1);
+		Com_sprintf(args.m_Args[3], Arguments::MaxArgLength, "%d", bot.playerClass >= 0 ? Bot_PlayerClassGameToBot(bot.playerClass) : -1);
+		args.m_NumArgs = 4;
+		if (bot.name[0]) Q_strncpyz(args.m_Args[args.m_NumArgs++], bot.name, Arguments::MaxArgLength);
+		addingMapBot = &bot;
+		g_BotFunctions.pfnConsoleCommand(args);
+		addingMapBot = NULL;
+	}
+}
+
 class ETInterface : public IEngineInterface
 {
 public:
 	int AddBot(const MessageHelper &_data)
 	{
 		// wait until everything settles before adding bots on dedicated servers
-		if ( g_dedicated.integer && (level.time - level.startTime < 10000) ) {
+		if ( g_dedicated.integer && (level.time - level.startTime < botStartupDelay) ) {
 			return -1;
 		}
 
@@ -1608,6 +1742,16 @@ public:
 		Info_SetValueForKey(userinfo, "ip", "localhost");
 		Info_SetValueForKey(userinfo, "cl_guid", guid.str().c_str());
 
+		const MapScriptBot *script = addingMapBot;
+		addingMapBot = NULL;
+		if (script) {
+			Info_SetValueForKey(userinfo, "xmodMapBot", "1");
+			Info_SetValueForKey(userinfo, "scriptName", script->scriptName);
+			Info_SetValueForKey(userinfo, "skill", va("%i", script->skill));
+			if (script->spawnPoints[0]) Info_SetValueForKey(userinfo, "spawnPoint", script->spawnPoints);
+			if (script->character[0]) Info_SetValueForKey(userinfo, "ch", va("%i", G_CharacterIndex(script->character)));
+			if (script->prisoner) Info_SetValueForKey(userinfo, "pow", "yes");
+		}
 		trap_SetUserinfo(num, userinfo);
 
 		string connectErrMsg;
@@ -1615,6 +1759,10 @@ public:
 		{
 			PrintError(va("Could not connect bot: %s", connectErrMsg.c_str()));
 			num = -1;
+		}
+		else if (script && script->playerClass >= 0) {
+			// Some Omni-bot versions join the team before sending ChangeClass.
+			bot->client->sess.latchPlayerType = script->playerClass;
 		}
 		// bad hack to prevent unhandled errors being returned as successful connections
 		return bot && bot->inuse ? num : -1;
@@ -1820,7 +1968,13 @@ public:
 		}
 
 		int team = Bot_TeamGameToBot(bot->client->sess.sessionTeam);
-		bot->client->sess.latchPlayerType = playerClassBotToGame(_newclass);
+		const int oldClass = bot->client->sess.latchPlayerType;
+        int playerClass = playerClassBotToGame(_newclass);
+        if (bot->client->sess.sessionTeam == TEAM_AXIS || bot->client->sess.sessionTeam == TEAM_ALLIES) {
+            playerClass = G_AvailableClass(bot, bot->client->sess.sessionTeam, playerClass);
+            if (playerClass < 0) return InvalidParameter;
+        }
+        bot->client->sess.latchPlayerType = playerClass;
 
 		Msg_PlayerChooseEquipment *pMsg = 0;
 		if(_data) _data->Get2(pMsg);
@@ -1844,6 +1998,9 @@ public:
 			if(!bot->client->sess.latchPlayerWeapon2 || bot->client->sess.latchPlayerType != bot->client->sess.playerType)
 				bot->client->sess.latchPlayerWeapon2 = _weaponBotToGame(_chooseSecWeap(bot, iBotClass, team));
 		}
+
+		if (bot->client->sess.latchPlayerType != oldClass)
+			ClientUserinfoChanged(bot - g_entities);
 
 		// commit suicide to ensure new class is used
 		// CS: wait until 2 seconds before next spawn
@@ -2343,6 +2500,13 @@ public:
 
 		switch(t)
 		{
+		case ET_SNIPER_HINT:
+		case ET_LANDMINESPOT_HINT:
+		case ET_ATTRACTOR_HINT:
+		case ET_LANDMINE_HINT:
+			_category.SetFlag(ENT_CAT_INTERNAL);
+			_category.SetFlag(ENT_CAT_STATIC);
+			break;
 		case ET_GENERAL:
 			{
 				if(!Q_stricmp(pEnt->classname, "func_invisible_user"))
@@ -3299,6 +3463,7 @@ public:
 			if (!e->inuse)
 				continue;
 
+			Bot_UpdateMapMarkerGoal(e);
 			const char *pGoalName = _GetEntityName(e);
 
 			switch(e->s.eType)
@@ -3889,6 +4054,8 @@ public:
 					{
 						if(ENTINDEX(pEntOther) == ENTITYNUM_WORLD)
 							pMsg->m_IsAllied = True;
+						else if (g_gametype.integer == GT_WOLF_DM && pEnt->client && pEntOther->client)
+							pMsg->m_IsAllied = pEnt == pEntOther ? True : False;
 						else
 						{
 							pMsg->m_IsAllied = _GetEntityTeam(pEnt) == _GetEntityTeam(pEntOther) ? True : False;
@@ -4990,6 +5157,7 @@ void Bot_Interface_InitHandles()
 		m_EntityHandles[i].m_HandleSerial = 1;
 		m_EntityHandles[i].m_NewEntity = false;
 		m_EntityHandles[i].m_Used = false;
+		m_EntityHandles[i].m_MarkerTeams = 0;
 	}
 }
 
@@ -5017,6 +5185,7 @@ int Bot_Interface_Init()
 
 int Bot_Interface_Shutdown()
 {
+	pendingMapBots.clear();
 	if(IsOmnibotLoaded())
 	{
 		g_BotFunctions.pfnShutdown();
@@ -5184,7 +5353,12 @@ void Bot_Interface_Update()
 		//////////////////////////////////////////////////////////////////////////
 		// Call the libraries update.
 		g_BotFunctions.pfnUpdate();
+		AddPendingMapBots();
 		//////////////////////////////////////////////////////////////////////////
+	}
+	else if (!pendingMapBots.empty()) {
+		G_Printf("spawnbot: Omni-bot is unavailable on this map\n");
+		pendingMapBots.clear();
 	}
 }
 
@@ -5807,6 +5981,7 @@ void Bot_Event_EntityDeleted(gentity_t *pEnt)
 			g_BotFunctions.pfnSendGlobalEvent(MessageHelper(GAME_ENTITYDELETED, &d, sizeof(d)));
 		}
 		m_EntityHandles[iEntNum].m_Used = false;
+		m_EntityHandles[iEntNum].m_MarkerTeams = 0;
 		m_EntityHandles[iEntNum].m_NewEntity = false;
 		while(++m_EntityHandles[iEntNum].m_HandleSerial==0) {}
 	}
@@ -5827,6 +6002,7 @@ void Bot_Util_SendTrigger(gentity_t *_ent, gentity_t *_activator, const char *_t
 	{
 		TriggerInfo triggerInfo;
 		triggerInfo.m_Entity = HandleFromEntity(_ent);
+		triggerInfo.m_Activator = HandleFromEntity(_activator);
 		Q_strncpyz(triggerInfo.m_TagName, _tagname, TriggerBufferSize);
 		Q_strncpyz(triggerInfo.m_Action, _action, TriggerBufferSize);
 		g_BotFunctions.pfnSendTrigger(triggerInfo);

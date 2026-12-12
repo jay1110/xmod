@@ -23,7 +23,7 @@
 <para>
     <command>ss</command>
     requests a screenshot from a specific player using the JXAC anticheat system.
-    An optional quality parameter can be specified.
+    The optional quality is 1 through 100. Omitting it uses jxac_screenshotQuality.
 </para>
 </refsection>
 

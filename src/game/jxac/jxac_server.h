@@ -28,9 +28,10 @@ public:
     static void clientDisconnect( int clientNum );
     static void clientBegin( int clientNum, bool cgameRestart = false );
     
+    static int screenshotQuality();
     // Screenshot functions
-    static void requestScreenshot( int clientNum, int quality = JXAC_SS_QUALITY_DEFAULT, const char* reason = "Requested by admin" );
-    static void requestScreenshotAll( int quality = JXAC_SS_QUALITY_DEFAULT, const char* reason = "Requested by admin" );
+    static void requestScreenshot( int clientNum, int quality = -1, const char* reason = "Requested by admin" );
+    static void requestScreenshotAll( int quality = -1, const char* reason = "Requested by admin" );
     static void handleScreenshotData( int clientNum, const void* data, int size );
     static void handleScreenshotComplete( int clientNum );
     static void handleScreenshotFailed( int clientNum, const char* reason );
@@ -69,8 +70,7 @@ public:
     static void loadCheatCvarConfig( const char* filename );
     static void loadCheatDatabase( const char* filename );
     static void checkForcedCvar( int clientNum, const char* cvarName, const char* value );
-    static void requestCheatCvarScan( int clientNum );
-    static void handleCheatCvarResponse( int clientNum, const char* cvarName, const char* value );
+    static void handleCheatCvarResponse(int clientNum, const char* ticket, bool present);
     static void checkModuleSignature( int clientNum, const char* moduleName, const char* checksum );
     static void handleModuleMd5( int clientNum, const char* md5, const char* sha1, const char* encodedBasename );
     static void handleMemoryHit( int clientNum, const char* ruleId );
@@ -83,6 +83,7 @@ public:
     static void sendBinaryMessage( int clientNum, jxacMessageType_t type, const void* data, int dataLen );
 
 private:
+    static void requestCheatCvarScan(int clientNum);
     static void recordViolation( int clientNum, jxacViolationType_t type, const char* details, bool notifyAdmins = false );
     static void checkCachedModuleMd5( int clientNum );
     static bool saveScreenshot( int clientNum, const unsigned char* data, int size );

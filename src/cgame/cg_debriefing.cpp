@@ -31,7 +31,7 @@ panel_button_text_t debriefListFont = {
 
 panel_button_text_t debriefPlayerHeadingSmallerFont = {
 	0.2f, 0.2f,
-	{ 0.6f, 0.6f, 0.6f, 1.f },
+	{ 0.86f, 0.9f, 0.94f, 1.f },
 	0, 0,
 	DB_MASTER_FONT,
 };
@@ -46,15 +46,44 @@ panel_button_text_t debriefPlayerHeadingSmallerFont = {
 #define DB_XP_X		DB_DEATHS_X	+ 56
 #define DH_HEADING_Y 60
 
+static void drawDebriefSurface(panel_button_t *button, int r, int g, int b, int alpha) {
+	if (cg_uiStyle.integer) {
+		BG_PanelButtonsRender_Img(button);
+		return;
+	}
+	panel_button_t classic = *button;
+	classic.data[1] = r;
+	classic.data[2] = g;
+	classic.data[3] = b;
+	classic.data[4] = alpha;
+	BG_PanelButtonsRender_Img(&classic);
+}
+
+static void drawDebriefPanelTitle(panel_button_t *button) {
+	drawDebriefSurface(button, 41, 51, 43, 204);
+}
+
+static void drawDebriefPanelFill(panel_button_t *button) {
+	drawDebriefSurface(button, 0, 0, 0, 153);
+}
+
+static void drawDebriefPanelBorder(panel_button_t *button) {
+	drawDebriefSurface(button, 127, 127, 127, 255);
+}
+
+static vec4_t classicText = { .6f, .6f, .6f, 1.f };
+static vec4_t modernText = { .88f, .92f, .96f, 1.f };
+static vec4_t modernListText = { .86f, .9f, .94f, 1.f };
+
 panel_button_t debriefTitleBack = {
 	"white",
 	NULL,
 	{ 10, 4, 620, 20 },
-	{ 1, 41, 51, 43, 204, 0, 0, 0 },
+	{ 1, 21, 30, 40, 245, 0, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelTitle,
 	NULL,
 };
 
@@ -62,11 +91,11 @@ panel_button_t debriefTitleBackBorderLower = {
 	NULL,
 	NULL,
 	{ 10, 24, 620, 200 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -74,11 +103,11 @@ panel_button_t debriefTitleBackLower = {
 	"white",
 	NULL,
 	{ 10, 24, 620, 200 },
-	{ 1, 0, 0, 0, 153, 0, 0, 0 },
+	{ 1, 8, 13, 19, 230, 0, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelFill,
 	NULL,
 };
 
@@ -86,11 +115,11 @@ panel_button_t debriefTitleBackBorder = {
 	NULL,
 	NULL,
 	{ 10, 4, 620, 20 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -110,11 +139,11 @@ panel_button_t debriefPlayerHeaderBackBorderLower = {
 	NULL,
 	NULL,
 	{ 10, 260-14, 196, 110 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -122,11 +151,11 @@ panel_button_t debriefPlayerHeaderBackLower = {
 	"white",
 	NULL,
 	{ 10, 260-14, 196, 110 },
-	{ 1, 0, 0, 0, 153, 0, 0, 0 },
+	{ 1, 8, 13, 19, 230, 0, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelFill,
 	NULL,
 };
 
@@ -134,11 +163,11 @@ panel_button_t debriefPlayerHeaderBack = {
 	"white",
 	NULL,
 	{ 10, 240-14, 196, 20 },
-	{ 1, 41, 51, 43, 204, 0, 0, 0 },
+	{ 1, 21, 30, 40, 245, 0, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelTitle,
 	NULL,
 };
 
@@ -146,11 +175,11 @@ panel_button_t debriefPlayerHeaderBackBorder = {
 	NULL,
 	NULL,
 	{ 10, 240-14, 196, 20 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -162,11 +191,11 @@ panel_button_t debriefPlayerSkillsBackBorderLower = {
 	NULL,
 	NULL,
 	{ 210, 260-14, 80, 110 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -174,11 +203,11 @@ panel_button_t debriefPlayerSkillsBackLower = {
 	"white",
 	NULL,
 	{ 210, 260-14, 80, 110 },
-	{ 1, 0, 0, 0, 153, 0, 0, 0 },
+	{ 1, 8, 13, 19, 230, 0, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelFill,
 	NULL,
 };
 
@@ -186,11 +215,11 @@ panel_button_t debriefPlayerSkillsBack = {
 	"white",
 	NULL,
 	{ 210, 240-14, 80, 20 },
-	{ 1, 41, 51, 43, 204, 0, 0, 0 },
+	{ 1, 21, 30, 40, 245, 0, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelTitle,
 	NULL,
 };
 
@@ -198,11 +227,11 @@ panel_button_t debriefPlayerSkillsBackBorder = {
 	NULL,
 	NULL,
 	{ 210, 240-14, 80, 20 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,		/* font		*/
 	NULL,					/* keyDown	*/
 	NULL,					/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -434,7 +463,7 @@ panel_button_t debriefPlayerListWindow = {
 
 panel_button_text_t debriefPlayerListFont = {
 	0.2f, 0.2f,
-	{ 0.6f, 0.6f, 0.6f, 1.f },
+	{ 0.86f, 0.9f, 0.94f, 1.f },
 	0, 0,
 	DB_MASTER_FONT,
 };
@@ -554,7 +583,7 @@ panel_button_t debriefPlayerListScroll = {
 
 panel_button_text_t debriefPlayerInfoFont = {
 	0.2f, 0.2f,
-	{ 0.6f, 0.6f, 0.6f, 1.f },
+	{ 0.86f, 0.9f, 0.94f, 1.f },
 	0, 0,
 	DB_MASTER_FONT,
 };
@@ -711,11 +740,11 @@ panel_button_t teamDebriefMapListBackBorderLower = {
 	NULL,
 	NULL,
 	{ 460, 22, 170, 232 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -723,11 +752,11 @@ panel_button_t teamDebriefMapListBackLower = {
 	"white",
 	NULL,
 	{ 460, 22, 170, 232 },
-	{ 1, 0, 0, 0, 153, 0, 0, 0 },
+	{ 1, 8, 13, 19, 230, 0, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelFill,
 	NULL,
 };
 
@@ -735,11 +764,11 @@ panel_button_t teamDebriefMapListBackBorder = {
 	NULL,
 	NULL,
 	{ 460, 4, 170, 20 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -747,11 +776,11 @@ panel_button_t teamDebriefMapListBack = {
 	"white",
 	NULL,
 	{ 460, 4, 170, 20 },
-	{ 1, 41, 51, 43, 204, 0, 0, 0 },
+	{ 1, 21, 30, 40, 245, 0, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelTitle,
 	NULL,
 };
 
@@ -830,11 +859,11 @@ panel_button_t teamDebriefMapWinnerBackBorderLower = {
 	NULL,
 	NULL,
 	{ 10, 277, 620, 77 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -842,11 +871,11 @@ panel_button_t teamDebriefMapWinnerBackLower = {
 	"white",
 	NULL,
 	{ 10, 277, 620, 77 },
-	{ 1, 0, 0, 0, 153, 0, 0, 0 },
+	{ 1, 8, 13, 19, 230, 0, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelFill,
 	NULL,
 };
 
@@ -854,11 +883,11 @@ panel_button_t teamDebriefMapWinnerTextBackBorder = {
 	NULL,
 	NULL,
 	{ 10, 258, 620, 20 },
-	{ 1, 127, 127, 127, 255, 1, 0, 0 },
+	{ 1, 64, 76, 86, 230, 1, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelBorder,
 	NULL,
 };
 
@@ -866,11 +895,11 @@ panel_button_t teamDebriefMapWinnerTextBack = {
 	"white",
 	NULL,
 	{ 10, 258, 620, 20 },
-	{ 1, 41, 51, 43, 204, 0, 0, 0 },
+	{ 1, 21, 30, 40, 245, 0, 0, 0 },
 	NULL,			/* font		*/
 	NULL,			/* keyDown	*/
 	NULL,			/* keyUp	*/
-	BG_PanelButtonsRender_Img,
+	drawDebriefPanelTitle,
 	NULL,
 };
 
@@ -1148,61 +1177,58 @@ void CG_Debriefing_ChatEdit_Draw( panel_button_t* button ) {
 }
 
 void CG_Debriefing_ChatBox_Draw( panel_button_t* button ) {
-	int w, h;
-	int i, len;
-	vec4_t		hcolor;
-	float	lineHeight = 9.f;
-
-	int chatWidth = int(button->rect.w);
-	int chatHeight = int(button->rect.h);
-
-	if( cgs.teamLastChatPos != cgs.teamChatPos ) {
-		h = (cgs.teamChatPos - cgs.teamLastChatPos) * TINYCHAR_HEIGHT;
-
-		w = 0;
-
-		for( i = cgs.teamLastChatPos; i < cgs.teamChatPos; i++ ) {
-			len = CG_Text_Width_Ext( cgs.teamChatMsgs[i % chatHeight], 0.2f, 0, &cgs.media.limboFont2 );
-			if( len > w ) {
-				w = len;
-			}
+	const float lineHeight = 9.f;
+	const float textWidth = button->rect.w - 17;
+	const int capacity = min(cg_teamChatHeight.integer, TEAMCHAT_HEIGHT);
+	if (capacity <= 0) return;
+	const int first = max(cgs.teamLastChatPos, cgs.teamChatPos - capacity);
+	for (int i = first; i < cgs.teamChatPos; ++i) {
+		int slot = i % capacity;
+		float baseline = button->rect.y - (cgs.teamChatPos - i - 1) * lineHeight;
+		if (!cg_uiStyle.integer) {
+			const int viewer = cg.snap->ps.persistant[PERS_TEAM];
+			vec4_t tint = { viewer == TEAM_AXIS ? 1.f : 0.f, viewer == TEAM_SPECTATOR ? 1.f : 0.f,
+							viewer == TEAM_ALLIES ? 1.f : 0.f, .33f };
+			trap_R_SetColor(tint);
+			CG_DrawPic(button->rect.x, baseline-lineHeight, button->rect.w, lineHeight, cgs.media.teamStatusBar);
+			trap_R_SetColor(NULL);
 		}
-		w *= TINYCHAR_WIDTH;
-		w += TINYCHAR_WIDTH * 2;
-
-		for( i = cgs.teamChatPos - 1; i >= cgs.teamLastChatPos; i-- ) {
-			if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_AXIS ) {
-				hcolor[0] = 1;
-				hcolor[1] = 0;
-				hcolor[2] = 0;
-			} else if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_ALLIES ) {
-				hcolor[0] = 0;
-				hcolor[1] = 0;
-				hcolor[2] = 1;
-			} else {
-				hcolor[0] = 0;
-				hcolor[1] = 1;
-				hcolor[2] = 0;
-			}
-
-			hcolor[3] = 0.33f;
-
-			trap_R_SetColor( hcolor );
-			CG_DrawPic( button->rect.x, button->rect.y - (cgs.teamChatPos - i)*lineHeight, chatWidth, lineHeight, cgs.media.teamStatusBar );
-
-			trap_R_SetColor( NULL );
-
-			if( cgs.teamChatMsgTeams[i % chatHeight] == TEAM_AXIS ) {
-				CG_DrawPic( button->rect.x, button->rect.y - (cgs.teamChatPos - i - 1)*lineHeight - 8, 12, 10, cgs.media.axisFlag );
-			} else if( cgs.teamChatMsgTeams[i % chatHeight] == TEAM_ALLIES ) {
-				CG_DrawPic( button->rect.x, button->rect.y - (cgs.teamChatPos - i - 1)*lineHeight - 8, 12, 10, cgs.media.alliedFlag );					
-			}
-
-			CG_Text_Paint_Ext( button->rect.x + 12, button->rect.y - (cgs.teamChatPos - i - 1)*lineHeight, 0.2f, 0.2f, colorWhite, cgs.teamChatMsgs[i % chatHeight], 0, 0, 0, &cgs.media.limboFont2 );
+		team_t team = cgs.teamChatMsgTeams[slot];
+		if (team == TEAM_AXIS || team == TEAM_ALLIES) {
+			CG_DrawPic(button->rect.x, baseline - (cg_uiStyle.integer ? 7 : 8), cg_uiStyle.integer ? 11 : 12, cg_uiStyle.integer ? 7 : 10,
+			           team == TEAM_AXIS ? cgs.media.axisFlag : cgs.media.alliedFlag);
 		}
+		const char *message = cgs.teamChatMsgs[slot];
+		float scale = .20f;
+		int width = CG_Text_Width_Ext(message, scale, 0, &cgs.media.limboFont2);
+		if (width > textWidth) scale *= textWidth / width;
+		CG_Text_Paint_Ext(button->rect.x + (cg_uiStyle.integer ? 15 : 12), baseline, scale, .20f, colorWhite,
+		                  message, 0, 0, 0, &cgs.media.limboFont2);
 	}
 }
 
+
+static qboolean selectDebriefPage(panel_button_t *button, int key) {
+	if (key != K_MOUSE1) return qfalse;
+	cgs.dbMode = button->data[0];
+	return qtrue;
+}
+
+static void drawDebriefTab(panel_button_t *button) {
+	CG_PanelButtonsRender_Button(button);
+	if (button->data[0] == cgs.dbMode) {
+		vec4_t accent = { .96f, .73f, .31f, 1.f };
+		CG_FillRect(button->rect.x, button->rect.y + button->rect.h - 1, button->rect.w, 1, accent);
+	}
+}
+
+static panel_button_t debriefTabs[] = {
+	{ NULL, "Standings", { 397, 361, 74, 12 }, { 0 }, NULL, selectDebriefPage, NULL, drawDebriefTab, NULL },
+	{ NULL, "Mission",   { 473, 361, 74, 12 }, { 1 }, NULL, selectDebriefPage, NULL, drawDebriefTab, NULL },
+	{ NULL, "Players",   { 549, 361, 78, 12 }, { 2 }, NULL, selectDebriefPage, NULL, drawDebriefTab, NULL },
+};
+
+static panel_button_t *debriefTabButtons[] = { &debriefTabs[0], &debriefTabs[1], &debriefTabs[2], NULL };
 
 panel_button_t* chatPanelButtons[] = {
 	&chatPanelWindow, &chatPanelText,
@@ -1215,12 +1241,21 @@ panel_button_t* chatPanelButtons[] = {
 };
 
 void CG_ChatPanel_Setup( void ) {
+	BG_PanelButtonsSetup( debriefTabButtons );
+	C_PanelButtonsSetup( debriefTabButtons, cgs.wideXoffset );
 	BG_PanelButtonsSetup( chatPanelButtons );
 	BG_PanelButtonsSetup( teamDebriefPanelButtons );
 	BG_PanelButtonsSetup( debriefPanelButtons );
 	C_PanelButtonsSetup( chatPanelButtons, cgs.wideXoffset );  // widescreen offset
 	C_PanelButtonsSetup( teamDebriefPanelButtons, cgs.wideXoffset );
 	C_PanelButtonsSetup( debriefPanelButtons, cgs.wideXoffset );
+}
+
+static int dbHitRegions[HR_NUM_HITREGIONS];
+static int dbStatsSequence, dbStatsAttempts, dbLegacyPending;
+
+static bool CG_HasTaggedStats() {
+    return atoi(Info_ValueForKey(cgs.rpcsXmodinfo, "imws2")) == 1;
 }
 
 void CG_Debriefing_Startup( void ) {
@@ -1233,6 +1268,9 @@ void CG_Debriefing_Startup( void ) {
 
 	cgs.dbLastRequestTime = 0;
 	cgs.dbSelectedClient = cg.clientNum;
+    dbStatsSequence = (cg.time & 0x0fffffff) + 1;
+    dbStatsAttempts = 0;
+    dbLegacyPending = -1;
 
 	cgs.dbAwardsParsed = qfalse;
 
@@ -1248,11 +1286,36 @@ void CG_Debriefing_Startup( void ) {
 		trap_S_StartLocalSound( trap_S_RegisterSound( "sound/music/axis_win.wav", qtrue ), CHAN_LOCAL_SOUND );
 	}
 
-	cgs.dbMode = 0;
+	CG_MapVote_Reset();
+	cgs.dbMode = CG_MapVote_Enabled() ? 3 : 0;
+}
+
+void CG_RoundStats_f() {
+    if (!cg.snap || cg.snap->ps.pm_type != PM_INTERMISSION) {
+        CG_Printf("Player round statistics are available during intermission.\n");
+        return;
+    }
+    int slot = cg.clientNum;
+    if (trap_Argc() > 1) {
+        const char *arg = CG_Argv(1);
+        if (trap_Argc() != 2 || !*arg || strlen(arg) > 2 || strspn(arg, "0123456789") != strlen(arg)) {
+            CG_Printf("Usage: roundStats [player slot]\n");
+            return;
+        }
+        slot = atoi(arg);
+    }
+    if (slot >= MAX_CLIENTS || !cgs.clientinfo[slot].infoValid) {
+        CG_Printf("No connected player in that slot.\n");
+        return;
+    }
+    if (!cgs.dbShowing) CG_Debriefing_Startup();
+    CG_Debrieing_SetSelectedClient(slot);
+    cgs.dbMode = 2;
 }
 
 void CG_Debriefing_Shutdown( void ) {
 	cgs.dbShowing = qfalse;
+	CG_MapVote_Reset();
 }
 
 void CG_Debriefing_InfoRequests( void ) {
@@ -1271,10 +1334,16 @@ void CG_Debriefing_InfoRequests( void ) {
 		return;
 	}
 
-	if( !cgs.dbWeaponStatsRecieved ) {
-		trap_SendClientCommand( va( "imws %i", cgs.dbSelectedClient ) );
-		return;
-	}
+    if (!cgs.dbWeaponStatsRecieved && dbStatsAttempts < 3) {
+        ++dbStatsAttempts;
+        if (CG_HasTaggedStats()) {
+            trap_SendClientCommand(va("imws %d %d", cgs.dbSelectedClient, dbStatsSequence));
+        } else if (dbLegacyPending < 0) {
+            dbLegacyPending = cgs.dbSelectedClient;
+            trap_SendClientCommand(va("imws %d", cgs.dbSelectedClient));
+        }
+        return;
+    }
 
 	// if nothing else is pending, ask for scores
 	if( !cgs.dbLastScoreRequest || (cg.time - cgs.dbLastScoreRequest) > 1000 ) {
@@ -1290,7 +1359,11 @@ qboolean CG_Debriefing_Draw( void ) {
 		CG_Debriefing_Startup();
 	}
 
-	CG_Debriefing_InfoRequests();
+	const float *listText = cg_uiStyle.integer ? modernListText : classicText;
+	Vector4Copy(listText, debriefPlayerHeadingSmallerFont.colour);
+	Vector4Copy(listText, debriefPlayerListFont.colour);
+	Vector4Copy(listText, debriefPlayerInfoFont.colour);
+	if (!CG_MapVote_Request()) CG_Debriefing_InfoRequests();
 
 	// Keep the intermission camera visible behind the translucent panels.
 
@@ -1307,17 +1380,12 @@ qboolean CG_Debriefing_Draw( void ) {
 	switch( cgs.dbMode ) {
 		case 1:
 			BG_PanelButtonsRender( teamDebriefPanelButtons );
-			BG_PanelButtonsRender( chatPanelButtons );
-
-			CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
-
+			break;
+		case 3:
+			CG_MapVote_Draw();
 			break;
 		case 0:
 			CG_DrawScoreboard();
-
-			BG_PanelButtonsRender( chatPanelButtons );
-
-			CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
 			break;
 		case 2:
 			for( i = 0 ; i < MAX_CLIENTS; i++ ) {
@@ -1327,12 +1395,13 @@ qboolean CG_Debriefing_Draw( void ) {
 			qsort( cgs.dbSortedClients, MAX_CLIENTS, sizeof(int), CG_SortPlayersByXP );
 
 			BG_PanelButtonsRender( debriefPanelButtons );
-
-			BG_PanelButtonsRender( chatPanelButtons );
-
-			CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );
 			break;
 	}
+
+	BG_PanelButtonsRender(chatPanelButtons);
+	if (cg_uiStyle.integer) BG_PanelButtonsRender(debriefTabButtons);
+	CG_MapVote_DrawTab(cg_uiStyle.integer != 0);
+	CG_DrawPic(cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon);
 
 	CG_RestrictScreenWidth(false);	// no-op with fixed SCREEN_WIDTH, kept for clarity
 
@@ -1377,7 +1446,15 @@ void CG_DebriefingPlayerWeaponStats_Draw( panel_button_t* button ) {
 	int i;
 	float y = button->rect.y + 12;
 	int pos = 0;
-//	float x;
+    if (CG_HasTaggedStats()) {
+        const int *hr = dbHitRegions;
+        const char *hits;
+        if (cgs.dbWeaponStatsRecieved)
+            hits = va("Head %d   Arms %d   Body %d   Legs %d", hr[HR_HEAD], hr[HR_ARMS], hr[HR_BODY], hr[HR_LEGS]);
+        else hits = dbStatsAttempts < 3 ? "Loading hit regions..." : "Hit regions unavailable";
+        CG_Text_Paint_Ext(button->rect.x, button->rect.y - 30, .17f, .17f, button->font->colour,
+                          hits, 0, 0, 0, button->font->font);
+    }
 
 	if( !cgs.dbWeaponStatsRecieved ) {
 		return;
@@ -1389,13 +1466,13 @@ void CG_DebriefingPlayerWeaponStats_Draw( panel_button_t* button ) {
 	}
 
 	for( i = 0; i < 7 && pos != -1; i++, pos = CG_Debriefing_GetNextWeaponStat( pos ) ) {		
-		CG_Text_Paint_Ext( 18, y, button->font->scalex, button->font->scaley, button->font->colour, aWeaponInfo[pos].pszName, 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x, y, button->font->scalex, button->font->scaley, button->font->colour, aWeaponInfo[pos].pszName, 0, 0, 0, button->font->font );
 
-		CG_Text_Paint_Ext( 78, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", cgs.dbWeaponStats[pos].numShots ), 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + 60, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", cgs.dbWeaponStats[pos].numShots ), 0, 0, 0, button->font->font );
 
-		CG_Text_Paint_Ext( 118, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", cgs.dbWeaponStats[pos].numHits ), 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + 100, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", cgs.dbWeaponStats[pos].numHits ), 0, 0, 0, button->font->font );
 
-		CG_Text_Paint_Ext( 148, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", cgs.dbWeaponStats[pos].numKills ), 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + 130, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", cgs.dbWeaponStats[pos].numKills ), 0, 0, 0, button->font->font );
 
 		y += 12;
 	}
@@ -1476,7 +1553,9 @@ void CG_DebriefingTitle_Draw( panel_button_t* button ) {
 }
 
 void CG_DebriefingXPHeader_Draw( panel_button_t* button ) {
-	if( cgs.gametype == GT_WOLF_LMS ) {
+	if (cgs.gametype == GT_WOLF_DM) {
+		BG_PanelButtonsRender_TextExt(button, "Frags");
+	} else if( cgs.gametype == GT_WOLF_LMS ) {
 		BG_PanelButtonsRender_TextExt( button, "Score" );
 	} else {
 		BG_PanelButtonsRender_TextExt( button, "XP" );
@@ -1508,13 +1587,14 @@ void CG_DebriefingPlayerList_Draw( panel_button_t* button ) {
 		}
 
 		if( cgs.dbSelectedClient == cgs.dbSortedClients[i + cgs.dbPlayerListOffset] ) {
-			vec4_t clr = { 1.f, 1.f, 1.f, 0.3f };
+			vec4_t clr = { .40f, .30f, .12f, .72f };
+			if (!cg_uiStyle.integer) Vector4Set(clr, 1.f, 1.f, 1.f, .3f);
 			CG_FillRect( button->rect.x, y - 10, (640 + cgs.wideXoffset) - 10 - 8 - 16 - button->rect.x, 12, clr );
 		}
 
-		CG_Text_Paint_Ext( DB_RANK_X, y, button->font->scalex, button->font->scaley, button->font->colour, CG_Debriefing_RankNameForClientInfo( ci ), 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + (DB_RANK_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, CG_Debriefing_RankNameForClientInfo( ci ), 0, 0, 0, button->font->font );
 
-		CG_Text_Paint_Ext( DB_NAME_X, y, button->font->scalex, button->font->scaley, button->font->colour, ci->name, 0, 28, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + (DB_NAME_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, ci->name, 0, 28, 0, button->font->font );
 
 /*		x = DB_MEDALS_X;
 		for( j = 0; j < SK_NUM_SKILLS; j++ ) {
@@ -1524,16 +1604,16 @@ void CG_DebriefingPlayerList_Draw( panel_button_t* button ) {
 			x += 12;
 		}*/
 
-		CG_Text_Paint_Ext( DB_TIME_X, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", score->time ), 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + (DB_TIME_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", score->time ), 0, 0, 0, button->font->font );
 
-		CG_Text_Paint_Ext( DB_XP_X, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->score ), 0, 0, 0, button->font->font );
+		CG_Text_Paint_Ext( button->rect.x + (DB_XP_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->score ), 0, 0, 0, button->font->font );
 
 		if( cgs.dbPlayerKillsDeathsRecieved ) {
-			CG_Text_Paint_Ext( DB_KILLS_X, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->kills ), 0, 0, 0, button->font->font );
-			CG_Text_Paint_Ext( DB_DEATHS_X, y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->deaths ), 0, 0, 0, button->font->font );
+			CG_Text_Paint_Ext( button->rect.x + (DB_KILLS_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->kills ), 0, 0, 0, button->font->font );
+			CG_Text_Paint_Ext( button->rect.x + (DB_DEATHS_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->deaths ), 0, 0, 0, button->font->font );
 		} else {
-			CG_Text_Paint_Ext( DB_KILLS_X, y, button->font->scalex, button->font->scaley, button->font->colour, "-", 0, 0, 0, button->font->font );
-			CG_Text_Paint_Ext( DB_DEATHS_X, y, button->font->scalex, button->font->scaley, button->font->colour, "-", 0, 0, 0, button->font->font );
+			CG_Text_Paint_Ext( button->rect.x + (DB_KILLS_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, "-", 0, 0, 0, button->font->font );
+			CG_Text_Paint_Ext( button->rect.x + (DB_DEATHS_X) - (DB_RANK_X), y, button->font->scalex, button->font->scaley, button->font->colour, "-", 0, 0, 0, button->font->font );
 		}
 
 		y += 12;
@@ -1612,25 +1692,39 @@ void CG_Debriefing_ParsePlayerKillsDeaths( void ) {
 	cgs.dbPlayerKillsDeathsRecieved = qtrue;
 }
 
-void CG_Debriefing_ParseWeaponStats( void ) {
-	int i;
+static void CG_Debriefing_ParseWeaponStats(bool tagged) {
+    if (!cgs.dbShowing) return;
+    int start = 1;
+    if (tagged) {
+        if (trap_Argc() != 3 + HR_NUM_HITREGIONS + WS_MAX * 3 ||
+            atoi(CG_Argv(1)) != cgs.dbSelectedClient || atoi(CG_Argv(2)) != dbStatsSequence) return;
+        start = 3;
+        for (int i = 0; i < HR_NUM_HITREGIONS; ++i)
+            dbHitRegions[i] = atoi(CG_Argv(start++));
+    } else {
+        const int requested = dbLegacyPending;
+        dbLegacyPending = -1;
+        if (CG_HasTaggedStats() || requested != cgs.dbSelectedClient || trap_Argc() != 1 + WS_MAX * 3) return;
+    }
+    int i;
 	for( i = 0; i < WS_MAX; i++ ) {
-		cgs.dbWeaponStats[i].numShots = atoi( CG_Argv( ( i * 3 ) + 1 ) );
-		cgs.dbWeaponStats[i].numHits =	atoi( CG_Argv( ( i * 3 ) + 2 ) );
-		cgs.dbWeaponStats[i].numKills =	atoi( CG_Argv( ( i * 3 ) + 3 ) );
+		cgs.dbWeaponStats[i].numShots = atoi( CG_Argv( start + i * 3 ) );
+		cgs.dbWeaponStats[i].numHits =	atoi( CG_Argv( start + i * 3 + 1 ) );
+		cgs.dbWeaponStats[i].numKills =	atoi( CG_Argv( start + i * 3 + 2 ) );
 	}
 
 	cgs.dbWeaponStatsRecieved = qtrue;
 }
 
 qboolean CG_Debriefing_ServerCommand( const char* cmd ) {
+	if (CG_MapVote_ServerCommand(cmd)) return qtrue;
 	if( !Q_stricmp( cmd, "imwa" ) ) {
 		CG_Debriefing_ParseWeaponAccuracies();
 		return qtrue;
 	}
 
-	if( !Q_stricmp( cmd, "imws" ) ) {
-		CG_Debriefing_ParseWeaponStats();
+	if (!Q_stricmp(cmd, "imws") || !Q_stricmp(cmd, "imws2")) {
+        CG_Debriefing_ParseWeaponStats(!Q_stricmp(cmd, "imws2"));
 		return qtrue;
 	}
 
@@ -1798,19 +1892,20 @@ void CG_Debriefing_MouseEvent( int x, int y ) {
 
 void CG_Debriefing_Scrollbar_Draw( panel_button_t* button ) {
 	rectDef_t r;
-	vec4_t clr1 = { 41/255.f,	51/255.f,	43/255.f,	204/255.f };
+	vec4_t clr1 = { .62f, .51f, .32f, .94f };
+	if (!cg_uiStyle.integer) Vector4Set(clr1, 41.f/255, 51.f/255, 43.f/255, .8f);
 	vec4_t clr2 = { 0.f,		0.f,		0.f,		153/255.f };
 
 
 	CG_Debriefing_ScrollCheckOffset( button );
 
 	CG_FillRect(				button->rect.x,	button->rect.y,	button->rect.w,	button->rect.h,	clr2);
-	CG_DrawRect_FixedBorder(	button->rect.x,	button->rect.y,	button->rect.w,	button->rect.h,	1, colorMdGrey);
+	CG_DrawRect_FixedBorder(	button->rect.x,	button->rect.y,	button->rect.w,	button->rect.h,	1, cg_uiStyle.integer ? colorDkGrey : colorMdGrey);
 
 	CG_Debriefing_ScrollGetBarRect( button, &r );
 
 	CG_FillRect(				r.x, r.y, r.w, r.h, clr1);
-	CG_DrawRect_FixedBorder(	r.x, r.y, r.w, r.h, 1, colorMdGrey);
+	CG_DrawRect_FixedBorder(	r.x, r.y, r.w, r.h, 1, cg_uiStyle.integer ? colorDkGrey : colorMdGrey);
 }
 
 qboolean CG_Debriefing_Scrollbar_KeyDown( panel_button_t* button, int key ) {
@@ -1837,6 +1932,7 @@ qboolean CG_Debriefing_Scrollbar_KeyUp( panel_button_t* button, int key ) {
 }
 
 void CG_Debriefing_KeyEvent( int key, qboolean down ) {
+	if (down && CG_MapVote_Key(key, cg_uiStyle.integer != 0)) return;
 	switch( cgs.dbMode ) {
 		case 1:
 			if( BG_PanelButtonsKeyEvent( key, down, teamDebriefPanelButtons ) ) {
@@ -1852,7 +1948,8 @@ void CG_Debriefing_KeyEvent( int key, qboolean down ) {
 			break;
 	}
 
-	if( BG_PanelButtonsKeyEvent( key, down, chatPanelButtons ) ) {
+	if ((cg_uiStyle.integer && BG_PanelButtonsKeyEvent(key, down, debriefTabButtons)) ||
+	    BG_PanelButtonsKeyEvent(key, down, chatPanelButtons)) {
 		return;
 	}
 
@@ -1909,8 +2006,9 @@ void CG_Debriefing_PlayerXP_Draw( panel_button_t* button ) {
 	clientInfo_t* ci = CG_Debriefing_GetSelectedClientInfo();
 	float w;
 
-	w = CG_Text_Width_Ext( "XP: ", button->font->scalex, 0, button->font->font );
-	CG_Text_Paint_Ext( button->rect.x - w, button->rect.y, button->font->scalex, button->font->scaley, button->font->colour, "XP:", 0, 0, ITEM_TEXTSTYLE_SHADOWED, button->font->font );
+	const char *label = cgs.gametype == GT_WOLF_DM ? "Frags: " : "XP: ";
+	w = CG_Text_Width_Ext( label, button->font->scalex, 0, button->font->font );
+	CG_Text_Paint_Ext( button->rect.x - w, button->rect.y, button->font->scalex, button->font->scaley, button->font->colour, label, 0, 0, ITEM_TEXTSTYLE_SHADOWED, button->font->font );
 
 	CG_Text_Paint_Ext( button->rect.x, button->rect.y, button->font->scalex, button->font->scaley, button->font->colour, va( "%i", ci->score ), 0, 0, ITEM_TEXTSTYLE_SHADOWED, button->font->font );
 }
@@ -1974,7 +2072,7 @@ void CG_Debriefing_PlayerName_Draw( panel_button_t* button ) {
 clientInfo_t* CG_Debriefing_GetSelectedClientInfo( void ) {
 	clientInfo_t* ci;
 
-	if( cgs.dbSelectedClient < 0 || cgs.dbSelectedClient > MAX_CLIENTS ) {
+	if( cgs.dbSelectedClient < 0 || cgs.dbSelectedClient >= MAX_CLIENTS ) {
 		CG_Debrieing_SetSelectedClient( cg.clientNum );
 	}
 	
@@ -1994,6 +2092,9 @@ void CG_Debrieing_SetSelectedClient( int clientNum ) {
 
 	if( clientNum != cgs.dbSelectedClient ) {
 		cgs.dbSelectedClient = clientNum;
+        dbStatsSequence = dbStatsSequence % 999999999 + 1;
+        dbStatsAttempts = 0;
+        cgs.dbWeaponListOffset = 0;
 		cgs.dbWeaponStatsRecieved = qfalse;
 	}
 }
@@ -2089,7 +2190,7 @@ qboolean CG_Debriefing_QCButton_KeyDown( panel_button_t* button, int key ) {
 
 qboolean CG_Debriefing_NextButton_KeyDown( panel_button_t* button, int key ) {
 	if( key == K_MOUSE1 ) {
-		cgs.dbMode = (cgs.dbMode + 1)%3;
+		cgs.dbMode = (cgs.dbMode + 1) % (CG_MapVote_Enabled() ? 4 : 3);
 		return qtrue;
 	}
 
@@ -2232,7 +2333,7 @@ int CG_TeamDebriefing_CalcXP( team_t team, int mapindex, int skillindex ) {
 				cnt += team == TEAM_AXIS ? cgs.tdbAxisMapsXP[ j ][ i ] : cgs.tdbAlliedMapsXP[ j ][ i ];
 			}
 		}
-	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_STOPWATCH ) {
+	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_MAPVOTE || cg_gameType.integer == GT_WOLF_TDM || cg_gameType.integer == GT_WOLF_STOPWATCH ) {
 		for( j = 0; j < SK_NUM_SKILLS; j++ ) {
 			if( skillindex != -1 && j != skillindex ) {
 				continue;
@@ -2285,21 +2386,35 @@ void CG_TeamDebriefingMapWinner_Draw( panel_button_t* button ) {
 }
 
 void CG_PanelButtonsRender_Button_Ext( rectDef_t* r, const char* text ) {
-	vec4_t clrBdr =	{ 0.1f,		0.1f,	0.1f,	0.5f	};
-	vec4_t clrBck =	{ 0.3f,		0.3f,	0.3f,	0.4f	};
-	vec4_t clrTxt =	{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	if (!cg_uiStyle.integer) {
+		vec4_t clrBdr =	{ 0.1f,		0.1f,	0.1f,	0.5f	};
+		vec4_t clrBck =	{ 0.3f,		0.3f,	0.3f,	0.4f	};
+		vec4_t clrTxt =	{ 0.6f,		0.6f,	0.6f,	1.0f	};
 
-	vec4_t clrBck_hi = { 0.5f,	0.5f,	0.5f,	0.4f	};
-	vec4_t clrTxt_hi = { 0.9f,	0.9f,	0.9f,	1.f		};
+		vec4_t clrBck_hi = { 0.5f,	0.5f,	0.5f,	0.4f	};
+		vec4_t clrTxt_hi = { 0.9f,	0.9f,	0.9f,	1.f		};
 
-	qboolean hilight = BG_CursorInRect( r );
+		qboolean hilight = BG_CursorInRect( r );
 
-	CG_FillRect( r->x, r->y, r->w, r->h, hilight ? clrBck_hi : clrBck );
-	CG_DrawRect_FixedBorder( r->x, r->y, r->w, r->h, 1, clrBdr );
+		CG_FillRect( r->x, r->y, r->w, r->h, hilight ? clrBck_hi : clrBck );
+		CG_DrawRect_FixedBorder( r->x, r->y, r->w, r->h, 1, clrBdr );
 
-	if( text ) {
-		float w = CG_Text_Width_Ext( text, 0.2f, 0, &cgs.media.limboFont2 );
-		CG_Text_Paint_Ext( r->x + ((r->w+2) - w) * 0.5f, r->y + 11, 0.19f, 0.19f, hilight ? clrTxt_hi : clrTxt, text, 0, 0, 0, &cgs.media.limboFont2 );
+		if( text ) {
+			float w = CG_Text_Width_Ext( text, 0.2f, 0, &cgs.media.limboFont2 );
+			CG_Text_Paint_Ext( r->x + ((r->w+2) - w) * 0.5f, r->y + 11, 0.19f, 0.19f, hilight ? clrTxt_hi : clrTxt, text, 0, 0, 0, &cgs.media.limboFont2 );
+		}
+		return;
+	}
+
+	vec4_t surface = { .085f, .115f, .15f, .98f };
+	vec4_t hover = { .18f, .22f, .26f, 1.f };
+	vec4_t accent = { .96f, .73f, .31f, 1.f };
+	bool focused = BG_CursorInRect(r) != 0;
+	CG_FillRect(r->x, r->y, r->w, r->h, focused ? hover : surface);
+	if (focused) CG_FillRect(r->x, r->y + r->h - 1, r->w, 1, accent);
+	if (text) {
+		CG_Text_Paint_Centred_Ext(r->x + r->w * .5f, r->y + r->h * .72f, .21f, .21f,
+		                          focused ? accent : colorWhite, text, 0, 0, 0, &cgs.media.limboFont1);
 	}
 }
 
@@ -2308,15 +2423,26 @@ void CG_PanelButtonsRender_Button( panel_button_t* button ) {
 }
 
 void CG_PanelButtonsRender_Window_Ext( rectDef_t* r, const char* text, int align, int innerheight, float fontscale, int yofs ) {
-	vec4_t clrBdr =			{ 0.5f,		0.5f,	0.5f,	0.5f	};
-	vec4_t clrTitleBck =	{ 0.16f,	0.2f,	0.17f,	0.8f	};
-	vec4_t clrBck =			{ 0.0f,		0.0f,	0.0f,	0.8f	};
-	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	vec4_t clrBdr =			{ 0.24f,		0.24f,	0.24f,	0.5f	};
+	vec4_t clrTitleBck =	{ 0.055f,	0.085f,	0.115f,	0.8f	};
+	vec4_t clrBck =			{ .025f, .037f, .05f, .91f	};
+	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
+	if (!cg_uiStyle.integer) {
+		Vector4Set(clrBdr, .5f, .5f, .5f, .5f);
+		Vector4Set(clrTitleBck, .16f, .2f, .17f, .8f);
+		Vector4Set(clrBck, 0.f, 0.f, 0.f, .8f);
+	}
 	CG_FillRect( r->x, r->y, r->w, r->h, clrBck );
 	CG_DrawRect_FixedBorder( r->x, r->y, r->w, r->h, 1, clrBdr );
 
-	CG_FillRect( r->x + 2, r->y + 2, r->w - 4, innerheight, clrTitleBck );
+	if (cg_uiStyle.integer) {
+		CG_FillRect(r->x + 1, r->y + 1, r->w - 2, innerheight, clrTitleBck);
+		vec4_t accent = { .95f, .73f, .3f, .88f };
+		CG_FillRect(r->x + 1, r->y + 1, 2, innerheight, accent);
+	} else {
+		CG_FillRect(r->x + 2, r->y + 2, r->w - 4, innerheight, clrTitleBck);
+	}
 
 	if( text ) {
 		float x;
@@ -2354,9 +2480,11 @@ const char* CG_Debreifing2_WinStringForTeam( team_t team ) {
 void CG_Debreifing2_MissionTitle_Draw( panel_button_t* button ) {
 	const char* s;
 	float x, w;
-	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
-	if( cg_gameType.integer == GT_WOLF_STOPWATCH ) {
+	if (cgs.gametype == GT_WOLF_DM || cgs.gametype == GT_WOLF_TDM) {
+		CG_PanelButtonsRender_Window_Ext(&button->rect, CG_DeathmatchResult(), 0, 18, 0.25f, 16);
+	} else if( cg_gameType.integer == GT_WOLF_STOPWATCH ) {
 		int defender, winner;
 
 		s = CG_ConfigString( CS_MULTI_INFO );
@@ -2462,7 +2590,7 @@ void CG_Debreifing2_Awards_Parse( void ) {
 void CG_Debreifing2_Awards_Draw( panel_button_t* button ) {
 	int i;
 	float y = button->rect.y + 1;
-	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
 	if( !cgs.dbAwardsParsed ) {
 		CG_Debreifing2_Awards_Parse();
@@ -2473,20 +2601,23 @@ void CG_Debreifing2_Awards_Draw( panel_button_t* button ) {
         if (!ParseRoundAwards(cgs.rpcsRoundAwards, awards)) return;
         for (int i = 0; i < XMOD_ROUND_AWARDS; ++i) {
             if (!awards[i].team || !awards[i].name[0]) continue;
+            vec4_t row = { .10f, .14f, .18f, .53f };
+			if (cg_uiStyle.integer) CG_FillRect(button->rect.x + 1, y, button->rect.w - 2, 16, row);
             CG_DrawPic(button->rect.x + 4, y + 2, 12, 12,
                 trap_R_RegisterShaderNoMip(va("gfx/awards/%d", roundAwardIconIds[i])));
-            CG_Text_Paint_Ext(button->rect.x + 20, y + 12, .18f, .18f, clrTxtBck,
+			const float awardScale = cg_uiStyle.integer ? .21f : .18f;
+			CG_Text_Paint_Ext(button->rect.x + 20, y + 12, awardScale, awardScale, clrTxtBck,
                 roundAwardTitles[i], 0, 0, 0, &cgs.media.limboFont2);
             CG_DrawPic(button->rect.x + 208, y + 4, 13, 9,
                 awards[i].team == TEAM_AXIS ? cgs.media.axisFlag : cgs.media.alliedFlag);
             // Fit long colored names and values inside the existing panel.
-            float scale = .18f;
+			float scale = awardScale;
             float width = CG_Text_Width_Ext(awards[i].name, scale, 0, &cgs.media.limboFont2);
             float available = button->rect.w - 230;
             if (width > available && width > 0) scale *= available / width;
             CG_Text_Paint_Ext(button->rect.x + 226, y + 12, scale, scale, clrTxtBck,
                 awards[i].name, 0, 0, 0, &cgs.media.limboFont2);
-            y += 12;
+			y += cg_uiStyle.integer ? 17 : 12;
         }
         return;
     }
@@ -2506,7 +2637,7 @@ void CG_Debreifing2_Awards_Draw( panel_button_t* button ) {
 }
 
 void CG_Debreifing2_Maps_Draw( panel_button_t* button ) {
-	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 	vec4_t clrBck =			{ 0.3f,		0.3f,	0.3f,	0.4f	};
 
 	if( cg_gameType.integer == GT_WOLF_CAMPAIGN ) {
@@ -2754,7 +2885,7 @@ team_t CG_Debriefing_FindWinningTeamForPos( int pos ) {
 				return TEAM_ALLIES;
 			}
 		}
-	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_LMS ) {
+	} else if( cg_gameType.integer == GT_WOLF || cg_gameType.integer == GT_WOLF_MAPVOTE || cg_gameType.integer == GT_WOLF_TDM || cg_gameType.integer == GT_WOLF_LMS ) {
 		const char* s = CG_ConfigString( CS_MULTI_MAPWINNER );
 		const char* buf = Info_ValueForKey( s, "winner" );
 
@@ -2837,8 +2968,26 @@ int skillPositions[ SK_NUM_SKILLS + 1 ] = {
 
 void CG_Debriefing2TeamSkillHeaders_Draw( panel_button_t* button ) {
 	int i, j;
-	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
+	if (cgs.gametype == GT_WOLF_DM) {
+		int players = 0, spectators = 0;
+		for (int n = 0; n < cg.numScores; ++n) {
+			const auto &ci = cgs.clientinfo[cg.scores[n].client];
+			if (!ci.infoValid) continue;
+			if (ci.team == TEAM_SPECTATOR) ++spectators;
+			else ++players;
+		}
+		const char *headers[] = { "Players", "Spectators", "Frag limit", "Top frags" };
+		const int values[] = { players, spectators, cgs.dmLimit, cgs.dmWinnerFrags };
+		for (int n = 0; n < 4; ++n) {
+			const float x = button->rect.x + 8 + n * button->rect.w * .25f;
+			CG_Text_Paint_Ext(x, button->rect.y + 6, .20f, .20f, clrTxtBck, headers[n], 0, 0, 0, &cgs.media.limboFont2);
+			const char *value = n == 2 && values[n] <= 0 ? "Unlimited" : va("%d", values[n]);
+			CG_Text_Paint_Ext(x, button->rect.y + 26, .26f, .26f, colorWhite, value, 0, 0, 0, &cgs.media.limboFont2);
+		}
+		return;
+	}
 	if( cg_gameType.integer == GT_WOLF_LMS ) {
 		return;
 	}
@@ -2876,9 +3025,9 @@ void CG_Debriefing2TeamSkillXP_Draw( panel_button_t* button ) {
 	team_t team;
 	float scale;
 	int xp, i;
-	vec4_t clrTxtBck =		{ 0.6f,		0.6f,	0.6f,	1.0f	};
+	float *clrTxtBck = cg_uiStyle.integer ? modernText : classicText;
 
-	if( cg_gameType.integer == GT_WOLF_LMS ) {
+	if (cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF_DM) {
 		return;
 	}
 

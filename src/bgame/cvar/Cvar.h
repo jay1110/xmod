@@ -62,6 +62,8 @@ namespace objects {
     extern Cvar bg_wolfrof;
     extern Cvar bg_spawnInvulNoClip;
 
+    extern Cvar bg_rifleGrenadeWar;
+    extern Cvar bg_maxSoldiers;
     extern Cvar bg_maxEngineers;
     extern Cvar bg_maxMedics;
     extern Cvar bg_maxFieldOps;
@@ -96,6 +98,8 @@ namespace objects {
     extern Cvar bg_fixedphysicsfps;
 
     extern Cvar bg_proneDelay;
+    extern Cvar bg_crouchStandDelay;
+    extern Cvar bg_standCrouchDelay;
 
     extern Cvar bg_doubleJump;
     extern Cvar bg_djHeight;

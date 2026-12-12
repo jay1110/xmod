@@ -525,6 +525,10 @@ User::hasPrivilege( const Privilege& priv ) const
             return false;
     }
 
+    if (priv._explicitOnly)
+        return (lev != Level::BAD && lev.privGranted.contains(priv)) ||
+               (privGranted && privGranted->contains(priv));
+
     if (lev != Level::BAD) {
         if (lev.privGranted.contains( priv::pseudo::all ))
             return true;

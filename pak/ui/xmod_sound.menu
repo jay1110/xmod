@@ -14,7 +14,7 @@ menuDef {
 	fullscreen  0
 	rect        WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
 	style       WINDOW_STYLE_FILLED
-	
+
 	onESC {
 		close xmod_sound ;
 		open xmod_options ;
@@ -29,7 +29,7 @@ menuDef {
 	MULTI( 8, 48,  (SUBWINDOW_WIDTH)-4, 10, "^7Game Sound:",          .2, 8, "s_mute",             cvarFloatList { "^dOn" 0 "^1Off" 1 }, "All Game Sounds" )
 	MULTI( 8, 60,  (SUBWINDOW_WIDTH)-4, 10, "^7Hitsounds:",           .2, 8, "cg_hitsounds",       cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Enable hitsounds when you hit other players" )
 	MULTI( 8, 72,  (SUBWINDOW_WIDTH)-4, 10, "^7Killing Spree Voices:", .2, 8, "cg_killspreesounds", cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Turn on voiceovers when people go on killing sprees" )
-	MULTI( 8, 84,  (SUBWINDOW_WIDTH)-4, 10, "^7TeamKill Sounds:",     .2, 8, "cg_tkSounds",        cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Enable or Disable the 'TeamKiller' sound" )
+	MULTI( 8, 84,  (SUBWINDOW_WIDTH)-4, 10, "^7TeamKill Sounds:",     .2, 8, "cg_tkSounds",        cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Play a warning sound on a teamkill" )
 	MULTI( 8, 96,  (SUBWINDOW_WIDTH)-4, 10, "^7Goat Sounds:",         .2, 8, "cg_goatSound",       cvarFloatList { "^1Off" 0 "^dStab" 1 "^dThrow" 2 "^dStab + Throw" 3 }, "Knife kills sounds" )
 	MULTI( 8, 108, (SUBWINDOW_WIDTH)-4, 10, "^7Shove Sounds:",        .2, 8, "cg_shoveSounds",     cvarFloatList { "^1Off" 0 "^dOn" 1 }, "Play shove sounds" )
 

@@ -308,15 +308,43 @@ void CG_DemoClick(int key, qboolean down)
 //
 // Color/font info used for all overlays (below)
 //
-#define COLOR_BG			{ 0.0f, 0.0f, 0.0f, 0.6f }
-#define COLOR_BORDER		{ 0.5f, 0.5f, 0.5f, 0.5f }
-#define COLOR_BG_TITLE		{ 0.16, 0.2f, 0.17f, 0.8f }
-#define COLOR_BG_VIEW		{ 0.16, 0.2f, 0.17f, 0.8f }
-#define COLOR_BORDER_TITLE	{ 0.1f, 0.1f, 0.1f,  0.2f }
-#define COLOR_BORDER_VIEW	{ 0.2f, 0.2f, 0.2f,  0.4f }
-#define COLOR_HDR			{ 0.6f, 0.6f, 0.6f,  1.0f }
-#define COLOR_HDR2			{ 0.6f, 0.6f, 0.4f,  1.0f }
-#define COLOR_TEXT			{ 0.625f, 0.625f, 0.6f,  1.0f }
+struct statsPalette_t {
+	vec4_t bg;
+	vec4_t border;
+	vec4_t title;
+	vec4_t view;
+	vec4_t titleBorder;
+	vec4_t viewBorder;
+	vec4_t heading;
+	vec4_t subheading;
+	vec4_t text;
+};
+
+static const statsPalette_t &statsPalette() {
+	static const statsPalette_t classic = {
+		{ 0.0f, 0.0f, 0.0f, 0.6f } /* bg */,
+		{ 0.5f, 0.5f, 0.5f, 0.5f } /* border */,
+		{ 0.16f, 0.2f, 0.17f, 0.8f } /* title */,
+		{ 0.16f, 0.2f, 0.17f, 0.8f } /* view */,
+		{ 0.1f, 0.1f, 0.1f,  0.2f } /* titleBorder */,
+		{ 0.2f, 0.2f, 0.2f,  0.4f } /* viewBorder */,
+		{ 0.6f, 0.6f, 0.6f,  1.0f } /* heading */,
+		{ 0.6f, 0.6f, 0.4f,  1.0f } /* subheading */,
+		{ 0.625f, 0.625f, 0.6f,  1.0f } /* text */
+	};
+	static const statsPalette_t modern = {
+		{ .025f, .037f, .050f, .92f } /* bg */,
+		{ .29f, .35f, .39f, .72f } /* border */,
+		{ .075f, .105f, .14f, .95f } /* title */,
+		{ .05f, .075f, .1f, .92f } /* view */,
+		{ .65f, .50f, .24f, .70f } /* titleBorder */,
+		{ .6f, .5f, .31f, .8f } /* viewBorder */,
+		{ .94f, .96f, .99f, 1.f } /* heading */,
+		{ .98f, .76f, .34f, 1.f } /* subheading */,
+		{ .89f, .92f, .95f, 1.f } /* text */
+	};
+	return cg_uiStyle.integer ? modern : classic;
+}
 
 #define FONT_HEADER			&cgs.media.limboFont1
 #define FONT_SUBHEADER		&cgs.media.limboFont1_lo
@@ -325,11 +353,6 @@ void CG_DemoClick(int key, qboolean down)
 
 
 
-vec4_t color_bg		= COLOR_BG_VIEW;
-vec4_t color_border	= COLOR_BORDER_VIEW;
-vec4_t color_hdr	= COLOR_HDR2;
-vec4_t color_name	= COLOR_TEXT;
-
 #define VD_X	4
 #define VD_Y	78
 #define VD_SCALE_X_HDR	0.25f
@@ -337,8 +360,14 @@ vec4_t color_name	= COLOR_TEXT;
 #define VD_SCALE_X_NAME	0.30f
 #define VD_SCALE_Y_NAME	0.30f
 
+static void drawStatsBorder(float x, float y, float w, float h, const vec4_t color) {
+	if (cg_uiStyle.integer) CG_FillRect(x, y+h-1, w, 1, color);
+	else CG_DrawRect(x, y, w, h, 1, color);
+}
+
 qboolean CG_ViewingDraw()
 {
+	statsPalette_t colors = statsPalette();
 	if(cg.mvTotalClients < 1) {
 		return(qfalse);
 
@@ -351,12 +380,12 @@ qboolean CG_ViewingDraw()
 		wTag = CG_Text_Width_Ext(viewInfo, VD_SCALE_X_HDR, 0, FONT_HEADER);
 		w = wTag + 3 + CG_Text_Width_Ext(cgs.clientinfo[pID].name, VD_SCALE_X_NAME, 0, FONT_TEXT);
 
-		CG_DrawRect(VD_X - 2, VD_Y, w + 7, tSpacing + 4, 1, color_border);
-		CG_FillRect(VD_X - 2, VD_Y, w + 7, tSpacing + 4, color_bg);
+		CG_DrawRect(VD_X - 2, VD_Y, w + 7, tSpacing + 4, 1, colors.viewBorder);
+		CG_FillRect(VD_X - 2, VD_Y, w + 7, tSpacing + 4, colors.view);
 
 		CG_Text_Paint_Ext(VD_X, VD_Y + tSpacing,			// x, y
 						  VD_SCALE_X_HDR, VD_SCALE_Y_HDR,	// scale_x, scale_y
-						  color_hdr,
+						  colors.subheading,
 						  viewInfo,
 						  0.0f, 0,
 						  ITEM_TEXTSTYLE_SHADOWED,
@@ -364,7 +393,7 @@ qboolean CG_ViewingDraw()
 
 		CG_Text_Paint_Ext(VD_X + wTag + 5, VD_Y + tSpacing,	// x, y
 						  VD_SCALE_X_NAME, VD_SCALE_Y_NAME,	// scale_x, scale_y
-						  color_name,
+						  colors.text,
 						  cgs.clientinfo[pID].name,
 						  0.0f, 0,
 						  ITEM_TEXTSTYLE_SHADOWED,
@@ -380,6 +409,29 @@ qboolean CG_ViewingDraw()
 #define GS_Y	10
 #define GS_W	308
 
+// Use the same column positions for proportional text as for its headings.
+static void drawStatCells(int x, int y, const int *columns, int count, const char *text,
+                          float scale, vec4_t color, fontInfo_t *font) {
+	char field[MAX_STRING_TOKENS];
+	for (int i = 0; i < count; ++i) {
+		const char *end = strchr(text, '\t');
+		int length = end ? int(end - text) : int(strlen(text));
+		Q_strncpyz(field, text, min(length + 1, int(sizeof(field))));
+		float cellScale = scale;
+		int width = CG_Text_Width_Ext(field, scale, 0, font);
+		int available = columns[i + 1] - columns[i] - 3;
+		if (width > available) cellScale *= float(available) / width;
+		CG_Text_Paint_Ext(x + columns[i], y, cellScale, scale, color, field, 0, 0, 0, font);
+		if (!end) break;
+		text = end + 1;
+	}
+}
+
+static const int weaponColumns[] = { 0, 66, 119, 181, 210, 250, 300 };
+static const int rankColumns[] = { 0, 82, 300 };
+static const int skillColumns[] = { 0, 84, 124, 210, 300 };
+static const int topShotColumns[] = { 0, 60, 113, 175, 207, 305 };
+
 void CG_GameStatsDraw()
 {
 	if(cgs.gamestats.show == SHOW_OFF) {
@@ -389,33 +441,31 @@ void CG_GameStatsDraw()
 		int i, x = GS_X + 4, y = GS_Y, h;
 		gameStats_t *gs = &cgs.gamestats;
 
-		vec4_t bgColor		= COLOR_BG;		// window
-		vec4_t borderColor	= COLOR_BORDER;	// window
+		statsPalette_t colors = statsPalette();
 
-		vec4_t bgColorTitle     = COLOR_BG_TITLE;		// titlebar
-		vec4_t borderColorTitle = COLOR_BORDER_TITLE;	// titlebar
+
+
+
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= cg_uiStyle.integer ? .21f : .16f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
 
 		// Sub header
 		int hStyle2			= 0;
-		float hScale2		= 0.16f;
+		float hScale2		= cg_uiStyle.integer ? .21f : .16f;
 		float hScaleY2		= 0.20f;
 		fontInfo_t *hFont2	= FONT_SUBHEADER;
 
-		vec4_t hdrColor		= COLOR_HDR;	// text
-//		vec4_t hdrColor2	= COLOR_HDR2;	// text
 
 		// Text settings
 		int tStyle			= ITEM_TEXTSTYLE_SHADOWED;
 		int tSpacing		= 9;		// Should derive from CG_Text_Height_Ext
 		float tScale		= 0.19f;
 		fontInfo_t *tFont	= FONT_TEXT;
-		vec4_t tColor		= COLOR_TEXT;	// text
+
 
 		float diff = cgs.gamestats.fadeTime - cg.time;
 
@@ -445,12 +495,12 @@ void CG_GameStatsDraw()
 				scale = 1.0f - scale;
 			}
 
-			bgColor[3] *= scale;
-			bgColorTitle[3] *= scale;
-			borderColor[3] *= scale;
-			borderColorTitle[3] *= scale;
-			hdrColor[3] *= scale;
-			tColor[3] *= scale;
+			colors.bg[3] *= scale;
+			colors.title[3] *= scale;
+			colors.border[3] *= scale;
+			colors.titleBorder[3] *= scale;
+			colors.heading[3] *= scale;
+			colors.text[3] *= scale;
 
 			y -= int( h * (1.0f - scale) );
 
@@ -459,18 +509,18 @@ void CG_GameStatsDraw()
 			return;
 		}
 
-		CG_DrawRect(GS_X, y, GS_W, h, 1, borderColor);
-		CG_FillRect(GS_X, y, GS_W, h, bgColor);
+		CG_DrawRect(GS_X, y, GS_W, h, 1, colors.border);
+		CG_FillRect(GS_X, y, GS_W, h, colors.bg);
 
 
 
 		// Header
-		CG_FillRect(GS_X, y, GS_W, tSpacing+4, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing+4, 1, borderColorTitle);
+		CG_FillRect(GS_X, y, GS_W, tSpacing+4, colors.title);
+		drawStatsBorder(GS_X, y, GS_W, tSpacing + 4, colors.titleBorder);
 
 		y += 1;
 		y += tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale, hScaleY, hdrColor, "PLAYER STATS", 0.0f, 0, hStyle, hFont);
+		CG_Text_Paint_Ext(x, y, hScale, hScaleY, colors.heading, "PLAYER STATS", 0.0f, 0, hStyle, hFont);
 		y += 3;
 
 		y += 2;
@@ -479,21 +529,21 @@ void CG_GameStatsDraw()
 
 		// Weapon stats
 		y += 2;
-		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, colors.title);
+		drawStatsBorder(GS_X, y, GS_W, tSpacing + 3, colors.titleBorder);
 
 		y += 1 + tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Weapon", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Weapon", 0.0f, 0, hStyle2, hFont2);
 		x += 66;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Accuracy", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Accuracy", 0.0f, 0, hStyle2, hFont2);
 		x += 53;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Hits / Shots", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Hits / Shots", 0.0f, 0, hStyle2, hFont2);
 		x += 62;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Kills", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Kills", 0.0f, 0, hStyle2, hFont2);
 		x += 29;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Deaths", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Deaths", 0.0f, 0, hStyle2, hFont2);
 		x += 40;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Headshots", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Headshots", 0.0f, 0, hStyle2, hFont2);
 
 		x = GS_X + 4;
 		y += 2;
@@ -501,18 +551,18 @@ void CG_GameStatsDraw()
 		y += 1;
 		if(gs->cWeapons == 0) {
 			y += tSpacing;
-			CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, "No weapon info available.", 0.0f, 0, tStyle, tFont);
+			CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, "No weapon info available.", 0.0f, 0, tStyle, tFont);
 		} else {
 			for(i=0; i<gs->cWeapons; i++) {
 				y += tSpacing;
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strWS[i], 0.0f, 0, tStyle, tFont);
+				drawStatCells(x, y, weaponColumns, 6, gs->strWS[i], tScale, colors.text, tFont);
 			}
 
 			if(gs->fHasStats) {
 				y += tSpacing;
 				for(i=0; i<2; i++) {
 					y += tSpacing;
-					CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strExtra[i], 0.0f, 0, tStyle, tFont);
+					CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, gs->strExtra[i], 0.0f, 0, tStyle, tFont);
 				}
 			}
 		}
@@ -527,37 +577,37 @@ void CG_GameStatsDraw()
 		// Rank/XP info
 		y += tSpacing;
 		y += 2;
-		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, colors.title);
+		drawStatsBorder(GS_X, y, GS_W, tSpacing + 3, colors.titleBorder);
 
 		y += 1 + tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Rank", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Rank", 0.0f, 0, hStyle2, hFont2);
 		x += 82;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "XP", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "XP", 0.0f, 0, hStyle2, hFont2);
 
 		x = GS_X + 4;
 
 		y += 1;
 		y += tSpacing;
-		CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strRank, 0.0f, 0, tStyle, tFont);
+		drawStatCells(x, y, rankColumns, 2, gs->strRank, tScale, colors.text, tFont);
 
 
 
 		// Skill info
 		y += tSpacing;
 		y += 2;
-		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(GS_X, y, GS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(GS_X, y, GS_W, tSpacing + 3, colors.title);
+		drawStatsBorder(GS_X, y, GS_W, tSpacing + 3, colors.titleBorder);
 
 		y += 1 + tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Skills", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Skills", 0.0f, 0, hStyle2, hFont2);
 		x += 84;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Level", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Level", 0.0f, 0, hStyle2, hFont2);
 		x += 40;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "XP / Next Level", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "XP / Next Level", 0.0f, 0, hStyle2, hFont2);
 		if(cgs.gametype == GT_WOLF_CAMPAIGN) {
 			x += 86;
-			CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Medals", 0.0f, 0, hStyle2, hFont2);
+			CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Medals", 0.0f, 0, hStyle2, hFont2);
 		}
 
 		x = GS_X + 4;
@@ -565,11 +615,11 @@ void CG_GameStatsDraw()
 		y += 1;
 		if(gs->cSkills == 0) {
 			y += tSpacing;
-			CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, "No skills acquired!", 0.0f, 0, tStyle, tFont);
+			CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, "No skills acquired!", 0.0f, 0, tStyle, tFont);
 		} else {
 			for(i=0; i<gs->cSkills; i++) {
 				y += tSpacing;
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, gs->strSkillz[i], 0.0f, 0, tStyle, tFont);
+				drawStatCells(x, y, skillColumns, 4, gs->strSkillz[i], tScale, colors.text, tFont);
 			}
 
 		}
@@ -589,33 +639,32 @@ void CG_TopShotsDraw()
 		int i, x = Ccg_WideX(SCREEN_WIDTH) + TS_X - TS_W, y = SCREEN_HEIGHT, h;
 		topshotStats_t *ts = &cgs.topshots;
 
-		vec4_t bgColor		= COLOR_BG;			// window
-		vec4_t borderColor	= COLOR_BORDER;		// window
+		statsPalette_t colors = statsPalette();
 
-		vec4_t bgColorTitle     = COLOR_BG_TITLE;	// titlebar
-		vec4_t borderColorTitle = COLOR_BORDER_TITLE;	// titlebar
+
+
+
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= cg_uiStyle.integer ? .21f : .16f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
 
 		// Sub header
 		int hStyle2			= 0;
-		float hScale2		= 0.16f;
+		float hScale2		= cg_uiStyle.integer ? .21f : .16f;
 		float hScaleY2		= 0.20f;
 		fontInfo_t *hFont2	= FONT_SUBHEADER;
 
-		vec4_t hdrColor		= COLOR_HDR;	// text
-		vec4_t hdrColor2	= COLOR_HDR2;	// text
+
 
 		// Text settings
 		int tStyle			= ITEM_TEXTSTYLE_SHADOWED;
 		int tSpacing		= 9;		// Should derive from CG_Text_Height_Ext
 		float tScale		= 0.19f;
 		fontInfo_t *tFont	= FONT_TEXT;
-		vec4_t tColor		= COLOR_TEXT;	// text
+
 
 		float diff = cgs.topshots.fadeTime - cg.time;
 
@@ -635,13 +684,13 @@ void CG_TopShotsDraw()
 				scale = 1.0f - scale;
 			}
 
-			bgColor[3] *= scale;
-			bgColorTitle[3] *= scale;
-			borderColor[3] *= scale;
-			borderColorTitle[3] *= scale;
-			hdrColor[3] *= scale;
-			hdrColor2[3] *= scale;
-			tColor[3] *= scale;
+			colors.bg[3] *= scale;
+			colors.title[3] *= scale;
+			colors.border[3] *= scale;
+			colors.titleBorder[3] *= scale;
+			colors.heading[3] *= scale;
+			colors.subheading[3] *= scale;
+			colors.text[3] *= scale;
 
 			y += int( (TS_Y - h) * scale );
 
@@ -652,49 +701,49 @@ void CG_TopShotsDraw()
 			y += TS_Y - h;
 		}
 
-		CG_DrawRect(x, y, TS_W, h, 1, borderColor);
-		CG_FillRect(x, y, TS_W, h, bgColor);
+		CG_DrawRect(x, y, TS_W, h, 1, colors.border);
+		CG_FillRect(x, y, TS_W, h, colors.bg);
 
 
 
 		// Header
-		CG_FillRect(x, y, TS_W, tSpacing+4, bgColorTitle);
-		CG_DrawRect(x, y, TS_W, tSpacing+4, 1, borderColorTitle);
+		CG_FillRect(x, y, TS_W, tSpacing+4, colors.title);
+		drawStatsBorder(x, y, TS_W, tSpacing + 4, colors.titleBorder);
 
 		y += 1;
 		y += tSpacing;
-		CG_Text_Paint_Ext(x + 4, y, hScale, hScaleY, hdrColor, "\"TOPSHOT\" ACCURACIES", 0.0f, 0, hStyle, hFont);
+		CG_Text_Paint_Ext(x + 4, y, hScale, hScaleY, colors.heading, "\"TOPSHOT\" ACCURACIES", 0.0f, 0, hStyle, hFont);
 		y += 4;
 
 
 
 		// Weapon stats
 		y += 2;
-		CG_FillRect(x, y, TS_W, tSpacing + 3, bgColorTitle);
-		CG_DrawRect(x, y, TS_W, tSpacing + 3, 1, borderColorTitle);
+		CG_FillRect(x, y, TS_W, tSpacing + 3, colors.title);
+		drawStatsBorder(x, y, TS_W, tSpacing + 3, colors.titleBorder);
 
 		x += 4;
 		y += 1 + tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Weapon", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Weapon", 0.0f, 0, hStyle2, hFont2);
 		x += 60;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Accuracy", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Accuracy", 0.0f, 0, hStyle2, hFont2);
 		x += 53;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Hits / Shots", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Hits / Shots", 0.0f, 0, hStyle2, hFont2);
 		x += 62;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Kills", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Kills", 0.0f, 0, hStyle2, hFont2);
 		x += 32;
-		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, hdrColor, "Player", 0.0f, 0, hStyle2, hFont2);
+		CG_Text_Paint_Ext(x, y, hScale2, hScaleY2, colors.heading, "Player", 0.0f, 0, hStyle2, hFont2);
 
 		x = Ccg_WideX(SCREEN_WIDTH) + TS_X - TS_W + 4;
 		y += 1;
 		
 		if(ts->cWeapons == 0) {
 			y += tSpacing;
-			CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, "No qualifying weapon info available.", 0.0f, 0, tStyle, tFont);
+			CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, "No qualifying weapon info available.", 0.0f, 0, tStyle, tFont);
 		} else {
 			for(i=0; i<ts->cWeapons; i++) {
 				y += tSpacing;
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, ts->strWS[i], 0.0f, 0, tStyle, tFont);
+				drawStatCells(x, y, topShotColumns, 5, ts->strWS[i], tScale, colors.text, tFont);
 			}
 		}
 	}
@@ -740,25 +789,25 @@ void CG_DemoHelpDraw()
 
 		int i, x, y = SCREEN_HEIGHT, w, h;
 
-		vec4_t bgColor			= COLOR_BG;			// window
-		vec4_t borderColor		= COLOR_BORDER;		// window
+		statsPalette_t colors = statsPalette();
 
-		vec4_t bgColorTitle     = COLOR_BG_TITLE;		// titlebar
-		vec4_t borderColorTitle = COLOR_BORDER_TITLE;	// titlebar
+
+
+
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= cg_uiStyle.integer ? .21f : .16f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
-		vec4_t hdrColor2	= COLOR_HDR2;	// text
+
 
 		// Text settings
 		int tStyle			= ITEM_TEXTSTYLE_SHADOWED;
 		int tSpacing		= 9;		// Should derive from CG_Text_Height_Ext
 		float tScale		= 0.19f;
 		fontInfo_t *tFont	= FONT_TEXT;
-		vec4_t tColor		= COLOR_TEXT;	// text
+
 
 		float diff = cg.fadeTime - trap_Milliseconds();
 
@@ -779,12 +828,12 @@ void CG_DemoHelpDraw()
 				scale = 1.0f - scale;
 			}
 
-			bgColor[3] *= scale;
-			bgColorTitle[3] *= scale;
-			borderColor[3] *= scale;
-			borderColorTitle[3] *= scale;
-			hdrColor2[3] *= scale;
-			tColor[3] *= scale;
+			colors.bg[3] *= scale;
+			colors.title[3] *= scale;
+			colors.border[3] *= scale;
+			colors.titleBorder[3] *= scale;
+			colors.subheading[3] *= scale;
+			colors.text[3] *= scale;
 
 			y += int( (DH_Y - h) * scale );
 
@@ -795,19 +844,19 @@ void CG_DemoHelpDraw()
 			y += DH_Y - h;
 		}
 
-		CG_DrawRect(x, y, w, h, 1, borderColor);
-		CG_FillRect(x, y, w, h, bgColor);
+		CG_DrawRect(x, y, w, h, 1, colors.border);
+		CG_FillRect(x, y, w, h, colors.bg);
 
 
 
 		// Header
-		CG_FillRect(x, y, w, tSpacing + 4, bgColorTitle);
-		CG_DrawRect(x, y, w, tSpacing + 4, 1, borderColorTitle);
+		CG_FillRect(x, y, w, tSpacing + 4, colors.title);
+		drawStatsBorder(x, y, w, tSpacing + 4, colors.titleBorder);
 
 		x += 4;
 		y += 1;
 		y += tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale, hScaleY, hdrColor2, "DEMO CONTROLS", 0.0f, 0, hStyle, hFont);
+		CG_Text_Paint_Ext(x, y, hScale, hScaleY, colors.subheading, "DEMO CONTROLS", 0.0f, 0, hStyle, hFont);
 		y += 3;
 
 
@@ -816,7 +865,7 @@ void CG_DemoHelpDraw()
 		for (i=0; i < int( sizeof(help)/sizeof(char*) ); i++) {
 			y += tSpacing;
 			if(help[i] != NULL) {
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, (char*)help[i], 0.0f, 0, tStyle, tFont);
+				CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, (char*)help[i], 0.0f, 0, tStyle, tFont);
 			}
 		}
 
@@ -824,13 +873,13 @@ void CG_DemoHelpDraw()
 			for (i=0; i < int( sizeof(mvhelp)/sizeof(char*) ); i++) {
 				y += tSpacing;
 				if(mvhelp[i] != NULL) {
-					CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, (char*)mvhelp[i], 0.0f, 0, tStyle, tFont);
+					CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, (char*)mvhelp[i], 0.0f, 0, tStyle, tFont);
 				}
 			}
 		}
 
 		y += tSpacing * 2;
-		CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, "^nBACKSPACE ^mhelp on/off", 0.0f, 0, tStyle, tFont);
+		CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, "^nBACKSPACE ^mhelp on/off", 0.0f, 0, tStyle, tFont);
 	}
 }
 
@@ -889,25 +938,25 @@ void CG_SpecHelpDraw()
 		char format[MAX_STRING_TOKENS], buf[MAX_STRING_TOKENS];
 		char *lines[16];
 
-		vec4_t bgColor			= COLOR_BG;			// window
-		vec4_t borderColor		= COLOR_BORDER;		// window
+		statsPalette_t colors = statsPalette();
 
-		vec4_t bgColorTitle     = COLOR_BG_TITLE;		// titlebar
-		vec4_t borderColorTitle = COLOR_BORDER_TITLE;	// titlebar
+
+
+
 
 		// Main header
 		int hStyle			= ITEM_TEXTSTYLE_SHADOWED;
-		float hScale		= 0.16f;
+		float hScale		= cg_uiStyle.integer ? .21f : .16f;
 		float hScaleY		= 0.21f;
 		fontInfo_t *hFont	= FONT_HEADER;
-		vec4_t hdrColor2	= COLOR_HDR2;	// text
+
 
 		// Text settings
 		int tStyle			= ITEM_TEXTSTYLE_SHADOWED;
 		int tSpacing		= 9;		// Should derive from CG_Text_Height_Ext
 		float tScale		= 0.19f;
 		fontInfo_t *tFont	= FONT_TEXT;
-		vec4_t tColor		= COLOR_TEXT;	// text
+
 
 		float diff = cg.fadeTime - trap_Milliseconds();
 
@@ -952,12 +1001,12 @@ void CG_SpecHelpDraw()
 				scale = 1.0f - scale;
 			}
 
-			bgColor[3] *= scale;
-			bgColorTitle[3] *= scale;
-			borderColor[3] *= scale;
-			borderColorTitle[3] *= scale;
-			hdrColor2[3] *= scale;
-			tColor[3] *= scale;
+			colors.bg[3] *= scale;
+			colors.title[3] *= scale;
+			colors.border[3] *= scale;
+			colors.titleBorder[3] *= scale;
+			colors.subheading[3] *= scale;
+			colors.text[3] *= scale;
 
 			x -= int( w * (1.0f - scale) );
 
@@ -966,19 +1015,19 @@ void CG_SpecHelpDraw()
 			return;
 		}
 
-		CG_DrawRect(x, y, w, h, 1, borderColor);
-		CG_FillRect(x, y, w, h, bgColor);
+		CG_DrawRect(x, y, w, h, 1, colors.border);
+		CG_FillRect(x, y, w, h, colors.bg);
 
 
 
 		// Header
-		CG_FillRect(x, y, w, tSpacing + 4, bgColorTitle);
-		CG_DrawRect(x, y, w, tSpacing + 4, 1, borderColorTitle);
+		CG_FillRect(x, y, w, tSpacing + 4, colors.title);
+		drawStatsBorder(x, y, w, tSpacing + 4, colors.titleBorder);
 
 		x += 4;
 		y += 1;
 		y += tSpacing;
-		CG_Text_Paint_Ext(x, y, hScale, hScaleY, hdrColor2, "SPECTATOR CONTROLS", 0.0f, 0, hStyle, hFont);
+		CG_Text_Paint_Ext(x, y, hScale, hScaleY, colors.subheading, "SPECTATOR CONTROLS", 0.0f, 0, hStyle, hFont);
 		y += 3;
 
 
@@ -987,7 +1036,7 @@ void CG_SpecHelpDraw()
 		for (i=0; i < int( sizeof(help)/sizeof(helpType_t) ); i++) {
 			y += tSpacing;
 			if(lines[i] != NULL) {
-				CG_Text_Paint_Ext(x, y, tScale, tScale, tColor, lines[i], 0.0f, 0, tStyle, tFont);
+				CG_Text_Paint_Ext(x, y, tScale, tScale, colors.text, lines[i], 0.0f, 0, tStyle, tFont);
 			}
 		}
 	}

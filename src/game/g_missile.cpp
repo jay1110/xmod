@@ -400,11 +400,8 @@ void G_ExplodeMissile( gentity_t *ent ) {
 	}
 
 	if( ent->s.weapon == WP_SMOKE_MARKER && ent->active ) {
-		if( ent->s.teamNum == TEAM_AXIS ) {
-			level.numActiveAirstrikes[0]--;
-		} else {
-			level.numActiveAirstrikes[1]--;
-		}
+		level.numActiveAirstrikes[ent->supportTeam - TEAM_AXIS]--;
+		ent->active = qfalse;
 	}
 
 	etype = ent->s.eType;
@@ -1639,14 +1636,29 @@ qboolean G_HasDroppedItem(gentity_t* ent, int modType) {
 
 /*
 ==========
-G_ExplodeMines
+G_LeaveTeamMines
 ==========
 */
 // removes any weapon objects lying around in the map when they disconnect/switch team
-void G_ExplodeMines(gentity_t* ent) {
-	G_FadeItems(ent, MOD_LANDMINE);
-	G_FadeItems(ent, MOD_POISON_GAS);
-	G_FadeItems(ent, MOD_TRIPMINE);
+void G_LeaveTeamMines(gentity_t *owner) {
+    if (g_landminetimeout.integer) {
+        G_FadeItems(owner, MOD_LANDMINE);
+        G_FadeItems(owner, MOD_POISON_GAS);
+    }
+    const bool remove = g_tripmineTimeout.integer == -1 ?
+        g_landminetimeout.integer != 0 : g_tripmineTimeout.integer != 0;
+    if (remove) {
+        G_FadeItems(owner, MOD_TRIPMINE);
+        return;
+    }
+    // A surviving mine keeps its team, but a new occupant of the slot cannot own it.
+    for (int i = MAX_CLIENTS; i < level.num_entities; ++i) {
+        gentity_t &mine = g_entities[i];
+        if (!mine.inuse || (mine.s.eType != ET_BOMB && mine.s.eType != ET_MISSILE) ||
+            mine.methodOfDeath != MOD_TRIPMINE || mine.parent != owner) continue;
+        mine.parent = &g_entities[ENTITYNUM_WORLD];
+        mine.r.ownerNum = ENTITYNUM_WORLD;
+    }
 }
 
 /*
@@ -1805,7 +1817,7 @@ void G_TripMineThink(gentity_t* ent) {
 		}
 
 		// ENGI_TRIPMINE_NO_ACTIVATE: Teammates don't activate tripmines
-		if (!skip && (g_engineers.integer & ENGI_TRIPMINE_NO_ACTIVATE)) {
+		if (!skip && g_gametype.integer != GT_WOLF_DM && (g_engineers.integer & ENGI_TRIPMINE_NO_ACTIVATE)) {
 			team_t mineTeam = G_LandmineTeam(ent);
 			team_t playerTeam = traceEnt->client->sess.sessionTeam;
 			
@@ -1853,12 +1865,23 @@ qboolean sEntWillTriggerMine(gentity_t *ent, gentity_t *mine)
 		vec3_t dist;
 
 		// Jaybird - disable friendly mine tripping
-		if ((g_engineers.integer & ENGI_FRIENDLYMINES) && ent->client->sess.sessionTeam == mine->s.teamNum && mine->parent != ent )
+		if (g_gametype.integer != GT_WOLF_DM && (g_engineers.integer & ENGI_FRIENDLYMINES) && ent->client->sess.sessionTeam == mine->s.teamNum && mine->parent != ent )
 			return qfalse;
 
 		// ENGI_LANDMINE_NO_SELF: Players don't trigger their own landmines
 		if ((g_engineers.integer & ENGI_LANDMINE_NO_SELF) && mine->parent == ent)
 			return qfalse;
+
+		if (g_preciseLandmineTrigger.integer && !mine->s.onFireStart &&
+		    !(ent->client->ps.eFlags & (EF_DEAD | EF_PRONE | EF_PLAYDEAD))) {
+			// Test against the authored bounds offset, including asymmetric mine models.
+			for (int axis = 0; axis < 3; ++axis) {
+				const double delta = static_cast<double>(mine->r.currentOrigin[axis]) -
+				    mine->r.mins[axis] - mine->r.maxs[axis] - ent->r.currentOrigin[axis];
+				if (!(fabs(delta) < (axis == 2 ? 45.0 : 24.0))) return qfalse;
+			}
+			return qtrue;
+		}
 
 		VectorSubtract(mine->r.currentOrigin, ent->r.currentOrigin, dist);
 		// have to be within the trigger distance AND on the ground -- if we jump over a mine, we don't set it off
@@ -2011,7 +2034,7 @@ qboolean G_LandmineSnapshotCallback( int entityNum, int clientNum ) {
 
 	// Jaybird - Shoutcaster capability
 	// Do not let people following a SC see mines
-	if( clEnt->client->sess.sessionTeam == TEAM_SPECTATOR && clEnt->client->sess.shoutcaster && clEnt->client->sess.spectatorState != SPECTATOR_FOLLOW ) {
+	if( clEnt->client->sess.sessionTeam == TEAM_SPECTATOR && G_HasShoutcasterView(clEnt->client) && clEnt->client->sess.spectatorState != SPECTATOR_FOLLOW ) {
 		return qtrue;
 	}
 
@@ -2507,6 +2530,55 @@ gentity_t *fire_grenade (gentity_t *self, vec3_t start, vec3_t dir, int grenadeW
 fire_rocket
 =================
 */
+static void G_UpdateRocket(gentity_t *rocket) {
+    gentity_t *owner = rocket->parent;
+    if (!owner || !owner->client || owner->client->pers.connected != CON_CONNECTED ||
+        owner->client->pers.connectTime != rocket->rocketOwnerConnectTime ||
+        owner->client->sess.sessionTeam != rocket->s.teamNum) {
+        rocket->parent = &g_entities[ENTITYNUM_WORLD];
+        rocket->r.ownerNum = ENTITYNUM_WORLD;
+        rocket->s.clientNum = ENTITYNUM_NONE;
+        rocket->think = G_ExplodeMissile;
+        rocket->nextthink = rocket->spawnTime + 20000;
+        return;
+    }
+    if (level.time - rocket->spawnTime >= 20000) {
+        G_ExplodeMissile(rocket);
+        return;
+    }
+    vec3_t direction;
+    VectorCopy(rocket->s.pos.trDelta, direction);
+    VectorNormalize(direction);
+    if (rocket->rocketMode == 1) {
+        if (owner->health > 0) AngleVectors(owner->client->ps.viewangles, direction, NULL, NULL);
+    } else {
+        vec3_t forward;
+        VectorCopy(direction, forward);
+        float nearest = 768;
+        for (int i = 0; i < level.numConnectedClients; ++i) {
+            gentity_t *player = &g_entities[level.sortedClients[i]];
+            if (player == owner || !player->inuse || player->health <= 0 ||
+                player->client->pers.connected != CON_CONNECTED ||
+                !ISONTEAM(player) || OnSameTeam(owner, player)) continue;
+            vec3_t offset;
+            VectorSubtract(player->r.currentOrigin, rocket->r.currentOrigin, offset);
+            const float distance = VectorNormalize(offset);
+            if (distance <= 0 || distance >= nearest || DotProduct(forward, offset) < 0.9f) continue;
+            trace_t trace;
+            trap_Trace(&trace, rocket->r.currentOrigin, NULL, NULL, player->r.currentOrigin,
+                       rocket->s.number, MASK_SHOT);
+            if (trace.entityNum != player->s.number) continue;
+            nearest = distance;
+            VectorCopy(offset, direction);
+        }
+    }
+    VectorCopy(rocket->r.currentOrigin, rocket->s.pos.trBase);
+    rocket->s.pos.trTime = level.time;
+    VectorScale(direction, rocket->rocketSpeed, rocket->s.pos.trDelta);
+    SnapVector(rocket->s.pos.trDelta);
+    rocket->nextthink = level.time + FRAMETIME;
+}
+
 gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir) {
 	gentity_t	*bolt;
 
@@ -2524,8 +2596,10 @@ gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir) {
 	bolt->s.weapon = self->s.weapon;
 
 	// g_damageweapons: Panzer projectiles can be damaged
-	if( g_damageweapons.integer & DW_PANZER ) {
-		bolt->health = 15;
+	const int rocketHealth = g_missileHealth.integer < 0 ?
+        ((g_damageweapons.integer & DW_PANZER) ? 15 : 0) : g_missileHealth.integer;
+    if (rocketHealth > 0) {
+        bolt->health = rocketHealth;
 		bolt->takedamage = qtrue;
 		bolt->die = G_MissileDie;
 		bolt->r.contents = CONTENTS_BODY;
@@ -2558,7 +2632,19 @@ gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir) {
 	bolt->s.pos.trTime = level.time - MISSILE_PRESTEP_TIME;		// move a bit on the very first frame
 	VectorCopy( start, bolt->s.pos.trBase );
 // JPW NERVE
-	VectorScale(dir,2500,bolt->s.pos.trDelta);
+	const int mode = self->client ? g_rockets.integer : 0;
+    bolt->rocketMode = mode == 1 || mode == 2 ? mode : 0;
+    const int defaultSpeed = bolt->rocketMode == 1 ? 300 : bolt->rocketMode == 2 ? 750 : 2500;
+    bolt->rocketSpeed = g_missileSpeed.integer > 0 && g_missileSpeed.integer <= 32767 ?
+        g_missileSpeed.integer : defaultSpeed;
+    if (bolt->rocketMode) {
+        bolt->rocketOwnerConnectTime = self->client->pers.connectTime;
+        bolt->s.pos.trType = TR_LINEAR;
+        bolt->think = G_UpdateRocket;
+        bolt->nextthink = level.time + FRAMETIME;
+    }
+    bolt->s.clientNum = ENTITYNUM_NONE;
+    VectorScale(dir, bolt->rocketSpeed, bolt->s.pos.trDelta);
 // jpw
 	SnapVector( bolt->s.pos.trDelta );			// save net bandwidth
 	VectorCopy (start, bolt->r.currentOrigin);

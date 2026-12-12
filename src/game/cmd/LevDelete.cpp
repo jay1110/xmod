@@ -10,7 +10,7 @@ LevDelete::LevDelete()
     __usage << xvalue( "!" + _name ) << ' ' << xvalue( "LEVEL" ) << ' ' << _ovalue( "MIGRATE_LEVEL" );
 
     __descr << "Remove the admin level specified by " << xvalue( "LEVEL" ) << '.'
-           << " Effected users will automatically be migrated to the level optionally specified"
+           << " Affected users will automatically be migrated to the level optionally specified"
            << " by " << xvalue( "MIGRATE_LEVEL" ) << " (default: " << xvalue( 0 ) << ").";
 }
 
@@ -42,7 +42,6 @@ LevDelete::doExecute( Context& txt )
     // bail on invalid migration level
     const Level* mlev = &Level::DEFAULT;
     if (txt._args.size() > 2) {
-        string err;
         mlev = &lookupLEVEL( txt._args[2], txt, "MIGRATION_LEVEL" );
         if (*mlev == Level::BAD )
             return PA_ERROR;
@@ -53,6 +52,11 @@ LevDelete::doExecute( Context& txt )
         }
     }
 
+    if (lev.level > txt._user.authLevel || mlev->level > txt._user.authLevel) {
+        txt._ebuf << "You cannot migrate from or to a level higher than your own.";
+        return PA_ERROR;
+    }
+
     Buffer buf;
     buf << _name << ": Level ";
     if (!lev.namex.empty())
@@ -61,7 +65,12 @@ LevDelete::doExecute( Context& txt )
         buf << xvalue( lev.level );
     buf << " removed.";
 
-    const uint32 mnum = levelDB.remove( lev, *mlev ); // CAUTION: reference now invalid
+    int mnum = 0;
+    string err;
+    if (!levelDB.remove(lev.level, mlev->level, mnum, err)) {
+        txt._ebuf << err;
+        return PA_ERROR;
+    }
 
     buf << ' ' << xvalue( mnum) << " user" << (mnum == 1 ? "" : "s")
         << " migrated to level " << xvalue( mlev->level ) << '.';

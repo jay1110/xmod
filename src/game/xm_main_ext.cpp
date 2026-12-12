@@ -86,18 +86,25 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 			if (!xmod::g_sessions[clientNum]->onGuidReceived(guid, hwid)) {
 				return qtrue;
 			}
+			if ((cvars::bg_misc.ivalue & MISC_ADMINSONLY) &&
+				xmod::g_sessions[clientNum]->getUserLevel() == 0) {
+				xmod::clearClientAuthentication(clientNum);
+				trap_DropClient(clientNum, "Only administrators can connect to this server at the moment.", 0);
+				return qtrue;
+			}
 
 			Client& clientObject = g_clientObjects[clientNum];
 			clientObject.authGuid = guid;
 			clientObject.authHwid = hwid;
 			clientObject.authenticated = true;
 			clientObject.authWarningShown = false;
+			xmod::saveClientAuthentication(clientNum);
 
 			G_LogPrintf("[Auth] Client %d (%s): authenticated successfully (GUID: %.8s..., level: %d)\n",
 				clientNum, clientName, guid, connectedUsers[clientNum]->authLevel);
 
 			// G_InitSessionData may have tried restoring XP with a PENDING GUID.
-			if (g_xpSave.integer) {
+			if (G_XpSaveEnabled()) {
 				clientObject.xpRestore();
 			}
 		} else {
@@ -214,6 +221,17 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 		return qtrue;
 	}
 	
+    if (!Q_stricmp(cmd, "jxac_scan_result")) {
+        if (trap_Argc() == 3) {
+            char ticket[32], flag[32];
+            trap_Argv(1, ticket, sizeof(ticket));
+            trap_Argv(2, flag, sizeof(flag));
+            if (!strcmp(flag, "0") || !strcmp(flag, "1"))
+                jxac::Server::handleCheatCvarResponse(clientNum, ticket, flag[0] == '1');
+        }
+        return qtrue;
+    }
+
 	// Handle JXAC CVAR response
 	if (Q_stricmp(cmd, "jxac_cvar_resp") == 0) {
 		char cvarName[64];

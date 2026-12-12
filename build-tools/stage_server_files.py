@@ -80,7 +80,14 @@ def stage(destination, strict_private=False):
     inputs += sorted((ROOT / "pkg/antirush/maps").glob("*.cfg"))
     inputs += sorted((ROOT / "pkg/jxac").glob("*.cfg"))
     inputs += sorted((ROOT / "pkg/mapscripts").glob("*.script"))
-    inputs += [ROOT / "pkg/commands.db.sample"]
+    inputs += [ROOT / "pkg/commands.db.sample", ROOT / "pkg/server-rules.example.txt", ROOT / "pkg/announcements.example.txt"]
+    votes = destination / "votes.db"
+    sample = ROOT / "pkg/votes.db.sample"
+    if votes.is_symlink() or (votes.exists() and votes.read_bytes() != sample.read_bytes()):
+        raise ValueError("Existing votes.db contains custom rules. Use a fresh release staging directory.")
+    if not votes.exists():
+        shutil.copy2(sample, votes)
+    files.append(votes)
     for source in inputs:
         target = destination / source.relative_to(ROOT / "pkg")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -88,7 +95,7 @@ def stage(destination, strict_private=False):
         files.append(target)
     for source in (ROOT / "CHANGELOG.md", ROOT / "docs/ANTIRUSH.md",
                    ROOT / "docs/VPN_BLOCKER.md", ROOT / "docs/JXAC.md",
-                   ROOT / "docs/SERVER_SETUP.md"):
+                   ROOT / "docs/SERVER_SETUP.md", ROOT / "build-tools/import_nitmod.py"):
         target = destination / source.name
         shutil.copy2(source, target)
         files.append(target)

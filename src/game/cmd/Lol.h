@@ -9,7 +9,7 @@ protected:
     PostAction doExecute( Context& );
 
 public:
-    Lol();
+    explicit Lol(const char* name = "lol");
     ~Lol();
 
 private:

@@ -28,7 +28,8 @@ private:
 #include <game/cmd/BanInfo.h>
 #include <game/cmd/BanList.h>
 #include <game/cmd/BanUser.h>
-#include <game/cmd/CancelVote.h>
+#include <game/cmd/VoteDecision.h>
+#include <game/cmd/Warn.h>
 #include <game/cmd/Chicken.h>
 #include <game/cmd/CrazyGravity.h>
 #include <game/cmd/CryBaby.h>
@@ -82,6 +83,7 @@ private:
 #include <game/cmd/SetXp.h>
 #include <game/cmd/Shake.h>
 #include <game/cmd/Shuffle.h>
+#include <game/cmd/PlayerEffect.h>
 #include <game/cmd/Slap.h>
 #include <game/cmd/Smite.h>
 #include <game/cmd/SniperWar.h>
@@ -125,7 +127,9 @@ namespace builtins {
     extern BanInfo      banInfo;
     extern BanList      banList;
     extern BanUser      banUser;
-    extern CancelVote   cancelVote;
+    extern VoteDecision cancelVote;
+    extern VoteDecision passVote;
+    extern Warn warn;
     extern CrazyGravity crazygravity;
     extern CryBaby      crybaby;
     extern DbLoad       dbLoad;
@@ -167,6 +171,7 @@ namespace builtins {
     extern Pop          pop;;
     extern PutTeam      putTeam;
     extern Records      records;
+    extern DelRecords   delRecords;
     extern Rename       rename;
     extern Reset        reset;
     extern ResetXp      resetXp;
@@ -186,6 +191,7 @@ namespace builtins {
     extern Splat        splat;
     extern Splata       splata;
     extern Stats        stats;
+    extern SmgStats     smgStats;
     extern Status       status;
     extern Swap         swap;
     extern Throw        throw_;

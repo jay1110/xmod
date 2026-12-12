@@ -183,6 +183,38 @@ toHexString( uint32 value, string& out )
 
 ///////////////////////////////////////////////////////////////////////////////
 
+// Durations for operator settings: days, hours, minutes, seconds in descending order.
+bool parseDurationSeconds(const char *text, int &seconds) {
+    long long total = 0;
+    int previousUnit = 86401;
+    bool any = false;
+    while (*text) {
+        while (*text == ' ' || *text == '\t') ++text;
+        if (!*text) break;
+        if (*text < '0' || *text > '9') return false;
+        long long amount = 0;
+        do {
+            amount = amount * 10 + (*text++ - '0');
+            if (amount > 2147483647) return false;
+        } while (*text >= '0' && *text <= '9');
+        int unit = 1;
+        switch (*text) {
+        case 'd': case 'D': unit = 86400; ++text; break;
+        case 'h': case 'H': unit = 3600; ++text; break;
+        case 'm': case 'M': unit = 60; ++text; break;
+        case 's': case 'S': ++text; break;
+        case '\0': case ' ': case '\t': break;
+        default: return false;
+        }
+        total += amount * unit;
+        if (unit >= previousUnit || total > 2147483647) return false;
+        previousUnit = unit;
+        any = true;
+    }
+    if (any) seconds = static_cast<int>(total);
+    return any;
+}
+
 int
 toSeconds( const string& value, bool ms )
 {
@@ -481,6 +513,9 @@ toString( gametype_t type, string& out )
         case GT_WOLF_STOPWATCH:  out = "STOPWATCH";  return out;
         case GT_WOLF_CAMPAIGN:   out = "CAMPAIGN";   return out;
         case GT_WOLF_LMS:        out = "LMS";        return out;
+        case GT_WOLF_MAPVOTE:    out = "MAP VOTING"; return out;
+        case GT_WOLF_TDM:        out = "TEAM DEATHMATCH"; return out;
+        case GT_WOLF_DM:         out = "DEATHMATCH"; return out;
 
         default:
             break;

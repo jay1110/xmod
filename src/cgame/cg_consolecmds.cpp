@@ -75,6 +75,33 @@ CG_Viewpos_f
 Debugging command to print the current position
 =============
 */
+static void CG_ResetTimer_f() {
+    if (cg.snap) {
+        trap_Cvar_Set("cg_spawnTimer_round", va("%s/%d", cgs.rawmapname, cgs.levelStartTime));
+        trap_Cvar_Set("cg_spawnTimer_set", va("%d", cg.time));
+    }
+}
+
+static void CG_TimerSet_f() {
+    if (trap_Argc() == 1) {
+        trap_Cvar_Set("cg_spawnTimer_set", "-1");
+        return;
+    }
+    const char *value = CG_Argv(1);
+    char *end;
+    const long period = strtol(value, &end, 10);
+    if (trap_Argc() != 2 || *end || period < 1 || period > 60) {
+        CG_Printf("Usage: timerSet [1-60 seconds]\n");
+        return;
+    }
+    trap_Cvar_Set("cg_spawnTimer_period", va("%ld", period));
+    CG_ResetTimer_f();
+}
+
+static void CG_ResetMaxSpeed_f() {
+	cg.maxSpeed = 0;
+}
+
 static void CG_Viewpos_f (void) {
 	CG_Printf ("(%i %i %i) : %i\n", (int)cg.refdef.vieworg[0],
 		(int)cg.refdef.vieworg[1], (int)cg.refdef.vieworg[2], 
@@ -1074,12 +1101,21 @@ static consoleCommand_t	commands[] =
  {
 //	{ "obj", CG_Obj_f },
 //	{ "setspawnpt", CG_Obj_f },
+	{ "tdminfo", CG_DeathmatchInfo_f },
+	{ "dminfo", CG_DeathmatchInfo_f },
 	{ "testgun", CG_TestGun_f },
 	{ "testmodel", CG_TestModel_f },
 	{ "nextframe", CG_TestModelNextFrame_f },
 	{ "prevframe", CG_TestModelPrevFrame_f },
 	{ "nextskin", CG_TestModelNextSkin_f },
 	{ "prevskin", CG_TestModelPrevSkin_f },
+	{ "resetMaxSpeed", CG_ResetMaxSpeed_f },
+	{ "timerSet", CG_TimerSet_f },
+    { "classmenu", CG_ClassMenu_f },
+    { "roundStats", CG_RoundStats_f },
+    { "classpick", CG_QuickPick_f },
+    { "class", CG_QuickClass_f },
+	{ "resetTimer", CG_ResetTimer_f },
 	{ "viewpos", CG_Viewpos_f },
 	{ "+scores", CG_ScoresDown_f },
 	{ "-scores", CG_ScoresUp_f },
@@ -1317,6 +1353,11 @@ void CG_InitConsoleCommands( void ) {
 	// Jaybird - Xmod commands
 	trap_AddCommand ("campaigninfo");
 	trap_AddCommand ("records");
+    trap_AddCommand("profileStats");
+    trap_AddCommand("rules");
+    trap_AddCommand("mailto");
+    trap_AddCommand("checkmails");
+    trap_AddCommand("deletemail");
 	trap_AddCommand ("m");
 	trap_AddCommand ("messagemode4");
 	trap_AddCommand ("messagemode5");

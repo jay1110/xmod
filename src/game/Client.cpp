@@ -1,7 +1,9 @@
+#include <game/xp_score.h>
 #include <bgame/impl.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/xmod_globals.h>
 #include <sstream>
+#include <climits>
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -265,39 +267,46 @@ Client::isVisibleTarget()
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void
+hitRegion_t
 Client::addStats(AbstractHitVolume::zone_t zone, int mod)
 {
     unsigned int weap = G_weapStatIndex_MOD(mod);
 
+    hitRegion_t region = HR_BODY;
     switch (zone) {
         case AbstractHitVolume::ZONE_HEAD:
+            region = HR_HEAD;
             gclient.sess.aWeaponStats[weap].headshots++;
                 gclient.sess.headshots++;               // Jaybird - track these as well for end-game stats
             break;
 
         case AbstractHitVolume::ZONE_ARM_LEFT:
         case AbstractHitVolume::ZONE_HAND_LEFT:
+            region = HR_ARMS;
             gclient.sess.aWeaponStats[weap].leftarmshots++;
             break;
 
         case AbstractHitVolume::ZONE_ARM_RIGHT:
         case AbstractHitVolume::ZONE_HAND_RIGHT:
+            region = HR_ARMS;
             gclient.sess.aWeaponStats[weap].rightarmshots++;
             break;
 
         case AbstractHitVolume::ZONE_LEGS:
+            region = HR_LEGS;
             gclient.sess.aWeaponStats[weap].rightlegshots++;
             gclient.sess.aWeaponStats[weap].leftlegshots++;
             break;
 
         case AbstractHitVolume::ZONE_LEG_LEFT:
         case AbstractHitVolume::ZONE_FOOT_LEFT:
+            region = HR_LEGS;
             gclient.sess.aWeaponStats[weap].leftlegshots++;
             break;
 
         case AbstractHitVolume::ZONE_LEG_RIGHT:
         case AbstractHitVolume::ZONE_FOOT_RIGHT:
+            region = HR_LEGS;
             gclient.sess.aWeaponStats[weap].rightlegshots++;
             break;
 
@@ -309,6 +318,7 @@ Client::addStats(AbstractHitVolume::zone_t zone, int mod)
             gclient.sess.aWeaponStats[weap].bodyshots++;
             break;
     }
+    return region;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -331,14 +341,8 @@ Client::notifyConnecting( bool firstTime )
         _needGreeting = true;
 
         // clear any reports which may be left over from last player
-        using namespace text;
-
-        vector<Buffer*>& report = cmd::Page::clientReports[slot];
-
-        const vector<Buffer*>::size_type max = report.size();
-        for ( vector<Buffer*>::size_type i = 0; i < max; i++ )
-            delete report[i];
-        report.clear();
+        cmd::Page::reset(this);
+        pmHistory.clear();
     }
 }
 
@@ -481,9 +485,10 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     if (level.intermissionQueued || (cvars::gameState.ivalue != GS_PLAYING && !match_warmupDamage.integer))
         return;
 
-    const bool onSameTeam = gclient.sess.sessionTeam == actor.gclient.sess.sessionTeam;
+    const bool onSameTeam = OnSameTeam(&gentity, &actor.gentity);
 
-    if (damage <= 0)
+    if (damage <= 0 || (cvars::gameState.ivalue != GS_PLAYING && match_warmupDamage.integer == 1 &&
+                        this != &actor && onSameTeam))
         return;
 
     int take = damage;
@@ -579,10 +584,14 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
 
     if (isHeadShot) {
         if (BG_WeaponScriptValue(actor.gentity.s.weapon, WSF_HEADSHOT, headshotAllowed(mod) ? 1 : 0) != 0) {
-            if (take * 2 < 50) // head shots, all weapons, do minimum 50 points damage
-                take = 50;
-            else
-                take *= 2; // sniper rifles can do full-kill (and knock into limbo)
+            const int weapon = actor.gentity.s.weapon;
+            const int minimum = static_cast<int>(BG_WeaponScriptValue(weapon, WSF_MIN_HEADSHOT_DAMAGE, 0));
+            const float ratio = BG_WeaponScriptValue(weapon, WSF_HEADSHOT_RATIO, 0);
+            const double scaled = take * static_cast<double>(ratio > 0 ? ratio : 2);
+            const int floorDamage = minimum > 0 ? minimum : 50;
+            if (scaled <= floorDamage) take = floorDamage;
+            else if (scaled >= INT_MAX) take = INT_MAX;
+            else take = static_cast<int>(scaled);
         }
 
         if (distanceFalloff) {
@@ -598,7 +607,7 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
         }
 
         // Sniper war instant kill
-        if (cvars::bg_sniperWar.ivalue) {
+        if (cvars::bg_sniperWar.ivalue && (g_sniperWarOptions.integer & 2)) {
             if (mod == MOD_K43_SCOPE || mod == MOD_GARAND_SCOPE)
                 take = (GIB_HEALTH * -1) - 1; // Jaybird - code below prevents this from gibbing.
         }
@@ -614,7 +623,12 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     }
 
     // Jaybird - add stats for logging
-    actor.addStats(!isHeadShot && trx.hitvol->zone == AbstractHitVolume::ZONE_HEAD ? AbstractHitVolume::ZONE_BODY : trx.hitvol->zone, mod);
+    const hitRegion_t region = actor.addStats(!isHeadShot && trx.hitvol->zone == AbstractHitVolume::ZONE_HEAD ? AbstractHitVolume::ZONE_BODY : trx.hitvol->zone, mod);
+    if (wasAlive && cvars::gameState.ivalue == GS_PLAYING && &actor != this &&
+        (!onSameTeam || g_gametype.integer == GT_WOLF_DM)) {
+        ++actor.gclient.pers.playerStats.hitRegions[region];
+        G_RecordProfileEvent(&actor.gentity, region == HR_HEAD ? ProfileEvent::HeadHit : ProfileEvent::OtherHit);
+    }
 
     // Reflected friendly fire (FF_SAME_DAMAGE)
         if( gentity.health > 0 && onSameTeam && (g_friendlyFire.integer & FF_SAME_DAMAGE) && IsReflectable( mod )) {
@@ -794,9 +808,11 @@ Client::think()
 void
 Client::xpBackup()
 {
+    if (!connectedUsers[slot] || connectedUsers[slot] == &User::BAD)
+        return;
     User& user = *connectedUsers[slot];
 
-    if (user.fakeguid || !g_xpSave.integer)
+    if (user.fakeguid || !G_XpSaveEnabled())
         return;
 
     // Skip XP save for bots if OBF_DONT_XPSAVE flag is set
@@ -876,66 +892,46 @@ Client::xpReset()
 void
 Client::xpRestore()
 {
-    User& user = *connectedUsers[slot];
-
-    if (user.fakeguid || !g_xpSave.integer)
+    if (!connectedUsers[slot] || connectedUsers[slot] == &User::BAD)
         return;
-
-    // Skip XP restore for bots if OBF_DONT_XPSAVE flag is set
+    User& user = *connectedUsers[slot];
+    if (user.fakeguid || !G_XpSaveEnabled() || xpSessionLoaded || xpLoadedGuid == user.guid)
+        return;
     if ((gentity.r.svFlags & SVF_BOT) && (g_OmniBotFlags.integer & OBF_DONT_XPSAVE))
         return;
 
-    const int timeout = str::toSeconds( g_xpSaveTimeout.string );
-
-    // Restore from xmod.db only (no fallback to legacy user.db)
-    time_t lastSeen = 0;
-    bool restored = false;
-    
-    if (xmod::g_database && xmod::g_database->isOpened()) {
-        xmod::UserData userData;
-        if (xmod::g_database->getUserData(user.guid, userData)) {
-            if (!userData.xp_skills.empty()) {
-                // Decode XP skills using same format as legacy user.db (base64 + scramble + CRC)
-                float xpValues[SK_NUM_SKILLS] = {0};
-                
-                if (User::decodeXpSkills(userData.xp_skills, user.guid, xpValues)) {
-                    // Use xmod.db timestamp if available
-                    lastSeen = userData.lastSeen;
-                    
-                    // Check timeout
-                    if (timeout <= 0 || time(NULL) - lastSeen < timeout) {
-                        // Set up total XP
-                        gclient.ps.stats[STAT_XP] = 0;
-                        
-                        // Restore individual XP levels
-                        for (int i = 0; i < SK_NUM_SKILLS; i++) {
-                            gclient.sess.skillpoints[i] = xpValues[i];
-                            gclient.ps.stats[STAT_XP] += static_cast<int>(xpValues[i]);
-                        }
-                        
-                        restored = true;
-                    }
-                }
-            }
-        }
-    }
-
-    if (!restored) {
-        // No XP to restore or timeout exceeded
+    xmod::UserData saved;
+    if (!xmod::g_database || !xmod::g_database->isOpened() || !xmod::g_database->getUserData(user.guid, saved))
         return;
+    // A repeat authentication for this connection cannot replace live progress.
+    xpLoadedGuid = user.guid;
+    if (saved.xp_skills.empty()) return;
+
+    const int timeout = str::toSeconds(g_xpSaveTimeout.string);
+    const time_t arrival = xpConnectedAt ? xpConnectedAt : time(NULL);
+    const double age = saved.xpSavedAt > 0 && arrival > saved.xpSavedAt ? difftime(arrival, saved.xpSavedAt) : 0.0;
+    if (timeout > 0 && age >= timeout) return;
+
+    float points[SK_NUM_SKILLS];
+    if (!User::decodeXpSkills(saved.xp_skills, user.guid, points)) return;
+    for (float &value : points) {
+        if (!xpScore::finite(value)) value = 0.0f;
     }
+    if (xpConnectedAt && G_DecayOfflineXP(points, age)) {
+        // Store the aged snapshot and its new timestamp together.
+        if (!xmod::g_database->setXpSkills(saved.id, User::encodeXpSkills(points, user.guid)))
+            G_LogPrintf("XP: could not checkpoint restored XP for client %d.\n", slot);
+    }
+    memcpy(gclient.sess.skillpoints, points, sizeof(points));
+    G_CalcRank(&gclient);
+    gclient.ps.stats[STAT_XP] = G_TotalSkillXP(&gclient);
+    BG_PlayerStateToEntityState(&gclient.ps, &gentity.s, level.time, qtrue);
 
-    // Get Rank
-    G_CalcRank( &gclient );
-
-    BG_PlayerStateToEntityState( &gclient.ps, &gentity.s, level.time, qtrue );
-
-    // Notify client of XP restoration
-    if (lastSeen > 0) {
-        struct tm* currentTime = localtime(&lastSeen);
-        char timestamp[32]; 
-        strftime( timestamp, sizeof(timestamp), "%c", currentTime );
-        CPx( slot, va( "chat \"^3Your XP has been restored from %s\" -1 0 4", timestamp ));
+    if (saved.xpSavedAt > 0) {
+        struct tm* stamp = localtime(&saved.xpSavedAt);
+        char timestamp[32];
+        if (stamp && strftime(timestamp, sizeof(timestamp), "%c", stamp))
+            CPx(slot, va("chat \"^3Your XP has been restored from %s\" -1 0 4", timestamp));
     }
 }
 
@@ -956,7 +952,8 @@ Client::greeting()
     User& user = *connectedUsers[slot];
 
     string err;
-    Level& lev = levelDB.fetchByKey( user.authLevel, err );
+    const bool incognito = user.hasPrivilege(priv::base::incognito);
+    Level& lev = levelDB.fetchByKey( incognito ? 0 : user.authLevel, err );
     if (lev == Level::BAD)
         return;
 
@@ -969,13 +966,13 @@ Client::greeting()
         return;
 
     // Handle text first
-    if (user.greetingText.length() || lev.greetingText.length()) {
+    if ((!incognito && user.greetingText.length()) || lev.greetingText.length()) {
         static char token[MAX_TOKEN_CHARS];
         const char *s;
         char temp[MAX_STRING_CHARS];
         int i;
 
-        if (user.greetingText.length()) {
+        if (!incognito && user.greetingText.length()) {
             s = user.greetingText.c_str();
         } else {
             s = lev.greetingText.c_str();
@@ -1009,9 +1006,9 @@ Client::greeting()
     }
 
     // Now handle audio
-    if (user.greetingAudio.length() || lev.greetingAudio.length()) {
+    if ((!incognito && user.greetingAudio.length()) || lev.greetingAudio.length()) {
         string sound;
-        if (user.greetingAudio.length()) {
+        if (!incognito && user.greetingAudio.length()) {
             sound = user.greetingAudio;
         } else {
             sound = lev.greetingAudio;

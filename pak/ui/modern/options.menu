@@ -1,0 +1,31 @@
+// Entry points are also used by the stock video and control dialogs.
+menuDef {
+    name "options"
+    visible 0
+    onOpen {
+        uiScript systemCvarsReset ;
+        setcvar ui_xmodOptionsHub 0 ;
+        close options ;
+        open options_customise_game
+    }
+}
+
+menuDef {
+    name "options_back"
+    visible 0
+    onOpen {
+        // Get fills ui_r_mode, and Reset/Apply clear it. Cancel once when
+        // leaving the settings group, regardless of the last tab visited.
+        conditionalScript ui_r_mode 1
+            ( "uiScript vidReset ; uiScript systemCvarsReset" )
+            ( "clearFocus" ) ;
+        close options_back ;
+        conditionalScript ui_xmodOptionsHub 0
+            ( "open xmod_options" )
+#ifdef FUI
+            ( "open main" )
+#else
+            ( "open ingame_main" )
+#endif
+    }
+}

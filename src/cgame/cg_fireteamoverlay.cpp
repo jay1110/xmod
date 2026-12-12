@@ -25,13 +25,11 @@ int QDECL CG_SortFireTeam( const void *a, const void *b ) {
 	ca = &cgs.clientinfo[cna];
 	cb = &cgs.clientinfo[cnb];
 
-	// Not on our team, so shove back
-	if ( !CG_IsOnSameFireteam( cnb, cg.clientNum ) ) {
-		return -1;
-	}
-	if ( !CG_IsOnSameFireteam( cna, cg.clientNum ) ) {
-		return 1;
-	}
+	if (cna == cnb) return 0;
+	const bool memberA = CG_IsOnSameFireteam(cna, cg.clientNum) != NULL;
+	const bool memberB = CG_IsOnSameFireteam(cnb, cg.clientNum) != NULL;
+	if (memberA != memberB) return memberA ? -1 : 1;
+	if (!memberA) return cna - cnb;
 
 	// Leader comes first
 	if ( CG_IsFireTeamLeader( cna ) ) {
@@ -75,6 +73,15 @@ void CG_SortClientFireteam() {
 	}
 
 	CG_Printf( "\n" );*/
+}
+
+void CG_AutoSelectFireteam() {
+	if (!cg_FTAutoSelect.integer || !CG_IsOnFireteam(cg.clientNum)) return;
+	for (int i = 0; i < MAX_FIRETEAM_MEMBERS; ++i) {
+		clientInfo_t &member = cgs.clientinfo[sortedFireTeamClients[i]];
+		if (member.fireteamData != CG_IsOnFireteam(cg.clientNum)) break;
+		if (member.infoValid) member.selected = qtrue;
+	}
 }
 
 // Parses fireteam servercommand
@@ -268,10 +275,15 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 	char buffer[64];
 	fireteamData_t* f = NULL;
 	int i;
-	vec4_t clr1 =	{ .16f,		.2f,	.17f,	.8f };
-	vec4_t clr2 =	{ 0.f,		0.f,	0.f,	.2f };
-	vec4_t clr3 =	{ 0.25f,	0.f,	0.f,	153/255.f };
-	vec4_t tclr =	{ 0.6f,		0.6f,	0.6f,	1.0f };
+	vec4_t header = { .075f, .105f, .14f, .95f };
+	vec4_t selection = { .42f, .32f, .14f, .75f };
+	vec4_t tclr = { .94f, .96f, 1.f, 1.f };
+	vec4_t plain = { 0.f, 0.f, 0.f, .2f };
+	if (!cg_uiStyle.integer) {
+		Vector4Set(header, .16f, .2f, .17f, .8f);
+		Vector4Set(selection, .25f, 0.f, 0.f, .6f);
+		Vector4Set(tclr, .6f, .6f, .6f, 1.f);
+	}
 	vec4_t bgColor;
 	vec4_t borderColor;
 	CG_GetHudBackgroundColor( bgColor );
@@ -304,7 +316,7 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
         origin[2] = ci->location[2];
 
         // Set up the string
-        if (locationDB.isLoaded() && (!cg_locationMode.integer || (cg_locationMode.integer & FTLOC_NAMES))) {
+        if ((cg_locations.integer & 1) && locationDB.isLoaded() && (!cg_locationMode.integer || (cg_locationMode.integer & FTLOC_NAMES))) {
             // Attempt to get the string location
             if (locationDB.getLocation(origin, s)) {
                 // Found the location
@@ -352,7 +364,7 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 	}
 
     // Some modes have fixed width
-    if (locationDB.isLoaded() && (cg_locationMode.integer == 0 || (cg_locationMode.integer & FTLOC_NAMES)) && cg_locationJustify.integer != 0 )
+    if ((cg_locations.integer & 1) && locationDB.isLoaded() && (cg_locationMode.integer == 0 || (cg_locationMode.integer & FTLOC_NAMES)) && cg_locationJustify.integer != 0 )
         extraWidth = cg_locationMaxChars.integer * 6; // char width is 6
 
     // Total width
@@ -365,11 +377,15 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 	x += 2;
 	y += 2;
 
-	CG_FillRect( x, y, width - 4, 12, clr1 );
+	CG_FillRect( x, y, width - 4, 12, header );
 
-	sprintf( buffer, "Fireteam: %s", bg_fireteamNames[f->ident] );
+	Com_sprintf(buffer, sizeof(buffer), "Fireteam: %s", bg_fireteamNames[f->ident]);
+	if (cg_uiStyle.integer) {
+		CG_FillRect(x, y, 2, 12, borderColor);
+	CG_Text_Paint_Ext(x + 146, y + FT_BAR_HEIGHT, .17f, .17f, tclr, "HP", 0, 0, 0, &cgs.media.limboFont1);
+	}
 	Q_strupr( buffer );
-	CG_Text_Paint_Ext( x + 3, y + FT_BAR_HEIGHT, .19f, .19f, tclr, buffer, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( x + (cg_uiStyle.integer ? 5 : 3), y + FT_BAR_HEIGHT, .19f, .19f, tclr, buffer, 0, 0, 0, &cgs.media.limboFont1 );
 
 	x += 2;
 
@@ -387,9 +403,11 @@ void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
 
         // Name background
 		if( ci->selected ) {
-			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, clr3 );
-		} else {
-			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, clr2 );
+			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, selection );
+		} else if (!cg_uiStyle.integer) {
+			CG_FillRect(x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, plain);
+		} else if (i % 2) {
+			CG_FillRect( x, y + FT_BAR_YSPACING, width - 4, FT_BAR_HEIGHT, header );
 		}
 		x += 4;
 		

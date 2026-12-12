@@ -1,0 +1,50 @@
+#include "ui/menudef.h"
+
+// Defines //
+
+#define WINDOW_X 80
+#define WINDOW_Y 80
+#define WINDOW_WIDTH 480
+#define WINDOW_HEIGHT 292
+#define GROUP_NAME		"grpXmodCredits"
+
+// Macros //
+
+#include "ui/menumacros.h"
+
+// Additional Menu //
+
+menuDef {
+	name		"credits_xmod"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onESC {
+		close credits_xmod ;
+		open xmod_options
+	}
+
+	WINDOW( "XMOD / CREDITS", 90 )
+
+	itemDef {
+		name "logoXmod" rect 22 60 92 92 style WINDOW_STYLE_SHADER
+		background "ui/assets/xmod" forecolor 1 1 1 1 visible 1 decoration
+	}
+
+	SUBWINDOW( 132, 42, 336, 114, "EXXTREM TERROR CLAN" )
+	LABEL( 141, 65, 312, 15, "Developed by", .23, ITEM_ALIGN_LEFT, 0, 11 )
+	LABEL( 141, 83, 312, 17, "^7ET^uc|^f#.^dJa^4y^9.#", .28, ITEM_ALIGN_LEFT, 0, 13 )
+	LABEL( 141, 103, 312, 17, "ETc|nick", .28, ITEM_ALIGN_LEFT, 0, 13 )
+	LABEL( 141, 127, 312, 15, "Axis and Allies bombs by 71|OldMan", .23, ITEM_ALIGN_LEFT, 0, 11 )
+
+	SUBWINDOW( 12, 164, 456, 83, "ABOUT XMOD" )
+	LABEL( 21, 185, 438, 15, "Xmod is a fork of Jaymod with additional features.", .22, ITEM_ALIGN_LEFT, 0, 11 )
+	LABEL( 21, 204, 438, 15, "Full details at etclan.de/xmod", .22, ITEM_ALIGN_LEFT, 0, 11 )
+	LABEL( 21, 223, 438, 15, "Bug reports and feature requests at discord.etclan.de", .22, ITEM_ALIGN_LEFT, 0, 11 )
+
+// Buttons //
+	BUTTON( 6, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-24), 18, "BACK", .3, 14, close credits_xmod ; open xmod_options )
+	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-24, .34*(WINDOW_WIDTH-24), 18, "^xJAY^4MOD", .3, 14, close credits_xmod ; open credits_jaymod)
+}

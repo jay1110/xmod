@@ -1,0 +1,125 @@
+#include "ui/menudef.h"
+
+
+#define WINDOW_X		8
+#define WINDOW_Y		12
+#define WINDOW_WIDTH	624
+#define WINDOW_HEIGHT	448
+#define GROUP_NAME		"grpOptionsControls"
+
+
+#include "ui/menumacros.h"
+
+
+menuDef {
+	name		"options_controls"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen { show controlsMovement ; hide controlsCombat }
+	onESC {
+		close options_controls ;
+		open options_back
+	}
+
+
+	WINDOW( "OPTIONS", 90 )
+#define OPTIONS_PAGE options_controls
+#define OPTIONS_INDEX 2
+#include "ui/xmod_optiontabs.h"
+
+
+	BUTTON( 8, 35, 160, 22, "MOVEMENT & INTERFACE", .23, 15, show controlsMovement ; hide controlsCombat )
+	BUTTON( 174, 35, 160, 22, "COMBAT & FIRETEAM", .23, 15, hide controlsMovement ; show controlsCombat )
+#define SUBWINDOW_WIDTH 292
+#undef GROUP_NAME
+#define GROUP_NAME "controlsMovement"
+	itemDef { name "tabMovement" group GROUP_NAME rect 8 57 160 2 style WINDOW_STYLE_FILLED backcolor .94 .75 .27 1 visible 1 decoration }
+
+
+
+
+SUBWINDOW( 8, 66, (SUBWINDOW_WIDTH), 252, "MOVE" )
+	BIND( 12, 89, (SUBWINDOW_WIDTH)-4, 16, "Forward:", .23, 12, "+forward", "" )
+	BIND( 12, 108, (SUBWINDOW_WIDTH)-4, 16, "Back:", .23, 12, "+back", "" )
+	BIND( 12, 127, (SUBWINDOW_WIDTH)-4, 16, "Move Left:", .23, 12, "+moveleft", "" )
+	BIND( 12, 146, (SUBWINDOW_WIDTH)-4, 16, "Move Right:", .23, 12, "+moveright", "" )
+	BIND( 12, 165, (SUBWINDOW_WIDTH)-4, 16, "Lean Left:", .23, 12, "+leanleft", "" )
+	BIND( 12, 184, (SUBWINDOW_WIDTH)-4, 16, "Lean Right:", .23, 12, "+leanright", "" )
+	BIND( 12, 203, (SUBWINDOW_WIDTH)-4, 16, "Jump:", .23, 12, "+moveup", "" )
+	BIND( 12, 222, (SUBWINDOW_WIDTH)-4, 16, "Crouch:", .23, 12, "+movedown", "" )
+	BIND( 12, 241, (SUBWINDOW_WIDTH)-4, 16, "Prone:", .23, 12, "+prone", "" )
+	BIND( 12, 260, (SUBWINDOW_WIDTH)-4, 16, "Walk:", .23, 12, "+speed", "" )
+	BIND( 12, 279, (SUBWINDOW_WIDTH)-4, 16, "Sprint:", .23, 12, "+sprint", "" )
+	BIND( 12, 298, (SUBWINDOW_WIDTH)-4, 16, "Use (Activate):", .23, 12, "+activate", "" )
+
+SUBWINDOW( 8, 330, (SUBWINDOW_WIDTH), 62, "INPUT" )
+	CHECKBOXALIGNXACTION( 12, 353, .5*((SUBWINDOW_WIDTH)-6), 16, "Invert Mouse:", .23, 22, 12, "ui_mousePitch", uiScript update ui_mousePitch, "Inverts mouse pitch" )
+	CHECKBOXALIGNX( 160, 353, .5*((SUBWINDOW_WIDTH)-6), 16, "Smooth Mouse:", .23, 22, 12, "m_filter", "Smooths out the mouse using interpolation" )
+	SLIDER( 12, 372, (SUBWINDOW_WIDTH)-4, 16, "Mouse Sensitivity:", .23, 12, "sensitivity" 5 1 30, "Use the slider to increase or decrease mouse sensitivity" )
+	CVARFLOATLABEL( 12, 372, (SUBWINDOW_WIDTH)-4, 16, "sensitivity", .2, ITEM_ALIGN_RIGHT, $evalfloat((SUBWINDOW_WIDTH)-4), 8 )
+
+SUBWINDOW( 308, 66, (SUBWINDOW_WIDTH), 100, "CHAT" )
+	BIND( 312, 89, .5*((SUBWINDOW_WIDTH)-6), 16, "Chat:", .23, 12, "messagemode", "" )
+	BIND( 460, 89, .5*((SUBWINDOW_WIDTH)-6), 16, "Team Chat:", .23, 12, "messagemode2", "" )
+	BIND( 312, 108, (SUBWINDOW_WIDTH)-4, 16, "Fire-Team Chat:", .23, 12, "messagemode3", "" )
+	BIND( 312, 127, (SUBWINDOW_WIDTH)-4, 16, "Quick Chat:", .23, 12, "mp_QuickMessage", "" )
+	BIND( 312, 146, (SUBWINDOW_WIDTH)-4, 16, "Fire-Team Quick Chat:", .23, 12, "mp_fireteammsg", "" )
+
+SUBWINDOW( 308, 189, (SUBWINDOW_WIDTH), 157, "POP-UPS" )
+	BIND( 312, 212, (SUBWINDOW_WIDTH)-4, 16, "Show Scores:", .23, 12, "+scores", "" )
+	BIND( 312, 231, (SUBWINDOW_WIDTH)-4, 16, "Show Limbo Menu:", .23, 12, "OpenLimboMenu", "" )
+	BIND( 312, 250, (SUBWINDOW_WIDTH)-4, 16, "Show Command Map:", .23, 12, "+mapexpand", "" )
+	BIND( 312, 269, (SUBWINDOW_WIDTH)-4, 16, "Compass Map Zoom In:", .23, 12, "MapZoomIn", "" )
+	BIND( 312, 288, (SUBWINDOW_WIDTH)-4, 16, "Compass Map Zoom Out:", .23, 12, "MapZoomOut", "" )
+	BIND( 312, 307, (SUBWINDOW_WIDTH)-4, 16, "Player Stats:", .23, 12, "+stats", "" )
+	BIND( 312, 326, (SUBWINDOW_WIDTH)-4, 16, "Top Shots:", .23, 12, "+topshots", "" )
+
+#undef GROUP_NAME
+#define GROUP_NAME "controlsCombat"
+	itemDef { name "tabCombat" group GROUP_NAME rect 174 57 160 2 style WINDOW_STYLE_FILLED backcolor .94 .75 .27 1 visible 1 decoration }
+
+SUBWINDOW( 8, 66, (SUBWINDOW_WIDTH), 100, "USE WEAPONS" )
+	BIND( 12, 89, (SUBWINDOW_WIDTH)-4, 16, "Attack:", .23, 12, "+attack", "" )
+	BIND( 12, 108, (SUBWINDOW_WIDTH)-4, 16, "Switch to Alternate:", .23, 12, "weapalt", "" )
+	BIND( 12, 127, (SUBWINDOW_WIDTH)-4, 16, "Reload Weapon:", .23, 12, "+reload", "" )
+	BIND( 12, 146, (SUBWINDOW_WIDTH)-4, 16, "Binocular Zoom:", .23, 12, "+zoom", "" )
+
+SUBWINDOW( 8, 180, (SUBWINDOW_WIDTH), 195, "SELECT WEAPONS" )
+	BIND( 12, 203, (SUBWINDOW_WIDTH)-4, 16, "Next Weapon:", .23, 12, "weapnext", "" )
+	BIND( 12, 222, (SUBWINDOW_WIDTH)-4, 16, "Previous Weapon:", .23, 12, "weapprev", "" )
+	BIND( 12, 241, (SUBWINDOW_WIDTH)-4, 16, "Slot 1 - Melee:", .23, 12, "weaponbank 1", "" )
+	BIND( 12, 260, (SUBWINDOW_WIDTH)-4, 16, "Slot 2 - One Handed:", .23, 12, "weaponbank 2", "" )
+	BIND( 12, 279, (SUBWINDOW_WIDTH)-4, 16, "Slot 3 - Two Handed:", .23, 12, "weaponbank 3", "" )
+	BIND( 12, 298, (SUBWINDOW_WIDTH)-4, 16, "Slot 4 - Grenade:", .23, 12, "weaponbank 4", "" )
+	BIND( 12, 317, (SUBWINDOW_WIDTH)-4, 16, "Slot 5 - Special 1:", .23, 12, "weaponbank 5", "" )
+	BIND( 12, 336, (SUBWINDOW_WIDTH)-4, 16, "Slot 6 - Special 2:", .23, 12, "weaponbank 6", "" )
+	BIND( 12, 355, (SUBWINDOW_WIDTH)-4, 16, "Slot 7 - Special 3:", .23, 12, "weaponbank 7", "" )
+
+SUBWINDOW( 308, 66, (SUBWINDOW_WIDTH), 81, "MISCELLANEOUS" )
+	BIND( 312, 89, .5*((SUBWINDOW_WIDTH)-6), 16, "Vote Yes:", .23, 12, "vote yes", "" )
+	BIND( 460, 89, .5*((SUBWINDOW_WIDTH)-6), 16, "Vote No:", .23, 12, "vote no", "" )
+	BIND( 312, 108, (SUBWINDOW_WIDTH)-4, 16, "Take Screenshot:", .23, 12, "autoScreenshot", "" )
+	BIND( 312, 127, (SUBWINDOW_WIDTH)-4, 16, "Record Replay:", .23, 12, "autoRecord", "" )
+
+SUBWINDOW( 308, 162, (SUBWINDOW_WIDTH), 195, "FIRE-TEAMS" )
+	BIND( 312, 185, (SUBWINDOW_WIDTH)-4, 16, "Select All Members:", .23, 12, "selectbuddy -2", "" )
+	BIND( 312, 204, (SUBWINDOW_WIDTH)-4, 16, "Select Member #1:", .23, 12, "selectbuddy 0", "" )
+	BIND( 312, 223, (SUBWINDOW_WIDTH)-4, 16, "Select Member #2:", .23, 12, "selectbuddy 1", "" )
+	BIND( 312, 242, (SUBWINDOW_WIDTH)-4, 16, "Select Member #3:", .23, 12, "selectbuddy 2", "" )
+	BIND( 312, 261, (SUBWINDOW_WIDTH)-4, 16, "Select Member #4:", .23, 12, "selectbuddy 3", "" )
+	BIND( 312, 280, (SUBWINDOW_WIDTH)-4, 16, "Select Member #5:", .23, 12, "selectbuddy 4", "" )
+	BIND( 312, 299, (SUBWINDOW_WIDTH)-4, 16, "Select Member #6:", .23, 12, "selectbuddy 5", "" )
+	BIND( 312, 318, (SUBWINDOW_WIDTH)-4, 16, "Deselect All:", .23, 12, "selectbuddy -1", "" )
+	BIND( 312, 337, (SUBWINDOW_WIDTH)-4, 16, "Fire-Team Admin:", .23, 12, "mp_fireteamadmin", "" )
+
+#undef GROUP_NAME
+#define GROUP_NAME "grpOptionsControls"
+
+BUTTON( 6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "BACK", .3, 14,
+		close options_controls ; open options_back )
+	BUTTON( 6+.5*(WINDOW_WIDTH-18)+6, WINDOW_HEIGHT-24, .5*(WINDOW_WIDTH-18), 18, "DEFAULT", .3, 14,
+		open options_controls_default )
+}

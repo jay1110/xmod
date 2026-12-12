@@ -54,13 +54,19 @@ static void CG_ParseHudColor( vec4_t out, const char *cvarString, const float *f
 }
 
 void CG_GetHudBackgroundColor( vec4_t out ) {
-	static const vec4_t defaultBg = { 0.16f, 0.2f, 0.17f, 0.8f };
-	CG_ParseHudColor( out, cg_hudBackgroundColor.string, defaultBg );
+	static const vec4_t defaultBg = { .06f, .09f, .12f, .88f };
+	static const vec4_t original = { .16f, .2f, .17f, .8f };
+	const char *color = cg_hudBackgroundColor.string;
+	if (!strcmp(color, cg_uiStyle.integer ? ".16 .2 .17 .8" : ".06 .09 .12 .88")) color = "";
+	CG_ParseHudColor(out, color, cg_uiStyle.integer ? defaultBg : original);
 }
 
 void CG_GetHudBorderColor( vec4_t out ) {
-	static const vec4_t defaultBorder = { 0.5f, 0.5f, 0.5f, 0.5f };
-	CG_ParseHudColor( out, cg_hudBorderColor.string, defaultBorder );
+	static const vec4_t defaultBorder = { .62f, .51f, .32f, .7f };
+	static const vec4_t original = { .5f, .5f, .5f, .5f };
+	const char *color = cg_hudBorderColor.string;
+	if (!strcmp(color, cg_uiStyle.integer ? ".5 .5 .5 .5" : ".62 .51 .32 .7")) color = "";
+	CG_ParseHudColor(out, color, cg_uiStyle.integer ? defaultBorder : original);
 }
 
 void CG_Text_SetActiveFont( int font ) {
@@ -723,6 +729,20 @@ CG_DrawSpeed
 */
 #define   SPEED_US_TO_KPH   15.58f  
 #define   SPEED_US_TO_MPH   23.44f  
+void CG_UpdateSpeed() {
+	const float speed = VectorLength(cg.predictedPlayerState.velocity);
+	if (cg.speedClient != cg.snap->ps.clientNum) {
+		cg.speedClient = cg.snap->ps.clientNum;
+		cg.maxSpeed = 0;
+		cg.speedTime = 0;
+	}
+	if (speed > cg.maxSpeed) cg.maxSpeed = speed;
+	if (cg.time >= cg.speedTime) {
+		cg.lastSpeed = speed;
+		cg.speedTime = cg.time + cg_speedRefresh.integer;
+	}
+}
+
 static float CG_DrawSpeed( float y ) {
 	int w;
 
@@ -734,23 +754,14 @@ static float CG_DrawSpeed( float y ) {
 	CG_GetHudBackgroundColor( timerBackground );
 	CG_GetHudBorderColor( timerBorder );
 
-    if (cg.time > cg.speedTime) {
-        cg.lastSpeed = VectorLength(cg.predictedPlayerState.velocity);
-        cg.speedTime = cg.time + cg_speedRefresh.integer;
-    }
-
-    switch (cg_drawSpeed.integer) {
-    case 1:
-    default:
-        s = va("%.1f UPS", cg.lastSpeed);
-        break;
-    case 2:
-        s = va("%.1f km/hr", cg.lastSpeed / SPEED_US_TO_KPH);
-        break;
-    case 3:
-        s = va("%.1f mi/hr", cg.lastSpeed / SPEED_US_TO_MPH);
-        break;
-    }
+	const int mode = cg_drawSpeed.integer;
+	const float divisor = mode == 3 || mode == 4 ? SPEED_US_TO_KPH : mode == 5 || mode == 6 ? SPEED_US_TO_MPH : 1.f;
+	const char *unit = mode == 3 || mode == 4 ? "km/hr" : mode == 5 || mode == 6 ? "mi/hr" : "UPS";
+	if (mode == 2 || mode == 4 || mode == 6) {
+		s = va("%.1f %s (max %.1f)", cg.lastSpeed / divisor, unit, cg.maxSpeed / divisor);
+	} else {
+		s = va("%.1f %s", cg.lastSpeed / divisor, unit);
+	}
 
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
 
@@ -803,6 +814,7 @@ static float CG_DrawTimer( float y ) {
 	if (cgs.gamestate != GS_PLAYING)
 		return y;
 
+	const float limit = cgs.gametype == GT_WOLF_TDM && !(cgs.tdmFlags & 16) ? 0.f : cgs.timelimit;
 	char		*s;
 	int			w;
 	int			mins, seconds, tens;
@@ -815,10 +827,10 @@ static float CG_DrawTimer( float y ) {
 	CG_GetHudBorderColor( timerBorder );
 
 	// CHRUKER: b018 - Respawn timer shouldn't be shown in spectator mode
-	rt = (cgs.gametype != GT_WOLF_LMS && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
-							va("^F%d%s", CG_CalculateReinfTime( qfalse ), ((cgs.timelimit <= 0.0f) ? "" : " ")) : "";
+	rt = (cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
+							va("^F%d%s", CG_CalculateReinfTime( qfalse ), ((limit <= 0.0f) ? "" : " ")) : "";
 
-	msec = int( cgs.timelimit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime );
+	msec = int( limit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime );
 
 	seconds = msec / 1000;
 	mins = seconds / 60;
@@ -826,11 +838,11 @@ static float CG_DrawTimer( float y ) {
 	tens = seconds / 10;
 	seconds -= tens * 10;
 
-	if (msec < 0 && cgs.timelimit > 0.0f) {
+	if (msec < 0 && limit > 0.0f) {
 		s = va( "^N0:00" );
 		color[3] = fabs(sin(cg.time * 0.002));
 	} else {
-		if(cgs.timelimit <= 0.0f) {
+		if(limit <= 0.0f) {
 			s = va( "%s", rt);
 		} else {
 			s = va( "%s^*%i:%i%i", rt, mins, tens, seconds);
@@ -839,6 +851,14 @@ static float CG_DrawTimer( float y ) {
 		color[3] = 1.f;
 	}
 
+    const int anchor = cg_spawnTimer_set.integer;
+    const int period = cg_spawnTimer_period.integer;
+    if (anchor >= 0 && cg.time >= anchor && period > 0 && period <= 60) {
+        const int remaining = period - (cg.time - anchor) / 1000 % period;
+        s = va("^1%d^7 %s", remaining, s);
+    }
+
+	if (!*s) return y;
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
@@ -882,13 +902,35 @@ CG_DrawUpperRight
 
 =====================
 */
+static float CG_DrawRoundStats(float y) {
+    if (!cg_drawRoundStats.integer || !cg.snap || !atoi(Info_ValueForKey(cgs.rpcsXmodinfo, "imws2"))) return y;
+    const int subject = cg.snap->ps.clientNum;
+    if (subject < 0 || subject >= MAX_CLIENTS || !cgs.clientinfo[subject].infoValid ||
+        cgs.clientinfo[subject].team == TEAM_SPECTATOR) return y;
+    if (cgs.hudStatsSubject != subject || cgs.hudStatsRequestedAt > cg.time) {
+        cgs.hudStatsSubject = subject;
+        cgs.hudStatsRequestedAt = cgs.hudStatsReceivedAt = 0;
+    }
+    if (!cg.demoPlayback && (!cgs.hudStatsRequestedAt || cg.time - cgs.hudStatsRequestedAt >= 1000)) {
+        cgs.hudStatsRequestedAt = cg.time;
+        trap_SendClientCommand("roundhud");
+    }
+    if (!cgs.hudStatsReceivedAt || cg.time - cgs.hudStatsReceivedAt > 2500) return y;
+    const char *line = va("K %d   D %d   Spree %d   Head %d   Body %d", cgs.hudStatsKills, cgs.hudStatsDeaths,
+                          cgs.hudStatsSpree, cgs.hudStatsHead, cgs.hudStatsOther);
+    const float w = CG_Text_Width_Ext(line, .19f, 0, &cgs.media.limboFont1);
+    CG_Text_Paint_Ext(UPPERRIGHT_X - w, y + 11, .19f, .19f, colorWhite, line, 0, 0,
+                      ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+    return y + 14;
+}
+
 static void CG_DrawUpperRight( void ) {
 	float	y;
 
 	y = 20 + 100 + 32;
 
 	// CHRUKER: b008 - Round timer and respawn timer gone when cg_drawFireteamOverlay
-	if( cg_drawFireteamOverlay.integer ) {
+	if( cg_drawFireteamOverlay.integer && cgs.gametype != GT_WOLF_DM ) {
 		if(CG_IsOnFireteam( cg.clientNum )) {
 			rectDef_t rect = { 10, 10, 100, 100 };
 			CG_DrawFireTeamOverlay( &rect );
@@ -920,6 +962,8 @@ static void CG_DrawUpperRight( void ) {
 	if ( cg_drawPing.integer ) {
 		y = CG_DrawPing( y );
 	}
+
+    y = CG_DrawRoundStats(y);
 
 	if ( cg_drawSnapshot.integer ) {
 		y = CG_DrawSnapshot( y );
@@ -975,12 +1019,11 @@ CG_DrawTeamInfo
 =================
 */
 static void CG_DrawTeamInfo( void ) {
-	int w, h;
-	int i, len;
+	int i;
 	vec4_t		hcolor;
 	int		chatHeight;
 	float	alphapercent;
-	float	lineHeight = 9.f;
+	const float lineHeight = cg_uiStyle.integer ? 11.f : 9.f;
 
 	int chatWidth = (int)Ccg_WideX(SCREEN_WIDTH) - CHATLOC_X - 100 + 10;
 
@@ -990,7 +1033,7 @@ static void CG_DrawTeamInfo( void ) {
 		chatHeight = TEAMCHAT_HEIGHT;
 	}
 
-	if( chatHeight <= 0 ) {
+	if( chatHeight <= 0 || cg_teamChatTime.integer <= 0 ) {
 		return; // disabled
 	}
 
@@ -998,19 +1041,6 @@ static void CG_DrawTeamInfo( void ) {
 		if( cg.time - cgs.teamChatMsgTimes[cgs.teamLastChatPos % chatHeight] > cg_teamChatTime.integer ) {
 			cgs.teamLastChatPos++;
 		}
-
-		h = (cgs.teamChatPos - cgs.teamLastChatPos) * int(lineHeight);
-
-		w = 0;
-
-		for( i = cgs.teamLastChatPos; i < cgs.teamChatPos; i++ ) {
-			len = CG_Text_Width_Ext( cgs.teamChatMsgs[i % chatHeight], 0.2f, 0, &cgs.media.limboFont2 );
-			if( len > w ) {
-				w = len;
-			}
-		}
-		w *= TINYCHAR_WIDTH;
-		w += TINYCHAR_WIDTH * 2;
 
 		for( i = cgs.teamChatPos - 1; i >= cgs.teamLastChatPos; i-- ) {
 			alphapercent = 1.0f - (cg.time - cgs.teamChatMsgTimes[i % chatHeight]) / (float)(cg_teamChatTime.integer);
@@ -1020,35 +1050,37 @@ static void CG_DrawTeamInfo( void ) {
 				alphapercent = 0.f;
 			}
 
-			if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_AXIS ) {
-				hcolor[0] = 1;
-				hcolor[1] = 0;
-				hcolor[2] = 0;
-			} else if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_ALLIES ) {
-				hcolor[0] = 0;
-				hcolor[1] = 0;
-				hcolor[2] = 1;
+			const char *message = cgs.teamChatMsgs[i % chatHeight];
+			const float top = CHATLOC_Y - (cgs.teamChatPos - i) * lineHeight;
+			float textScale = .2f;
+			if (cg_uiStyle.integer) {
+				const float ink = CG_Text_Width_Ext(message, textScale, 0, &cgs.media.limboFont2);
+				const float width = min(float(chatWidth), ink + 20.f);
+				vec4_t surface, edge;
+				CG_GetHudBackgroundColor(surface);
+				CG_GetHudBorderColor(edge);
+				surface[3] *= alphapercent;
+				edge[3] *= alphapercent;
+				CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
+				CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
+				if (ink > width - 18) textScale *= (width - 18) / ink;
 			} else {
-				hcolor[0] = 0;
-				hcolor[1] = 1;
-				hcolor[2] = 0;
+				const int team = cg.snap->ps.persistant[PERS_TEAM];
+				Vector4Set(hcolor, team == TEAM_AXIS, team != TEAM_AXIS && team != TEAM_ALLIES,
+				           team == TEAM_ALLIES, .33f * alphapercent);
+				trap_R_SetColor(hcolor);
+				CG_DrawPic(CHATLOC_X, top, chatWidth, lineHeight, cgs.media.teamStatusBar);
 			}
-
-			hcolor[3] = 0.33f * alphapercent;
-
-			trap_R_SetColor( hcolor );
-			CG_DrawPic( CHATLOC_X, CHATLOC_Y - (cgs.teamChatPos - i)*lineHeight, chatWidth, lineHeight, cgs.media.teamStatusBar );
-
 			hcolor[0] = hcolor[1] = hcolor[2] = 1.0;
 			hcolor[3] = alphapercent;
 			trap_R_SetColor( hcolor );
 
             // Jaybird - team flags/icons
             if (cgs.teamChatMsgIcons[i % chatHeight] >= 0) {
-                CG_DrawPic( CHATLOC_X, CHATLOC_Y + 1 - (cgs.teamChatPos - i)*lineHeight, 10, 8, cgs.teamChatMsgIcons[i % chatHeight]);
+                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), CHATLOC_Y + 1 - (cgs.teamChatPos - i)*lineHeight, 10, 8, cgs.teamChatMsgIcons[i % chatHeight]);
             }
 
-			CG_Text_Paint_Ext( CHATLOC_TEXT_X + 10, CHATLOC_Y - (cgs.teamChatPos - i - 1) * lineHeight - 1, 0.2f, 0.2f, hcolor, cgs.teamChatMsgs[i % chatHeight], 0, 0, 0, &cgs.media.limboFont2 );
+			CG_Text_Paint_Ext( CHATLOC_TEXT_X + 10, CHATLOC_Y - (cgs.teamChatPos - i - 1) * lineHeight - 1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
 		}
 	}
 }
@@ -2631,6 +2663,8 @@ static void CG_DrawNoShootIcon( void ) {
 
 	if( cg.predictedPlayerState.eFlags & EF_PRONE && cg.snap->ps.weapon == WP_PANZERFAUST ) {
 		trap_R_SetColor( colorRed );
+	} else if ( cgs.gametype == GT_WOLF_DM ) {
+		return;
 	} else if ( cg.crosshairClientNoShoot 
 				// xkan, 1/6/2003 - don't shoot friend or civilian
 				|| cg.snap->ps.serverCursorHint == HINT_PLYR_NEUTRAL
@@ -2789,7 +2823,7 @@ static float CG_ScanForCrosshairEntity( float * zChange, qboolean * hitClient ) 
 
 	cent = &cg_entities[cg.crosshairClientNum];
 
-	if( cent && cent->currentState.powerups & (1 << PW_OPS_DISGUISED) ) {
+	if( cgs.gametype != GT_WOLF_DM && cent && cent->currentState.powerups & (1 << PW_OPS_DISGUISED) ) {
 		if (cgs.clientinfo[cg.crosshairClientNum].team == cgs.clientinfo[cg.clientNum].team) {
 			cg.crosshairClientNoShoot = qtrue;
 		}
@@ -3108,6 +3142,7 @@ static void CG_DrawCrosshairNames( void ) {
 
     // Handle players
     } else {
+        if (cgs.gametype == GT_WOLF_DM && cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR) return;
         // Non-teammates
         if (cgs.clientinfo[cg.crosshairClientNum].team != cgs.clientinfo[cg.snap->ps.clientNum].team ) {
             // Disguised players
@@ -3287,8 +3322,32 @@ static void CG_DrawCrosshairNames( void ) {
 CG_DrawSpectator
 =================
 */
+static void drawHudHint(float x, float y, const char *text, vec4_t color,
+                        int limit = 80, qboolean forceColor = qtrue, qboolean shadow = qtrue) {
+	if (!cg_uiStyle.integer) {
+		CG_DrawStringExt(int(x), int(y), text, color, forceColor, shadow, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, limit);
+		return;
+	}
+	const float height = 12.f;
+	const float maxWidth = Ccg_WideX(SCREEN_WIDTH) * .68f;
+	const float ink = CG_Text_Width_Ext(text, .21f, 0, &cgs.media.limboFont2);
+	float width = min(ink, maxWidth);
+	vec4_t back, edge;
+	CG_GetHudBackgroundColor(back);
+	CG_GetHudBorderColor(edge);
+	CG_FillRect(x - 3, y, width + 10, height, back);
+	CG_FillRect(x - 3, y, 1, height, edge);
+	CG_Text_Paint_Ext(x + 2, y + 9, ink > maxWidth ? .21f * maxWidth / ink : .21f, .21f,
+	                  color, text, 0, 0, 0, &cgs.media.limboFont2);
+}
+
 static void CG_DrawSpectator(void) {
-	CG_DrawBigString( (Ccg_WideX(SCREEN_WIDTH) / 2) - 9 * 8, 440, CG_TranslateString( "SPECTATOR" ), 1.f );
+	if (!cg_uiStyle.integer) {
+		CG_DrawBigString((Ccg_WideX(SCREEN_WIDTH) / 2) - 9 * 8, 440, CG_TranslateString("SPECTATOR"), 1.f);
+		return;
+	}
+	CG_Text_Paint_Centred_Ext(Ccg_WideX(SCREEN_WIDTH) * .5f, 452, .30f, .30f, colorWhite,
+	                         CG_TranslateString("SPECTATOR"), 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
 }
 
 /*
@@ -3299,7 +3358,7 @@ CG_DrawVote
 static void CG_DrawVote(void) {
 	char	*s;
 	char str1[32], str2[32];
-	float color[4] = { 1, 1, 0, 1 };
+	vec4_t color = { .98f, .80f, .43f, 1.f };
 	int		sec;
 
 	if( cgs.complaintEndTime > cg.time && !cg.demoPlayback && cg_complaintPopUp.integer > 0 && cgs.complaintClient >= 0 ) {
@@ -3307,10 +3366,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = va( CG_TranslateString( "File complaint against %s for team-killing?" ), cgs.clientinfo[cgs.complaintClient].name);
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 
@@ -3319,10 +3378,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = va( CG_TranslateString( "Accept %s's application to join your fireteam?" ), cgs.clientinfo[cgs.applicationClient].name);
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 
@@ -3331,10 +3390,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = va( CG_TranslateString( "Accept %s's proposition to invite %s to join your fireteam?" ), cgs.clientinfo[cgs.propositionClient2].name, cgs.clientinfo[cgs.propositionClient].name);
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 
@@ -3343,10 +3402,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = va( CG_TranslateString( "Accept %s's invitation to join their fireteam?" ), cgs.clientinfo[cgs.invitationClient].name);
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 
@@ -3355,10 +3414,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = "Make Fireteam private?";
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 
@@ -3367,10 +3426,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = "Create a Fireteam?";
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 	
@@ -3379,10 +3438,10 @@ static void CG_DrawVote(void) {
 		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
 
 		s = "Join a Fireteam?";
-		CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, s, color);
 
 		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 214, s, color);
 		return;
 	}
 	
@@ -3424,21 +3483,21 @@ static void CG_DrawVote(void) {
 
 		if ( !(cg.snap->ps.eFlags & EF_VOTED) ) {
 			s = va( CG_TranslateString( "VOTE(%i): %s" ), sec, cgs.voteString);
-			CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, s, color);
 
 			if( cgs.clientinfo[cg.clientNum].team != TEAM_AXIS && cgs.clientinfo[cg.clientNum].team != TEAM_ALLIES ) {
 				s = CG_TranslateString( "Cannot vote as Spectator" );
 			} else {
 				s = va( CG_TranslateString( "YES(%s):%i, NO(%s):%i" ), str1, cgs.voteYes, str2, cgs.voteNo );
 			}
-			CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 60 );
+			drawHudHint(8, 214, s, color, 60);
 			return;
 		} else {
 			s = va( CG_TranslateString( "YOU VOTED ON: %s" ), cgs.voteString);
-			CG_DrawStringExt( 8, 200, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, s, color);
 
 			s = va( CG_TranslateString( "Y:%i, N:%i" ), cgs.voteYes, cgs.voteNo );
-			CG_DrawStringExt( 8, 214, s, color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 20 );
+			drawHudHint(8, 214, s, color, 20);
 			return;
 		}
 	}
@@ -3446,27 +3505,27 @@ static void CG_DrawVote(void) {
 	if( cgs.complaintEndTime > cg.time && !cg.demoPlayback && cg_complaintPopUp.integer > 0 && cgs.complaintClient < 0 ) {
 		if( cgs.complaintClient == -1 ) {
 			s = "Your complaint has been filed";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 		if( cgs.complaintClient == -2 ) {
 			s = "Complaint dismissed";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 		if( cgs.complaintClient == -3 ) {
 			s = "Server Host cannot be complained against";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 		if( cgs.complaintClient == -4 ) {
 			s = "You were team-killed by the Server Host";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 		if( cgs.complaintClient == -5 ) {
 			s = "You were team-killed by a bot.";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 	}
@@ -3474,25 +3533,25 @@ static void CG_DrawVote(void) {
 	if( cgs.applicationEndTime > cg.time && cgs.applicationClient < 0 ) {
 		if( cgs.applicationClient == -1 ) {
 			s = "Your application has been submitted";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 
 		if( cgs.applicationClient == -2 ) {
 			s = "Your application failed";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 
 		if( cgs.applicationClient == -3 ) {
 			s = "Your application has been approved";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 
 		if( cgs.applicationClient == -4 ) {
 			s = "Your application reply has been sent";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 	}
@@ -3500,25 +3559,25 @@ static void CG_DrawVote(void) {
 	if( cgs.propositionEndTime > cg.time && cgs.propositionClient < 0) {
 		if( cgs.propositionClient == -1 ) {
 			s = "Your proposition has been submitted";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 
 		if( cgs.propositionClient == -2 ) {
 			s = "Your proposition was rejected";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 
 		if( cgs.propositionClient == -3 ) {
 			s = "Your proposition was accepted";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 
 		if( cgs.propositionClient == -4 ) {
 			s = "Your proposition reply has been sent";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color);
 			return;
 		}
 	}
@@ -3526,25 +3585,25 @@ static void CG_DrawVote(void) {
 	if( cgs.invitationEndTime > cg.time && cgs.invitationClient < 0 ) {
 		if( cgs.invitationClient == -1 ) {
 			s = "Your invitation has been submitted";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -2 ) {
 			s = "Your invitation was rejected";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -3 ) {
 			s = "Your invitation was accepted";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -4 ) {
 			s = "Your invitation reply has been sent";
-			CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
 			return;
 		}
 
@@ -3555,7 +3614,7 @@ static void CG_DrawVote(void) {
 
 	if( (cgs.autoFireteamEndTime > cg.time && cgs.autoFireteamNum == -2) || (cgs.autoFireteamCreateEndTime > cg.time && cgs.autoFireteamCreateNum == -2) || (cgs.autoFireteamJoinEndTime > cg.time && cgs.autoFireteamJoinNum == -2)) {
 		s = "Response Sent";
-		CG_DrawStringExt( 8, 200, CG_TranslateString( s ), color, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+		drawHudHint(8, 200, CG_TranslateString( s ), color);
 		return;
 	}
 }
@@ -3673,26 +3732,27 @@ static void CG_DrawSpectatorMessage( void ) {
 		str2 = "ESCAPE";
 	}
 	str = va( CG_TranslateString( "Press %s to open Limbo Menu" ), str2 );
-    CG_DrawStringExt( 8, 154, str, colorWhite, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+    drawHudHint(8, 154, str, colorWhite, 0);
 
 	str2 = BindingFromName( "+attack" );
 	str = va( CG_TranslateString( "Press %s to follow next player" ), str2 );
-	CG_DrawStringExt( 8, 166, str, colorWhite, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+	drawHudHint(8, 166, str, colorWhite, 0);
 
 	str2 = BindingFromName( "+attack2" );
 	str = va( CG_TranslateString( "Press %s to follow previous player" ), str2 );
-	CG_DrawStringExt( 8, 178, str, colorWhite, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+	drawHudHint(8, 178, str, colorWhite, 0);
 
 #ifdef MV_SUPPORT
 	str2 = BindingFromName( "mvactivate" );
 	str = va( CG_TranslateString( "- Press %s to %s multiview mode" ), str2, ((cg.mvTotalClients > 0) ? "disable" : "activate") );
-	CG_DrawStringExt( x, y, str, colorWhite, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+	drawHudHint(x, y, str, colorWhite, 0);
 	y += TINYCHAR_HEIGHT;
 #endif
 }
 
 
 float CG_CalculateReinfTime_Float( qboolean menu ) {
+	if (cgs.gametype == GT_WOLF_DM) return 0.f;
 	team_t team; 
 	int dwDeployTime; 
 
@@ -3739,9 +3799,11 @@ static void CG_DrawLimboMessage( void ) {
 		return;
 	}
 
+	if (cgs.gametype == GT_WOLF_DM) return;
+
 	if( cg_descriptiveText.integer ) {
 		str = CG_TranslateString( "You are wounded and waiting for a medic." );
-        CG_DrawStringExt( INFOTEXT_STARTX, y, str, colorWhite, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+        drawHudHint(INFOTEXT_STARTX, y, str, colorWhite);
 		y += 12;
 
 		if( cgs.gametype == GT_WOLF_LMS ) {
@@ -3750,7 +3812,7 @@ static void CG_DrawLimboMessage( void ) {
 		}
 
 		str = CG_TranslateString( "Press JUMP to go into reinforcement queue." );
-        CG_DrawStringExt( INFOTEXT_STARTX, y, str, colorWhite, qtrue, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+        drawHudHint(INFOTEXT_STARTX, y, str, colorWhite);
 		y += 12;
 	} else if( cgs.gametype == GT_WOLF_LMS ) {
 		trap_R_SetColor( NULL );
@@ -3759,7 +3821,7 @@ static void CG_DrawLimboMessage( void ) {
 
 	// JPW NERVE
 	str = (ps->persistant[PERS_RESPAWNS_LEFT] == 0) ? CG_TranslateString("^7No more reinforcements this round.") : va(CG_TranslateString("^7Reinforcements deploy in ^3%d ^7seconds."), CG_CalculateReinfTime( qfalse ));
-    CG_DrawStringExt( INFOTEXT_STARTX, y, str, colorWhite, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80 );
+    drawHudHint(INFOTEXT_STARTX, y, str, colorWhite, 80, qfalse);
 	y += 12;
 	// jpw
 
@@ -3787,7 +3849,7 @@ static qboolean CG_DrawFollow(void)
 
 	// if in limbo, show different follow message 
 	if(cg.snap->ps.pm_flags & PMF_LIMBO) {
-		if(cgs.gametype != GT_WOLF_LMS) {
+		if(cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM) {
 			if( cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] == 0 ) {
 				if( cg.snap->ps.persistant[PERS_RESPAWNS_PENALTY] >= 0 ) {
 					int deployTime = (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS) ? cg_redlimbotime.integer : cg_bluelimbotime.integer;
@@ -3802,7 +3864,7 @@ static qboolean CG_DrawFollow(void)
 				sprintf(deploytime, CG_TranslateString("^7Deploying in ^3%d ^7seconds"), CG_CalculateReinfTime(qfalse));
 			}
 
-			CG_DrawStringExt(INFOTEXT_STARTX, 118, deploytime, colorWhite, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80);
+			drawHudHint(INFOTEXT_STARTX, 118, deploytime, colorWhite, 80, qfalse);
 		}
 
 		// Don't display if you're following yourself
@@ -3812,7 +3874,7 @@ static qboolean CG_DrawFollow(void)
 					cgs.clientinfo[cg.snap->ps.clientNum].name,
 					BG_ClassnameForNumber(cgs.clientinfo[cg.snap->ps.clientNum].cls));
 
-			CG_DrawStringExt( INFOTEXT_STARTX, 130, deploytime, colorWhite, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 80);
+			drawHudHint(INFOTEXT_STARTX, 130, deploytime, colorWhite, 80, qfalse);
 		}
 	} else {
 		CG_DrawStringExt( INFOTEXT_STARTX, 118, va("^7Following %s %s ^7[%s]",
@@ -3986,7 +4048,9 @@ static void CG_DrawFlashFade( void ) {
 	static int lastTime;
 	int elapsed, time;
 	vec4_t col;
-	qboolean fBlackout = (int_ui_blackout.integer > 0) ? qtrue : qfalse;
+    const int flags = cg.snap->ps.powerups[PW_BLACKOUT];
+    const int blackout = cg.mvTotalClients > 0 ? (flags & BLACKOUT_ADMIN) : flags;
+    const bool fBlackout = blackout != 0;
 
 	if (cgs.fadeStartTime + cgs.fadeDuration < cg.time) {
 		cgs.fadeAlphaCurrent = cgs.fadeAlpha;
@@ -4007,13 +4071,8 @@ static void CG_DrawFlashFade( void ) {
 	}
 
 	// OSP - ugh, have to inform the ui that we need to remain blacked out (or not)
-	if(int_ui_blackout.integer == 0) {
-		if(cg.mvTotalClients < 1 && cg.snap->ps.powerups[PW_BLACKOUT] > 0) {
-			trap_Cvar_Set("ui_blackout", va("%d", cg.snap->ps.powerups[PW_BLACKOUT]));
-		}
-	} else if(cg.snap->ps.powerups[PW_BLACKOUT] == 0 || cg.mvTotalClients > 0) {
-		trap_Cvar_Set("ui_blackout", "0");
-	}
+    if (int_ui_blackout.integer != blackout)
+        trap_Cvar_Set("ui_blackout", va("%d", blackout));
 
 	// now draw the fade
 	if(cgs.fadeAlphaCurrent > 0.0 || fBlackout) {
@@ -4896,6 +4955,8 @@ static void CG_DrawNewCompass( void ) {
 	lastangle += anglespeed;
 	CG_DrawRotatedPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compass2Shader, lastangle );
 
+	if (cgs.gametype == GT_WOLF_DM) return;
+
     // Voice chat icons
 	for (int i = 0; i < MAX_CLIENTS; i++) {
 		centity_t *cent = &cg_entities[i];
@@ -5220,15 +5281,44 @@ static void CG_DrawPlayerStatusHead( void ) {
 //	CG_DrawKeyHint( &headHintRect, "openlimbomenu" );
 }
 
+// All four meters use the same continuous track. The shaded edge follows the fill.
+static void statusGaugeTrack(vec4_t track, float classicAlpha) {
+	if (cg_uiStyle.integer) CG_GetHudBackgroundColor(track);
+	else Vector4Set(track, 1.f, 1.f, 1.f, classicAlpha);
+}
+
+static void drawStatusGauge(const rectDef_t *rect, float fraction, float *fill, const float *track, bool charge = false) {
+	if (!cg_uiStyle.integer) {
+		const int flags = charge ? (1 | 4 | 16) : (1 | 4 | 16 | 64);
+		CG_FilledBar(rect->x, rect->y + rect->h * .1f, rect->w, rect->h * .84f, fill, NULL, track, fraction, flags);
+		trap_R_SetColor(NULL);
+		CG_DrawPic(rect->x, rect->y, rect->w, rect->h, cgs.media.hudSprintBar);
+		return;
+	}
+	const float width = rect->w * .50f;
+	const float height = rect->h * .84f;
+	const float x = rect->x + (rect->w - width) * .5f;
+	const float y = rect->y + rect->h * .10f;
+	vec4_t rim;
+	CG_GetHudBorderColor(rim);
+	CG_FillRect(x - 1, y - 1, width + 2, height + 2, rim);
+	CG_FillRect(x, y, width, height, track);
+
+	const float filled = Com_Clamp(0.f, 1.f, fraction) * height;
+	if (filled > 0.f) {
+		vec4_t shade = { fill[0] * .60f, fill[1] * .60f, fill[2] * .60f, fill[3] };
+		CG_FillRectGradient(x, y + height - filled, width, filled, fill, shade, 0);
+	}
+}
+
 static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
-	vec4_t bgcolour =	{	1.f,	1.f,	1.f,	0.3f	};
+	vec4_t bgcolour;
+	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour;
-		
-	int flags = 1|4|16|64;
 	float frac;
 
 	CG_ColorForHealth( colour );
-	colour[3] = 0.5f;
+	colour[3] = cg_uiStyle.integer ? .88f : .5f;
 
 	if( cgs.clientinfo[ cg.snap->ps.clientNum ].cls == PC_MEDIC && !cgs.sv_customClassMaxHP ) {
 		frac = cg.snap->ps.stats[STAT_HEALTH] / ( (float) cg.snap->ps.stats[STAT_MAX_HEALTH] * 1.12f );
@@ -5237,10 +5327,9 @@ static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
 	}
 
 
-	CG_FilledBar( rect->x, rect->y + (rect->h * 0.1f), rect->w, rect->h * 0.84f, colour, NULL, bgcolour, frac, flags );
+	drawStatusGauge(rect, frac, colour, bgcolour);
 
 	trap_R_SetColor( NULL );
-	CG_DrawPic( rect->x, rect->y, rect->w, rect->h, cgs.media.hudSprintBar );
 	CG_DrawPic( rect->x, rect->y + rect->h + 4, rect->w, rect->w, cgs.media.hudHealthIcon );
 }
 
@@ -5248,7 +5337,8 @@ static void CG_DrawBreathBar( rectDef_t *rect )
 {
 	float frac = (float)(cg.waterundertime - cg.time) / (float)HOLDBREATHTIME;
 
-	vec4_t bgcolour =   { 1.f,	1.f,  1.f,  0.3f };
+	vec4_t bgcolour;
+	statusGaugeTrack(bgcolour, .3f);
     vec4_t bgcolour2 =  { 1.f,  0.0f, 0.0f, 0.5f };
     vec4_t clrMid =     { 1.f,  1.f,  1.f,  0.5f };
 	vec4_t clrHigh =    { 0.0f,	0.5f, 1.0f, 0.5f };
@@ -5257,26 +5347,24 @@ static void CG_DrawBreathBar( rectDef_t *rect )
 
     CG_LerpColor3( clrHigh, clrMid, clrLow, color, frac );
 
-	int flags = 1|4|16|64;
-
     // Adjust background
     if (frac < 0) {
         CG_LerpColor2(bgcolour2, bgcolour, bgcolour, 0.5f * sin((float)cg.time / 100.f) + 0.5f);
     }
 
-	CG_FilledBar( rect->x, rect->y + (rect->h * 0.1f), rect->w, rect->h * 0.84f, color, NULL, bgcolour, frac, flags );
+	drawStatusGauge(rect, frac, color, bgcolour);
 
 	trap_R_SetColor( NULL );
-	CG_DrawPic( rect->x, rect->y, rect->w, rect->h, cgs.media.hudSprintBar );
 	CG_DrawPic( rect->x, rect->y + rect->h + 4, rect->w, rect->w, cgs.media.waterHintShader);
 }
 
 static void CG_DrawStaminaBar( rectDef_t *rect ) {
-	vec4_t bgcolour =	{	1.f,	1.f,	1.f,	0.3f	};
-	vec4_t colour =		{	0.1f,	1.0f,	0.1f,	0.5f	};
+	vec4_t bgcolour;
+	statusGaugeTrack(bgcolour, .3f);
+	vec4_t colour =		{	.34f, .79f, .64f, .9f	};
 	vec4_t colourlow =	{	1.0f,	0.1f,	0.1f,	0.5f	};
+	if (!cg_uiStyle.integer) Vector4Set(colour, .1f, 1.f, .1f, .5f);
 	vec_t* color = colour;
-	int flags = 1|4|16|64;
 	float frac = cg.pmext.sprintTime / (float)SPRINTTIME;
 
 	if( cg.snap->ps.powerups[PW_ADRENALINE] ) {
@@ -5297,30 +5385,18 @@ static void CG_DrawStaminaBar( rectDef_t *rect ) {
 		}
 	}
 
-	CG_FilledBar( rect->x, rect->y + (rect->h * 0.1f), rect->w, rect->h * 0.84f, color, NULL, bgcolour, frac, flags );
+	drawStatusGauge(rect, frac, color, bgcolour);
 
 	trap_R_SetColor( NULL );
-	CG_DrawPic( rect->x, rect->y, rect->w, rect->h, cgs.media.hudSprintBar );
 	CG_DrawPic( rect->x, rect->y + rect->h + 4, rect->w, rect->w, cgs.media.hudSprintIcon);
 }
 
 static void CG_DrawWeapRecharge( rectDef_t *rect ) {
-	float		barFrac, chargeTime;
-	int			weap, flags;
-	qboolean	fade = qfalse;
+	float barFrac, chargeTime;
 
-	vec4_t	bgcolor = { 1.0f, 1.0f, 1.0f, 0.25f };
+	vec4_t bgcolor;
+	statusGaugeTrack(bgcolor, .25f);
 	vec4_t	color;
-
-	flags = 1|4|16;
-
-	weap = cg.snap->ps.weapon;
-
-//	if( !(cg.snap->ps.eFlags & EF_ZOOMING) ) {
-//		if ( weap != WP_PANZERFAUST && weap != WP_DYNAMITE && weap != WP_MEDKIT && weap != WP_SMOKE_GRENADE && weap != WP_PLIERS && weap != WP_AMMO ) {
-//			fade = qtrue;
-//		}
-//	}
 
 	// Draw power bar
 	if( cg.snap->ps.stats[ STAT_PLAYER_CLASS ] == PC_ENGINEER ) {
@@ -5335,7 +5411,7 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 		chargeTime = cg.soldierChargeTime[cg.snap->ps.persistant[PERS_TEAM]-1];
 	}
 
-	barFrac = (float)(cg.time - cg.snap->ps.classWeaponTime) / chargeTime;
+	barFrac = chargeTime > 0 ? (float)(cg.time - cg.snap->ps.classWeaponTime) / chargeTime : 1.f;
 	if( barFrac > 1.0 ) {
 		barFrac = 1.0;
 	}
@@ -5344,20 +5420,24 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 	color[1] = color[2] = barFrac;
 	color[3] = 0.25 + barFrac*0.5;
 
-	if ( fade ) {
-		bgcolor[3] *= 0.4f;
-		color[3] *= 0.4;
-	}
-
-	CG_FilledBar( rect->x, rect->y + (rect->h * 0.1f), rect->w, rect->h * 0.84f, color, NULL, bgcolor, barFrac, flags );
+	drawStatusGauge(rect, barFrac, color, bgcolor, true);
 
 	trap_R_SetColor( NULL );
-	CG_DrawPic( rect->x, rect->y, rect->w, rect->h, cgs.media.hudSprintBar );
 
 	// Jaybird - Colored Field Ops recharge.
 	if (cgs.clientinfo[cg.clientNum].cls == PC_FIELDOPS ) {
 		int teamNum = cgs.clientinfo[cg.snap->ps.clientNum].team;
-		if( atoi( Info_ValueForKey( CG_ConfigString( CS_AVAILABLESTRIKES ), teamNum == TEAM_AXIS ? "axis" : "allies" )) == 0 ) {
+		const char *info = CG_ConfigString(CS_AVAILABLESTRIKES);
+		const char *key = teamNum == TEAM_AXIS ? "axis" : "allies";
+		const char *available = Info_ValueForKey(info, key);
+		if (cg.snap->ps.weapon == WP_BINOCULARS || (cg.snap->ps.eFlags & EF_ZOOMING)) {
+			const char *arty = Info_ValueForKey(info, teamNum == TEAM_AXIS ? "axisArty" : "alliesArty");
+			if (*arty) available = arty;
+		} else if (cg.snap->ps.weapon == WP_SMOKE_MARKER) {
+			const char *air = Info_ValueForKey(info, teamNum == TEAM_AXIS ? "axisAir" : "alliesAir");
+			if (*air) available = air;
+		}
+		if (!atoi(available)) {
 			color[0] = color[3] = 1.f;
 			color[1] = color[2] = 0.f;
 			trap_R_SetColor( color );
@@ -5485,7 +5565,6 @@ static void CG_DrawObjectiveStatus( void ) {
 static void CG_DrawPlayerStatus( void ) {
 	int				value, value2, value3;
 	char			buffer[32];
-	int				weap;
 	playerState_t	*ps;
 	rectDef_t		rect;
 //	vec4_t			colorFaded = { 1.f, 1.f, 1.f, 0.3f };
@@ -5505,22 +5584,25 @@ static void CG_DrawPlayerStatus( void ) {
 		CG_DrawPlayerWeaponIcon(&rect, (ws != WSTATE_IDLE) ? qtrue : qfalse, ITEM_ALIGN_RIGHT, ((ws == WSTATE_SWITCH) ? &colorWhite : (ws == WSTATE_FIRE) ? &colorRed : &colorYellow));
 	}
 
-	// Draw ammo
-	weap = CG_PlayerAmmoValue( &value, &value2, &value3 );
-	if( value3 >= 0 ) {
-		Com_sprintf( buffer, sizeof(buffer), "%i|%i/%i", value3, value, value2 );
-		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 22 - CG_Text_Width_Ext( buffer, .25f, 0, &cgs.media.limboFont1 ), SCREEN_HEIGHT - 1 * ( 16 + 2 ) + 12 - 4, .25f, .25f, colorWhite, buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-//		CG_DrawPic( 640 - 2 * ( 12 + 2 ) - 16 - 4, 480 - 1 * ( 16 + 2 ) - 4, 16, 16, cgs.media.SPPlayerInfoAmmoIcon );
-	} else if( value2 >= 0 ) {
-		Com_sprintf( buffer, sizeof(buffer), "%i/%i", value, value2 );
-		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 22 - CG_Text_Width_Ext( buffer, .25f, 0, &cgs.media.limboFont1 ), SCREEN_HEIGHT - 1 * ( 16 + 2 ) + 12 - 4, .25f, .25f, colorWhite, buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-//		CG_DrawPic( 640 - 2 * ( 12 + 2 ) - 16 - 4, 480 - 1 * ( 16 + 2 ) - 4, 16, 16, cgs.media.SPPlayerInfoAmmoIcon );
-	} else if( value >= 0 ) {
-		Com_sprintf( buffer, sizeof(buffer), "%i", value );
-		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 22 - CG_Text_Width_Ext( buffer, .25f, 0, &cgs.media.limboFont1 ), SCREEN_HEIGHT - 1 * ( 16 + 2 ) + 12 - 4, .25f, .25f, colorWhite, buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-//		CG_DrawPic( 640 - 2 * ( 12 + 2 ) - 16 - 4, 480 - 1 * ( 16 + 2 ) - 4, 16, 16, cgs.media.SPPlayerInfoAmmoIcon );
+	// Xmod displays the second pistol first for akimbo, and omits the reserve
+	// (or the entire counter) for equipment that does not use it.
+	CG_PlayerAmmoValue(&value, &value2, &value3);
+	if (value3 >= 0) {
+		Com_sprintf(buffer, sizeof(buffer), "%i|%i/%i", value3, value, value2);
+	} else if (value2 >= 0) {
+		Com_sprintf(buffer, sizeof(buffer), "%i/%i", value, value2);
+	} else if (value >= 0) {
+		Com_sprintf(buffer, sizeof(buffer), "%i", value);
+	} else {
+		buffer[0] = '\0';
 	}
-
+	if (buffer[0]) {
+		const float scale = .25f;
+		float right = Ccg_WideX(SCREEN_WIDTH) - 22;
+		float width = CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.hudAmmoFont);
+		CG_Text_Paint_Ext(right - width, SCREEN_HEIGHT - 10, scale, scale, colorWhite,
+		                  buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.hudAmmoFont);
+	}
 
 // ==
 	rect.x = 24;
@@ -5812,6 +5894,43 @@ void CG_DrawDemoRecording( void ) {
 	CG_Text_Paint_Ext( 5, cg_recording_statusline.integer, 0.2f, 0.2f, colorWhite, status, 0, 0, 0, &cgs.media.limboFont2 );
 }
 
+static void CG_DrawWoundedNames() {
+	const playerState_t &ps = cg.snap->ps;
+	const int team = ps.persistant[PERS_TEAM];
+	if (cgs.gametype == GT_WOLF_DM || !cg_woundedNames.integer || cg.demoPlayback || cg.cameraMode || cg.showGameView ||
+	    (ps.pm_flags & (PMF_FOLLOW | PMF_LIMBO)) || ps.clientNum != cg.clientNum ||
+	    (team != TEAM_AXIS && team != TEAM_ALLIES)) return;
+
+	const bool wounded = ps.stats[STAT_HEALTH] <= 0;
+	if (!wounded && ps.stats[STAT_PLAYER_CLASS] != PC_MEDIC) return;
+	for (int i = 0; i < MAX_CLIENTS; ++i) {
+		centity_t &ent = cg_entities[i];
+		const clientInfo_t &ci = cgs.clientinfo[i];
+		if (i == ps.clientNum || !ci.infoValid || ci.team != team || !ci.name[0] || !ent.currentValid ||
+		    ent.currentState.eType != ET_PLAYER || ent.currentState.clientNum != i) continue;
+		const bool targetDead = (ent.currentState.eFlags & EF_DEAD) != 0;
+		if (wounded ? (targetDead || ci.cls != PC_MEDIC) : !targetDead) continue;
+
+		vec3_t position;
+		VectorCopy(ent.lerpOrigin, position);
+		if (!wounded) {
+			float distance = Distance(position, cg.predictedPlayerState.origin);
+			if (distance < 64 || distance > 1600) continue;
+		}
+		position[2] += wounded ? 48.f : 8.f;
+		float x, y;
+		if (!CG_WorldCoordToScreenCoordFloat(position, &x, &y) ||
+		    x < 0 || x > Ccg_WideX(SCREEN_WIDTH) || y < 0 || y > SCREEN_HEIGHT) continue;
+
+		trace_t trace;
+		CG_Trace(&trace, cg.refdef.vieworg, NULL, NULL, position, ps.clientNum, MASK_SOLID);
+		if (trace.fraction < 1.f || trace.startsolid) continue;
+		float width = CG_Text_Width_Ext(ci.name, .18f, 0, &cgs.media.limboFont2);
+		CG_Text_Paint_Ext(x - width * .5f, y, .18f, .18f, colorWhite, ci.name,
+		                  0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont2);
+	}
+}
+
 /*
 =================
 CG_Draw2D
@@ -5887,6 +6006,13 @@ static void CG_Draw2D( void ) {
 
 	// don't draw center string if scoreboard is up
 	if ( !CG_DrawScoreboard() ) {
+		CG_DrawDeathmatchHUD();
+		CG_DrawWoundedNames();
+		// World-space player labels belong to the live HUD.
+		const clientInfo_t &viewer = cgs.clientinfo[cg.snap->ps.clientNum];
+		if (viewer.team == TEAM_SPECTATOR && (viewer.shoutcaster || cgs.spectatorNames)) {
+			CG_ShoutcasterItems();
+		}
 		if( cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
 			rectDef_t rect;
 
@@ -6283,31 +6409,8 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 //	}
 
 	// Jaybird - just a note, this is the movie rendering part of the limbo panel.  It needs to be drawn on a 640x480 grid (at least for now)
-	if ( cg.showGameView ) {
- 		float x, y, w, h;
- 		x = LIMBO_3D_X;
- 		y = LIMBO_3D_Y;
- 		w = LIMBO_3D_W;
- 		h = LIMBO_3D_H;
-
-		// the limbopanel is horizontally centered (ETLegacy widescreen)
-		x += cgs.wideXoffset;
-
-		CG_RestrictScreenWidth(true);	// no-op with fixed SCREEN_WIDTH, kept for clarity
- 		CG_AdjustFrom640( &x, &y, &w, &h );
-		CG_RestrictScreenWidth(false);	// no-op with fixed SCREEN_WIDTH, kept for clarity
-
- 		cg.refdef_current->x = int(x);
- 		cg.refdef_current->y = int(y);
- 		cg.refdef_current->width = int(w);
- 		cg.refdef_current->height = int(h);
-
- 		CG_Letterbox( (LIMBO_3D_W/(float)640)*100, (LIMBO_3D_H/(float)480)*100, qfalse );
-
-		// the limbopanel objective camera is always rendered at a 4:3 aspectratio (ETLegacy)
-		if( !Ccg_Is43Screen() ) {
-			cg.refdef_current->width = int( cg.refdef_current->width * cgs.r43da );
-		}
+	if (cg.showGameView) {
+		CG_LimboPanel_SetCameraViewport(*cg.refdef_current);
 	}
 
 	CG_ShakeCamera();		// NERVE - SMF
@@ -6333,16 +6436,6 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
         CG_DrawGameState();
         console.draw();
 		
-		// Shoutcaster Support
-		if( cgs.clientinfo[ cg.snap->ps.clientNum ].team == TEAM_SPECTATOR && cgs.clientinfo[cg.snap->ps.clientNum].shoutcaster ) {
-			CG_ShoutcasterItems();
-		}
-		// g_spectatorNames: Show player names for non-shoutcaster spectators too
-		else if( cgs.clientinfo[ cg.snap->ps.clientNum ].team == TEAM_SPECTATOR && cgs.spectatorNames ) {
-			CG_ShoutcasterItems();
-		}
-
-
 	} else {
 		CG_LimboPanel_Draw();
 	}
@@ -6389,7 +6482,7 @@ void CG_ShoutcasterItems() {
 				CG_ShoutcasterDynamite( i );
 				break;
 			case ET_PLAYER:
-				CG_ShoutcasterPlayer( i );
+				if (cg_drawSpectatorNames.integer && i < MAX_CLIENTS) CG_ShoutcasterPlayer(i);
 				break;
 			default:
 				break;

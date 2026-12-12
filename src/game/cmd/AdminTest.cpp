@@ -31,18 +31,6 @@ AdminTest::doExecute( Context& txt )
         return PA_ERROR;
     }
 
-    // fetch level
-    string err;
-    const Level& lev = levelDB.fetchByKey( txt._user.authLevel, err );
-
-    Buffer buf;
-    buf << _name << ": " << xvalue( txt._user.namex ) << " is a ";
-
-    if (lev.namex.empty())
-        buf << "level " << xvalue( lev.level ) << " admin.";
-    else
-        buf << xvalue( lev.namex ) << " (level " << xvalue( lev.level ) << " admin).";
-
     bool broadcast = false;
     if (txt._args.size() > 1) {
         string s = txt._args[1];
@@ -52,6 +40,18 @@ AdminTest::doExecute( Context& txt )
         else
             return PA_USAGE;
     }
+
+    // fetch level
+    string err;
+    const Level& lev = levelDB.fetchByKey( broadcast && txt._user.hasPrivilege(priv::base::incognito) ? 0 : txt._user.authLevel, err );
+
+    Buffer buf;
+    buf << _name << ": " << xvalue( txt._user.namex ) << " is a ";
+
+    if (lev.namex.empty())
+        buf << "level " << xvalue( lev.level ) << " admin.";
+    else
+        buf << xvalue( lev.namex ) << " (level " << xvalue( lev.level ) << " admin).";
 
     printCpm( txt._client, buf, broadcast );
     return PA_NONE;

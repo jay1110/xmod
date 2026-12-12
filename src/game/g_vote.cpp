@@ -4,6 +4,9 @@
 
 #include <bgame/impl.h>
 #include <game/xmod_globals.h>
+#include <game/g_customvote.h>
+#include <bgame/numeric_text.h>
+#include <cfloat>
 
 
 #define T_FFA	0x01
@@ -28,7 +31,10 @@ static const char *gameNames[] = {
 	"Objective",
 	"Stopwatch",
 	"Campaign",
-	"Last Man Standing"
+	"Last Man Standing",
+	"Map Voting",
+	"Team Deathmatch",
+	"Deathmatch"
 };
 
 
@@ -45,8 +51,21 @@ typedef struct {
 	const char *pszVoteHelp;
 } vote_reference_t;
 
+static int G_RandomShuffle_v(gentity_t*, unsigned int, char*, char*, qboolean);
+static int G_RandomShuffleNoRestart_v(gentity_t*, unsigned int, char*, char*, qboolean);
+static int G_SwapTeamsRestart_v(gentity_t*, unsigned int, char*, char*, qboolean);
+
+static int G_Poll_v(gentity_t*, unsigned int, char*, char*, qboolean);
+static int G_Antilag_v(gentity_t*, unsigned int, char*, char*, qboolean);
+static int G_NextCampaign_v(gentity_t*, unsigned int, char*, char*, qboolean);
+static int G_RestartCampaign_v(gentity_t*, unsigned int, char*, char*, qboolean);
+
 // VC optimizes for dup strings :)
 static const vote_reference_t aVoteInfo[] = {
+	{ 0x1ff, "poll", G_Poll_v, "Poll:", " <question>^7\n  Ask players a yes/no question" },
+	{ 0x1ff, "antilag", G_Antilag_v, "Anti-Lag", " <0|1>^7\n  Toggle server anti-lag" },
+	{ 1 << GT_WOLF_CAMPAIGN, "nextcampaign", G_NextCampaign_v, "Load Next Campaign", "^7\n  Start the configured next campaign" },
+	{ 1 << GT_WOLF_CAMPAIGN, "restartcampaign", G_RestartCampaign_v, "Restart Campaign", "^7\n  Return to the first map in this campaign" },
 	{ 0x1ff, "comp",		 G_Comp_v,			"Load Competition Settings", "^7\n  Loads standard competition settings for the current mode" },
 	{ 0x1ff, "gametype",	 G_Gametype_v,		"Set Gametype to",	" <value>^7\n  Changes the current gametype" },
 	{ 0x1ff, "generic",		 G_Generic_v,		"Question:",			" Ask a question" },
@@ -61,6 +80,10 @@ static const vote_reference_t aVoteInfo[] = {
 	{ 0x1ff, "nextmap",		 G_Nextmap_v,		"Load Next Map",	"^7\n  Loads the next map or campaign in the map queue" },
 	{ 0x1ff, "pub",			 G_Pub_v,			"Load Public Settings", "^7\n  Loads standard public settings for the current mode" },
 	{ 0x1ff, "referee",		 G_Referee_v,		"Referee",			" <player_id>^7\n  Elects a player to have admin abilities" },
+	{ 0x1ff, "surrender", G_Surrender_v, "Surrender", "^7\n  Ask your team to concede the round" },
+	{ 0x1ff, "shuffleteams", G_RandomShuffle_v, "Shuffle Teams and Restart", "^7\n  Randomize teams and restart the map" },
+	{ 0x1ff, "shuffleteams_norestart", G_RandomShuffleNoRestart_v, "Shuffle Teams", "^7\n  Randomize teams during this map" },
+	{ 0x1ff, "swapteamsrestart", G_SwapTeamsRestart_v, "Swap Teams and Restart", "^7\n  Exchange sides and restart the map" },
 	{ 0x1ff, "shuffleteamsxp", G_ShuffleTeams_v,	"Shuffle Teams by XP",	" ^7\n  Randomly place players on each team, based on XP" },
 	{ 0x1ff, "startmatch",	 G_StartMatch_v,	"Start Match",		" ^7\n  Sets all players to \"ready\" status to start the match" },
 	{ 0x1ff, "swapteams",	 G_SwapTeams_v,		"Swap Teams",		" ^7\n  Switch the players on each team" },
@@ -74,11 +97,17 @@ static const vote_reference_t aVoteInfo[] = {
 
 
 // Checks for valid custom callvote requests from the client.
+bool G_IsBuiltinVoteName(const char* name) {
+    for (const auto& vote : aVoteInfo)
+        if (vote.pszVoteName && !Q_stricmp(name, vote.pszVoteName)) return true;
+    return false;
+}
+
 int G_voteCmdCheck(gentity_t *ent, char *arg, char *arg2, qboolean fRefereeCmd)
 {
 	unsigned int i, cVoteCommands = sizeof(aVoteInfo)/sizeof(aVoteInfo[0]);
 
-	for(i=0; i<cVoteCommands; i++) {
+	for(i=0; i<cVoteCommands && aVoteInfo[i].pszVoteName; i++) {
 		if(!Q_stricmp(arg, aVoteInfo[i].pszVoteName)) {
 			int hResult = aVoteInfo[i].pVoteCommand(ent, i, arg, arg2, fRefereeCmd);
 
@@ -93,7 +122,7 @@ int G_voteCmdCheck(gentity_t *ent, char *arg, char *arg2, qboolean fRefereeCmd)
 		}
 	}
 
-	return(G_NOTFOUND);
+	return customvote::check(ent, arg, arg2, fRefereeCmd);
 }
 
 
@@ -135,6 +164,7 @@ void G_voteHelp(gentity_t *ent, qboolean fShowVote)
 	}
 
 	if(fShowVote) {
+		customvote::printHelp(ent);
 		CP("print \"\nUsage: ^3\\callvote <command> <params>\n^7For current settings/help, use: ^3\\callvote <command> ?\n\n\"");
 	}
 
@@ -194,6 +224,20 @@ void G_voteCurrentSetting(gentity_t *ent, const char *cmd, const char *setting)
 
 
 // Vote toggling
+static bool ParseVoteOption(const char *text, int maximum, int &option)
+{
+	if (*text == '+') ++text;
+	if (*text < '0' || *text > '9') return false;
+	int value = 0;
+	do {
+		value = value * 10 + (*text++ - '0');
+		if (value > maximum) return false;
+	} while (*text >= '0' && *text <= '9');
+	if (*text) return false;
+	option = value;
+	return true;
+}
+
 int G_voteProcessOnOff(gentity_t *ent, char *arg, char *arg2, qboolean fRefereeCmd, int curr_setting, int vote_allow, int vote_type)
 {
 	// Jaybird - Add Shrubbot permission
@@ -207,13 +251,18 @@ int G_voteProcessOnOff(gentity_t *ent, char *arg, char *arg2, qboolean fRefereeC
 		return(G_INVALID);
 	}
 
-	if((atoi(arg2) && curr_setting) || (!atoi(arg2) && !curr_setting)) {
+	int option;
+	if (!ParseVoteOption(arg2, 1, option)) {
+		G_refPrintf(ent, "Specify 0 or 1.");
+		return G_INVALID;
+	}
+	if (!!option == !!curr_setting) {
 		G_refPrintf(ent, "^3%s^5 is already %s!", aVoteInfo[vote_type].pszVoteName, ((curr_setting) ? ENABLED : DISABLED));
 		return(G_INVALID);
 	}
 
-	Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%s", arg2);
-	Com_sprintf(arg2, VOTE_MAXSTRING, "%s", (atoi(arg2)) ? ACTIVATED : DEACTIVATED);
+	Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%d", option);
+	Com_sprintf(arg2, VOTE_MAXSTRING, "%s", (option) ? ACTIVATED : DEACTIVATED);
 
 	return(G_OK);
 }
@@ -227,6 +276,101 @@ void G_voteSetOnOff(const char *desc, const char *cvar)
 	AP(va("cpm \"^3%s is: ^5%s\n\"", desc, (atoi(level.voteInfo.vote_value)) ? ENABLED : DISABLED));
 	//trap_SendConsoleCommand(EXEC_APPEND, va("%s %s\n", cvar, level.voteInfo.vote_value));
 	trap_Cvar_Set( cvar, level.voteInfo.vote_value );
+}
+
+static bool G_CanCallRestrictedVote(gentity_t *ent, unsigned int index, const vmCvar_t &setting)
+{
+	if (setting.integer || (ent->client->sess.referee && cmd::entityHasPermission(ent, priv::base::voteAny)))
+		return true;
+	G_voteDisableMessage(ent, aVoteInfo[index].pszVoteName);
+	return false;
+}
+
+static int G_Poll_v(gentity_t *ent, unsigned int index, char *arg, char *arg2, qboolean ref)
+{
+	if (!arg) return G_OK; // A poll only announces the voting result.
+	if (!G_CanCallRestrictedVote(ent, index, vote_allow_poll) || G_voteDescription(ent, ref, index))
+		return G_INVALID;
+
+	std::string question;
+	for (int i = 2; i < trap_Argc(); ++i) {
+		char word[MAX_STRING_CHARS];
+		trap_Argv(i, word, sizeof(word));
+		if (!question.empty()) question += ' ';
+		question += word;
+	}
+	// Reserve room for the label in the vote configstring.
+	if (question.size() < 2 || question.size() + sizeof("Poll: ") > sizeof(level.voteInfo.voteString)
+	    || question.size() >= VOTE_MAXSTRING || question.find_first_of("\"\\;") != std::string::npos) {
+		G_refPrintf(ent, "Invalid poll question.");
+		return G_INVALID;
+	}
+	for (unsigned char ch : question) {
+		if (ch < 32 || ch == 127) {
+			G_refPrintf(ent, "Invalid poll question.");
+			return G_INVALID;
+		}
+	}
+	Q_strncpyz(arg2, question.c_str(), VOTE_MAXSTRING);
+	return G_OK;
+}
+
+static int G_Antilag_v(gentity_t *ent, unsigned int index, char *arg, char *arg2, qboolean ref)
+{
+	if (!arg) {
+		G_voteSetOnOff("Anti-Lag", "g_antilag");
+		return G_OK;
+	}
+	if (trap_Argc() != 3 || (strcmp(arg2, "0") && strcmp(arg2, "1"))) {
+		G_refPrintf(ent, "Usage: %s antilag <0|1>", ref ? "/ref" : "/callvote");
+		G_voteCurrentSetting(ent, "antilag", g_antilag.integer ? ENABLED : DISABLED);
+		return G_INVALID;
+	}
+	return G_voteProcessOnOff(ent, arg, arg2, ref, g_antilag.integer, vote_allow_antilag.integer, index);
+}
+
+static int G_CampaignControlVote(gentity_t *ent, unsigned int index, char *arg, char *arg2, bool restart)
+{
+	const char *command = restart ? "restartcampaign" : "nextcampaign";
+	if (arg && !G_CanCallRestrictedVote(ent, index, restart ? vote_allow_restartcampaign : vote_allow_nextcampaign))
+		return G_INVALID;
+	if (g_gametype.integer != GT_WOLF_CAMPAIGN) {
+		if (ent) G_refPrintf(ent, "%s requires campaign mode.", command);
+		return G_INVALID;
+	}
+	if (arg && trap_Argc() != 2) {
+		G_refPrintf(ent, "%s takes no arguments.", command);
+		return G_INVALID;
+	}
+	if (restart) {
+		if (level.currentCampaign < 0 || level.currentCampaign >= level.campaignCount || level.currentCampaign >= MAX_CAMPAIGNS)
+			return G_INVALID;
+		const auto &campaign = g_campaigns[level.currentCampaign];
+		if (!campaign.mapCount || !campaign.shortname[0]) return G_INVALID;
+		for (const char *p = campaign.shortname; *p; ++p)
+			if (!Q_isalphanumeric(*p) && *p != '-' && *p != '_') return G_INVALID;
+		if (arg) Q_strncpyz(arg2, campaign.shortname, VOTE_MAXSTRING);
+		else trap_SendConsoleCommand(EXEC_APPEND, va("campaign %s\n", campaign.shortname));
+	} else {
+		char next[MAX_STRING_CHARS];
+		trap_Cvar_VariableStringBuffer("nextcampaign", next, sizeof(next));
+		if (!next[0]) {
+			if (ent) G_refPrintf(ent, "No nextcampaign configured.");
+			return G_INVALID;
+		}
+		if (!arg) trap_SendConsoleCommand(EXEC_APPEND, "vstr nextcampaign\n");
+	}
+	return G_OK;
+}
+
+static int G_NextCampaign_v(gentity_t *ent, unsigned int index, char *arg, char *arg2, qboolean)
+{
+	return G_CampaignControlVote(ent, index, arg, arg2, false);
+}
+
+static int G_RestartCampaign_v(gentity_t *ent, unsigned int index, char *arg, char *arg2, qboolean)
+{
+	return G_CampaignControlVote(ent, index, arg, arg2, true);
 }
 
 void G_voteSetValue(const char *desc, const char *cvar)
@@ -302,7 +446,8 @@ int G_Gametype_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2
 {
 	// Vote request (vote is being initiated)
 	if(arg) {
-		int i = atoi(arg2);
+		char *end;
+		const long i = strtol(arg2, &end, 10);
 
 		// Jaybird - check for shrubbot permission
 		if(!vote_allow_gametype.integer && ent && !ent->client->sess.referee && !cmd::entityHasPermission( ent, priv::base::voteAny )) {
@@ -316,8 +461,8 @@ int G_Gametype_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2
 			return(G_INVALID);
 		}
 
-		if(i < GT_WOLF || i >= GT_MAX_GAME_TYPE || i == GT_WOLF_CAMPAIGN) {
-			G_refPrintf(ent, "\n^3Invalid gametype: ^7%d", i);
+		if(end == arg2 || *end || i < GT_WOLF || i >= GT_MAX_GAME_TYPE || i == GT_WOLF_CAMPAIGN) {
+			G_refPrintf(ent, "\n^3Invalid gametype: ^7%s", arg2);
 			G_GametypeList(ent);
 			return(G_INVALID);
 		}
@@ -327,7 +472,7 @@ int G_Gametype_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2
 			return(G_INVALID);
 		}
 
-		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%s", arg2);
+		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%ld", i);
 		Com_sprintf(arg2, VOTE_MAXSTRING, "%s", gameNames[i]);
 
 	// Vote action (vote has passed)
@@ -867,12 +1012,93 @@ int G_SwapTeams_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg
 	// Vote action (vote has passed)
 	} else {
 		// Swap the teams!
-		Svcmd_SwapTeams_f();
+		G_swapTeams();
 	}
 
 	return(G_OK);
 }
 
+
+static int G_CheckTeamVote(gentity_t* ent, unsigned int index, const char* arg, qboolean ref, const vmCvar_t& allow) {
+    if (trap_Argc() != 2) {
+        G_refPrintf(ent, "Usage: ^3%s %s%s\n", ref ? "\\ref" : "\\callvote", arg, aVoteInfo[index].pszVoteHelp);
+        return G_INVALID;
+    }
+    if (!allow.integer && ent && !ent->client->sess.referee && !cmd::entityHasPermission(ent, priv::base::voteAny)) {
+        G_voteDisableMessage(ent, arg);
+        return G_INVALID;
+    }
+    return G_OK;
+}
+
+static int G_RandomShuffle_v(gentity_t* ent, unsigned int index, char* arg, char*, qboolean ref) {
+    if (arg) return G_CheckTeamVote(ent, index, arg, ref, vote_allow_shuffleteams);
+    G_shuffleTeams(true);
+    Svcmd_ResetMatch_f(qtrue, qtrue);
+    return G_OK;
+}
+
+static int G_RandomShuffleNoRestart_v(gentity_t* ent, unsigned int index, char* arg, char*, qboolean ref) {
+    if (arg) return G_CheckTeamVote(ent, index, arg, ref, vote_allow_shuffleteams_norestart);
+    G_shuffleTeams(true);
+    return G_OK;
+}
+
+static int G_SwapTeamsRestart_v(gentity_t* ent, unsigned int index, char* arg, char*, qboolean ref) {
+    if (arg) return G_CheckTeamVote(ent, index, arg, ref, vote_allow_swapteamsrestart);
+    G_swapTeams();
+    Svcmd_ResetMatch_f(qtrue, qtrue);
+    return G_OK;
+}
+
+int G_Surrender_v(gentity_t* ent, unsigned int index, char* arg, char* arg2, qboolean ref) {
+    if (g_gametype.integer == GT_WOLF_DM) {
+        if (ent) G_refPrintf(ent, "Team surrender requires a team-based game.");
+        return G_INVALID;
+    }
+    voteInfo_t& vote = level.voteInfo;
+    if (arg) {
+        if (G_CheckTeamVote(ent, index, arg, ref, vote_allow_surrender) != G_OK) return G_INVALID;
+        if (!ent || !ent->client || cvars::gameState.ivalue != GS_PLAYING || level.intermissionQueued ||
+            ent->client->pers.connected != CON_CONNECTED || (ent->r.svFlags & SVF_BOT) ||
+            (ent->client->sess.sessionTeam != TEAM_AXIS && ent->client->sess.sessionTeam != TEAM_ALLIES)) {
+            G_refPrintf(ent, "Only a playing team member can call a surrender vote during the round.\n");
+            return G_INVALID;
+        }
+        vote.surrenderTeam = ent->client->sess.sessionTeam;
+        for (int i = 0; i < level.maxclients; ++i) {
+            const gclient_t& cl = level.clients[i];
+            vote.surrenderVotes[i] = cl.pers.connected == CON_CONNECTED && cl.sess.sessionTeam == vote.surrenderTeam &&
+                                     !(g_entities[i].r.svFlags & SVF_BOT) ? 0 : -2;
+        }
+        vote.surrenderVotes[ent - g_entities] = 1;
+        Q_strncpyz(arg2, vote.surrenderTeam == TEAM_AXIS ? "[AXIS]" : "[ALLIES]", VOTE_MAXSTRING);
+    } else if (cvars::gameState.ivalue == GS_PLAYING && !level.intermissionQueued) {
+        char winner[MAX_STRING_CHARS];
+        trap_GetConfigstring(CS_MULTI_MAPWINNER, winner, sizeof(winner));
+        Info_SetValueForKey(winner, "winner", vote.surrenderTeam == TEAM_AXIS ? "1" : "0");
+        trap_SetConfigstring(CS_MULTI_MAPWINNER, winner);
+        AP(va("chat \"^3%s surrendered.\n\"", vote.surrenderTeam == TEAM_AXIS ? "Axis" : "Allies"));
+        LogExit("Team surrender.");
+    }
+    return G_OK;
+}
+
+int G_SurrenderElectorate() {
+    int total = 0;
+    for (int i = 0; i < level.maxclients; ++i) {
+        if (level.voteInfo.surrenderVotes[i] != -2) ++total;
+    }
+    return total;
+}
+
+void G_SurrenderRemoveClient(int slot) {
+    voteInfo_t& vote = level.voteInfo;
+    if (!vote.voteTime || vote.vote_fn != G_Surrender_v) return;
+    if (vote.surrenderVotes[slot] == 1) trap_SetConfigstring(CS_VOTE_YES, va("%d", --vote.voteYes));
+    if (vote.surrenderVotes[slot] == -1) trap_SetConfigstring(CS_VOTE_NO, va("%d", --vote.voteNo));
+    vote.surrenderVotes[slot] = -2;
+}
 
 // *** Team Damage ***
 int G_FriendlyFire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2, qboolean fRefereeCmd)
@@ -918,6 +1144,7 @@ int G_Timelimit_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg
 {
 	// Vote request (vote is being initiated)
 	if(arg) {
+		double minutes;
 		// Jaybird - check for shrubbot permission
 		if(!vote_allow_timelimit.integer && ent && !ent->client->sess.referee && !cmd::entityHasPermission(ent, priv::base::voteAny)) {
 			G_voteDisableMessage(ent, arg);
@@ -926,8 +1153,8 @@ int G_Timelimit_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg
 		} else if(G_voteDescription(ent, fRefereeCmd, dwVoteIndex)) {
 			G_voteCurrentSetting(ent, arg, g_timelimit.string);
 			return(G_INVALID);
-		} else if(atoi(arg2) < 0) {
-			G_refPrintf(ent, "Sorry, can't specify a timelimit < 0!");
+		} else if(!XmodParseFiniteDecimal(arg2, minutes) || minutes < 0 || minutes > FLT_MAX) {
+			G_refPrintf(ent, "Please specify a timelimit of zero or more minutes.");
 			return(G_INVALID);
 		}
 
@@ -958,7 +1185,7 @@ int G_Warmupfire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 {
 	// Vote request (vote is being initiated)
 	if(arg) {
-		int i = atoi(arg2), val = (match_warmupDamage.integer < 0) ? 0 :
+		int i, val = (match_warmupDamage.integer < 0) ? 0 :
 									(match_warmupDamage.integer > 2) ? 2 :
 																	   match_warmupDamage.integer;
 
@@ -974,8 +1201,8 @@ int G_Warmupfire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 			return(G_INVALID);
 		}
 
-		if(i < 0 || i > 2) {
-			G_refPrintf(ent, "\n^3Invalid Warmup Damage type: ^7%d", i);
+		if(!ParseVoteOption(arg2, 2, i)) {
+			G_refPrintf(ent, "\n^3Invalid Warmup Damage type: ^7%s", arg2);
 			G_WarmupDamageTypeList(ent);
 			return(G_INVALID);
 		}
@@ -985,7 +1212,7 @@ int G_Warmupfire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 			return(G_INVALID);
 		}
 
-		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%s", arg2);
+		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%d", i);
 		Com_sprintf(arg2, VOTE_MAXSTRING, "%s", warmupType[i]);
 
 

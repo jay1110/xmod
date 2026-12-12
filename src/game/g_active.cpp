@@ -444,6 +444,8 @@ qboolean ClientNeedsAmmo( int client ) {
 
 // Does ent have enough "energy" to call artillery?
 qboolean ReadyToCallArtillery( gentity_t* ent ) {
+	if (!ISONTEAM(ent)) return qfalse;
+	if (g_noCharge.integer) return qtrue;
 	if( ent->client->sess.skill[SK_SIGNALS] >= 2 ) {
 		if( level.time - ent->client->ps.classWeaponTime <= (level.lieutenantChargeTime[ent->client->sess.sessionTeam-1]*0.66f) )
 			return qfalse;
@@ -888,6 +890,7 @@ static qboolean G_HasCustomClassMaxHP( gentity_t* ent )
 
 static void G_MedicRegen( gentity_t* ent )
 {
+    if (g_gametype.integer == GT_WOLF_DM && !(g_DMOptions.integer & 2)) return;
     // No regeneration for poisoned players
     if (G_IsPoisoned( ent ))
         return;
@@ -945,6 +948,7 @@ Returns true if the player has carry-over regen enabled via g_sk5_medic flags
 */
 static qboolean G_HasCarryOverRegen( gentity_t* ent )
 {
+    if (g_gametype.integer == GT_WOLF_DM) return qfalse;
     gclient_t* client = ent->client;
 
     if (client->sess.skill[SK_FIRST_AID] < 5)
@@ -981,7 +985,7 @@ void ClientTimerActions( gentity_t *ent, int msec ) {
 		client->timeResidual -= 1000;
 
 		// Medic regeneration
-        if( client->sess.playerType == PC_MEDIC ) {
+        if( client->sess.playerType == PC_MEDIC || (g_gametype.integer == GT_WOLF_DM && (g_DMOptions.integer & 2)) ) {
             G_MedicRegen( ent );
         } else if ( G_HasCarryOverRegen( ent ) ) {
             // Don't count down health for carry-over regen players;
@@ -1947,6 +1951,9 @@ void SpectatorClientEndFrame( gentity_t *ent )
 		  ent->client->sess.sessionTeam != TEAM_SPECTATOR) {
 			do_respawn = qtrue;
 		// g_instantSpawn: Players respawn instantly, ignoring limbo times
+		} else if (g_gametype.integer == GT_WOLF_DM) {
+			do_respawn = ent->client->sess.sessionTeam != TEAM_SPECTATOR &&
+			             ent->client->respawnTime <= level.timeCurrent ? qtrue : qfalse;
 		} else if(g_instantSpawn.integer && ent->client->respawnTime <= level.timeCurrent &&
 		  ent->client->sess.sessionTeam != TEAM_SPECTATOR) {
 			do_respawn = qtrue;
@@ -1961,7 +1968,7 @@ void SpectatorClientEndFrame( gentity_t *ent )
 			ent->client->pers.lastReinforceTime = testtime;
 		}
 
-		if( g_gametype.integer != GT_WOLF_LMS ) {
+		if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 			if ( ( g_maxlives.integer > 0 || g_alliedmaxlives.integer > 0 || g_axismaxlives.integer > 0 )
 				&& ent->client->ps.persistant[PERS_RESPAWNS_LEFT] == 0 ) {
 				if( do_respawn ) {
@@ -2197,6 +2204,8 @@ while a slow client may have multiple ClientEndFrame between ClientThink.
 ==============
 */
 void ClientEndFrame( gentity_t *ent ) {
+	if (g_gametype.integer == GT_WOLF_DM)
+		ent->client->ps.persistant[PERS_DM_FRAGS] = ent->client->pers.dmFrags;
 	int			i;
 //unlagged - smooth clients #1
 	int frames;
@@ -2208,6 +2217,9 @@ void ClientEndFrame( gentity_t *ent ) {
 
 	if (( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) || (ent->client->ps.pm_flags & PMF_LIMBO)) { // JPW NERVE
 		SpectatorClientEndFrame( ent );
+        // Following another player's snapshot must not copy their personal blackout.
+        ent->client->ps.powerups[PW_BLACKOUT] &= ~BLACKOUT_ADMIN;
+        if (ent->client->pers.adminBlinded) ent->client->ps.powerups[PW_BLACKOUT] |= BLACKOUT_ADMIN;
 		return;
 	}
 
@@ -2241,10 +2253,9 @@ void ClientEndFrame( gentity_t *ent ) {
 			}
 		}
 
-		ent->client->ps.stats[STAT_XP] = 0;
-		for( i = 0; i < SK_NUM_SKILLS; i++ ) {
-			ent->client->ps.stats[STAT_XP] += int( ent->client->sess.skillpoints[i] );
-		}
+		if (ent->client->pers.adminBlinded) ent->client->ps.powerups[PW_BLACKOUT] = BLACKOUT_ADMIN;
+
+		ent->client->ps.stats[STAT_XP] = G_TotalSkillXP(ent->client);
 
 		// OSP - If we're paused, make sure other timers stay in sync
 		//		--> Any new things in ET we should worry about?

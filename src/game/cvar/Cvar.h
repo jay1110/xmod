@@ -5,6 +5,7 @@
 
 namespace objects {
     extern Cvar g_admin;
+    extern Cvar g_tankMountDelay;
     extern Cvar g_adminLog;
 
     extern Cvar g_bulletmodeDebug;

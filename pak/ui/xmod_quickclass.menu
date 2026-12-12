@@ -1,0 +1,43 @@
+#include "ui/menudef.h"
+
+#ifdef XMOD_MODERN_UI
+#define PANEL_COLOR .055 .075 .10 .96
+#define TITLE_COLOR .94 .75 .27 1
+#define PANEL_FONT UI_FONT_ARIBLK_27
+#else
+#define PANEL_COLOR .10 .13 .11 .94
+#define TITLE_COLOR .78 .80 .74 1
+#define PANEL_FONT UI_FONT_COURBD_21
+#endif
+
+#define QUICK_ROW(ID, LABEL, SHOW, COMMAND, KEY, Y) \
+    itemDef { name ID rect 0 Y 196 17 type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED \
+        backcolor PANEL_COLOR forecolor .96 .96 .96 1 textfont UI_FONT_COURBD_21 \
+        textscale .22 textalignx 7 textaligny 12 cvar LABEL cvarTest SHOW showCvar { "1" } \
+        visible 1 action { exec COMMAND } } \
+    execKey KEY { exec COMMAND }
+
+menuDef {
+    name "xmod_quickclass"
+    rect 12 116 196 226
+    visible 0
+    fullscreen 0
+    onEsc { closeAll }
+    itemDef {
+        name "title" rect 0 0 196 20 style WINDOW_STYLE_FILLED backcolor PANEL_COLOR
+        forecolor TITLE_COLOR textfont PANEL_FONT textscale .25 textalignx 7 textaligny 15
+        cvar "ui_quickTitle" visible 1 decoration
+    }
+    QUICK_ROW("row1", "ui_quickRow1", "ui_quickVisible1", "classpick 1", "1", 20)
+    QUICK_ROW("row2", "ui_quickRow2", "ui_quickVisible2", "classpick 2", "2", 37)
+    QUICK_ROW("row3", "ui_quickRow3", "ui_quickVisible3", "classpick 3", "3", 54)
+    QUICK_ROW("row4", "ui_quickRow4", "ui_quickVisible4", "classpick 4", "4", 71)
+    QUICK_ROW("row5", "ui_quickRow5", "ui_quickVisible5", "classpick 5", "5", 88)
+    QUICK_ROW("row6", "ui_quickRow6", "ui_quickVisible6", "classpick 6", "6", 105)
+    QUICK_ROW("row7", "ui_quickRow7", "ui_quickVisible7", "classpick 7", "7", 122)
+    QUICK_ROW("row8", "ui_quickRow8", "ui_quickVisible8", "classpick 8", "8", 139)
+    QUICK_ROW("row9", "ui_quickRow9", "ui_quickVisible9", "classpick 9", "9", 156)
+    QUICK_ROW("row10", "ui_quickRow10", "ui_quickVisible10", "classpick 10", "0", 173)
+    QUICK_ROW("row11", "ui_quickRow11", "ui_quickVisible11", "classpick 11", "-", 190)
+    QUICK_ROW("row12", "ui_quickRow12", "ui_quickVisible12", "classpick 12", "=", 207)
+}

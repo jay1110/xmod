@@ -197,6 +197,7 @@ bool comment(const std::string& value) {
 void messageDefaults(Settings& settings) {
     settings.messages["START"] = {"chat", "^3AUTOADMIN:^7 Rushing the following objectives is prohibited for the first ^3{duration}^7: ^3{objectives}"};
     settings.messages["END"] = {"chat", "^3AUTOADMIN:^7 The following objectives are no longer protected: ^3{objectives}"};
+    settings.messages["TRIGGER_BLOCK"] = {"cpm", "^3ANTIRUSH^7 deactivated {objective} ^7for ^3{remaining}^7."};
     settings.messages["COUNTDOWN"] = {"cpm", "^3Antirush expires in {remaining}^7"};
     settings.messages["RUSH"] = {"chat", "^3AUTOADMIN:^7 {player} ^7was killed for rushing protected objective ^3{objective}^7."};
     settings.messages["BOT"] = {"chat", "^3AUTOADMIN:^7 Omni-bot {player} ^7is restricted from moving with protected objective ^3{objective}^7 until anti-rush protection expires."};
@@ -231,6 +232,11 @@ bool applySetting(Settings& settings, const std::string& key, std::string value)
         }
     }
     double n;
+    if (key == "COVERT_DRAIN_INTERVAL_MS" || key == "ENGINEER_DRAIN_INTERVAL_MS") {
+        if (!number(value, n, 0, 1000) || n != static_cast<int>(n)) return false;
+        (key == "COVERT_DRAIN_INTERVAL_MS" ? settings.covertDrainMs : settings.engineerDrainMs) = static_cast<int>(n);
+        return true;
+    }
     if (key == "ADMIN_LEVEL" || key == "USER_LEVEL") {
         if (!number(value, n, key == "ADMIN_LEVEL" ? 1 : -1, 2147483647) || n != static_cast<int>(n)) return false;
         (key == "ADMIN_LEVEL" ? settings.adminLevel : settings.userLevel) = static_cast<int>(n); return true;
@@ -294,12 +300,36 @@ bool parsePoint(const std::string& original, bool trickplant, Point& point) {
     std::istringstream stream(line);
     std::vector<std::string> tokens;
     std::string token;
-    while (stream >> token) { tokens.push_back(token); if (tokens.size() > 6) return false; }
+    while (stream >> token) { tokens.push_back(token); if (tokens.size() > 7) return false; }
     if (tokens.size() < 4 || (trickplant && tokens.size() != 4)) return false;
     double value;
     for (int i = 0; i < 3; ++i) {
         if (!number(tokens[i], value, -MAX_COORDINATE, MAX_COORDINATE)) return false;
         point.origin[i] = static_cast<float>(value);
+    }
+    if (!trickplant && tokens.size() == 5 && (tokens[3] == "1" || tokens[3] == "2") &&
+        number(tokens[4], value, 0, 2147483647) && value == static_cast<int>(value)) {
+        point.objectiveType = tokens[3] == "1" ? 1 : 2;
+        point.value = static_cast<int>(value);
+        return true;
+    }
+    if (tokens.size() == 6 && (tokens[3] == "5" || tokens[3] == "6") && tokens[4].size() >= 2 && tokens[4][0] == '*') {
+        if (tokens[4].find_first_not_of("0123456789", 1) != std::string::npos || !number(tokens[5], value, 0, 2147483647) || value != static_cast<int>(value)) return false;
+        point.objectiveType = tokens[3] == "5" ? 5 : 6;
+        point.value = static_cast<int>(value);
+        point.brushModel = tokens[4];
+        return true;
+    }
+    if (tokens.size() == 7) {
+        if (trickplant || (tokens[3] != "3" && tokens[3] != "4") || tokens[4].size() < 2 ||
+            tokens[4][0] != '*' || tokens[4].find_first_not_of("0123456789", 1) != std::string::npos) return false;
+        point.objectiveType = tokens[3] == "3" ? 3 : 4;
+        point.brushModel = tokens[4];
+        if (!number(tokens[5], value, 0, MAX_RADIUS)) return false;
+        point.covertRadius = static_cast<float>(value);
+        if (!number(tokens[6], value, 0, MAX_RADIUS)) return false;
+        point.engineerRadius = static_cast<float>(value);
+        return true;
     }
     if (!number(tokens[3], value, 0.001, MAX_RADIUS)) return false;
     point.radius = static_cast<float>(value);
@@ -330,6 +360,13 @@ void loadPoints() {
         ++lineNumber; line = trim(line);
         if (comment(line)) continue;
         if (line[0] == '[' && line.back() == ']') { section = lower(trim(line.substr(1, line.size() - 2))); continue; }
+        if (section == "events" && line.size() <= 2048 && state.events.size() < MAX_ENTRIES) {
+            std::istringstream row(line);
+            int id;
+            std::string message;
+            if (row >> id >> std::ws && id > 0 && row.peek() == '"' && row >> std::quoted(message) &&
+                !message.empty() && (row >> std::ws).eof() && state.events.emplace(id, message).second) continue;
+        }
         Point point;
         if (line.size() <= 2048 && state.points.size() < MAX_ENTRIES
             && (section == "antirush" || section == "trickplant")
@@ -418,13 +455,24 @@ bool savePoints(const std::vector<Point>& replacement) {
             row.imbue(std::locale::classic());
             row << std::fixed << std::setprecision(3);
             if (!point.trickplant) row << '"' << sanitizeText(point.name) << "\" ";
-            row << point.origin[0] << ' ' << point.origin[1] << ' ' << point.origin[2] << ' ' << point.radius;
-            if (!point.trickplant) row << ' ' << point.covertRadius << ' ' << point.engineerRadius;
+            row << point.origin[0] << ' ' << point.origin[1] << ' ' << point.origin[2] << ' ';
+            if (point.objectiveType == 3 || point.objectiveType == 4)
+                row << point.objectiveType << ' ' << point.brushModel << ' ' << point.covertRadius << ' ' << point.engineerRadius;
+            else if (point.objectiveType >= 5) row << point.objectiveType << ' ' << point.brushModel << ' ' << point.value;
+            else if (point.objectiveType) row << point.objectiveType << ' ' << point.value;
+            else {
+                row << point.radius;
+                if (!point.trickplant) row << ' ' << point.covertRadius << ' ' << point.engineerRadius;
+            }
             Point checked;
             if (!parsePoint(row.str(), point.trickplant, checked)) return false;
             canonical.push_back(checked);
             data << row.str() << '\n';
         }
+    }
+    if (!state.events.empty()) {
+        data << "\n[events]\n";
+        for (const auto& event : state.events) data << event.first << ' ' << std::quoted(event.second) << '\n';
     }
     if (!write("antirush/maps/" + state.mapName + ".cfg", data.str())) return false;
     state.points = canonical;

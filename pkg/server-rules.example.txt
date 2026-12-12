@@ -1,0 +1,3 @@
+# Copy to server-rules.txt and set g_rulesFile "server-rules.txt".
+# One public rule per line. /rules displays five lines per page.
+Treat other players with respect.

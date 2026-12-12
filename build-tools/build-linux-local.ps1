@@ -36,7 +36,7 @@ try {
     $env:XMOD_LINUX_PLATFORM = $platform
     & $bash -lc 'cd "$XMOD_REPO" && make PLATFORM="$XMOD_LINUX_PLATFORM" VARIANT=release CXX="$XMOD_CXX" AR="$XMOD_AR" -j"$XMOD_JOBS" all'
     if ($LASTEXITCODE) { throw 'Linux build failed' }
-    $output = "release/$outputName-2.0.4"
+    $output = "release/$outputName-2.0.5"
     New-Item -ItemType Directory -Force $output | Out-Null
     foreach ($module in @('cgame','game','ui')) {
         $files = @(Get-ChildItem "build.$platform-release/$module" -Filter $suffix)

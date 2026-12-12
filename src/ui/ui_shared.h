@@ -93,7 +93,7 @@
 #define SLIDER_HEIGHT		10.0	// 16.0
 #define SLIDER_THUMB_WIDTH	12.0
 #define SLIDER_THUMB_HEIGHT	12.0	// 20.0
-#define	NUM_CROSSHAIRS		10
+#define	NUM_CROSSHAIRS		16
 
 typedef struct scriptDef_s {
 	const char *command;
@@ -453,6 +453,7 @@ typedef struct {
 	qboolean	debug;
 
 	cachedAssets_t Assets;
+	bool modernStyle;
 
 	glconfig_t	glconfig;
 	qhandle_t	whiteShader;
@@ -460,6 +461,8 @@ typedef struct {
 	qhandle_t	cursor;
 	float		FPS;
 } displayContextDef_t;
+
+void UI_CacheControlShaders(displayContextDef_t *dc, bool modern);
 
 const char *String_Alloc(const char *p);
 void String_Init();

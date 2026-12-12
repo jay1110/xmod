@@ -346,7 +346,12 @@ void Client::sendHeartbeat() {
         return;
     }
     
-    // Send heartbeat to server (silent - no console output)
+    // ET can discard text commands that arrive shortly after a HUD or chat
+    // request. The binary heartbeat uses the existing JXAC message handler.
+    // Leave any queued binary payload intact and keep the text fallback.
+    if (trap_MessageStatus() == MESSAGE_EMPTY) {
+        sendBinaryMessage(JXAC_MSG_HEARTBEAT, NULL, 0);
+    }
     trap_SendClientCommand( va("jxac_heartbeat %s", JXAC_VERSION_STRING) );
 }
 

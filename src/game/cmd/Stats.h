@@ -8,4 +8,11 @@ public:
     Stats();
 };
 
+class SmgStats : public AbstractBuiltin {
+protected:
+    PostAction doExecute(Context&);
+public:
+    SmgStats();
+};
+
 #endif

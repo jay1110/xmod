@@ -43,6 +43,8 @@ namespace objects {
     Cvar bg_wolfrof        ( "cg_wolfrof",        "0", CVAR_ROM );
     Cvar bg_spawnInvulNoClip ( "cg_spawnInvulNoClip", "0", CVAR_ROM );
 
+    Cvar bg_rifleGrenadeWar ( "cg_rifleGrenadeWar", "0", CVAR_ROM );
+    Cvar bg_maxSoldiers    ( "cg_maxSoldiers", "-1", CVAR_ROM );
     Cvar bg_maxEngineers   ( "cg_maxEngineers", "-1", CVAR_ROM );
     Cvar bg_maxMedics      ( "cg_maxMedics",    "-1", CVAR_ROM );
     Cvar bg_maxFieldOps    ( "cg_maxFieldOps",  "-1", CVAR_ROM );
@@ -77,6 +79,8 @@ namespace objects {
     Cvar bg_fixedphysicsfps ( "cg_fixedphysicsfps",    "125", CVAR_ROM );
 
     Cvar bg_proneDelay      ( "cg_proneDelay",         "0",   CVAR_ROM );
+    Cvar bg_crouchStandDelay( "cg_crouchStandDelay",   "0",   CVAR_ROM );
+    Cvar bg_standCrouchDelay( "cg_standCrouchDelay",   "0",   CVAR_ROM );
 
     Cvar bg_doubleJump      ( "cg_doubleJump",         "0",   CVAR_ROM );
     Cvar bg_djHeight        ( "cg_djHeight",           "1.4", CVAR_ROM );
@@ -99,10 +103,10 @@ namespace objects {
     Cvar cl_mac        ( "cl_mac",        "", CVAR_ROM | CVAR_USERINFO );
     Cvar cl_maxpackets ( "cl_maxpackets", "30", 0, cb_cl_maxpackets );
     Cvar cl_rate       ( "rate",          "" );
-    Cvar cl_snaps      ( "snaps",         "",   0, cb_cl_snaps );
+    Cvar cl_snaps      ( "snaps",         "",   0 );
     Cvar cl_timeNudge  ( "cl_timeNudge",  "0",  0, cb_cl_timeNudge );
 
-    Cvar sv_fps     ( "sv_fps",     "20", 0, cb_sv_fps );
+    Cvar sv_fps     ( "sv_fps",     "20", 0 );
     Cvar sv_maxRate ( "sv_maxRate", "90000" );
 } // namespace objects
 

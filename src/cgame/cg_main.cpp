@@ -109,6 +109,7 @@ vmCvar_t	cg_shadows;
 vmCvar_t	cg_gibs;
 vmCvar_t	cg_draw2D;
 vmCvar_t	cg_drawFPS;
+vmCvar_t cg_drawRoundStats;
 vmCvar_t	cg_drawPing;
 vmCvar_t	cg_drawSnapshot;
 vmCvar_t	cg_drawCrosshair;
@@ -246,7 +247,10 @@ vmCvar_t	cg_crosshairAlphaAlt;
 vmCvar_t	cg_crosshairColor;
 vmCvar_t	cg_crosshairColorAlt;
 vmCvar_t	cg_crosshairPulse;
+vmCvar_t cg_TDMScorePos;
 vmCvar_t	cg_drawReinforcementTime;
+vmCvar_t cg_spawnTimer_set, cg_spawnTimer_period;
+vmCvar_t cg_autoexec;
 vmCvar_t	cg_drawWeaponIconFlash;
 vmCvar_t	cg_noAmmoAutoSwitch;
 vmCvar_t	cg_printObjectiveInfo;
@@ -303,6 +307,8 @@ vmCvar_t	cg_pmsounds;
 vmCvar_t	cg_obituaryLocation;
 vmCvar_t	cg_obituaryFilter;
 vmCvar_t	cg_watermarkOpacity;
+vmCvar_t cg_uiStyle;
+vmCvar_t cg_limboLayout;
 vmCvar_t	cg_althud;
 vmCvar_t	cg_jaymiscflags;
 vmCvar_t	cg_pmblock;
@@ -316,6 +322,17 @@ vmCvar_t	cg_muzzleFlash;
 vmCvar_t    cg_mapZoom;
 
 vmCvar_t    cg_locationMode;
+vmCvar_t cg_tracers;
+vmCvar_t cg_smokeparticles;
+vmCvar_t cg_impactparticles;
+vmCvar_t cg_trailparticles;
+vmCvar_t cg_woundedNames;
+vmCvar_t cg_locations;
+vmCvar_t cg_FTAutoSelect;
+vmCvar_t cg_tkSounds;
+vmCvar_t cg_goatSound;
+vmCvar_t cg_shoveSounds;
+vmCvar_t cg_drawSpectatorNames;
 vmCvar_t    cg_locationMaxChars;
 vmCvar_t    cg_locationJustify;
 
@@ -394,6 +411,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_draw2D, "cg_draw2D", "1", CVAR_ARCHIVE },
 	{ &cg_drawSpreadScale, "cg_drawSpreadScale", "1", CVAR_ARCHIVE },
 	{ &cg_drawStatus, "cg_drawStatus", "1", CVAR_ARCHIVE  },
+	{ &cg_drawRoundStats, "cg_drawRoundStats", "0", CVAR_ARCHIVE },
 	{ &cg_drawFPS, "cg_drawFPS", "0", CVAR_ARCHIVE  },
 	{ &cg_drawPing, "cg_drawPing", "0", CVAR_ARCHIVE  },
 	{ &cg_drawSnapshot, "cg_drawSnapshot", "0", CVAR_ARCHIVE  },
@@ -524,7 +542,12 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_crosshairColor, "cg_crosshairColor", "White", CVAR_ARCHIVE },
 	{ &cg_crosshairColorAlt, "cg_crosshairColorAlt", "White", CVAR_ARCHIVE },
 	{ &cg_crosshairPulse, "cg_crosshairPulse", "1", CVAR_ARCHIVE },
+	{ &cg_TDMScorePos, "cg_TDMScorePos", "0", CVAR_ARCHIVE },
 	{ &cg_drawReinforcementTime, "cg_drawReinforcementTime", "1", CVAR_ARCHIVE },
+    { &cg_spawnTimer_set, "cg_spawnTimer_set", "-1", CVAR_TEMP },
+    { &cg_spawnTimer_period, "cg_spawnTimer_period", "0", CVAR_TEMP },
+    { NULL, "cg_spawnTimer_round", "", CVAR_TEMP },
+    { &cg_autoexec, "cg_autoexec", "0", CVAR_ARCHIVE },
 	{ &cg_drawWeaponIconFlash, "cg_drawWeaponIconFlash", "0", CVAR_ARCHIVE },
 	{ &cg_noAmmoAutoSwitch, "cg_noAmmoAutoSwitch", "1", CVAR_ARCHIVE },
 	{ &cg_printObjectiveInfo, "cg_printObjectiveInfo", "1", CVAR_ARCHIVE },
@@ -574,6 +597,8 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_obituaryLocation,	"cg_obituaryLocation",	"0",	CVAR_ARCHIVE },
 	{ &cg_obituaryFilter,	"cg_obituaryFilter",	"0",	CVAR_ARCHIVE },
 	{ &cg_watermarkOpacity,	"cg_watermarkOpacity",	"1.0",	CVAR_ARCHIVE },
+	{ &cg_uiStyle, "cg_uiStyle", "1", CVAR_ARCHIVE },
+	{ &cg_limboLayout, "cg_limboLayout", "1", CVAR_ARCHIVE },
 	{ &cg_althud,			"cg_althud",			"1",	CVAR_ARCHIVE },
 	{ &cg_pmblock,			"cg_pmblock",			"0",	CVAR_ARCHIVE },
 	{ &cg_jaymiscflags,		"cg_jaymiscflags",		"0",	CVAR_USERINFO|CVAR_ROM },
@@ -586,6 +611,17 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_muzzleFlash,		"cg_muzzleFlash",		"1",	CVAR_ARCHIVE },
     { &cg_mapZoom,          "cg_mapZoom",           "5.159",CVAR_ARCHIVE },
 
+    { &cg_tracers, "cg_tracers", "1", CVAR_ARCHIVE },
+    { &cg_smokeparticles, "cg_smokeparticles", "1", CVAR_ARCHIVE },
+    { &cg_impactparticles, "cg_impactparticles", "1", CVAR_ARCHIVE },
+    { &cg_trailparticles, "cg_trailparticles", "1", CVAR_ARCHIVE },
+    { &cg_woundedNames, "cg_woundedNames", "1", CVAR_ARCHIVE },
+    { &cg_locations, "cg_locations", "3", CVAR_ARCHIVE },
+    { &cg_FTAutoSelect, "cg_FTAutoSelect", "1", CVAR_ARCHIVE },
+    { &cg_tkSounds, "cg_tkSounds", "1", CVAR_ARCHIVE },
+    { &cg_goatSound, "cg_goatSound", "3", CVAR_ARCHIVE },
+    { &cg_shoveSounds, "cg_shoveSounds", "1", CVAR_ARCHIVE },
+    { &cg_drawSpectatorNames, "cg_drawSpectatorNames", "1", CVAR_ARCHIVE },
     { &cg_locationMode,     "cg_locationMode",      "0",    CVAR_ARCHIVE },
     { &cg_locationMaxChars, "cg_locationMaxChars",  "25",    CVAR_ARCHIVE },
     { &cg_locationJustify,  "cg_locationJustify",   "0",    CVAR_ARCHIVE },
@@ -608,8 +644,8 @@ cvarTable_t		cvarTable[] = {
 
 	// HUD customization
 	{ &cg_hudAlpha, "cg_hudAlpha", "1.0", CVAR_ARCHIVE },
-	{ &cg_hudBackgroundColor, "cg_hudBackgroundColor", "0.16 0.2 0.17 0.8", CVAR_ARCHIVE },
-	{ &cg_hudBorderColor, "cg_hudBorderColor", "0.5 0.5 0.5 0.5", CVAR_ARCHIVE },
+	{ &cg_hudBackgroundColor, "cg_hudBackgroundColor", ".06 .09 .12 .88", CVAR_ARCHIVE },
+	{ &cg_hudBorderColor, "cg_hudBorderColor", ".62 .51 .32 .7", CVAR_ARCHIVE },
 
 	// Spawn Shield Timer
 	{ &cg_drawSpawnShieldTimer, "cg_drawSpawnShieldTimer", "1", CVAR_ARCHIVE },
@@ -680,7 +716,7 @@ version checking.
 */
 void CG_Authenticate( void ) {
 	// Format: auth "mac" "xmod version"
-	char *str = va( "auth \"%s\"", XMOD_title );
+	char *str = va( "auth \"%s\"\n", XMOD_title );
 
 	trap_SendConsoleCommand( str );
 }
@@ -723,6 +759,15 @@ void CG_RegisterCvars( void ) {
 	cvarsLoaded = qtrue;
 }
 
+static void CG_RegisterStyleFonts() {
+	const bool modern = cg_uiStyle.integer != 0;
+	const char *heading = modern ? "tce2_ui/BarlowCondensed-SemiBold" : "ariblk";
+	const char *body = modern ? "tce2_ui/Barlow-SemiBold" : "courbd";
+	trap_R_RegisterFont(heading, 27, &cgs.media.limboFont1);
+	trap_R_RegisterFont(heading, 16, &cgs.media.limboFont1_lo);
+	trap_R_RegisterFont(body, 30, &cgs.media.limboFont2);
+}
+
 /*
 =================
 CG_UpdateCvars
@@ -752,6 +797,11 @@ void CG_UpdateCvars( void ) {
                     needClientFlagsUpdated = true;
                 }
 
+                else if (cv->vmCvar == &cg_uiStyle) {
+                    CG_RegisterStyleFonts();
+                    if (cgDC.registerShaderNoMip)
+                        UI_CacheControlShaders(&cgDC, cg_uiStyle.integer != 0);
+                }
                 else if(cv->vmCvar == &cg_crosshairColor || cv->vmCvar == &cg_crosshairAlpha) {
                     BG_setCrosshair(cg_crosshairColor.string, cg.xhairColor, cg_crosshairAlpha.value, "cg_crosshairColor");
                 }
@@ -2171,9 +2221,9 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.ccskillPics[SK_HEAVY_WEAPONS]                            = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_soldier");
 	cgs.media.ccskillPics[SK_MILITARY_INTELLIGENCE_AND_SCOPED_WEAPONS] = trap_R_RegisterShaderNoMip("gfx/limbo/cm_ic_covertops");
 
-	trap_R_RegisterFont( "ariblk", 27, &cgs.media.limboFont1 );
-	trap_R_RegisterFont( "ariblk", 16, &cgs.media.limboFont1_lo );	
-	trap_R_RegisterFont( "courbd", 30, &cgs.media.limboFont2 );
+	trap_R_RegisterFont( "ariblk", 27, &cgs.media.hudAmmoFont );
+	trap_R_RegisterFont( "tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.scoreboardFont );
+	CG_RegisterStyleFonts();
 
 	cgs.media.medal_back =				trap_R_RegisterShaderNoMip( "gfx/limbo/medal_back" );
 
@@ -2961,14 +3011,7 @@ void CG_AssetCache() {
 	cgDC.Assets.fxPic[4] = trap_R_RegisterShaderNoMip( ART_FX_BLUE );
 	cgDC.Assets.fxPic[5] = trap_R_RegisterShaderNoMip( ART_FX_CYAN );
 	cgDC.Assets.fxPic[6] = trap_R_RegisterShaderNoMip( ART_FX_WHITE );
-	cgDC.Assets.scrollBar = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR );
-	cgDC.Assets.scrollBarArrowDown = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWDOWN );
-	cgDC.Assets.scrollBarArrowUp = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWUP );
-	cgDC.Assets.scrollBarArrowLeft = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWLEFT );
-	cgDC.Assets.scrollBarArrowRight = trap_R_RegisterShaderNoMip( ASSET_SCROLLBAR_ARROWRIGHT );
-	cgDC.Assets.scrollBarThumb = trap_R_RegisterShaderNoMip( ASSET_SCROLL_THUMB );
-	cgDC.Assets.sliderBar = trap_R_RegisterShaderNoMip( ASSET_SLIDER_BAR );
-	cgDC.Assets.sliderThumb = trap_R_RegisterShaderNoMip( ASSET_SLIDER_THUMB );
+	UI_CacheControlShaders(&cgDC, cg_uiStyle.integer != 0);
 }
 
 
@@ -2989,6 +3032,21 @@ Will perform callbacks to make the loading info screen update.
 #define DEBUG_INITPROFILE_INIT int elapsed, dbgTime = trap_Milliseconds();
 #define DEBUG_INITPROFILE_EXEC(f) if( developer.integer ) { CG_Printf("^5%s passed in %i msec\n", f, elapsed = trap_Milliseconds()-dbgTime );  dbgTime += elapsed; }
 #endif // _DEBUG
+bool CG_ExecPlayerProfile(const char *stem) {
+    // The map name comes from serverinfo. Accept a single complete filename stem.
+    if (!stem[0] || strlen(stem) + sizeof("autoexec_.cfg") > MAX_QPATH ||
+        strspn(stem, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-." ) != strlen(stem))
+        return false;
+    char path[MAX_QPATH];
+    Com_sprintf(path, sizeof(path), "autoexec_%s.cfg", stem);
+    fileHandle_t file = 0;
+    trap_FS_FOpenFile(path, &file, FS_READ);
+    if (!file) return false;
+    trap_FS_FCloseFile(file);
+    trap_SendConsoleCommand(va("exec %s\n", path));
+    return true;
+}
+
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qboolean demoPlayback ) {
     BG_InitWeaponScriptState();
     CG_ClearForcedCvars();
@@ -3131,6 +3189,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	// get the gamestate from the client system
 	trap_GetGameState( &cgs.gameState );
 
+	CG_ReadSnapshotRate();
 	CG_ParseServerinfo();
 	CG_ParseWolfinfo();		// NERVE - SMF
 	CG_ParseWeaponScripts();	// Parse weapon script configstrings
@@ -3138,7 +3197,8 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	cgs.campaignInfoLoaded = qfalse;
 	if( cgs.gametype == GT_WOLF_CAMPAIGN ) {
 		CG_LocateCampaign();
-	} else if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF ) {
+		if (!cgs.campaignInfoLoaded) CG_LocateArena();
+	} else if( cgs.gametype == GT_WOLF_STOPWATCH || cgs.gametype == GT_WOLF_LMS || cgs.gametype == GT_WOLF || cgs.gametype == GT_WOLF_MAPVOTE || cgs.gametype == GT_WOLF_TDM || cgs.gametype == GT_WOLF_DM ) {
 		CG_LocateArena();
 	}
 
@@ -3296,6 +3356,18 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	// ClientBegin again. This command tells the server to re-queue the
 	// deferred NCS/XCS sends for this client.
 	trap_SendClientCommand( "xmod_request" );
+
+    cg.profileClass = cg.profileTeam = -1;
+    if ((cg_autoexec.integer & 1) && !CG_ExecPlayerProfile(cgs.rawmapname))
+        CG_ExecPlayerProfile("default");
+
+    char savedRound[MAX_STRING_CHARS];
+    trap_Cvar_VariableStringBuffer("cg_spawnTimer_round", savedRound, sizeof(savedRound));
+    const char *round = va("%s/%d", cgs.rawmapname, cgs.levelStartTime);
+    if (strcmp(round, savedRound)) {
+        trap_Cvar_Set("cg_spawnTimer_set", "-1");
+        trap_Cvar_Set("cg_spawnTimer_round", round);
+    }
 
     // Read in map locations
     locationDB.load();

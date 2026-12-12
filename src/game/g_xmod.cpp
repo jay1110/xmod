@@ -179,7 +179,7 @@ void G_InitCustomLevels() {
 			&skillLevels[i][5] );
 
 		// ... and error check it.
-		if (!*str || scanned == 0) {
+		if (scanned <= 0) {
 			skillLevels[i][1] = 20;
 			skillLevels[i][2] = 50;
 			skillLevels[i][3] = 90;
@@ -201,6 +201,8 @@ void G_InitCustomLevels() {
 				skillLevels[i][4] = 140;
 				skillLevels[i][5] = 200;
 				break;
+			} else {
+				temp = skillLevels[i][j];
 			}
 		}
 
@@ -266,13 +268,82 @@ G_Banners
 Banner support
 ====================
 */
+namespace {
+struct ServerTextFile {
+    int revision = -1;
+    std::vector<std::string> lines;
+};
+ServerTextFile rulesText, bannerText;
+
+void ReadServerText(ServerTextFile &file, const vmCvar_t &setting, bool force) {
+    if (!force && file.revision == setting.modificationCount) return;
+    file.revision = setting.modificationCount;
+    file.lines.clear();
+    if (!*setting.string) return;
+    const std::string path(setting.string);
+    if (path.size() < 5 || Q_stricmp(path.c_str() + path.size() - 4, ".txt") ||
+        path[0] == '/' || path.find("..") != std::string::npos ||
+        path.find_first_of(":\\") != std::string::npos) {
+        G_Printf("[Server text] Expected a relative .txt file: %s\n", setting.string);
+        return;
+    }
+    fileHandle_t handle = 0;
+    const int size = trap_FS_FOpenFile(path.c_str(), &handle, FS_READ);
+    if (size < 0 || size > 65536 || !handle) {
+        if (handle) trap_FS_FCloseFile(handle);
+        G_Printf("[Server text] Missing or oversized file: %s\n", setting.string);
+        return;
+    }
+    std::string content(size, ' ');
+    if (size) trap_FS_Read(&content[0], size, handle);
+    trap_FS_FCloseFile(handle);
+    std::istringstream input(content);
+    std::string line;
+    while (std::getline(input, line)) {
+        const size_t first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos || line[first] == '#' || line.compare(first, 2, "//") == 0) continue;
+        line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
+        if (line.size() > 240 || file.lines.size() == 256) {
+            file.lines.clear();
+            G_Printf("[Server text] %s exceeds 256 lines or 240 bytes per line\n", setting.string);
+            return;
+        }
+        file.lines.push_back(XmodChatText(line, 240));
+    }
+}
+}
+
+void G_ReloadServerText() {
+    ReadServerText(rulesText, g_rulesFile, true);
+    ReadServerText(bannerText, g_bannerFile, true);
+    level.iBanner = 1;
+}
+
+void G_PrintServerRules(int slot) {
+    ReadServerText(rulesText, g_rulesFile, false);
+    char arg[16];
+    trap_Argv(1, arg, sizeof(arg));
+    const int page = trap_Argc() == 1 ? 1 : (strlen(arg) <= 2 ? atoi(arg) : 0);
+    const int pages = static_cast<int>((rulesText.lines.size() + 4) / 5);
+    if (!pages) trap_SendServerCommand(slot, "print \"No server rules have been published.\n\"");
+    else if (trap_Argc() > 2 || strlen(arg) > 2 || strspn(arg, "0123456789") != strlen(arg) || page < 1 || page > pages)
+        trap_SendServerCommand(slot, va("print \"Usage: rules [1-%d]\n\"", pages));
+    else {
+        trap_SendServerCommand(slot, va("print \"Server rules (%d/%d)\n\"", page, pages));
+        for (size_t i = (page - 1) * 5; i < rulesText.lines.size() && i < static_cast<size_t>(page * 5); ++i)
+            trap_SendServerCommand(slot, va("print \"%d. %s\n\"", static_cast<int>(i + 1), rulesText.lines[i].c_str()));
+    }
+}
+
 void G_Banners(void)
 {
 	char banner[BANNER_MAXLEN]; // use multiple banners if you want it longer!
 	char *bannercmd;
 
-	// No banners
-	if( !g_banners.integer )
+	ReadServerText(bannerText, g_bannerFile, false);
+    const bool useFile = *g_bannerFile.string != 0;
+    const int count = useFile ? static_cast<int>(bannerText.lines.size()) : g_banners.integer;
+    if (count < 1)
 		return;
 
 	// spam bad, mmmkaaay!
@@ -281,7 +352,7 @@ void G_Banners(void)
     }
 
 	// check if it is time to display a banner
-	if( level.time - level.bannerTime < g_bannerTime.integer * 1000 ) {
+	if( (static_cast<long long>(level.time) - level.bannerTime) < static_cast<long long>(g_bannerTime.integer < BANNER_MINTIME ? BANNER_MINTIME : g_bannerTime.integer) * 1000 ) {
 		return;
 	}
 
@@ -290,10 +361,12 @@ void G_Banners(void)
    
 	// get banner value
 	memset( banner, 0, sizeof( banner ));
-	trap_Cvar_VariableStringBuffer( va( "g_banner%d", level.iBanner ), banner, sizeof( banner ));
+	if (level.iBanner < 1 || level.iBanner > count) level.iBanner = 1;
+    if (useFile) Q_strncpyz(banner, bannerText.lines[level.iBanner - 1].c_str(), sizeof(banner));
+    else trap_Cvar_VariableStringBuffer(va("g_banner%d", level.iBanner), banner, sizeof(banner));
 
 	// move on to the next one
-	level.iBanner = ( level.iBanner < g_banners.integer ) ? level.iBanner + 1 : 1;
+	level.iBanner = ( level.iBanner < count ) ? level.iBanner + 1 : 1;
 
 	// empty banner... we are done
 	if( !*banner )
@@ -338,6 +411,10 @@ void G_PrivateMessage( gentity_t *ent )
 
 	int clientIndex = ent - g_entities;
     
+    if (::xmod::hasClientPrivilege(clientIndex, priv::base::noPm)) {
+        trap_SendServerCommand(clientIndex, "chat \"^1Your account may not send private messages.\"");
+        return;
+    }
     // Get sender info using session helpers
     int senderLevel = ::xmod::getClientLevel(clientIndex);
     const std::string& senderNamex = ::xmod::getClientNamex(clientIndex);
@@ -423,7 +500,7 @@ void G_PrivateMessage( gentity_t *ent )
             continue;
 
         // skip if no privilege
-        if (!::xmod::hasClientPrivilege(c.slot, priv::base::specChat))
+        if (!::xmod::hasClientPrivilege(c.slot, priv::base::pmSpec))
             continue;
 
         admins.insert( c.slot );
@@ -434,6 +511,7 @@ void G_PrivateMessage( gentity_t *ent )
     str::concatArgs( args, message, 2 );
     if (message.empty() || !::xmod::checkClientNospam(clientIndex)) return;
 
+    bool delivered = false;
 	// Send to subscribers
     {
         const set<int>::iterator max = subscribers.end();
@@ -459,6 +537,7 @@ void G_PrivateMessage( gentity_t *ent )
 
                 // Store in recipient's PM history
                 c.addPmHistory( senderName, message );
+                delivered = true;
             }
 
             // bcc: self
@@ -470,7 +549,9 @@ void G_PrivateMessage( gentity_t *ent )
 
 	}
 
-	// Send to  admins
+    if (!delivered) return;
+
+	// Send to admins
     {
         const set<int>::iterator max = admins.end();
         for ( set<int>::iterator it = admins.begin(); it != max; it++ ) {
@@ -493,7 +574,7 @@ Admin-only chat command (/ma)
 Sends a message to all admins with the adminChat privilege
 ====================
 */
-void G_AdminChat( gentity_t *ent ) 
+void G_AdminChat( gentity_t *ent, const std::string& message ) 
 {
 	// Just for good measure
 	if (!ent || !ent->client)
@@ -520,31 +601,14 @@ void G_AdminChat( gentity_t *ent )
 	if (::xmod::isClientMuted(clientIndex))
 		return;
 
-	// Get the arguments
-    vector<string> args;
-    Engine::args( args );
-
-    // Chop off first arg if say
-    string s = args[0];
-    str::toLower( s );
-    if (s.find( "say" ) != string::npos)
-        args.erase( args.begin() );
-
-    using namespace text;
-    Buffer ebuf;
-    ebuf << xfail( args[0] + " error: " );
-
-    // At this point, we can enforce usage
-	if (args.size() < 2) {
-		ebuf << ' ' << xvalue( "MESSAGE..." );
-        cmd::printChat( &actor, ebuf );
-		return;
-	}
-
-	// Message
-    string message;
-    str::concatArgs( args, message, 1 );
-    if (message.empty() || !::xmod::checkClientNospam(clientIndex)) return;
+    if (message.empty()) {
+        using namespace text;
+        Buffer ebuf;
+        ebuf << xfail("ma error: ") << xvalue("MESSAGE...");
+        cmd::printChat(&actor, ebuf);
+        return;
+    }
+    if (!::xmod::checkClientNospam(clientIndex)) return;
 
     // Build admin list
     set<int> admins;
@@ -955,7 +1019,8 @@ tjw
 */
 qboolean G_ClassSteal(gentity_t *stealer, gentity_t *deadguy) 
 {
-	if (!g_classChange.integer)
+	if (!g_classChange.integer || cvars::bg_rifleGrenadeWar.ivalue ||
+        G_IsClassFull(stealer, stealer->client->sess.sessionTeam, BODY_CLASS(deadguy)))
 		return qfalse;
 	if (BODY_CLASS(deadguy) == stealer->client->sess.playerType)
 		return qfalse;
@@ -1308,12 +1373,19 @@ Build the xmod configstring data into the provided buffers.
 Used by both G_UpdateXmodCS (broadcast) and G_SendXmodCS (per-client).
 ================
 */
+// The ET protocol replaces '%' in server command strings. Use an ASCII suffix
+// on the wire; legacy clients parsing the integer still read the same limit.
+static void G_WriteTeamLimit(char *info, const char *key, const Cvar &limit) {
+    Info_SetValueForKey(info, key, va("%d%s", limit.ivalue, BG_IsPercent(limit.svalue) ? "p" : ""));
+}
+
 static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     cs[0] = '\0';
     cs2[0] = '\0';
 
     // XMODINFO - Original CVARs
     Info_SetValueForKey( cs, "jver", XMOD_title );
+    Info_SetValueForKey(cs, "imws2", "1");
 
     // CVARS
     Info_SetValueForKey( cs, "0", cvars::bg_bulletmode.svalue );
@@ -1333,32 +1405,27 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     Info_SetValueForKey( cs, "c", cvars::bg_weapons.svalue );
     Info_SetValueForKey( cs, "d", cvars::bg_wolfrof.svalue );
 
-    // Class Restrictions
-    char val_buf[16];
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxEngineers.ivalue);
-    Info_SetValueForKey( cs, "e", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxMedics.ivalue);
-    Info_SetValueForKey( cs, "f", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxFieldOps.ivalue);
-    Info_SetValueForKey( cs, "g", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxCovertOps.ivalue);
-    Info_SetValueForKey( cs, "h", val_buf );
+    // ET clients sanitize percent signs in reliable server commands.
+    // Send integer values and mark percentage-based limits separately.
+    const cvar::Cvar *const limits[] = { &cvars::bg_maxSoldiers, &cvars::bg_maxMedics,
+        &cvars::bg_maxEngineers, &cvars::bg_maxFieldOps, &cvars::bg_maxCovertOps };
+    const char *const keys[] = { "sl", "f", "e", "g", "h" };
+    int percentMask = 0;
+    for (int c = 0; c < NUM_PLAYER_CLASSES; ++c) {
+        Info_SetValueForKey(cs, keys[c], va("%d", limits[c]->ivalue));
+        if (BG_IsPercent(limits[c]->svalue)) percentMask |= 1 << c;
+    }
+    Info_SetValueForKey(cs, "cpct", va("%d", percentMask));
+    Info_SetValueForKey(cs, "rgw", cvars::bg_rifleGrenadeWar.svalue);
 
-    // Weapon Restrictions
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxPanzers.ivalue);
-    Info_SetValueForKey( cs, "i", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxMG42s.ivalue);
-    Info_SetValueForKey( cs, "j", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxMortars.ivalue);
-    Info_SetValueForKey( cs, "k", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxGrenLaunchers.ivalue);
-    Info_SetValueForKey( cs, "l", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxFlamers.ivalue);
-    Info_SetValueForKey( cs, "m", val_buf );
-    Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxM97s.ivalue);
-	Info_SetValueForKey( cs, "n", val_buf );
-	Com_sprintf(val_buf, sizeof(val_buf), "%d", cvars::bg_maxPPSHs.ivalue);
-	Info_SetValueForKey(cs, "K", val_buf);
+    // Preserve percent limits. Info keys are case-insensitive: legacy K carries PPSh.
+    G_WriteTeamLimit(cs, "i", cvars::bg_maxPanzers);
+    G_WriteTeamLimit(cs, "j", cvars::bg_maxMG42s);
+    G_WriteTeamLimit(cs, "mt", cvars::bg_maxMortars);
+    G_WriteTeamLimit(cs, "l", cvars::bg_maxGrenLaunchers);
+    G_WriteTeamLimit(cs, "m", cvars::bg_maxFlamers);
+    G_WriteTeamLimit(cs, "n", cvars::bg_maxM97s);
+    G_WriteTeamLimit(cs, "K", cvars::bg_maxPPSHs);
 
     // Skill-5 cvars
     Info_SetValueForKey( cs, "o", cvars::bg_sk5_battle.svalue );
@@ -1387,7 +1454,10 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     // XMODINFO2 - Newer CVARs
     Info_SetValueForKey( cs2, "A", cvars::bg_doubleJump.svalue );
     Info_SetValueForKey( cs2, "B", cvars::bg_djHeight.svalue );
+    Info_SetValueForKey( cs2, "csd", va("%d", cvars::bg_crouchStandDelay.ivalue) );
+    Info_SetValueForKey( cs2, "scd", va("%d", cvars::bg_standCrouchDelay.ivalue) );
     Info_SetValueForKey( cs2, "C", cvars::bg_weaponsenable.svalue );
+    Info_SetValueForKey(cs2, "knife", g_knifeonly.integer ? "1" : "0");
 
     // g_noReload and g_noCharge for bgame
     Info_SetValueForKey( cs2, "D", cvars::g_noReload.svalue );
@@ -1785,20 +1855,19 @@ qboolean G_IsPoisoned( gentity_t *ent ) {
 	return qfalse;
 }
 
-void G_ResetOnePoisonEvent( gentity_t *ent ) {
-	int i;
+void G_CurePoisonFromHealth(gentity_t *patient, gentity_t *provider, poisonCureSource_t source) {
+    if (!(g_poisonCure.integer & source)) return;
 
-	if (!ent || !ent->client)
-		return;
-
-	if (!G_IsPoisoned( ent ))
-		return;
-
-	do {
-		i = rand() % MAX_POISONEVENTS;
-	} while (!ent->client->pmext.poisonEvents[i].fireTime);
-
-	G_ResetPoisonEvent( ent, i );
+    int eligible[MAX_POISONEVENTS];
+    int count = 0;
+    for (int i = 0; i < MAX_POISONEVENTS; ++i) {
+        const auto &event = patient->client->pmext.poisonEvents[i];
+        if (!event.fireTime) continue;
+        if ((g_poisonCure.integer & CURE_EXCLUDE_POISONER) && provider &&
+            event.poisoner == provider->s.number) continue;
+        eligible[count++] = i;
+    }
+    if (count) G_ResetPoisonEvent(patient, eligible[rand() % count]);
 }
 
 /*
@@ -2403,7 +2472,8 @@ void G_TeamDamageRestriction( gentity_t *ent ) {
 	if( friendly < g_teamDamageMinHits.integer )
 		return;
 
-	if( cmd::entityHasPermission( ent, priv::base::voteImmunity ))
+	if( cmd::entityHasPermission( ent, priv::base::voteImmunity ) ||
+        cmd::entityHasPermission( ent, priv::base::immunity ))
 		return;
 
 	// Kick 'em?
@@ -2480,7 +2550,7 @@ void G_UpdateUptime() {
     trap_Cvar_Set("sv_uptime", buffer);
 }
 
-bool G_MutePlayer(gentity_t* ent, string muter, string reason)
+bool G_MutePlayer(gentity_t* ent, string muter, string reason, int durationOverride)
 {
     int clientNum = ent - g_entities;
     
@@ -2494,7 +2564,8 @@ bool G_MutePlayer(gentity_t* ent, string muter, string reason)
     
     // Set additional mute info using global helper
     time_t muteTime = time(NULL);
-    time_t muteExpiry = g_muteTime.integer ? muteTime + str::toSeconds(g_muteTime.string) : 0;
+    const int seconds = durationOverride >= 0 ? durationOverride : str::toSeconds(g_muteTime.string);
+    const time_t muteExpiry = seconds > 0 ? muteTime + seconds : 0;
     ::xmod::setClientMuteData(clientNum, muteTime, reason, SanitizeString(muter, false), muter, muteExpiry);
 
     // Sync to SQLite database
@@ -2502,7 +2573,7 @@ bool G_MutePlayer(gentity_t* ent, string muter, string reason)
         xmod::g_sessions[clientNum] && xmod::g_sessions[clientNum]->isAuthenticated()) {
         int userId = xmod::g_sessions[clientNum]->getUserId();
         if (userId > 0) {
-            if (!xmod::g_database->setMuted(userId, true)) {
+            if (!xmod::g_database->setMuteData(userId, true, muteTime, muteExpiry, reason, muter)) {
                 G_Printf("^1G_MutePlayer: Failed to update muted status in SQLite for user %d\n", userId);
             }
         }
@@ -2533,7 +2604,7 @@ bool G_UnmutePlayer(gentity_t* ent)
         xmod::g_sessions[clientNum] && xmod::g_sessions[clientNum]->isAuthenticated()) {
         int userId = xmod::g_sessions[clientNum]->getUserId();
         if (userId > 0) {
-            if (!xmod::g_database->setMuted(userId, false)) {
+            if (!xmod::g_database->setMuteData(userId, false, 0, 0, "", "")) {
                 G_Printf("^1G_UnmutePlayer: Failed to update muted status in SQLite for user %d\n", userId);
             }
         }
@@ -2780,7 +2851,7 @@ void G_AntiRushInit( void ) {
         return;
     }
 
-    level.antirushEndTime = level.startTime + ( g_antirushTime.integer * 1000 );
+    level.antirushEndTime = level.startTime + g_antirushTime.integer * 1000LL;
 }
 
 /*
@@ -2869,7 +2940,7 @@ void G_AntiRushNotify( int clientNum ) {
     if ( !G_AntiRushActive() )
         return;
 
-    int remaining = ( level.antirushEndTime - level.time ) / 1000;
+    const int remaining = static_cast<int>((level.antirushEndTime - level.time) / 1000);
     trap_SendServerCommand( clientNum, va( "cp \"^8AntiRush ^7enabled! (%d seconds remaining)\n\"", remaining ) );
 }
 

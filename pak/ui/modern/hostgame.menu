@@ -1,0 +1,235 @@
+#include "ui/menudef.h"
+
+// Defines //
+
+#define WINDOW_X 0
+#define WINDOW_Y 0
+#define WINDOW_WIDTH 640
+#define WINDOW_HEIGHT 480
+#define GROUP_NAME		"grpHostGame"
+
+// Macros //
+
+#include "ui/menumacros.h"
+
+// System Menu //
+
+menuDef {
+	name		"hostgame"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen {
+		//uiScript loadArenas ;
+		//uiScript initHostGameFeatures ;
+		uiScript updateNetMap ;
+		show labelDetailsGametype ;
+		hide labelDetailsCampaign
+	}
+
+	onESC {
+		close hostgame ;
+		open main
+	}
+
+//	onClose {
+//		close backgroundmusic_server ;
+//		open backgroundmusic
+//	}
+
+// Window //
+
+	WINDOW( "HOST GAME", 126 )
+
+// Subwindows //
+
+#define SUBWINDOW_WIDTH 302
+
+// Settings //
+
+	SUBWINDOW( 8, 38, (SUBWINDOW_WIDTH), 124, "SETTINGS" )
+	EDITFIELD( 15, 57, (SUBWINDOW_WIDTH)-14, 15, "Server Name:", .21, 10, "sv_hostname", 32, 18, "Specifies the name of your game server" )
+	MULTIACTION( 15, 75, (SUBWINDOW_WIDTH)-14, 15, "Game Type:", .21, 10, "ui_netGameType", cvarFloatList { "Campaign" 4 "Last Man Standing" 5 "Single-Map Objective" 2 "Stopwatch" 3 }, show labelDetailsGametype ; hide labelDetailsCampaign ; uiScript updateGameType, "Click to specify the type of game to load" )
+	NUMERICFIELD( 15, 93, (SUBWINDOW_WIDTH)-14, 15, "Maximum Players:", .21, 10, "sv_maxclients", 3, "Maximum # of players that can connect to the server" )
+	MULTI( 15, 111, (SUBWINDOW_WIDTH)-14, 15, "Auto-Configure Server:", .21, 10, "server_autoconfig", cvarFloatList { "No" 0 "Competition Settings" 1 "Public Settings" 2 }, "Server automatically configures it self to specified default settings" )
+	MULTI( 15, 129, (SUBWINDOW_WIDTH)-14, 15, "Dedicated Server:", .21, 10, "ui_dedicated", cvarFloatList { "No" 0 "Yes - LAN" 1 "Yes - Internet" 2 }, "Specifies if the server should be \"dedicated\" for LAN or Internet play (no client)" )
+	EDITFIELD( 15, 147, (SUBWINDOW_WIDTH)-14, 15, "Password:", .21, 10, "g_password", 25, 18, "Password clients must set to join the server" )
+//	YESNOACTION( 15, 147, (SUBWINDOW_WIDTH)-14, 15, "PunkBuster:", .21, 10, "sv_punkbuster" noToggle, uiScript togglePbSVStatus, "Enable Punkbuster anti-cheating technology" )
+
+// Settings //
+
+	SUBWINDOW( 8, 169, (SUBWINDOW_WIDTH), 69, "FEATURES" )
+
+	itemDef {
+		name		"filtericonFriendlyFire"
+		rect		$evalfloat(8+2) 189 10 10
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_ff"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	LABEL( 8+24+2, 189, .5*((SUBWINDOW_WIDTH)-6)-24-2-4, 10, "Friendly Fire", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	CHECKBOXNOTEXT( "labelFriendly Fire", 8+12+2, 189, .5*((SUBWINDOW_WIDTH)-6)-14-4, 10, "g_friendlyFire", "Specifies if teammates can hurt each other" )
+
+	itemDef {
+		name		"filtericonPunkBuster"
+		rect		$evalfloat(8+2) 205 10 10
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_pb"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	LABEL( 8+24+2, 205, .5*((SUBWINDOW_WIDTH)-6)-24-2-4, 10, "PunkBuster", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	CHECKBOXNOTEXTACTION( "labelPunkBuster", 8+12+2, 205, .5*((SUBWINDOW_WIDTH)-6)-14-4, 10, "sv_punkbuster" noToggle, uiScript togglePbSVStatus, "Enable Punkbuster anti-cheating technology" )
+
+	itemDef {
+		name		"filtericonAntilag"
+		rect		$evalfloat(8+2) 221 10 10
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_antilag"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	LABEL( 8+24+2, 221, .5*((SUBWINDOW_WIDTH)-6)-24-2-4, 10, "Anti-Lag", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	CHECKBOXNOTEXT( "labelAnti-Lag", 8+12+2, 221, .5*((SUBWINDOW_WIDTH)-6)-14-4, 10, "g_antilag", "Enables modem-friendly server support" )
+
+	// lots of macro abuse in this one :)
+	itemDef {
+		name		"filtericonMaxLives"
+		rect		$evalfloat(8+.5*((SUBWINDOW_WIDTH)-6)+2+2-4) 189 10 10
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_lives"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+		cvarTest	"ui_netGameType"
+		hideCVar	{ 5 }
+	}
+	LABEL( 8+.5*((SUBWINDOW_WIDTH)-6)+2+2+24-4, 189, .5*((SUBWINDOW_WIDTH)-6)-26+4, 10, "Max Lives", .2, ITEM_ALIGN_LEFT cvarTest "ui_netGameType" hideCVar { 5 }, 0, 8 )
+	CHECKBOXNOTEXTACTION( "labelMax Lives", 8+.5*((SUBWINDOW_WIDTH)-6)+2+2+12-4, 189, .5*((SUBWINDOW_WIDTH)-6)-14+4, 10, "ui_maxlives" cvarTest "ui_netGameType" hideCVar { 5 }, uiScript toggleMaxLives, "Limits the number of player lives per round" )
+
+	itemDef {
+		name		"filtericonWeapRestrict"
+		rect		$evalfloat(8+.5*((SUBWINDOW_WIDTH)-6)+2+2-4) 205 10 10
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_weap"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	LABEL( 8+.5*((SUBWINDOW_WIDTH)-6)+2+2+24-4, 205, .5*((SUBWINDOW_WIDTH)-6)-26+4, 10, "Weapon Restrictions", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	CHECKBOXNOTEXTACTION( "labelWeapon Restrictions", 8+.5*((SUBWINDOW_WIDTH)-6)+2+2+12-4, 205, .5*((SUBWINDOW_WIDTH)-6)-14+4, 10, "ui_heavyWeaponRestriction", uiScript toggleWeaponRestriction, "Restricts the number of weapons available to players to a percentage of the team size to reduce spam" )
+
+	itemDef {
+		name		"filtericonTeamBalance"
+		rect		$evalfloat(8+.5*((SUBWINDOW_WIDTH)-6)+2+2-4) 221 10 10
+		style		WINDOW_STYLE_SHADER
+		background	"ui/assets/filter_balance"
+		forecolor	1 1 1 1
+		visible		1
+		decoration
+	}
+	LABEL( 8+.5*((SUBWINDOW_WIDTH)-6)+2+2+24-4, 221, .5*((SUBWINDOW_WIDTH)-6)-26+4, 10, "Balanced Teams", .2, ITEM_ALIGN_LEFT, 0, 8 )
+	CHECKBOXNOTEXTACTION( "labelBalanced Teams", 8+.5*((SUBWINDOW_WIDTH)-6)+2+2+12-4, 221, .5*((SUBWINDOW_WIDTH)-6)-14+4, 10, "g_teamforcebalance", copycvar g_teamforcebalance g_lms_teamforcebalance, "Enforces balanced teams by forcing players to join the team with the lowest player count"  )
+
+// Map Selection //
+
+	SUBWINDOW( 8, 245, (SUBWINDOW_WIDTH), 188, "MAP SELECTION" )
+
+	itemDef {
+		name			"mapList"
+		group			GROUP_NAME
+		rect			14 264 290 163
+		type			ITEM_TYPE_LISTBOX
+		textfont		UI_FONT_COURBD_21
+		textscale		.2
+		textaligny		-3
+		forecolor		.89 .93 .95 1
+		outlinecolor	.5 .5 .5 .2
+		border			WINDOW_BORDER_FULL
+		bordercolor		.1 .1 .1 .5
+		feeder			FEEDER_ALLMAPS
+		elementtype		LISTBOX_TEXT
+		elementwidth	200
+		elementheight	16
+		columns			1 0 266 56
+		visible			1
+		tooltip			"Select the campaign or map that the server should load"
+
+		action {
+			hide labelDetailsGametype ;
+			show labelDetailsCampaign
+		}
+	}
+
+// Map Preview //
+
+	SUBWINDOW( 318, 38, 314, 245, "PREVIEW" )
+
+	itemDef {
+		name		"campaignPreview"
+		group		GROUP_NAME
+		rect		368 60 214 214
+		type		ITEM_TYPE_OWNERDRAW
+		ownerdraw	UI_MAPPREVIEW
+		textfont	UI_FONT_COURBD_21
+		textscale	.2
+		border		WINDOW_BORDER_FULL
+		bordercolor	.1 .1 .1 .2
+		visible		1
+		decoration
+	}
+
+// Details //
+
+	SUBWINDOW( 318, 290, 314, 143, "DETAILS" )
+
+	itemDef {
+		name			"labelDetailsGametype"
+		group			GROUP_NAME
+		rect			327 310 295 118
+		type			ITEM_TYPE_OWNERDRAW
+		ownerdraw		UI_GAMETYPEDESCRIPTION
+		textfont		UI_FONT_COURBD_21
+		textstyle		ITEM_TEXTSTYLE_SHADOWED
+		textscale		.2
+//		textalign		LABEL_TEXT_ALIGN
+//		textalignx		$evalfloat(LABEL_TEXT_ALIGN_X)
+		textaligny		8
+		forecolor		.89 .93 .95 1
+		visible			0
+		decoration
+		autowrapped
+    }
+
+    itemDef {
+		name			"labelDetailsCampaign"
+		group			GROUP_NAME
+		rect			327 310 295 118
+		type			ITEM_TYPE_OWNERDRAW
+		ownerdraw		UI_CAMPAIGNDESCRIPTION
+		textfont		UI_FONT_COURBD_21
+		textstyle		ITEM_TEXTSTYLE_SHADOWED
+		textscale		.2
+//		textalign		LABEL_TEXT_ALIGN
+//		textalignx		$evalfloat(LABEL_TEXT_ALIGN_X)
+		textaligny		8
+		forecolor		.89 .93 .95 1
+		visible			1
+		decoration
+		autowrapped
+    }
+
+// Buttons //
+
+	BUTTON( 6, WINDOW_HEIGHT-36, .33*(WINDOW_WIDTH-24), 26, "BACK", .26, 17, close hostgame ; open main )
+	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-36, .34*(WINDOW_WIDTH-24), 26, "ADVANCED", .26, 17, close hostgame ; open hostgame_advanced )
+	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6+.34*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-36, .33*(WINDOW_WIDTH-24), 26, "START SERVER", .26, 17, conditionalScript ui_dedicated 0
+																																		( "open hostgame_dedicated_warning" )
+																																		( "uiScript StartServer" ) )
+}

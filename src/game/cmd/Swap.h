@@ -9,8 +9,11 @@ protected:
     PostAction doExecute( Context& );
 
 public:
-    Swap();
+    explicit Swap(bool restart = false);
     ~Swap();
+
+private:
+    const bool _restart;
 };
 
 ///////////////////////////////////////////////////////////////////////////////

@@ -25,6 +25,7 @@
 
 #define XPSAVE_ENABLE           1
 #define XPSAVE_RESETCAMPAIGN    2
+#define XPSAVE_KEEP_MAPVOTE_XP  4
 
 // Xmod Cvars
 extern vmCvar_t sv_uptime;
@@ -35,15 +36,32 @@ extern vmCvar_t	g_dragCorpse;
 extern vmCvar_t	g_shove;
 extern vmCvar_t	g_classChange;
 extern vmCvar_t	team_maxArtillery;
+extern vmCvar_t team_airstrikeTime, team_artyTime, g_fieldOps;
+extern vmCvar_t g_medPackSinkDelay, g_ammoPackSinkDelay;
 extern vmCvar_t g_artilleryHints;
 extern vmCvar_t g_killingSpree;
 extern vmCvar_t	g_xpSave;
+inline bool G_XpSaveEnabled() { return (g_xpSave.integer & ~XPSAVE_KEEP_MAPVOTE_XP) != 0; }
 extern vmCvar_t g_xpSaveTimeout;
+extern vmCvar_t g_XPDecay, g_XPDecayRate, g_XPDecayFloor;
+extern vmCvar_t g_maxLevelBattleSense, g_maxLevelEngineer, g_maxLevelMedic, g_maxLevelFieldOp;
+extern vmCvar_t g_maxLevelLightWeapons, g_maxLevelSoldier, g_maxLevelCovertOp;
+extern vmCvar_t n_noSkillUpgrades, g_maxXP, g_resetXPMapCount;
 extern vmCvar_t	g_xpCap;
 extern vmCvar_t	g_xpMax;
 extern vmCvar_t g_ammoRechargeTime;
 extern vmCvar_t g_healthRechargeTime;
 extern vmCvar_t g_packDistance;
+extern vmCvar_t g_poisonCure;
+extern vmCvar_t g_sniperWarOptions;
+extern vmCvar_t g_rockets;
+extern vmCvar_t g_missileSpeed;
+extern vmCvar_t g_missileHealth;
+extern vmCvar_t g_tripmineTimeout;
+enum poisonCureSource_t {
+    CURE_OWN_PACK = 1, CURE_TEAM_PACK = 2, CURE_ENEMY_PACK = 4,
+    CURE_CABINET = 8, CURE_EXCLUDE_POISONER = 16
+};
 extern vmCvar_t g_dropHealth;
 extern vmCvar_t g_dropAmmo;
 extern vmCvar_t	g_saveCampaignStats;
@@ -57,6 +75,7 @@ extern vmCvar_t	g_slashKill;
 
 extern vmCvar_t g_censor;
 extern vmCvar_t g_censorPenalty;
+extern vmCvar_t g_censorNames, g_censorMuteTime, g_rulesFile, g_bannerFile;
 
 extern vmCvar_t g_moverScale;
 extern vmCvar_t g_watermark;
@@ -86,6 +105,7 @@ extern vmCvar_t g_countryflags;
 
 // Class specific cvars
 extern vmCvar_t	g_engineers;
+extern vmCvar_t g_preciseLandmineTrigger;
 extern vmCvar_t	g_soldiers;
 
 extern vmCvar_t g_medicSelfHealDelay;
@@ -308,6 +328,7 @@ namespace cache {
 #define LOGOPTS_REALTIME_LEGACY 16
 #define LOGOPTS_OBJECTIVE      32
 
+void G_ObjectiveEvent(const char* line);
 const char* G_LogSafeText(const char* text);
 const char* G_ObjectiveLogName(const gentity_t* ent);
 
@@ -318,6 +339,8 @@ g_xmod.cpp
 */
 void     G_ApplyCustomRanks      ( gclient_t* );
 void     G_AuthCheck             ( gentity_t*, char* );
+void G_ReloadServerText();
+void G_PrintServerRules(int slot);
 void     G_Banners               ( );
 void     G_BinocWar              ( qboolean );
 void     G_ChatShortcuts         ( gentity_t* , string& );
@@ -329,10 +352,12 @@ void     Cmd_DropWeapon_f        ( gentity_t* );
 void     G_PlaySound_Cmd         ( );
 void     G_PlaySoundEnv_Cmd      ( );
 void     G_PrivateMessage        ( gentity_t* );
-void     G_AdminChat             ( gentity_t* );
+void     G_AdminChat             ( gentity_t*, const std::string& message );
 int      G_SkillForMOD           ( int );
 void     G_TeamDamageRestriction ( gentity_t* );
 int      G_TeamMaxArtillery      ( );
+enum SupportType { SUPPORT_AIRSTRIKE, SUPPORT_ARTILLERY };
+bool G_SupportAvailable(int team, SupportType type);
 int      G_TeamMaxLandMines      ( );
 int      G_TeamMaxTripmines      ( );
 void     ThrowingKnifeTouch      ( gentity_t*, gentity_t*, trace_t* );
@@ -348,7 +373,7 @@ void     G_XGetConfigstring    ( int csIndex, char *buffer, int bufferSize );
 void     G_ProcessPendingCommands ( void );
 void     G_UpdateUptime          ( );
 qboolean IsReflectable           ( int );
-bool     G_MutePlayer            ( gentity_t*, string, string = "" );
+bool     G_MutePlayer            ( gentity_t*, string, string = "", int durationOverride = -1 );
 bool     G_UnmutePlayer          ( gentity_t* );
 bool     G_NospamPlayer          ( gentity_t*, time_t = 0 );
 bool     G_UnnospamPlayer        ( gentity_t* );
@@ -359,7 +384,7 @@ void     G_ResetPoisonEvent      ( gentity_t*, int );
 void     G_ResetPoisonEvents     ( gentity_t* );
 void     G_AddPoisonEvent        ( gentity_t*, gentity_t* );
 void     G_RunPoisonEvents       ( gentity_t* );
-void     G_ResetOnePoisonEvent   ( gentity_t* );
+void     G_CurePoisonFromHealth(gentity_t *patient, gentity_t *provider, poisonCureSource_t source);
 qboolean G_IsPoisoned            ( gentity_t* );
 
 // Shoutcaster

@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <game/g_customvote.h>
 
 /*
 ==================
@@ -338,5 +339,7 @@ void G_DbLoad()
 
     mapDB.load();
     censorDB.load();
+    G_ReloadServerText();
     customCommandDB.load();
+    customvote::reload();
 }

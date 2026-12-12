@@ -175,6 +175,8 @@ void PM_M97Reload      ( );
 bool BG_IsPercent      ( const char* );
 
 #if defined( CGAMEDLL ) || defined( GAMEDLL )
+int BG_ForcedWarClass();
+bool BG_ClassLimitReached(int playerClass, int teamSize, int occupied);
 extern bool ammoTableNeedsUpdate;
 void BG_updateAmmoTable();
 #endif

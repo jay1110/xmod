@@ -1,0 +1,47 @@
+#include "ui/menudef.h"
+
+// Defines //
+
+#define WINDOW_X 0
+#define WINDOW_Y 0
+#define WINDOW_WIDTH 640
+#define WINDOW_HEIGHT 78
+#define GROUP_NAME		"grpXmod"
+
+// Macros //
+
+#include "ui/xmod_navigation.h"
+
+// Main Menu //
+
+menuDef {
+	name		"xmod_main"
+	visible		0
+	fullscreen	0
+	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+	style		WINDOW_STYLE_FILLED
+
+	onOpen {
+		// ydnar
+		conditionalscript ROldModeCheck 2
+			( "clearFocus ; open vid_confirm" )
+			( "clearFocus" )
+	}
+
+	onEsc {
+		close xmod_main ;
+		open ingame_main
+	}
+
+// Window //
+
+	WINDOW( "^dX^4MOD", 50 )
+
+// Buttons //
+
+	BUTTON( 12, 42, 116, 24, "DISPLAY", 0.195, 15.75, close xmod_main ; open xmod_display )
+	BUTTON( 136, 42, 116, 24, "SOUND", 0.195, 15.75, close xmod_main ; open xmod_sound )
+	BUTTON( 260, 42, 116, 24, "MISC", 0.195, 15.75, close xmod_main ; open xmod_misc )
+	BUTTON( 384, 42, 116, 24, "CREDITS", 0.195, 15.75, close xmod_main ; open credits_xmod )
+	BUTTON( 508, 42, 116, 24, "^xBACK", 0.195, 15.75, close xmod_main ; open ingame_main )
+}

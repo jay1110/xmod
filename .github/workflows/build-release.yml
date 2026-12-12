@@ -150,14 +150,14 @@ jobs:
           ls -la pak-combined/
 
           # Create the .dat file (marker file required by the mod)
-          touch pak-combined/xmod-2.0.4.dat
+          touch pak-combined/xmod-2.0.5.dat
 
           # Create the pk3 file (contains all pak data + cgame/ui for all platforms)
           # Editable server configuration must never be sent to clients in the PK3.
           test ! -d pak-combined/antirush
           cd pak-combined
           if [ "$(ls -A 2>/dev/null)" ]; then
-            zip -r ../release/xmod/xmod-2.0.4.pk3 *
+            zip -r ../release/xmod/xmod-2.0.5.pk3 *
           else
             echo "WARNING: No pak data found to package!"
           fi
@@ -198,15 +198,15 @@ jobs:
 
           # Create single release zip
           cd release
-          zip -r xmod-2.0.4.zip xmod/ linux-musl-x64/ VPN_BLOCKER.md
+          zip -r xmod-2.0.5.zip xmod/ linux-musl-x64/ VPN_BLOCKER.md
 
           # Show what we created
           echo "=== Release package contents ==="
-          unzip -l xmod-2.0.4.zip
+          unzip -l xmod-2.0.5.zip
 
           echo "=== pk3 contents ==="
-          if [ -f "xmod/xmod-2.0.4.pk3" ]; then
-            unzip -l xmod/xmod-2.0.4.pk3
+          if [ -f "xmod/xmod-2.0.5.pk3" ]; then
+            unzip -l xmod/xmod-2.0.5.pk3
           else
             echo "WARNING: pk3 not found"
           fi
@@ -219,6 +219,6 @@ jobs:
           prerelease: ${{ github.event_name == 'workflow_dispatch' }}
           generate_release_notes: true
           files: |
-            release/xmod-2.0.4.zip
+            release/xmod-2.0.5.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

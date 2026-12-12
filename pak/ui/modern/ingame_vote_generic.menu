@@ -1,0 +1,26 @@
+#define GROUP_NAME "grpIngameVoteMisc"
+#define VOTE_PAGE ingame_vote_generic
+#define VOTE_INDEX 3
+#define WINDOW_HEIGHT 156
+#include "ui/modern/vote_window.h"
+
+menuDef {
+    name "ingame_vote_generic"
+    visible 0
+    fullscreen 0
+    rect WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+    onOpen { setEditFocus "efleftQuestion:" }
+    onEnter { uiScript voteGeneric ; uiScript closeingame }
+    onEsc { close VOTE_PAGE ; open ingame_vote_misc }
+
+#include "ui/modern/vote_tabs.h"
+
+    SUBWINDOW( 8, 40, 464, 76, "ASK A QUESTION" )
+    itemDef { name "entryBackground" group GROUP_NAME rect 19 68 442 28
+        style WINDOW_STYLE_FILLED backcolor .09 .13 .17 1 visible 1 decoration }
+    EDITFIELDLEFT( 25, 70, 430, 24, "Question:", .24, 16, "ui_voteGeneric" onEsc { close VOTE_PAGE ; open ingame_vote_misc }, 128, 64, "Enter the question to put to a vote." )
+
+    BUTTON( 8, WINDOW_HEIGHT-28, 228, 21, "BACK", .27, 14, close VOTE_PAGE ; open ingame_vote_misc )
+    BUTTONEXT( 244, WINDOW_HEIGHT-28, 228, 21, "SEND", .27, 14,
+        uiScript voteGeneric ; uiScript closeingame, voteFlag CV_SVF_GENERIC cvarTest "authLevel" showCVar { RL_NONE } )
+}

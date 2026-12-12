@@ -840,6 +840,9 @@ void G_SendMapEntityInfo( gentity_t* e ) {
 
 	for( mEnt = teamList->activeMapEntityData.next; mEnt && mEnt != &teamList->activeMapEntityData; mEnt = mEnt->next ) {
 
+		if (g_gametype.integer == GT_WOLF_DM && mEnt->entNum != e->s.number &&
+		    (mEnt->type == ME_PLAYER || mEnt->type == ME_PLAYER_DISGUISED || mEnt->type == ME_PLAYER_REVIVE))
+			continue;
 		if( mEnt->singleClient >= 0 && e->s.clientNum != mEnt->singleClient )
 			continue;
 

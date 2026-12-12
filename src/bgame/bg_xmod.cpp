@@ -4,6 +4,31 @@
 
 ///////////////////////////////////////////////////////////////////////////////
 
+int BG_ForcedWarClass() {
+    if (cvars::bg_rifleGrenadeWar.ivalue) return -1;
+    if (cvars::bg_sniperWar.ivalue) return PC_COVERTOPS;
+    if (cvars::bg_panzerWar.ivalue) return PC_SOLDIER;
+    return -1;
+}
+
+bool BG_ClassLimitReached(int playerClass, int teamSize, int occupied) {
+    const int forced = BG_ForcedWarClass();
+    if (forced >= 0) return playerClass != forced;
+    if (playerClass < 0 || playerClass >= NUM_PLAYER_CLASSES) return true;
+    const cvar::Cvar *const limits[] = { &cvars::bg_maxSoldiers, &cvars::bg_maxMedics,
+        &cvars::bg_maxEngineers, &cvars::bg_maxFieldOps, &cvars::bg_maxCovertOps };
+    const cvar::Cvar &limit = *limits[playerClass];
+    if (limit.ivalue < 0) return false;
+    if (BG_IsPercent(limit.svalue))
+        return occupied >= ceil(teamSize * static_cast<double>(limit.ivalue) / 100.0);
+    return occupied >= limit.ivalue;
+}
+
+weapon_t BG_RifleWarWeapon(int team, bool launcher) {
+    if (team == TEAM_AXIS) return launcher ? WP_GPG40 : WP_KAR98;
+    return launcher ? WP_M7 : WP_CARBINE;
+}
+
 bool ammoTableNeedsUpdate = false;
 
 void

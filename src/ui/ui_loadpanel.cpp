@@ -126,6 +126,89 @@ panel_button_t* loadpanelButtons[] = {
 CG_DrawConnectScreen
 ================
 */
+
+static float loadPanelWidth() { return Cui_WideX(640); }
+static float loadPanelHeight() { return uiInfo.uiDC.glconfig.vidHeight; }
+static displayContextDef_t &loadPanelContext() { return uiInfo.uiDC; }
+#include <bgame/loadpanel_layout.h>
+
+static int UI_ModernCounter(const char *name)
+{
+    float value=trap_Cvar_VariableValue(name);
+    if(!(value>0))return 0;
+    if(value>=2147483000.f)return 2147483000;
+    return (int)value;
+}
+
+static void UI_DrawModernLoadPanel(qboolean ownerdraw)
+{
+    uiClientState_t state;
+    char serverinfo[MAX_INFO_STRING],download[MAX_INFO_VALUE],image[MAX_QPATH],map[MAX_QPATH];
+    char summary[512],size[64],total[64],rateText[64],eta[64];
+    const char *status="Preparing game",*mapTitle="Connecting";
+    int used,expected,start,elapsed,rate=0;float progress=-1;
+    trap_GetClientState(&state);
+    trap_GetConfigString(CS_SERVERINFO,serverinfo,sizeof(serverinfo));
+    trap_Cvar_VariableStringBuffer("cl_downloadName",download,sizeof(download));
+    map[0]=0;
+    /* Old gamestate configstrings can belong to the previous server while a
+     * challenge/download is in progress. Never label that as the new map. */
+    if(state.connState>=CA_LOADING)
+    {
+        Q_strncpyz(map,Info_ValueForKey(serverinfo,"mapname"),sizeof(map));
+        if(*map)mapTitle=map;
+    }
+    switch(state.connState)
+    {
+    case CA_CONNECTING:status=va(trap_TranslateString("Awaiting connection...%i"),state.connectPacketCount);break;
+    case CA_CHALLENGING:status=va(trap_TranslateString("Awaiting challenge...%i"),state.connectPacketCount);break;
+    case CA_CONNECTED:status=trap_TranslateString("Awaiting gamestate...");break;
+    case CA_LOADING:status="Loading map and game assets";break;
+    case CA_PRIMED:status="Waiting for first snapshot";break;
+    case CA_ACTIVE:status="Connected";break;
+    default:status="Preparing connection";break;
+    }
+    summary[0]=0;
+    if(!ownerdraw && *download)
+    {
+        used=UI_ModernCounter("cl_downloadCount");expected=UI_ModernCounter("cl_downloadSize");
+        start=UI_ModernCounter("cl_downloadTime");elapsed=trap_Milliseconds()-start;
+        progress=TCE_ModernProgress(used,expected);
+        if(start>0 && elapsed>=1000)rate=(int)((double)used*1000.0/(double)elapsed);
+        UI_ReadableSize(size,sizeof(size),used);UI_ReadableSize(total,sizeof(total),expected);
+        UI_ReadableSize(rateText,sizeof(rateText),rate);
+        if(rate>0 && expected>used)UI_PrintTime(eta,sizeof(eta),(expected-used)/rate);
+        else Q_strncpyz(eta,"estimating",sizeof(eta));
+        Com_sprintf(summary,sizeof(summary),"%s / %s  |  %s/s  |  %s %s",size,
+                    expected>0?total:"unknown size",rate>0?rateText:"--",trap_TranslateString("Estimated time left:"),eta);
+        status=download;
+
+    }
+    const char *motd = Info_ValueForKey(state.updateInfoString, "motd");
+    const bool haveMessage = state.connState < CA_CONNECTED && *state.messageString;
+    const float transferHeight = haveMessage || *summary ? 126.f : 64.f;
+    // The handshake has less content than a mission briefing. Center its cards
+    // as a group until the server supplies the full mission details.
+    panelVerticalInset = (480.f - (300.f + transferHeight)) * .5f;
+    TCE_LoadHeader(XMOD_title, mapTitle);
+    Com_sprintf(image, sizeof(image), "levelshots/%s", *map ? map : "unknownmap");
+    TCE_LoadMaps(trap_R_RegisterShaderNoMip(image));
+    TCE_ModernText(586, 100, .18f, 226, tceModernAmber, "SERVER CONNECTION", 1);
+    TCE_ModernParagraph(586, 127, .25f, 226, 17, 3, tceModernWhite, state.servername);
+    TCE_ModernParagraph(586, 185, .20f, 226, 14, 7, tceModernMuted, motd);
+
+    TCE_ModernPanel(24, 300, 804, transferHeight, .96f);
+    TCE_ModernText(38, 322, .18f, 459, tceModernAmber,
+                   *summary ? "CONTENT DOWNLOAD" : "CONNECTION STATUS", 1);
+    TCE_ModernText(38, 347, .25f, 459, tceModernWhite, status, 1);
+    if (haveMessage || *summary)
+        TCE_ModernParagraph(38, 368, .20f, 460, 13, 5, tceModernMuted,
+                            haveMessage ? state.messageString : summary);
+    TCE_ModernBar(526, 323, 286, 4, progress, trap_Milliseconds());
+    TCE_ModernText(526, 347, .17f, 286, tceModernMuted, "ESC / cancel connection", 0);
+
+}
+
 static qboolean connect_ownerdraw;
 void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihack ) {
 	static qboolean inside = qfalse;
@@ -141,9 +224,9 @@ void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihac
 
 	inside = qtrue;
 
+	const bool modern = trap_Cvar_VariableValue("cg_uiStyle") != 0;
+	registerLoadPanelFonts(modern);
 	if( !bg_loadscreeninited ) {
-		trap_R_RegisterFont( "ariblk", 27, &bg_loadscreenfont1 );
-		trap_R_RegisterFont( "courbd", 30, &bg_loadscreenfont2 );
 
 		BG_PanelButtonsSetup( loadpanelButtons );
 		C_PanelButtonsSetup( loadpanelButtons, Cui_WideXoffset() );  // widescreen offset
@@ -151,7 +234,8 @@ void UI_DrawLoadPanel( qboolean forcerefresh, qboolean ownerdraw, qboolean uihac
 		bg_loadscreeninited = qtrue;
 	}
 
-	BG_PanelButtonsRender( loadpanelButtons );
+	if (modern) UI_DrawModernLoadPanel(ownerdraw);
+	else BG_PanelButtonsRender(loadpanelButtons);
 
 	if( forcerefresh ) {
 		//trap_UpdateScreen();
@@ -430,3 +514,4 @@ void UI_LoadPanel_RenderLoadingText( panel_button_t* button )
 		}
 	}
 }
+
