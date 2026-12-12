@@ -946,7 +946,7 @@ void Touch_Item( gentity_t *ent, gentity_t *other, trace_t *trace ) {
             return;
 
         if ( g_medicSelfHealDelay.integer > 0 && ent->parent && ent->parent->client &&
-             ent->parent->s.teamNum == other->s.teamNum &&
+             ent->parent->client->sess.sessionTeam == other->client->sess.sessionTeam &&
              (level.time - ent->spawnTime) < g_medicSelfHealDelay.integer )
         {
             return;

@@ -7,7 +7,7 @@
 
 <refnamediv>
     <refname>g_damageweapons</refname>
-    <refpurpose>controls weapon damage modifications</refpurpose>
+    <refpurpose>selects which deployed weapons can take damage</refpurpose>
 </refnamediv>
 
 <refsynopsisdiv>
@@ -29,8 +29,23 @@
 <title>Description</title>
 <para>
     <command>g_damageweapons</command>
-    controls weapon damage modifications.
-    A value of <literal>0</literal> disables weapon damage modifications.
+    selects which deployed weapons can take damage. Add the values for the
+    desired types. For example, <literal>3</literal> enables hand grenades
+    and satchel charges. <literal>0</literal> clears all eight flags.
+</para>
+<itemizedlist>
+    <listitem><para><literal>1</literal> - Hand grenades</para></listitem>
+    <listitem><para><literal>2</literal> - Satchel charges</para></listitem>
+    <listitem><para><literal>4</literal> - Airstrike markers</para></listitem>
+    <listitem><para><literal>8</literal> - Smoke canisters</para></listitem>
+    <listitem><para><literal>16</literal> - Bombs</para></listitem>
+    <listitem><para><literal>32</literal> - Tripmines</para></listitem>
+    <listitem><para><literal>64</literal> - Poison gas canisters</para></listitem>
+    <listitem><para><literal>128</literal> - Panzerfaust rockets</para></listitem>
+</itemizedlist>
+<para>
+    For rockets, <command>g_missileHealth</command> takes precedence when
+    set to zero or a positive value. Negative values use bit 128.
 </para>
 </refsection>
 
