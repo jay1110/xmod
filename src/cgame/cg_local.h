@@ -2449,6 +2449,7 @@ extern vmCvar_t			cg_movespeed;
 extern vmCvar_t			cg_animState;
 
 extern vmCvar_t			cg_drawCompass;
+extern vmCvar_t			cg_drawBuddies;
 extern vmCvar_t			cg_drawObjectiveIndicators;
 extern vmCvar_t			cg_objectiveIndicatorMaxDist;
 extern vmCvar_t			cg_drawNotifyText;

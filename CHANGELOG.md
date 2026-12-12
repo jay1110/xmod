@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Make cg_drawBuddies toggle fireteam icons on the compass.
   - Accept the config title in the shipped JXAC forced-CVAR file.
   - Show active players and occupied connection slots separately in !status.
   - Keep active players in play when changing teams at the player limit.
@@ -169,6 +170,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - cg_drawBuddies schaltet die Fireteam-Symbole im Kompass ein und aus.
   - JXAC akzeptiert den Konfigurationstitel der mitgelieferten Forcecvar-Datei.
   - !status zeigt aktive Spieler und belegte Verbindungsplätze getrennt an.
   - Aktive Spieler bleiben bei einem Teamwechsel am Spielerlimit im Spiel.
