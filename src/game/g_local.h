@@ -1938,6 +1938,7 @@ extern	vmCvar_t	g_enforcemaxlives;		// Xian - Temp ban with maxlives between rou
 
 extern	vmCvar_t	g_needpass;
 extern	vmCvar_t	g_balancedteams;
+bool G_TeamBalanceEnabled();
 extern	vmCvar_t	g_doWarmup;
 extern	vmCvar_t	g_teamAutoJoin;
 extern	vmCvar_t	g_teamForceBalance;

@@ -683,7 +683,7 @@ qboolean SetTeam( gentity_t* ent, const char* teamName, qboolean force, weapon_t
 			return qfalse;	// ignore the request
 		}
 
-		if ( g_gametype.integer != GT_WOLF_DM && (g_gametype.integer == GT_WOLF_LMS ? g_lms_teamForceBalance.integer : g_teamForceBalance.integer) && !force ) {
+		if ( !force && G_TeamBalanceEnabled() ) {
 			int		counts[TEAM_NUM_TEAMS];
 
 			counts[TEAM_ALLIES] = TeamCount( ent-g_entities, TEAM_ALLIES );
