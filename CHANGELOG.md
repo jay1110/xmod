@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Keep unlimited team respawns on late joins and skip time scaling on untimed maps.
   - Preserve fractional server time limits when opening the voting menu.
   - Load censor.db when the chat filter is enabled during a match.
   - Honor the current tripmine damage flag when arming a mine placed before a setting change.
@@ -182,6 +183,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Unbegrenzte Team-Respawns bleiben beim späten Beitritt erhalten. Auf Karten ohne Zeitlimit entfällt die Zeitskalierung.
   - Beim Öffnen des Abstimmungsmenüs bleibt das Zeitlimit des Servers auch mit Nachkommastellen erhalten.
   - Beim Einschalten des Chatfilters im laufenden Spiel wird censor.db geladen.
   - Beim Scharfschalten gilt das aktuelle Schadensbit auch für bereits platzierte Stolperminen.
