@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Register saved single-player scores, awards and videos with compatible profile flags.
   - Honor fixed movement steps when antiwarp processes player commands.
   - Validate kill and losing spree thresholds independently and restore defaults on map load.
   - Allow trailing separators in the Lua module list.
@@ -187,6 +188,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Gespeicherte Einzelspieler-Punkte, Auszeichnungen und Videos mit kompatiblen Profilflags registrieren.
   - Feste Bewegungsschritte auch bei aktivem Antiwarp anwenden.
   - Schwellen für Kill- und Niederlagenserien getrennt prüfen und Standardwerte beim Kartenstart wiederherstellen.
   - Abschließende Trennzeichen in der Lua-Modulliste zulassen.
