@@ -27,7 +27,10 @@ DbSave::doExecute( Context& txt )
         return PA_USAGE;
 
     // Save legacy level database
-    levelDB.save();
+    if (!levelDB.save()) {
+        txt._ebuf << "Could not save level.db. Check the server console for the file error.";
+        return PA_ERROR;
+    }
     
     // SQLite database auto-saves, but we can report counts
     int userCount = 0;

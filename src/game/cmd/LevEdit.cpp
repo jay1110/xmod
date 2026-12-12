@@ -30,6 +30,11 @@ LevEdit::doExecute( Context& txt )
     if (txt._args.size() < 3)
         return PA_USAGE;
 
+    if (!levelDB.loadedSuccessfully()) {
+        txt._ebuf << "Restore level.db in the server home directory and run !dbload before changing levels.";
+        return PA_ERROR;
+    }
+
     // bail on invalid level
     string err;
     const string& name = txt._args[1];

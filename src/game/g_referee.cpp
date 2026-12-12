@@ -237,7 +237,7 @@ void G_refPlayerPut_cmd(gentity_t *ent, int team_id)
 		return;
 	}
 
-	if(team_maxplayers.integer && TeamCount(-1, team_id) >= team_maxplayers.integer) {
+	if(team_maxplayers.integer > 0 && TeamCount(-1, team_id) >= team_maxplayers.integer) {
 		G_refPrintf(ent, "Sorry, the %s team is already full!",  aTeams[team_id]);	// CHRUKER: b047 - Removed unneeded linebreak
 		return;
 	}

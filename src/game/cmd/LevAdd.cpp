@@ -25,6 +25,11 @@ LevAdd::doExecute( Context& txt )
     if (txt._args.size() != 2)
         return PA_USAGE;
 
+    if (!levelDB.loadedSuccessfully()) {
+        txt._ebuf << "Restore level.db in the server home directory and run !dbload before changing levels.";
+        return PA_ERROR;
+    }
+
     string err;
     const string& key = txt._args[1];
 
