@@ -5,6 +5,8 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Use the LMS team balance setting for team joins in Last Man Standing.
+  - Keep connection passwords out of Xmod userinfo logs.
   - Keep Axis and Allies in separate intermission columns, with adaptive rows and spectators below.
   - Publish the configured server website in server browser details.
   - Open and close the skill debug log when g_debugSkills changes during a round.
@@ -160,6 +162,8 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - In Last Man Standing gilt beim Teambeitritt die LMS-Einstellung zum Teamausgleich.
+  - Xmod protokolliert bei Userinfo-Meldungen nur Slot, Rate und Snaps.
   - In der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
   - Die konfigurierte Server-Website erscheint in den Serverbrowser-Daten.
   - Das Skill-Debuglog folgt einem Wechsel von g_debugSkills auch in der laufenden Runde.
