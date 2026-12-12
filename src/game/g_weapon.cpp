@@ -2367,9 +2367,9 @@ evilbanigoto:
 							pm->s.effect3Time = hit->s.teamNum;
 							pm->s.teamNum = ent->client->sess.sessionTeam;
 
-							if ( g_logOptions.integer & LOGOPTS_OBJECTIVE ) {
+							{
 								const char *teamStr = (ent->client->sess.sessionTeam == TEAM_ALLIES) ? "allies" : "axis";
-								G_LogPrintf("xmod popup: %s planted \"%s\"\n", teamStr, G_ObjectiveLogName(hit));
+								G_ObjectiveEvent(va("xmod popup: %s planted \"%s\"\n", teamStr, G_ObjectiveLogName(hit)));
 							}
 
 							G_Script_ScriptEvent( hit, "dynamited", "" );
@@ -2453,9 +2453,9 @@ evilbanigoto:
 							pm->s.effect3Time = hit->parent->s.teamNum;
 							pm->s.teamNum = ent->client->sess.sessionTeam;
 
-							if ( g_logOptions.integer & LOGOPTS_OBJECTIVE ) {
+							{
 								const char *teamStr = (ent->client->sess.sessionTeam == TEAM_ALLIES) ? "allies" : "axis";
-								G_LogPrintf("xmod popup: %s planted \"%s\"\n", teamStr, G_ObjectiveLogName(hit->parent));
+								G_ObjectiveEvent(va("xmod popup: %s planted \"%s\"\n", teamStr, G_ObjectiveLogName(hit->parent)));
 							}
 
 							G_Script_ScriptEvent( hit, "dynamited", "" );
@@ -2624,9 +2624,7 @@ evilbanigoto:
 									G_DebugAddSkillPoints( ent, SK_EXPLOSIVES_AND_CONSTRUCTION, 6.f, "defusing enemy dynamite" );
 									scored++;
 								}
-								if ( g_logOptions.integer & LOGOPTS_OBJECTIVE ) {
-									G_LogPrintf("xmod popup: axis defused \"%s\"\n", G_ObjectiveLogName(hit));
-								}
+								G_ObjectiveEvent(va("xmod popup: axis defused \"%s\"\n", G_ObjectiveLogName(hit)));
 								if(hit->target_ent) {
 									G_Script_ScriptEvent( hit->target_ent, "defused", "" );
 								}
@@ -2650,9 +2648,7 @@ evilbanigoto:
 									scored++; 
 									hit->spawnflags &= ~OBJECTIVE_DESTROYED; // "re-activate" objective since it wasn't destroyed
 								}
-								if ( g_logOptions.integer & LOGOPTS_OBJECTIVE ) {
-									G_LogPrintf("xmod popup: allies defused \"%s\"\n", G_ObjectiveLogName(hit));
-								}
+								G_ObjectiveEvent(va("xmod popup: allies defused \"%s\"\n", G_ObjectiveLogName(hit)));
 								if(hit->target_ent) {
 									G_Script_ScriptEvent( hit->target_ent, "defused", "" );
 								}
@@ -2716,9 +2712,7 @@ evilbanigoto:
 									G_DebugAddSkillPoints( ent, SK_EXPLOSIVES_AND_CONSTRUCTION, 6.f, "defusing enemy dynamite" );
 									scored++;
 								}
-								if ( g_logOptions.integer & LOGOPTS_OBJECTIVE ) {
-									G_LogPrintf("xmod popup: axis defused \"%s\"\n", G_ObjectiveLogName(hit));
-								}
+								G_ObjectiveEvent(va("xmod popup: axis defused \"%s\"\n", G_ObjectiveLogName(hit)));
 								G_Script_ScriptEvent( hit, "defused", "" );
 
 								{
@@ -2738,9 +2732,7 @@ evilbanigoto:
 									G_DebugAddSkillPoints( ent, SK_EXPLOSIVES_AND_CONSTRUCTION, 6.f, "defusing enemy dynamite" );
 									scored++; 
 								}
-								if ( g_logOptions.integer & LOGOPTS_OBJECTIVE ) {
-									G_LogPrintf("xmod popup: allies defused \"%s\"\n", G_ObjectiveLogName(hit));
-								}
+								G_ObjectiveEvent(va("xmod popup: allies defused \"%s\"\n", G_ObjectiveLogName(hit)));
 								G_Script_ScriptEvent( hit, "defused", "" );
 
 								{

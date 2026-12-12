@@ -1739,12 +1739,21 @@ Cmd_Say_f
 void Cmd_Say_f( gentity_t *ent, int mode, qboolean arg0 )
 {
 	if(trap_Argc() < 2 && !arg0) return;
+    if (!arg0 && mode == SAY_ALL) {
+        const string message = ConcatArgs(1);
+        const size_t start = message.find_first_not_of(" \t");
+        if (start != string::npos) {
+            const size_t end = message.find_first_of(" \t", start);
+            if (!Q_stricmp(message.substr(start, end - start).c_str(), "/ma")) {
+                const size_t body = message.find_first_not_of(" \t", end);
+                G_AdminChat(ent, body == string::npos ? "" : message.c_str() + body);
+                return;
+            }
+        }
+    }
 	// Jaybird - private messaging
 	if(g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /m ")) {
 		G_PrivateMessage(ent);
-    } else if(g_adminChat.integer && strstr(Q_SayConcatArgs(0), "say /ma ")) {
-		// Admin chat
-		G_AdminChat(ent);
     } else if(g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /pmhistory")) {
 		// PM history
 		g_clientObjects[ent - g_entities].showPmHistory();
@@ -3786,7 +3795,7 @@ void ClientCommand( int clientNum ) {
 
 	// Admin chat
 	if (!Q_stricmp(cmd, "ma")) {
-		G_AdminChat(ent);
+		G_AdminChat(ent, ConcatArgs(1));
 		return;
 	}
 

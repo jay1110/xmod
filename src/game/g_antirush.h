@@ -14,6 +14,8 @@ struct Settings {
     float antirushRange = 500;
     float trickplantRange = 200;
     float legacyDrainMultiplier = 2;
+    int covertDrainMs = 1000;
+    int engineerDrainMs = 0;
     int countdownMs = 60000;
     int startMessageDelayMs = 5000;
     bool messagesEnabled = true;
@@ -24,6 +26,9 @@ struct Point {
     bool trickplant = false;
     std::string name;
     vec3_t origin = {0, 0, 0};
+    int objectiveType = 0; // 0 is a legacy radius entry, 1/2 are red/blue collectibles.
+    std::string brushModel;
+    int value = 0;
     float radius = 0;
     float covertRadius = 0;
     float engineerRadius = 0;
@@ -35,6 +40,7 @@ struct GuidEntry {
 struct State {
     Settings settings;
     std::vector<Point> points;
+    std::map<int, std::string> events;
     std::vector<GuidEntry> guids;
     std::string mapName;
     bool mode = true;
@@ -55,6 +61,9 @@ void logChange(int clientNum, const std::string& command, const std::string& det
 void init();
 void shutdown();
 void frame();
+struct EventRecord { std::string message; int time; bool inMatch; };
+const std::vector<EventRecord>& eventHistory();
+void observeEvent(const char* line);
 void clientReset(int clientNum);
 bool enabled();
 bool active();

@@ -2845,7 +2845,7 @@ qboolean CG_AddCEntity_Filter( centity_t* cent ) {
 	return qtrue;
 }
 
-void CG_AddPacketEntities( void ) {
+void CG_AddPacketEntities(qboolean drawViewWeapon) {
 	int					num;
 	playerState_t		*ps;
 	//int					clcount;
@@ -2886,6 +2886,24 @@ void CG_AddPacketEntities( void ) {
 	ps = &cg.predictedPlayerState;
 	BG_PlayerStateToEntityState( ps, &cg.predictedPlayerEntity.currentState, cg.time, qfalse );
 	CG_AddCEntity( &cg.predictedPlayerEntity );
+	const bool mountedView = drawViewWeapon && (ps->eFlags & EF_MOUNTEDTANK);
+	int mountedMover = -1;
+	if (mountedView && cg.mvTotalClients < 2) {
+		const int turret = cg_entities[ps->clientNum].tagParent;
+		for (int i = 0; i < cg.snap->numEntities; ++i) {
+			const entityState_t& state = cg.snap->entities[i];
+			if (state.eType != ET_MOVER || !(state.density & 4) || state.effect3Time != turret) continue;
+			if (turret < 0 || turret >= MAX_GENTITIES || !cg_entities[turret].currentValid) break;
+			// Prepare just the occupied tank and its turret before other players
+			// consume renderer slots. The normal pass skips processed entities.
+			if (CG_AddCEntity_Filter(&cg_entities[state.number]) && CG_AddCEntity_Filter(&cg_entities[turret])) {
+				mountedMover = state.number;
+				CG_Mover_PostProcess(&cg_entities[mountedMover]);
+			}
+			break;
+		}
+	}
+	if (drawViewWeapon && (!mountedView || mountedMover >= 0)) CG_AddViewWeapon(ps);
 
 	// lerp the non-predicted value for lightning gun origins
 	CG_CalcEntityLerpPositions( &cg_entities[ cg.snap->ps.clientNum ] );
@@ -2900,10 +2918,11 @@ void CG_AddPacketEntities( void ) {
 
 	// Gordon: Add tank bits as a second loop, to stop recursion problems with tank bits not on base entity
 	for ( num = 0; num < cg.snap->numEntities ; num++ ) {
-		if( cg_entities[ cg.snap->entities[ num ].number ].currentState.eType == ET_MOVER ) {
+		if( cg.snap->entities[num].number != mountedMover && cg_entities[ cg.snap->entities[ num ].number ].currentState.eType == ET_MOVER ) {
 			CG_Mover_PostProcess( &cg_entities[ cg.snap->entities[ num ].number ] );
 		}
-	}	
+	}
+	if (mountedView && mountedMover < 0) CG_AddViewWeapon(ps);
 
 	// Ridah, add the flamethrower sounds
 	CG_UpdateFlamethrowerSounds();

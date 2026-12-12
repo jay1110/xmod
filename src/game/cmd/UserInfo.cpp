@@ -62,9 +62,9 @@ UserInfo::doUser( Buffer& buf, const User& user, InlineText& cA, InlineText& cB 
         << '\n' << cA( "name" ) << cB( user.namex );
 
     if (lev.namex.empty())
-        buf << '\n' << cA( "level" ) << cB( lev.level );
+        buf << '\n' << cA( "level" ) << cB( user.authLevel );
     else
-        buf << '\n' << cA( "level" ) << cB( lev.level ) << " (" << xvalue( lev.namex ) << ')';
+        buf << '\n' << cA( "level" ) << cB( user.authLevel ) << " (" << xvalue( lev.namex ) << ')';
 
     buf << '\n' << cA( "XMODGUID" ) << cB( user.guid )
         << " (USERID: " << xvalue( user.guid.length() == 40 ? user.guid.substr( 32 ) : "" ) << ')';

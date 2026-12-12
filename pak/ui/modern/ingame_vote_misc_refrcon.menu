@@ -39,7 +39,7 @@ menuDef {
 	BUTTONEXT( 6, 64, .5*(WINDOW_WIDTH-18), 20, "RESET MATCH", .24, 14, exec "cmd ref matchreset"; uiScript closeingame, voteFlag CV_SVF_MATCHRESET )
 	BUTTONEXT( 6, 88, .5*(WINDOW_WIDTH-18), 20, "RESTART MAP", .24, 14, exec "cmd ref maprestart"; uiScript closeingame, voteFlag CV_SVF_MATCHRESTART )
 	NAMEDBUTTONEXT( bttn_nextmap, 6, 111, .5*(WINDOW_WIDTH-18), 20, "NEXT MAP", .24, 14, exec "cmd ref nextmap"; uiScript closeingame, settingEnabled CV_SVS_NEXTMAP voteFlag CV_SVF_NEXTMAP )
-	NAMEDBUTTONEXT( bttn_nextcampaign, 6, 111, .5*(WINDOW_WIDTH-18), 20, "NEXT CAMPAIGN", .24, 14, exec "cmd ref nextmap"; uiScript closeingame, settingEnabled CV_SVS_NEXTMAP voteFlag CV_SVF_NEXTMAP )
+	NAMEDBUTTONEXT( bttn_nextcampaign, 6, 111, .5*(WINDOW_WIDTH-18), 20, "NEXT CAMPAIGN", .24, 14, exec "cmd ref nextcampaign"; uiScript closeingame, settingEnabled CV_SVS_NEXTMAP voteFlag CV_SVF_NEXTCAMPAIGN )
 	BUTTONEXT( 6, 135, .5*(WINDOW_WIDTH-18), 20, "ANTI-LAG ON", .24, 14, exec "cmd ref antilag 1"; uiScript closeingame, settingDisabled CV_SVS_ANTILAG voteFlag CV_SVF_ANTILAG )
 	BUTTONEXT( 6, 135, .5*(WINDOW_WIDTH-18), 20, "ANTI-LAG OFF", .24, 14, exec "cmd ref antilag 0"; uiScript closeingame, settingEnabled CV_SVS_ANTILAG voteFlag CV_SVF_ANTILAG )
 

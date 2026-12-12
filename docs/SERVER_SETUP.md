@@ -132,6 +132,8 @@ Inside a map event, `spawnbot /name Scout /scriptName patrol /team axis /class e
 | `g_tankMountDelay` | `0` | Seconds before the same player may use a tank MG again after voluntarily leaving it. |
 | `g_rifleGrenadeWar` | `0` | `1` equips every class with a knife, the team rifle and its grenade launcher. In Limbo, Axis see the K43 (`WP_KAR98`) with the GPG40. Allies see the M1 Garand (`WP_CARBINE`) with the M7. |
 
+On Windows with ET Legacy, put percentage limits in a server CFG (for example, `set team_maxSoldiers "50%"`) and load it with `exec classes.cfg` over RCON. Direct UDP RCON replaces the percent sign with a period even inside quotes.
+
 In the `both` or `both_altweap` section of a custom weapon script, `minHeadshotDamage` sets the minimum headshot damage and `headshotRatio` multiplies the base damage. Xmod takes the larger result before applying distance or helmet adjustments. For example, a base hit of 20 with `minHeadshotDamage 50` and `headshotRatio 3.5` does 70 before adjustments. Omitted or zero values use 50 and 2 respectively. The existing `headshotWeapon` setting still controls eligibility.
 
 ### XP and skill progression
@@ -253,6 +255,8 @@ In einem Kartenereignis fordert `spawnbot /name Scout /scriptName patrol /team a
 | `g_crouchStandDelay`, `g_standCrouchDelay` | `0` | Mindestzeit in Millisekunden in der Hocke vor dem Aufstehen bzw. im Stand nach dem Aufstehen vor dem erneuten Ducken. Der Client berücksichtigt die Zeiten bei der Bewegungsvorhersage. |
 | `g_tankMountDelay` | `0` | Sekunden, bis derselbe Spieler nach freiwilligem Absteigen wieder ein Tank-MG bedienen darf. |
 | `g_rifleGrenadeWar` | `0` | `1` gibt jeder Klasse Messer, Teamgewehr und Gewehrgranatwerfer. Im Limbo sieht Axis das K43 (`WP_KAR98`) mit GPG40 und Allies das M1 Garand (`WP_CARBINE`) mit M7. |
+
+Unter Windows mit ET Legacy Prozentwerte in einer Server-CFG setzen (z. B. `set team_maxSoldiers "50%"`) und per RCON mit `exec klassen.cfg` laden. Direktes UDP-RCON ersetzt das Prozentzeichen auch innerhalb von Anführungszeichen durch einen Punkt.
 
 In `both` oder `both_altweap` eines eigenen Waffenskripts legt `minHeadshotDamage` den Mindestschaden eines Kopftreffers fest. `headshotRatio` multipliziert den Grundschaden. Xmod verwendet den größeren Wert und berücksichtigt danach Entfernung und Helm. Bei Grundschaden 20, `minHeadshotDamage 50` und `headshotRatio 3.5` ergibt das 70 vor Abzügen. Fehlende Werte oder `0` verwenden die Standardwerte 50 und 2. Die bestehende Einstellung `headshotWeapon` regelt weiterhin, welche Waffen Kopftreffer verursachen.
 

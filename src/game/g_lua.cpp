@@ -9,6 +9,7 @@
 #include <bgame/surfaceflags.h>
 #include <game/lua_module_sha1.h>
 #include <game/g_lua.h>
+#include <game/g_customvote.h>
 #include <game/g_spawn_fields.h>
 #include <game/g_lua_entityfields.h>
 #include <game/xmod_globals.h>
@@ -1346,9 +1347,7 @@ static int _et_GetNumPlayingClients(lua_State* L)
 // et.G_IsVotingEnabled() - Check if voting is enabled
 static int _et_G_IsVotingEnabled(lua_State* L)
 {
-    char buff[8];
-    trap_Cvar_VariableStringBuffer("g_allowVote", buff, sizeof(buff));
-    lua_pushboolean(L, atoi(buff));
+    lua_pushboolean(L, voteFlags.integer != VOTING_DISABLED || customvote::anyConfigured());
     return 1;
 }
 

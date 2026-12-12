@@ -1862,9 +1862,15 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 		DEBUGTIME
 
+		// Reserve the local view weapon's place before a crowded world scene
+		// reaches the renderer entity limit. Tank guns need the current turret tags;
+		// CG_AddPacketEntities prepares those before drawing the mounted view.
+		const qboolean earlyWeapon = !cg.hyperspace && !cg.showGameView && !cgs.dbShowing &&
+			!cg.snap->ps.persistant[PERS_HWEAPON_USE] &&
+			cg.predictedPlayerState.weapon != WP_SATCHEL_DET ? qtrue : qfalse;
 		// build the render lists
 		if ( !cg.hyperspace ) {
-			CG_AddPacketEntities();			// adter calcViewValues, so predicted player state is correct
+			CG_AddPacketEntities(earlyWeapon);			// adter calcViewValues, so predicted player state is correct
 			CG_AddMarks();
 
 			DEBUGTIME
@@ -1893,7 +1899,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		// Rafael mg42
 		if( !cg.showGameView && !cgs.dbShowing ) {
 			if( !cg.snap->ps.persistant[PERS_HWEAPON_USE] ) {
-				CG_AddViewWeapon( &cg.predictedPlayerState );
+				if (!earlyWeapon) CG_AddViewWeapon( &cg.predictedPlayerState );
 			} else {
 				if( cg.time - cg.predictedPlayerEntity.overheatTime < 3000 ) {
 					vec3_t muzzle;

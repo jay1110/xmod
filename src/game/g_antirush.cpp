@@ -13,6 +13,187 @@ struct CarrierHold {
     vec3_t pickupOrigin = {0, 0, 0};
 };
 CarrierHold carriers[MAX_CLIENTS];
+struct DrainSchedule {
+    int playerClass = -1;
+    long long due = 0;
+};
+DrainSchedule drains[MAX_CLIENTS];
+struct ProtectedFlag {
+    int slot;
+    int spawnCount;
+    int originalDensity;
+    Point identity;
+};
+std::vector<ProtectedFlag> protectedFlags;
+
+bool matchesFlag(const Point& point, const gentity_t& ent) {
+    if (!ent.inuse || !ent.classname || (ent.flags & FL_DROPPED_ITEM) ||
+        strcmp(ent.classname, point.objectiveType == 1 ? "team_CTF_redflag" : "team_CTF_blueflag")) return false;
+    // ET moves map items to the floor after parsing the BSP. Saved v5
+    // coordinates can identify either the authored or the settled position.
+    const auto atPoint = [&](const vec3_t origin) {
+        for (int i = 0; i < 3; ++i)
+            if (std::round(origin[i] * 1000.0) != std::round(point.origin[i] * 1000.0)) return false;
+        return true;
+    };
+    return atPoint(ent.s.origin) || atPoint(ent.r.currentOrigin);
+}
+
+void restoreFlags() {
+    for (const ProtectedFlag& flag : protectedFlags) {
+        gentity_t& ent = g_entities[flag.slot];
+        if (ent.spawnCount == flag.spawnCount && matchesFlag(flag.identity, ent))
+            ent.s.density = flag.originalDensity;
+    }
+    protectedFlags.clear();
+}
+
+void protectFlags() {
+    for (Point& point : state.points) {
+        if (point.objectiveType != 1 && point.objectiveType != 2) continue;
+        bool bound = false;
+        for (const ProtectedFlag& flag : protectedFlags) {
+            const gentity_t& ent = g_entities[flag.slot];
+            if (ent.spawnCount == flag.spawnCount && matchesFlag(point, ent)) {
+                point.value = flag.originalDensity;
+                bound = true;
+                break;
+            }
+        }
+        if (bound) continue;
+        int slot = -1;
+        for (int i = MAX_CLIENTS; i < level.num_entities; ++i) {
+            if (!matchesFlag(point, g_entities[i])) continue;
+            if (slot >= 0) { slot = -1; break; }
+            slot = i;
+        }
+        if (slot < 0 || g_entities[slot].s.density < 0) continue;
+        point.value = g_entities[slot].s.density;
+        protectedFlags.push_back({slot, g_entities[slot].spawnCount, point.value, point});
+        g_entities[slot].s.density = 0;
+    }
+}
+
+struct ObjectiveTrigger {
+    int slot, generation, type, solid;
+    std::string model, target, targetname;
+    bool matches() const {
+        const gentity_t& ent = g_entities[slot];
+        return ent.inuse && ent.spawnCount == generation && ent.classname && !strcmp(ent.classname, "trigger_objective_info") &&
+            model == (ent.model ? ent.model : "") && target == (ent.target ? ent.target : "") &&
+            targetname == (ent.targetname ? ent.targetname : "");
+    }
+};
+std::map<int, ObjectiveTrigger> protectedTriggers;
+std::set<std::string> boundExplosives;
+
+struct ProtectedButton {
+    int slot, generation, originalBits, mask;
+    std::string classname;
+    std::string model;
+    bool matches() const {
+        const gentity_t& ent = g_entities[slot];
+        return ent.inuse && ent.spawnCount == generation && ent.classname &&
+            classname == ent.classname && ent.model && model == ent.model;
+    }
+};
+std::map<std::pair<int, std::string>, ProtectedButton> protectedButtons;
+std::vector<EventRecord> history;
+std::set<std::string> observedEvents;
+
+using ButtonKey = std::pair<int, std::string>;
+std::map<ButtonKey, std::set<std::string>> pendingBlockNotices;
+std::string durationText(int milliseconds);
+
+void announceBlockedButton(const ButtonKey& key) {
+    auto pending = pendingBlockNotices.find(key);
+    if (pending == pendingBlockNotices.end()) return;
+    const auto remaining = durationText(remainingMs());
+    for (const auto& name : pending->second)
+        announce("TRIGGER_BLOCK", {{"objective", name}, {"remaining", remaining}});
+    pendingBlockNotices.erase(pending);
+}
+
+void protectButton(const Point& point) {
+    if (point.value) {
+        const auto event = state.events.find(point.value);
+        if (event == state.events.end() || !observedEvents.count(event->second)) return;
+    }
+    const auto key = std::make_pair(point.objectiveType, point.brushModel);
+    const char* classname = point.objectiveType == 5 ? "func_invisible_user" : "trigger_multiple";
+    const int mask = point.objectiveType == 5 ? 1 : 12;
+    auto found = protectedButtons.find(key);
+    if (found != protectedButtons.end() && found->second.matches()) {
+        g_entities[found->second.slot].spawnflags |= mask;
+        announceBlockedButton(key);
+        return;
+    }
+    int slot = -1;
+    for (int i = MAX_CLIENTS; i < level.num_entities; ++i) {
+        const gentity_t& ent = g_entities[i];
+        if (!ent.inuse || !ent.classname || strcmp(ent.classname, classname) ||
+            !ent.model || point.brushModel != ent.model) continue;
+        if (slot >= 0) return;
+        slot = i;
+    }
+    if (slot < 0) return;
+    auto& ent = g_entities[slot];
+    protectedButtons[key] = {slot, ent.spawnCount, ent.spawnflags & mask, mask, classname, point.brushModel};
+    ent.spawnflags |= mask;
+    announceBlockedButton(key);
+}
+
+void restoreObjectives() {
+    pendingBlockNotices.clear();
+    for (const auto& pair : protectedButtons) {
+        const ProtectedButton& button = pair.second;
+        if (!button.matches()) continue;
+        auto& flags = g_entities[button.slot].spawnflags;
+        flags = (flags & ~button.mask) | button.originalBits;
+    }
+    protectedButtons.clear();
+    restoreFlags();
+    for (const auto& pair : protectedTriggers) {
+        const ObjectiveTrigger& binding = pair.second;
+        if (!binding.matches()) continue;
+        g_entities[binding.slot].s.eType = static_cast<entityType_t>(binding.type);
+        g_entities[binding.slot].s.solid = binding.solid;
+    }
+    protectedTriggers.clear();
+    boundExplosives.clear();
+}
+
+void protectObjectives() {
+    protectFlags();
+    for (const Point& point : state.points) {
+        if (point.objectiveType == 5 || point.objectiveType == 6) protectButton(point);
+        if (point.objectiveType != 3 || boundExplosives.count(point.brushModel)) continue;
+        const gentity_t* explosive = nullptr;
+        for (int i = MAX_CLIENTS; i < level.num_entities; ++i) {
+            const gentity_t& ent = g_entities[i];
+            if (!ent.inuse || !ent.classname || strcmp(ent.classname, "func_explosive") ||
+                !ent.model || point.brushModel != ent.model) continue;
+            if (explosive) { explosive = nullptr; break; }
+            explosive = &ent;
+        }
+        if (!explosive || !explosive->targetname || !*explosive->targetname) continue;
+        for (int i = MAX_CLIENTS; i < level.num_entities; ++i) {
+            const gentity_t& ent = g_entities[i];
+            if (!ent.inuse || !ent.classname || strcmp(ent.classname, "trigger_objective_info") ||
+                !ent.target || Q_stricmp(ent.target, explosive->targetname)) continue;
+            protectedTriggers.emplace(i, ObjectiveTrigger{i, ent.spawnCount, ent.s.eType, ent.s.solid,
+                ent.model ? ent.model : "", ent.target, ent.targetname ? ent.targetname : ""});
+            boundExplosives.insert(point.brushModel);
+        }
+    }
+    for (const auto& pair : protectedTriggers) {
+        const ObjectiveTrigger& binding = pair.second;
+        if (!binding.matches()) continue;
+        g_entities[binding.slot].s.solid = 0;
+        g_entities[binding.slot].s.eType = ET_INVISIBLE;
+    }
+}
+
 bool roundSeen = false;
 bool startAnnounced = false;
 bool endAnnounced = false;
@@ -111,25 +292,68 @@ int offensiveTeam() {
 }
 void drainCharge() {
     const int offensive = offensiveTeam();
-    if (offensive != TEAM_AXIS && offensive != TEAM_ALLIES) return;
     for (int slot = 0; slot < level.maxclients; ++slot) {
         gentity_t* player = &g_entities[slot];
-        if (!alive(player) || player->client->sess.sessionTeam != offensive) continue;
+        DrainSchedule& schedule = drains[slot];
+        if (!alive(player) || player->client->sess.sessionTeam != offensive) {
+            schedule = DrainSchedule();
+            continue;
+        }
         const int playerClass = player->client->ps.stats[STAT_PLAYER_CLASS];
-        if (playerClass != PC_COVERTOPS && playerClass != PC_ENGINEER) continue;
-        for (const Point& point : state.points) {
-            if (point.trickplant) continue;
-            const float radius = playerClass == PC_COVERTOPS ? point.covertRadius : point.engineerRadius;
-            if (inside(player->client->ps.origin, point, radius)) {
-                player->client->ps.classWeaponTime = level.time;
-                break;
+        bool inArea = false;
+        if (playerClass == PC_COVERTOPS || playerClass == PC_ENGINEER) {
+            for (const Point& point : state.points) {
+                const float radius = playerClass == PC_COVERTOPS ? point.covertRadius : point.engineerRadius;
+                if (!point.trickplant && inside(player->client->ps.origin, point, radius)) {
+                    inArea = true;
+                    break;
+                }
             }
+        }
+        if (!inArea) {
+            schedule = DrainSchedule();
+        } else if (schedule.playerClass != playerClass || level.time >= schedule.due) {
+            player->client->ps.classWeaponTime = level.time;
+            schedule.playerClass = playerClass;
+            schedule.due = static_cast<long long>(level.time) +
+                (playerClass == PC_COVERTOPS ? state.settings.covertDrainMs : state.settings.engineerDrainMs);
         }
     }
 }
 }
 
+const std::vector<EventRecord>& eventHistory() { return history; }
+void observeEvent(const char* line) {
+    if (!line || (strncmp(line, "xmod ", 5) && strncmp(line, "nitmod ", 7))) return;
+    const char* category = strchr(line, ' ') + 1;
+    if (strncmp(category, "announce:", 9) && strncmp(category, "popup:", 6)) return;
+    const char* colon = strchr(category, ':');
+    std::string body(colon + 1);
+    for (char& ch : body) if (static_cast<unsigned char>(ch) < 32 || ch == 127) ch = ' ';
+    const auto start = body.find_first_not_of(' ');
+    if (start == std::string::npos) return;
+    const std::string message = "nitmod " + std::string(category, colon + 1) + " " +
+        body.substr(start, body.find_last_not_of(' ') - start + 1);
+    const bool inMatch = playing();
+    if (inMatch) observedEvents.insert(message);
+    if (inMatch && active()) {
+        for (const auto& point : state.points) {
+            if (point.objectiveType != 5 && point.objectiveType != 6) continue;
+            const auto event = state.events.find(point.value);
+            if (event != state.events.end() && event->second == message)
+                pendingBlockNotices[{point.objectiveType, point.brushModel}].insert(point.name);
+        }
+    }
+    for (auto& event : history) {
+        if (event.message != message) continue;
+        if (inMatch && !event.inMatch) { event.inMatch = true; event.time = level.time; }
+        return;
+    }
+    history.push_back({message, level.time, inMatch});
+}
 void init() {
+    history.clear();
+    observedEvents.clear();
     resetCommands(-1); // include the console's GUID-removal snapshot
     for (int slot = 0; slot < MAX_CLIENTS; ++slot) clientReset(slot);
     load();
@@ -141,12 +365,14 @@ void init() {
     countdownDuration = 0;
 }
 void shutdown() {
+    restoreObjectives();
     resetCommands(-1);
     for (int slot = 0; slot < MAX_CLIENTS; ++slot) clientReset(slot);
     roundSeen = false;
 }
 void clientReset(int slot) {
     if (slot < 0 || slot >= MAX_CLIENTS) return;
+    drains[slot] = DrainSchedule();
     carriers[slot] = CarrierHold();
     resetCommands(slot);
 }
@@ -171,6 +397,9 @@ bool held(int slot) {
     return true;
 }
 void changed() {
+    restoreObjectives();
+    if (active()) protectObjectives();
+    for (DrainSchedule& schedule : drains) schedule = DrainSchedule();
     for (int slot = 0; slot < MAX_CLIENTS; ++slot) held(slot);
     nextCountdown = 0;
 }
@@ -197,11 +426,12 @@ void frame() {
     pumpReplies();
     clockRound();
     for (int slot = 0; slot < MAX_CLIENTS; ++slot) held(slot);
-    if (!enabled() || !playing()) return;
+    if (!enabled() || !playing()) { restoreObjectives(); return; }
     const std::string names = objectiveNames();
     const int remaining = remainingMs();
     if (remaining > 0) {
         endAnnounced = false;
+        protectObjectives();
         drainCharge();
         if (!startAnnounced && static_cast<long long>(now()) - roundStart >= state.settings.startMessageDelayMs) {
             if (!names.empty()) announce("START", {{"duration", durationText(duration())}, {"objectives", names}});
@@ -227,12 +457,19 @@ void frame() {
             }
         } else nextCountdown = 0;
     } else if (!endAnnounced) {
+        restoreObjectives();
         if (duration() > 0 && !names.empty()) announce("END", {{"objectives", names}});
         endAnnounced = true;
     }
 }
 bool objectivePickup(gentity_t* objective, gentity_t* player) {
     if (!active() || !objective || !alive(player)) return true;
+    for (const Point& point : state.points) {
+        if ((point.objectiveType == 1 || point.objectiveType == 2) && matchesFlag(point, *objective)) {
+            for (const ProtectedFlag& flag : protectedFlags)
+                if (&g_entities[flag.slot] == objective && flag.spawnCount == objective->spawnCount) return false;
+        }
+    }
     const Point* point = protectionAt(player->client->ps.origin);
     if (!point) return true;
     const std::map<std::string, std::string> values = {

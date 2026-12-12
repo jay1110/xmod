@@ -5,6 +5,8 @@
 #include <bgame/impl.h>
 #include <game/xmod_globals.h>
 #include <game/g_customvote.h>
+#include <bgame/numeric_text.h>
+#include <cfloat>
 
 
 #define T_FFA	0x01
@@ -222,6 +224,20 @@ void G_voteCurrentSetting(gentity_t *ent, const char *cmd, const char *setting)
 
 
 // Vote toggling
+static bool ParseVoteOption(const char *text, int maximum, int &option)
+{
+	if (*text == '+') ++text;
+	if (*text < '0' || *text > '9') return false;
+	int value = 0;
+	do {
+		value = value * 10 + (*text++ - '0');
+		if (value > maximum) return false;
+	} while (*text >= '0' && *text <= '9');
+	if (*text) return false;
+	option = value;
+	return true;
+}
+
 int G_voteProcessOnOff(gentity_t *ent, char *arg, char *arg2, qboolean fRefereeCmd, int curr_setting, int vote_allow, int vote_type)
 {
 	// Jaybird - Add Shrubbot permission
@@ -235,13 +251,18 @@ int G_voteProcessOnOff(gentity_t *ent, char *arg, char *arg2, qboolean fRefereeC
 		return(G_INVALID);
 	}
 
-	if((atoi(arg2) && curr_setting) || (!atoi(arg2) && !curr_setting)) {
+	int option;
+	if (!ParseVoteOption(arg2, 1, option)) {
+		G_refPrintf(ent, "Specify 0 or 1.");
+		return G_INVALID;
+	}
+	if (!!option == !!curr_setting) {
 		G_refPrintf(ent, "^3%s^5 is already %s!", aVoteInfo[vote_type].pszVoteName, ((curr_setting) ? ENABLED : DISABLED));
 		return(G_INVALID);
 	}
 
-	Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%s", arg2);
-	Com_sprintf(arg2, VOTE_MAXSTRING, "%s", (atoi(arg2)) ? ACTIVATED : DEACTIVATED);
+	Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%d", option);
+	Com_sprintf(arg2, VOTE_MAXSTRING, "%s", (option) ? ACTIVATED : DEACTIVATED);
 
 	return(G_OK);
 }
@@ -425,7 +446,8 @@ int G_Gametype_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2
 {
 	// Vote request (vote is being initiated)
 	if(arg) {
-		int i = atoi(arg2);
+		char *end;
+		const long i = strtol(arg2, &end, 10);
 
 		// Jaybird - check for shrubbot permission
 		if(!vote_allow_gametype.integer && ent && !ent->client->sess.referee && !cmd::entityHasPermission( ent, priv::base::voteAny )) {
@@ -439,8 +461,8 @@ int G_Gametype_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2
 			return(G_INVALID);
 		}
 
-		if(i < GT_WOLF || i >= GT_MAX_GAME_TYPE || i == GT_WOLF_CAMPAIGN) {
-			G_refPrintf(ent, "\n^3Invalid gametype: ^7%d", i);
+		if(end == arg2 || *end || i < GT_WOLF || i >= GT_MAX_GAME_TYPE || i == GT_WOLF_CAMPAIGN) {
+			G_refPrintf(ent, "\n^3Invalid gametype: ^7%s", arg2);
 			G_GametypeList(ent);
 			return(G_INVALID);
 		}
@@ -450,7 +472,7 @@ int G_Gametype_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg2
 			return(G_INVALID);
 		}
 
-		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%s", arg2);
+		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%ld", i);
 		Com_sprintf(arg2, VOTE_MAXSTRING, "%s", gameNames[i]);
 
 	// Vote action (vote has passed)
@@ -1122,6 +1144,7 @@ int G_Timelimit_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg
 {
 	// Vote request (vote is being initiated)
 	if(arg) {
+		double minutes;
 		// Jaybird - check for shrubbot permission
 		if(!vote_allow_timelimit.integer && ent && !ent->client->sess.referee && !cmd::entityHasPermission(ent, priv::base::voteAny)) {
 			G_voteDisableMessage(ent, arg);
@@ -1130,8 +1153,8 @@ int G_Timelimit_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *arg
 		} else if(G_voteDescription(ent, fRefereeCmd, dwVoteIndex)) {
 			G_voteCurrentSetting(ent, arg, g_timelimit.string);
 			return(G_INVALID);
-		} else if(atoi(arg2) < 0) {
-			G_refPrintf(ent, "Sorry, can't specify a timelimit < 0!");
+		} else if(!XmodParseFiniteDecimal(arg2, minutes) || minutes < 0 || minutes > FLT_MAX) {
+			G_refPrintf(ent, "Please specify a timelimit of zero or more minutes.");
 			return(G_INVALID);
 		}
 
@@ -1162,7 +1185,7 @@ int G_Warmupfire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 {
 	// Vote request (vote is being initiated)
 	if(arg) {
-		int i = atoi(arg2), val = (match_warmupDamage.integer < 0) ? 0 :
+		int i, val = (match_warmupDamage.integer < 0) ? 0 :
 									(match_warmupDamage.integer > 2) ? 2 :
 																	   match_warmupDamage.integer;
 
@@ -1178,8 +1201,8 @@ int G_Warmupfire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 			return(G_INVALID);
 		}
 
-		if(i < 0 || i > 2) {
-			G_refPrintf(ent, "\n^3Invalid Warmup Damage type: ^7%d", i);
+		if(!ParseVoteOption(arg2, 2, i)) {
+			G_refPrintf(ent, "\n^3Invalid Warmup Damage type: ^7%s", arg2);
 			G_WarmupDamageTypeList(ent);
 			return(G_INVALID);
 		}
@@ -1189,7 +1212,7 @@ int G_Warmupfire_v(gentity_t *ent, unsigned int dwVoteIndex, char *arg, char *ar
 			return(G_INVALID);
 		}
 
-		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%s", arg2);
+		Com_sprintf(level.voteInfo.vote_value, VOTE_MAXSTRING, "%d", i);
 		Com_sprintf(arg2, VOTE_MAXSTRING, "%s", warmupType[i]);
 
 

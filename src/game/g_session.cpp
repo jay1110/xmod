@@ -458,7 +458,7 @@ void G_InitWorldSession( void ) {
 	}
 
 	for( i = 0; i < MAX_FIRETEAMS; i++ ) {
-		char *p, *c;
+		char *p;
 
 		trap_Cvar_VariableStringBuffer( va("fireteam%i", i), s, sizeof(s) );
 
@@ -487,20 +487,16 @@ void G_InitWorldSession( void ) {
 		p = Info_ValueForKey( s, "i" );
 
 		j = 0;
-		if(p && *p) {
-			c = p;
-			for(c = strchr(c, ' ')+1; c && *c; ) {
-				char str[8];
-				char* l = strchr(c, ' ');
-				if(!l) {
-					break;
-				}
-				Q_strncpyz( str, c, l - c + 1 );
-				str[l - c] = '\0';
-				level.fireTeams[i].joinOrder[j++] = atoi(str);
-				c = l + 1;
-			}
+		while (*p && j < MAX_CLIENTS) {
+			while (*p == ' ') ++p;
+			if (*p < '0' || *p > '9') break;
+			char *end;
+			long slot = strtol(p, &end, 10);
+			if ((*end && *end != ' ') || slot >= MAX_CLIENTS) break;
+			level.fireTeams[i].joinOrder[j++] = static_cast<int>(slot);
+			p = end;
 		}
+		if (!j) level.fireTeams[i].inuse = qfalse;
 
 		for( ;j < MAX_CLIENTS; j++ ) {
 			level.fireTeams[i].joinOrder[j] = -1;

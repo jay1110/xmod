@@ -246,7 +246,7 @@ set g_floodWait "1000"
 // forces a player to go into limbo after a specified amount of time.
 set g_forcerespawn "0"
 
-// set bitflags for friendly fire behavior.
+// Add the desired bits: 1 enables team damage, 2 halves damage to teammates, 4 reflects eligible damage to the attacker, 8 allows explosive damage to friendly vehicles, 16 enables knockback on friendly hits, 64 allows landmine damage to teammates. Bits 8 and 64 also work with bit 1 off. Example: 66 allows half landmine damage while friendly bullets cause no damage.
 set g_friendlyFire "1"
 
 // 2 = Objective, 3 = Stopwatch, 4 = Campaign, 5 = LMS, 6 = Objective with map voting, 7 = Team Deathmatch, 8 = Free-for-all Deathmatch.
@@ -539,7 +539,7 @@ set g_protestMessage "Visit ^/www.myserver.com^* to file a protest"
 // Latched: takes effect after restart / Wirksam nach Neustart.
 set g_redlimbotime "30000"
 
-// sets the percentage of friendly fire to reflect to the attacker.
+// Percentage of eligible team damage reflected to the attacker with g_friendlyFire bit 4. Reflection is calculated before bit 2 halves damage to the teammate. Example: with mask 7 and 50 percent, 20 incoming damage costs each player 10 HP.
 set g_reflectFriendlyFire "100"
 
 // Number of completed map-voting rounds per XP and weapon stats reset. 0 disables. Applies in gametype 6 and in TDM/DM with map voting enabled. Requires SQLite.

@@ -23,6 +23,8 @@ struct UserData {
     std::string title;
     std::string commands;
     std::string greeting;
+    std::string greetingAudio;
+    std::vector<std::string> notes;
     std::string xp_skills;
     time_t xpSavedAt = 0;
     bool muted;
@@ -93,7 +95,9 @@ public:
     bool userExistsById(int id);
     bool getUserData(const std::string& guid, UserData& data);
     bool getUserDataById(int id, UserData& data);
+    bool findAccountGuids(const std::string& suffix, std::vector<std::string>& matches);
     bool getUserByGuid(const std::string& guid, UserData& data); // Alias for getUserData
+    bool editUserProfile(const std::string& guid, int level, const std::string* greeting, const std::string* audio, const std::vector<std::string>* notes);
     bool setLevel(int id, int level);
     bool updateLastSeen(int id, time_t lastSeen);
     bool updateName(int id, const std::string& name);

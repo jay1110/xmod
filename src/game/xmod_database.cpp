@@ -6,6 +6,21 @@
 
 namespace xmod {
 
+// Store each console-entered note with a NUL terminator, including empty lines.
+static std::vector<std::string> readNotes(sqlite3_stmt* stmt, int column) {
+    std::vector<std::string> notes;
+    const char* cursor = static_cast<const char*>(sqlite3_column_blob(stmt, column));
+    int remaining = sqlite3_column_bytes(stmt, column);
+    while (cursor && remaining > 0) {
+        const char* end = static_cast<const char*>(std::memchr(cursor, 0, remaining));
+        if (!end) break;
+        notes.emplace_back(cursor, end);
+        remaining -= static_cast<int>(end - cursor) + 1;
+        cursor = end + 1;
+    }
+    return notes;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 
 Database::Database() : db(nullptr), isOpen(false) {
@@ -156,6 +171,8 @@ bool Database::createTables() {
         "title TEXT,"
         "commands TEXT,"
         "greeting TEXT,"
+        "notes BLOB,"
+        "greeting_audio TEXT,"
         "xp_skills TEXT,"
         "xp_saved_at INTEGER,"
         "last_ip TEXT,last_mac TEXT,"
@@ -263,6 +280,8 @@ bool Database::createTables() {
         executeSQLSilent("ALTER TABLE users ADD COLUMN nospam_expiry INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN nospam_last_chat INTEGER DEFAULT 0;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN xp_saved_at INTEGER;");
+        executeSQLSilent("ALTER TABLE users ADD COLUMN notes BLOB;");
+        executeSQLSilent("ALTER TABLE users ADD COLUMN greeting_audio TEXT;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN last_ip TEXT;");
         executeSQLSilent("ALTER TABLE users ADD COLUMN last_mac TEXT;");
         executeSQLSilent("ALTER TABLE maps ADD COLUMN frag_record INTEGER DEFAULT 0;");
@@ -399,11 +418,28 @@ bool Database::userExistsById(int id) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+bool Database::findAccountGuids(const std::string& suffix, std::vector<std::string>& matches) {
+    matches.clear();
+    const char* sql = suffix.size() == 40
+        ? "SELECT guid FROM users WHERE guid = ? COLLATE NOCASE LIMIT 2"
+        : "SELECT guid FROM users WHERE length(guid)=40 AND substr(guid,-length(?1)) = ?1 COLLATE NOCASE LIMIT 2";
+    sqlite3_stmt* stmt = nullptr;
+    if (!isOpen || sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+        return false;
+    int rc = sqlite3_bind_text(stmt, 1, suffix.c_str(), -1, SQLITE_TRANSIENT);
+    if (rc == SQLITE_OK) {
+        while ((rc = sqlite3_step(stmt)) == SQLITE_ROW)
+            matches.emplace_back(reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0)));
+    }
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE;
+}
+
 bool Database::getUserData(const std::string& guid, UserData& data) {
     if (!isOpen || !db) return false;
 
     const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, "
-                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat, xp_saved_at "
+                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat, xp_saved_at, notes, greeting_audio "
                       "FROM users WHERE guid = ? LIMIT 1;";
     sqlite3_stmt* stmt = nullptr;
     
@@ -435,6 +471,9 @@ bool Database::getUserData(const std::string& guid, UserData& data) {
         
         const char* greeting = (const char*)sqlite3_column_text(stmt, 8);
         data.greeting = greeting ? greeting : "";
+        const char* audio = reinterpret_cast<const char*>(sqlite3_column_text(stmt, sqlite3_column_count(stmt) - 1));
+        data.greetingAudio = audio ? audio : "";
+        data.notes = readNotes(stmt, sqlite3_column_count(stmt) - 2);
         
         const char* xp_skills = (const char*)sqlite3_column_text(stmt, 9);
         data.xp_skills = xp_skills ? xp_skills : "";
@@ -466,7 +505,7 @@ bool Database::getUserDataById(int id, UserData& data) {
     if (!isOpen || !db) return false;
 
     const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, "
-                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat, xp_saved_at "
+                      "muted, muteTime, muteExpiry, muteReason, muteAuthority, nospam_expiry, nospam_last_chat, xp_saved_at, notes, greeting_audio "
                       "FROM users WHERE id = ? LIMIT 1;";
     sqlite3_stmt* stmt = nullptr;
     
@@ -498,6 +537,9 @@ bool Database::getUserDataById(int id, UserData& data) {
         
         const char* greeting = (const char*)sqlite3_column_text(stmt, 8);
         data.greeting = greeting ? greeting : "";
+        const char* audio = reinterpret_cast<const char*>(sqlite3_column_text(stmt, sqlite3_column_count(stmt) - 1));
+        data.greetingAudio = audio ? audio : "";
+        data.notes = readNotes(stmt, sqlite3_column_count(stmt) - 2);
         
         const char* xp_skills = (const char*)sqlite3_column_text(stmt, 9);
         data.xp_skills = xp_skills ? xp_skills : "";
@@ -524,6 +566,28 @@ bool Database::getUserDataById(int id, UserData& data) {
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+
+bool Database::editUserProfile(const std::string& guid, int level, const std::string* greeting, const std::string* audio, const std::vector<std::string>* notes) {
+    if (!isOpen || !db) return false;
+    sqlite3_stmt* stmt = nullptr;
+    const char* sql = "UPDATE users SET level=coalesce(?1,level), greeting=coalesce(?2,greeting), greeting_audio=coalesce(?4,greeting_audio), notes=coalesce(?5,notes) WHERE guid=?3";
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    std::string packed;
+    if (notes) {
+        for (const std::string& note : *notes) {
+            packed.append(note);
+            packed.push_back(0);
+        }
+    }
+    bool ok = (!notes || sqlite3_bind_blob(stmt, 5, packed.c_str(), static_cast<int>(packed.size()), SQLITE_TRANSIENT) == SQLITE_OK) &&
+              (level < 0 || sqlite3_bind_int(stmt, 1, level) == SQLITE_OK) &&
+              (!greeting || sqlite3_bind_text(stmt, 2, greeting->c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK) &&
+              (!audio || sqlite3_bind_text(stmt, 4, audio->c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK) &&
+              sqlite3_bind_text(stmt, 3, guid.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+              sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db) == 1;
+    sqlite3_finalize(stmt);
+    return ok;
+}
 
 bool Database::setLevel(int id, int level) {
     if (!isOpen || !db) return false;
@@ -1238,7 +1302,7 @@ bool Database::searchUsersByName(const std::string& name, std::vector<UserData>&
 
     users.clear();
     
-    const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, muted "
+    const char* sql = "SELECT id, guid, level, lastSeen, name, hwid, title, commands, greeting, xp_skills, muted, notes, greeting_audio "
                       "FROM users WHERE name LIKE ? ESCAPE '\\' ORDER BY lastSeen DESC;";
     sqlite3_stmt* stmt = nullptr;
     
@@ -1282,6 +1346,9 @@ bool Database::searchUsersByName(const std::string& name, std::vector<UserData>&
         
         const char* greeting = (const char*)sqlite3_column_text(stmt, 8);
         data.greeting = greeting ? greeting : "";
+        const char* audio = reinterpret_cast<const char*>(sqlite3_column_text(stmt, sqlite3_column_count(stmt) - 1));
+        data.greetingAudio = audio ? audio : "";
+        data.notes = readNotes(stmt, sqlite3_column_count(stmt) - 2);
         
         const char* xp_skills = (const char*)sqlite3_column_text(stmt, 9);
         data.xp_skills = xp_skills ? xp_skills : "";

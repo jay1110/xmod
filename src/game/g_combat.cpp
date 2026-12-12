@@ -193,7 +193,7 @@ void TossClientItems( gentity_t *self ) {
 	
 	// Jaybird - Drop ammo or health on death for respective class
 	if (self->client->sess.playerType == PC_MEDIC) {
-		for (i = 0; i < g_dropHealth.integer; i++) {
+		for (i = 0; i < g_dropHealth.integer && G_AvailableEntitySlots() > MAX_CLIENTS; i++) {
 			item = BG_FindItemForClassName("item_health");
 			ent = Drop_Item(self, item, crandom() * 360, qfalse);
 			G_SchedulePackSink(ent, g_medPackSinkDelay.integer);
@@ -202,7 +202,7 @@ void TossClientItems( gentity_t *self ) {
 
 	if (self->client->sess.playerType == PC_FIELDOPS) {
 
-		for (i = 0; i < g_dropAmmo.integer; i++) {
+		for (i = 0; i < g_dropAmmo.integer && G_AvailableEntitySlots() > MAX_CLIENTS; i++) {
 			item = BG_FindItemForClassName("weapon_magicammo");
 			ent = Drop_Item(self, item, crandom() * 360, qfalse);
 			G_SchedulePackSink(ent, g_ammoPackSinkDelay.integer);
@@ -982,6 +982,11 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 		attacker = &g_entities[ENTITYNUM_WORLD];
 	}
 
+    if (cvars::gameState.ivalue != GS_PLAYING && match_warmupDamage.integer == 1 &&
+        targ != attacker && targ->client && attacker->client && OnSameTeam(targ, attacker)) {
+        return;
+    }
+
 	// Arnout: invisible entities can't be damaged
 	if( targ->entstate == STATE_INVISIBLE ||
 		targ->entstate == STATE_UNDERCONSTRUCTION ) {
@@ -1024,7 +1029,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 		}
 
 		// check for team
-		if( G_GetTeamFromEntity( inflictor ) == G_GetTeamFromEntity( targ ) ) {
+		if( !(g_friendlyFire.integer & FF_AFFECTS_MOVERS) && G_GetTeamFromEntity( inflictor ) == G_GetTeamFromEntity( targ ) ) {
 			return;
 		}
 	} else if ( targ->s.eType == ET_EXPLOSIVE ) {
@@ -1118,7 +1123,9 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 		knockback = int( knockback * 0.5f );
 
 	// Friendly fire knockback - disable unless FF_KNOCKBACK flag is set
-	if( targ->client && (g_friendlyFire.integer & FF_ENABLE) && OnSameTeam(targ, attacker) && !(g_friendlyFire.integer & FF_KNOCKBACK) ) {
+	const bool friendlyDamageEnabled = (g_friendlyFire.integer & FF_ENABLE) ||
+        (mod == MOD_LANDMINE && targ->client && (g_friendlyFire.integer & FF_LANDMINE_HURT));
+	if( targ->client && friendlyDamageEnabled && OnSameTeam(targ, attacker) && !(g_friendlyFire.integer & FF_KNOCKBACK) ) {
 		knockback = 0;
 	}
 	
@@ -1171,7 +1178,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
     if (!(dflags & DAMAGE_NO_PROTECTION)
         && targ != attacker
         && OnSameTeam( targ, attacker )
-        && !(g_friendlyFire.integer & FF_ENABLE))
+        && !friendlyDamageEnabled)
     {
         return;
     }

@@ -2619,6 +2619,7 @@ void CG_QueueMusic( void );
 
 void CG_UpdateCvars( void );
 void CG_ClearForcedCvars();
+void CG_ReadSnapshotRate();
 void CG_UpdateForcedCvars();
 void CG_ReceiveForcedCvar(bool range);
 
@@ -2839,7 +2840,7 @@ void CG_PrecacheFXSounds( void );
 // cg_ents.c
 //
 void CG_SetEntitySoundPosition( centity_t *cent );
-void CG_AddPacketEntities( void );
+void CG_AddPacketEntities(qboolean drawViewWeapon = qfalse);
 void CG_Beam( centity_t *cent );
 void CG_AdjustPositionForMover( const vec3_t in, int moverNum, int fromTime, int toTime, vec3_t out, vec3_t outDeltaAngles );
 void CG_AddCEntity( centity_t *cent );

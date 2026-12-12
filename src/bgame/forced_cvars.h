@@ -24,6 +24,7 @@ class XmodForcedCvars {
     struct Rule { std::string value, minimum, maximum; bool range; };
     std::map<std::string, Rule> rules;
 public:
+    bool controlsSnaps() const { return rules.count("snaps") != 0; }
     void clear() { rules.clear(); }
     bool set(std::string name, const std::string& value, const std::string& maximum = "", bool range = false) {
         if (!XmodCvarNameValid(name) || value.size() >= 128 || maximum.size() >= 128) return false;

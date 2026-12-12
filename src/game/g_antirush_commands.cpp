@@ -92,12 +92,19 @@ bool pointId(int client, const std::string& text, size_t& result) {
     result = ids[id - 1];
     return true;
 }
+int objectiveType(const char* classname) {
+    static const char* const classes[] = {"team_CTF_redflag", "team_CTF_blueflag", "func_explosive",
+        "func_constructible", "func_invisible_user", "trigger_multiple"};
+    for (int i = 0; i < 6; ++i) if (!Q_stricmp(classname, classes[i])) return i + 1;
+    return 0;
+}
 bool candidate(const gentity_t& ent, bool trick) {
     if (!ent.inuse || !ent.classname) return false;
     const std::string classname = lower(ent.classname);
     if (trick) return classname.find("dynamite") != std::string::npos;
-    return classname == "team_wolf_objective" || classname == "team_ctf_redflag" ||
-           classname == "team_ctf_blueflag" || classname == "trigger_objective_info" || classname == "func_explosive";
+    const int type = objectiveType(ent.classname);
+    if (type == 1 || type == 2) return !(ent.flags & FL_DROPPED_ITEM);
+    return type || classname == "team_wolf_objective" || classname == "trigger_objective_info";
 }
 bool nearby(int client, const vec3_t position, float range) {
     return client < 0 || DistanceSquared(g_entities[client].client->ps.origin, position) <= range * range;
@@ -105,8 +112,11 @@ bool nearby(int client, const vec3_t position, float range) {
 std::string describePoint(const Point& point) {
     std::ostringstream out;
     out << (point.trickplant ? "trickplant" : "antirush") << " name='" << point.name << "' position="
-        << point.origin[0] << ',' << point.origin[1] << ',' << point.origin[2]
-        << " radius=" << point.radius << " covert=" << point.covertRadius << " engineer=" << point.engineerRadius;
+        << point.origin[0] << ',' << point.origin[1] << ',' << point.origin[2];
+    if (point.objectiveType >= 5) out << " model=" << point.brushModel << " event=" << point.value;
+    else if (point.objectiveType >= 3) out << " model=" << point.brushModel << " covert=" << point.covertRadius << " engineer=" << point.engineerRadius;
+    else if (point.objectiveType) out << " type=" << point.objectiveType << " density=" << point.value;
+    else out << " radius=" << point.radius << " covert=" << point.covertRadius << " engineer=" << point.engineerRadius;
     return out.str();
 }
 std::string fullCommand(const std::vector<std::string>& args) {
@@ -121,8 +131,12 @@ void pointSummary(int client, bool showDistance) {
     for (size_t i = 0; i < ids.size(); ++i) {
         const Point& p = state.points[ids[i]];
         std::ostringstream out;
-        out << i + 1 << ": " << (p.trickplant ? "trickplant" : p.name) << " radius=" << p.radius;
-        if (!p.trickplant) out << " covert=" << p.covertRadius << " engineer=" << p.engineerRadius;
+        out << i + 1 << ": " << (p.trickplant ? "trickplant" : p.name);
+        if (p.objectiveType >= 3) out << " type=" << p.objectiveType << " model=" << p.brushModel;
+        else if (p.objectiveType) out << " type=" << p.objectiveType << " density=" << p.value;
+        else out << " radius=" << p.radius;
+        if (p.objectiveType >= 5) out << " event=" << p.value;
+        if (!p.trickplant && (!p.objectiveType || p.objectiveType == 3 || p.objectiveType == 4)) out << " covert=" << p.covertRadius << " engineer=" << p.engineerRadius;
         if (showDistance && client >= 0) out << " distance=" << Distance(p.origin, g_entities[client].client->ps.origin);
         out << " (" << p.origin[0] << ' ' << p.origin[1] << ' ' << p.origin[2] << ')';
         reply(client, out.str());
@@ -156,11 +170,30 @@ void scanOrSave(int client, bool trick, const std::vector<std::string>& args) {
     Point point;
     point.trickplant = trick;
     point.name = trick ? "" : sanitizeText(entityName(&g_entities[id]));
-    point.radius = range;
+    const gentity_t& ent = g_entities[id];
+    point.objectiveType = trick ? 0 : objectiveType(ent.classname);
+    if (point.objectiveType >= 3) {
+        point.brushModel = ent.model ? ent.model : "";
+        if (point.brushModel.size() < 2 || point.brushModel[0] != '*' ||
+            point.brushModel.find_first_not_of("0123456789", 1) != std::string::npos) {
+            reply(client, "Cannot save objective without a stable brush model."); return;
+        }
+    } else if (point.objectiveType) {
+        if (ent.s.density < 0) { reply(client, "Cannot read collectible density."); return; }
+        point.value = ent.s.density;
+    } else point.radius = range;
     VectorCopy(position, point.origin);
     for (const auto& old : state.points) {
-        if (old.trickplant == trick && old.name == point.name && DistanceSquared(old.origin, position) < 1) {
-            reply(client, "This point is already saved. Use /aa edit to change its radius.");
+        if (old.trickplant != trick || old.objectiveType != point.objectiveType) continue;
+        bool same = false;
+        if (point.objectiveType >= 3) same = old.brushModel == point.brushModel;
+        else if (point.objectiveType) {
+            same = true;
+            for (int axis = 0; axis < 3; ++axis)
+                if (std::round(old.origin[axis] * 1000.0) != std::round(position[axis] * 1000.0)) same = false;
+        } else same = old.name == point.name && DistanceSquared(old.origin, position) < 1;
+        if (same) {
+            reply(client, "This point is already saved. Use /aa edit to change it.");
             return;
         }
     }
@@ -250,9 +283,9 @@ void execute(int client, std::vector<std::string> args, bool mode) {
     const std::string& cmd = args[0];
     if (cmd == "help") {
         reply(client, "^3Xmod Antirush / AutoAdmin commands:");
-        reply(client, "/aa info | list | distance");
+        reply(client, "/aa info | list | distance | events");
         reply(client, "/aa antirush [entity ID] | trickplant [entity ID]");
-        reply(client, "/aa edit <point ID> <radius or name>");
+        reply(client, "/aa edit <point ID> <radius, name or trigger event ID; 0 = match start>");
         reply(client, "/aa edit <point ID> c|e <charge drain radius; 0 disables>");
         reply(client, "/aa remove <point ID>");
         reply(client, "/aa addguid <player slot> | removeguid [list ID] (also C/antirush)");
@@ -263,6 +296,12 @@ void execute(int client, std::vector<std::string> args, bool mode) {
         reply(client, "Protect fraction=" + std::to_string(state.settings.protectFraction) + "; edits save to antirush/maps/" + state.mapName + ".cfg");
         reply(client, "Configured maps:");
         for (const auto& map : configuredMaps()) reply(client, map);
+    } else if (cmd == "events") {
+        const auto& events = eventHistory();
+        if (events.empty()) reply(client, "No logged popup or announcement seen yet.");
+        for (size_t i = 0; i < events.size(); ++i)
+            reply(client, std::to_string(i + 1) + " [" + std::to_string(events[i].time / 1000) + "s, " +
+                (events[i].inMatch ? "match" : "outside match") + "] " + events[i].message);
     } else if (cmd == "list" || cmd == "distance") {
         pointSummary(client, cmd == "distance");
     } else if (cmd == "antirush" || cmd == "trickplant") {
@@ -277,18 +316,41 @@ void execute(int client, std::vector<std::string> args, bool mode) {
         }
         if (!pointId(client, args[1], id)) return;
         auto points = state.points;
+        const auto previousEvents = state.events;
         const std::string previous = describePoint(points[id]);
         if (cmd == "remove") points.erase(points.begin() + id);
         else {
             Point& point = points[id];
             float distance;
             const auto option = lower(args[2]);
+            if ((point.objectiveType == 1 || point.objectiveType == 2) && (option == "c" || option == "e" || distanceValue(args[2], distance))) {
+                reply(client, "Collectible density is captured automatically; only the name can be edited."); return;
+            }
             if (option == "c" || option == "e") {
-                if (point.trickplant || args.size() != 4 || !distanceValue(args[3], distance)) {
+                if (point.trickplant || point.objectiveType >= 5 || args.size() != 4 || !distanceValue(args[3], distance)) {
                     reply(client, "Charge drain requires an antirush point and a finite radius from 0 to 100000."); return;
                 }
                 (option == "c" ? point.covertRadius : point.engineerRadius) = distance;
+            } else if (point.objectiveType >= 5 && args.size() == 3 && distanceValue(args[2], distance)) {
+                int historyId;
+                const auto& events = eventHistory();
+                if (!integer(args[2], historyId, static_cast<int>(events.size()))) {
+                    reply(client, "Choose an ID from /aa events, or 0 for match start."); return;
+                }
+                point.value = 0;
+                if (historyId) {
+                    const auto& message = events[historyId - 1].message;
+                    for (const auto& event : state.events)
+                        if (event.second == message) { point.value = event.first; break; }
+                    if (!point.value) {
+                        int id = 1;
+                        while (state.events.count(id)) ++id;
+                        state.events.emplace(id, message);
+                        point.value = id;
+                    }
+                }
             } else if (args.size() == 3 && distanceValue(args[2], distance)) {
+                if (point.objectiveType >= 3) { reply(client, "Use c or e to edit a class drain range."); return; }
                 if (distance == 0) { reply(client, "Protection radius must be positive."); return; }
                 point.radius = distance;
             } else {
@@ -310,7 +372,7 @@ void execute(int client, std::vector<std::string> args, bool mode) {
         }
         const std::string detail = cmd == "remove" ? "removed " + previous :
             "before=[" + previous + "] after=[" + describePoint(points[id]) + "]";
-        if (!savePoints(points)) { reply(client, "^1Could not save the map file; protection unchanged."); return; }
+        if (!savePoints(points)) { state.events = previousEvents; reply(client, "^1Could not save the map file; protection unchanged."); return; }
         changed();
         logChange(client, fullCommand(args), detail);
         reply(client, "^2Protection points saved.");

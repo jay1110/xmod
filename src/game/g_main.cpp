@@ -766,7 +766,7 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_currentCampaignMap,	"g_currentCampaignMap",		"0",	CVAR_WOLFINFO | CVAR_ROM, 0, },
 	
 	// configured by the server admin, points to the web pages for the server
-	{ &url, "URL", "", CVAR_ARCHIVE, 0, qfalse },
+	{ &url, "URL", "", CVAR_ARCHIVE | CVAR_SERVERINFO, 0, qfalse },
 
 	{ &g_letterbox, "cg_letterbox", "0", CVAR_TEMP	},
 	{ &bot_enable,	"bot_enable",	"0", 0			},
@@ -1764,6 +1764,7 @@ void G_UpdateCvars( void )
 	bool chargetimechanged = false;
 	bool xmodChanged     = false;
 	bool skillPolicyChanged = false;
+	bool antirushChanged = false;
 
     Cvar::update();
 
@@ -1788,7 +1789,13 @@ void G_UpdateCvars( void )
 
 			if(cv->modificationCount != cv->vmCvar->modificationCount) {
 				cv->modificationCount = cv->vmCvar->modificationCount;
+				if (cv->vmCvar == &g_debugSkills) {
+					if (g_debugSkills.integer >= 2) G_DebugOpenSkillLog();
+					else G_DebugCloseSkillLog();
+				}
 				if (G_IsSkillPolicyCvar(cv->vmCvar)) skillPolicyChanged = true;
+				if (cv->vmCvar == &g_antirush || cv->vmCvar == &g_antirushTime)
+					antirushChanged = true;
 
 				if ( cv->trackChange && !(cv->cvarFlags & CVAR_LATCH) ) {
 					trap_SendServerCommand( -1, va("print \"Server:[lof] %s [lon]changed to[lof] %s\n\"", cv->cvarName, cv->vmCvar->string ) );
@@ -1883,7 +1890,7 @@ void G_UpdateCvars( void )
 					// OSP - Update vote info for clients, if necessary
 					if(cv->vmCvar == &vote_allow_comp			|| cv->vmCvar == &vote_allow_gametype		||
 						cv->vmCvar == &vote_allow_kick			|| cv->vmCvar == &vote_allow_map			||
-						cv->vmCvar == &vote_allow_matchreset	||
+						cv->vmCvar == &vote_allow_matchreset || cv->vmCvar == &vote_allow_matchrestart || cv->vmCvar == &vote_allow_startmatch ||
 						cv->vmCvar == &vote_allow_mutespecs		|| cv->vmCvar == &vote_allow_nextmap		||
 						cv->vmCvar == &vote_allow_pub			|| cv->vmCvar == &vote_allow_referee		||
 						cv->vmCvar == &vote_allow_shuffleteamsxp	|| cv->vmCvar == &vote_allow_swapteams		||
@@ -1918,6 +1925,9 @@ void G_UpdateCvars( void )
 
 	if (skillPolicyChanged)
 		G_RefreshSkillPolicy();
+
+	if (antirushChanged && level.rawmapname[0])
+		G_AntiRushInit();
 
 	if(fToggles) {
 		trap_SetConfigstring(CS_SERVERTOGGLES, va("%d", level.server_settings));
@@ -3193,6 +3203,11 @@ G_LogPrintf
 Print to the logfile with a time stamp if it is open
 =================
 */
+void G_ObjectiveEvent(const char* line) {
+    if (g_logOptions.integer & LOGOPTS_OBJECTIVE) G_LogPrintf("%s", line);
+    else antirush::observeEvent(line);
+}
+
 void QDECL G_LogPrintf( const char *fmt, ... ) {
 	va_list		argptr;
 	char		string[4096];
@@ -3223,6 +3238,7 @@ void QDECL G_LogPrintf( const char *fmt, ... ) {
 	Q_vsnprintf( string + l, sizeof( string ) - l, fmt, argptr );
 	va_end( argptr );
 
+	antirush::observeEvent(string + l);
 	if ( g_dedicated.integer ) {
 		G_Printf( "%s", string + l );
 	}

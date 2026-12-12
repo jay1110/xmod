@@ -153,6 +153,10 @@ bool exists(const char* name) {
     return rules.count(str::toLowerCopy(name)) != 0;
 }
 
+bool anyConfigured() {
+    return !rules.empty();
+}
+
 int check(gentity_t* ent, char* name, const char* arg, qboolean referee) {
     const auto it = rules.find(str::toLowerCopy(name));
     if (it == rules.end()) return G_NOTFOUND;

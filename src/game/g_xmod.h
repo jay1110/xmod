@@ -328,6 +328,7 @@ namespace cache {
 #define LOGOPTS_REALTIME_LEGACY 16
 #define LOGOPTS_OBJECTIVE      32
 
+void G_ObjectiveEvent(const char* line);
 const char* G_LogSafeText(const char* text);
 const char* G_ObjectiveLogName(const gentity_t* ent);
 
@@ -351,7 +352,7 @@ void     Cmd_DropWeapon_f        ( gentity_t* );
 void     G_PlaySound_Cmd         ( );
 void     G_PlaySoundEnv_Cmd      ( );
 void     G_PrivateMessage        ( gentity_t* );
-void     G_AdminChat             ( gentity_t* );
+void     G_AdminChat             ( gentity_t*, const std::string& message );
 int      G_SkillForMOD           ( int );
 void     G_TeamDamageRestriction ( gentity_t* );
 int      G_TeamMaxArtillery      ( );

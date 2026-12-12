@@ -324,7 +324,7 @@ static void drawClassicLoadPanel(const char *info) {
         CG_Text_Paint_Centred_Ext(center, 340, .2f, .2f, colorWhite, *host ? host : "ETHost", 0, 26, 0, &bg_loadscreenfont2);
         for (int i = 0; i < MAX_MOTDLINES; ++i) {
             const char *line = CG_ConfigString(CS_CUSTMOTD + i);
-            if (!*line) break;
+            if (!*line) continue;
             CG_Text_Paint_Centred_Ext(center, 354 + 10 * i, .2f, .2f, colorWhite, line, 0, 26, 0, &bg_loadscreenfont2);
         }
         drawServerRules(info, 417);

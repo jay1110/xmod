@@ -2191,6 +2191,9 @@ void ClientUserinfoChanged( int clientNum ) {
     if (::xmod::g_sessions[clientNum] && ::xmod::g_sessions[clientNum]->isAuthenticated()) {
         if (connectedUsers[clientNum] && connectedUsers[clientNum] != &User::BAD) {
             // Ensure authenticated user's critical data is preserved
+            connectedUsers[clientNum]->notes = ::xmod::g_sessions[clientNum]->getNotes();
+            connectedUsers[clientNum]->greetingAudio = ::xmod::g_sessions[clientNum]->getGreetingAudio();
+            connectedUsers[clientNum]->greetingText = ::xmod::g_sessions[clientNum]->getGreetingText();
             connectedUsers[clientNum]->authLevel = ::xmod::g_sessions[clientNum]->getUserLevel();
             connectedUsers[clientNum]->fakeguid = ::xmod::g_sessions[clientNum]->isFakeGuid();
             

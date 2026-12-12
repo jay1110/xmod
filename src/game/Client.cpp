@@ -487,7 +487,8 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
 
     const bool onSameTeam = OnSameTeam(&gentity, &actor.gentity);
 
-    if (damage <= 0)
+    if (damage <= 0 || (cvars::gameState.ivalue != GS_PLAYING && match_warmupDamage.integer == 1 &&
+                        this != &actor && onSameTeam))
         return;
 
     int take = damage;

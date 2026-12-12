@@ -141,10 +141,13 @@ def main():
         assert archive.read("xmod/votes.db") == (ROOT / "pkg/votes.db.sample").read_bytes()
         assert "xmod/antirush/antirush.cfg" in archive.namelist()
         assert archive.read("xmod/jxac/jxac_md5.cfg") == (ROOT / "pkg/jxac/jxac_md5.cfg").read_bytes()
-        assert sum(name.startswith("xmod/antirush/maps/") for name in archive.namelist()) == 30
+        presets = {f"xmod/antirush/maps/{p.name}": p for p in (ROOT / "pkg/antirush/maps").glob("*.cfg")}
+        assert presets and {name for name in archive.namelist() if name.startswith("xmod/antirush/maps/")} == presets.keys()
+        for name, source in presets.items():
+            assert archive.read(name) == source.read_bytes()
         assert not any(name.startswith("xmod/vpn/") or name.endswith((".sqlite", ".db", ".log", ".cache", ".bak"))
                        for name in archive.namelist() if name != "xmod/votes.db")
-    print(f"Verified {archive_path}: {len(modules)} modules; server.cfg, xmod.cfg, blank server-private.cfg and 30 loose Antirush map presets")
+    print(f"Verified {archive_path}: {len(modules)} modules; server.cfg, xmod.cfg, blank server-private.cfg and {len(presets)} loose Antirush map presets")
 
 
 if __name__ == "__main__":

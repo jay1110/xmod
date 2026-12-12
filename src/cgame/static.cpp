@@ -103,10 +103,10 @@ namespace objects {
     Cvar cl_mac        ( "cl_mac",        "", CVAR_ROM | CVAR_USERINFO );
     Cvar cl_maxpackets ( "cl_maxpackets", "30", 0, cb_cl_maxpackets );
     Cvar cl_rate       ( "rate",          "" );
-    Cvar cl_snaps      ( "snaps",         "",   0, cb_cl_snaps );
+    Cvar cl_snaps      ( "snaps",         "",   0 );
     Cvar cl_timeNudge  ( "cl_timeNudge",  "0",  0, cb_cl_timeNudge );
 
-    Cvar sv_fps     ( "sv_fps",     "20", 0, cb_sv_fps );
+    Cvar sv_fps     ( "sv_fps",     "20", 0 );
     Cvar sv_maxRate ( "sv_maxRate", "90000" );
 } // namespace objects
 

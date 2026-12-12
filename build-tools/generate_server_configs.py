@@ -29,6 +29,8 @@ STARTER_OVERRIDES = {
     "g_teamForceBalance": "1", "omnibot_enable": "0",
 }
 NOTES = {
+    "g_friendlyFire": "Add the desired bits: 1 enables team damage, 2 halves damage to teammates, 4 reflects eligible damage to the attacker, 8 allows explosive damage to friendly vehicles, 16 enables knockback on friendly hits, 64 allows landmine damage to teammates. Bits 8 and 64 also work with bit 1 off. Example: 66 allows half landmine damage while friendly bullets cause no damage.",
+    "g_reflectFriendlyFire": "Percentage of eligible team damage reflected to the attacker with g_friendlyFire bit 4. Reflection is calculated before bit 2 halves damage to the teammate. Example: with mask 7 and 50 percent, 20 incoming damage costs each player 10 HP.",
     **dict.fromkeys(("g_maxLevelBattleSense", "g_maxLevelEngineer", "g_maxLevelMedic",
                      "g_maxLevelFieldOp", "g_maxLevelLightWeapons", "g_maxLevelSoldier",
                      "g_maxLevelCovertOp"),

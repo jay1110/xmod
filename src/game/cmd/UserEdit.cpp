@@ -1,4 +1,6 @@
 #include <bgame/impl.h>
+#include <game/xmod_database.h>
+#include <game/xmod_globals.h>
 
 namespace cmd {
 
@@ -43,6 +45,13 @@ UserEdit::doExecute( Context& txt )
     if (isHigherLevelError( user, txt ))
         return PA_ERROR;
 
+    int newLevel = -1;
+    bool editGreeting = false;
+    string newGreeting;
+    bool editAudio = false;
+    string newAudio;
+    vector<string> notes = user.notes;
+
     // parse options
     string shead = "-" + _name;
     str::toUpper( shead );
@@ -61,102 +70,105 @@ UserEdit::doExecute( Context& txt )
         str::toLower( s );
 
         if (s == "-gtext") {
-            str::concatArgs( txt._args, user.greetingText, ++i );
-            buf << "modified greeting text: " << xvalue( user.greetingText );
+            editGreeting = true;
+            str::concatArgs( txt._args, newGreeting, ++i );
+            buf << "modified greeting text: " << xvalue( newGreeting );
             break;
         }
 
         if (s == "-gaudio") {
-            str::concatArgs( txt._args, user.greetingAudio, ++i );
-            buf << "modified greeting audio: " << xvalue( user.greetingAudio );
+            editAudio = true;
+            str::concatArgs( txt._args, newAudio, ++i );
+            buf << "modified greeting audio: " << xvalue( newAudio );
             break;
         }
 
         if (s == "-nadd") {
-            if (!(user.notes.size() < User::notesMax)) {
-                txt._ebuf << "Notes are full: " << (int)user.notes.size() << " lines";
+            if (!(notes.size() < User::notesMax)) {
+                txt._ebuf << "Notes are full: " << (int)notes.size() << " lines";
                 return PA_ERROR;
             }
 
             str::concatArgs( txt._args, s, ++i );
-            user.notes.push_back( s );
-            buf << "added note line " << (int)user.notes.size() << ": " << xvalue( s );
+            notes.push_back( s );
+            buf << "added note line " << (int)notes.size() << ": " << xvalue( s );
             break;
         }
 
         if (s == "-ndelete") {
-            if (user.notes.empty()) {
+            if (notes.empty()) {
                 txt._ebuf << "Notes are empty";
                 return PA_ERROR;
             }
 
             s = txt._args[++i];
-            int line = atoi( s.c_str() );
+            int line;
 
-            if (line < 1) {
+            if (!Page::number(s, line) || line < 1) {
                 txt._ebuf << "minimum LINE is 1";
                 return PA_ERROR;
             }
 
-            if (line > (int)user.notes.size()) {
-                txt._ebuf << "maximum LINE is " << (int)user.notes.size();
+            if (line > (int)notes.size()) {
+                txt._ebuf << "maximum LINE is " << (int)notes.size();
                 return PA_ERROR;
             }
 
-            vector<string>::iterator it = user.notes.begin() + (line-1);
+            vector<string>::iterator it = notes.begin() + (line-1);
             s = *it;
-            user.notes.erase( it );
+            notes.erase( it );
             buf << "deleted note line " << line << ": " << xvalue( s );
             break;
         }
 
         if (s == "-nedit") {
-            if (user.notes.empty()) {
+            if (notes.empty()) {
                 txt._ebuf << "Notes are empty";
                 return PA_ERROR;
             }
 
             s = txt._args[++i];
-            int line = atoi( s.c_str() );
+            int line;
 
-            if (line < 1) {
+            if (!Page::number(s, line) || line < 1) {
                 txt._ebuf << "minimum LINE is 1";
                 return PA_ERROR;
             }
 
-            if (line > (int)user.notes.size()) {
-                txt._ebuf << "maximum LINE is " << (int)user.notes.size();
+            if (line > (int)notes.size()) {
+                txt._ebuf << "maximum LINE is " << (int)notes.size();
                 return PA_ERROR;
             }
 
-            str::concatArgs( txt._args, user.notes[line-1], ++i );
-            buf << "edited note line " << line << ": " << xvalue( user.notes[line-1] );
+            str::concatArgs( txt._args, notes[line-1], ++i );
+            buf << "edited note line " << line << ": " << xvalue( notes[line-1] );
             break;
         }
 
         if (s == "-ninsert") {
-            if (!(user.notes.size() < User::notesMax)) {
-                txt._ebuf << "Notes are full: " << (int)user.notes.size() << " lines";
+            if (!(notes.size() < User::notesMax)) {
+                txt._ebuf << "Notes are full: " << (int)notes.size() << " lines";
                 return PA_ERROR;
             }
 
             s = txt._args[++i];
-            int line = atoi( s.c_str() );
+            int line;
 
-            if (line < 1) {
+            if (!Page::number(s, line) || line < 1) {
                 txt._ebuf << "minimum LINE is 1";
                 return PA_ERROR;
             }
 
-            if (!user.notes.empty() && line > (int)user.notes.size()) {
-                txt._ebuf << "maximum LINE is " << (int)user.notes.size();
+            const int maxLine = notes.empty() ? 1 : (int)notes.size();
+            if (line > maxLine) {
+                txt._ebuf << "maximum LINE is " << maxLine;
                 return PA_ERROR;
             }
 
             str::concatArgs( txt._args, s, ++i );
-            vector<string>::iterator it = user.notes.begin() + (line-1);
-            user.notes.insert( it, s );
-            buf << "inserted note line " << line << ": " << xvalue( user.notes[line-1] );
+            vector<string>::iterator it = notes.begin() + (line-1);
+            notes.insert( it, s );
+            buf << "inserted note line " << line << ": " << xvalue( notes[line-1] );
             break;
         }
 
@@ -236,7 +248,11 @@ UserEdit::doExecute( Context& txt )
                 return PA_ERROR;
             }
 
-            user.authLevel = lev.level;
+            if (lev.level > txt._user.authLevel) {
+                txt._ebuf << "You cannot set a level higher than your own.";
+                return PA_ERROR;
+            }
+            newLevel = lev.level;
 
             buf << xvalue( user.namex ) << "'s level set to " << xvalue( lev.level );
         }
@@ -245,6 +261,24 @@ UserEdit::doExecute( Context& txt )
         }
     }
 
+    const bool editNotes = notes != user.notes;
+    if (newLevel >= 0 || editGreeting || editAudio || editNotes) {
+        if (!::xmod::g_database || !::xmod::g_database->editUserProfile(user.guid, newLevel, editGreeting ? &newGreeting : nullptr, editAudio ? &newAudio : nullptr, editNotes ? &notes : nullptr)) {
+            txt._ebuf << "Could not save the user profile.";
+            return PA_ERROR;
+        }
+        if (newLevel >= 0) user.authLevel = newLevel;
+        if (editNotes) user.notes = notes;
+        if (editAudio) user.greetingAudio = newAudio;
+        if (editGreeting) user.greetingText = newGreeting;
+        for (int slot = 0; slot < MAX_CLIENTS; ++slot) {
+            if (connectedUsers[slot] != &user) continue;
+            if (newLevel >= 0) ::xmod::setClientLevel(slot, newLevel);
+            if (editNotes && ::xmod::g_sessions[slot]) ::xmod::g_sessions[slot]->setNotes(notes);
+            if (editAudio) ::xmod::setClientGreetingAudio(slot, newAudio);
+            if (editGreeting) ::xmod::setClientGreetingText(slot, newGreeting);
+        }
+    }
     printChat( txt._client, buf );
     return PA_NONE;
 }

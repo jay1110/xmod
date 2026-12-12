@@ -378,15 +378,44 @@ static void drawTeamSummary(float x, float y, float w, team_t team, float fade) 
 	           muted,font,w*.35f-4,true);
 }
 
+static void drawIntermissionTeams(float x, float top, float width, float bottom,
+                                  float fade, score_t *const *rows) {
+	const float gap = 6.f;
+	const float colWidth = (width - gap) * .5f;
+	const int axis = cg.teamPlayers[TEAM_AXIS];
+	const int allies = cg.teamPlayers[TEAM_ALLIES];
+	const int specs = cg.teamPlayers[TEAM_SPECTATOR];
+	const int teamRows = axis > allies ? axis : allies;
+	const int totalRows = teamRows + (specs + 1) / 2;
+	const float header = 35.f;
+	const float available = bottom - top - header - (specs ? gap + 21.f : 0.f);
+	const float pitch = totalRows && available < 18.f * totalRows ? available / totalRows : 18.f;
+
+	for (int side = 0; side < 2; ++side) {
+		const rosterColumn_t col = { x + side * (colWidth + gap), colWidth };
+		const team_t team = side ? TEAM_ALLIES : TEAM_AXIS;
+		drawTeamSummary(col.x, top, col.width, team, fade);
+		drawRosterHeading(col, top + 21.f, team, fade);
+		for (int i = 0; i < cg.teamPlayers[team]; ++i) {
+			drawRosterRow(col, top + header + i * pitch, pitch, i,
+			              rows[(side ? axis : 0) + i], fade);
+		}
+	}
+	if (specs) {
+		const float y = top + header + teamRows * pitch + gap;
+		drawTeamSummary(x, y, width, TEAM_SPECTATOR, fade);
+		for (int i = 0; i < specs; ++i) {
+			const rosterColumn_t col = { x + (i % 2) * (colWidth + gap), colWidth };
+			drawRosterRow(col, y + 21.f + (i / 2) * pitch, pitch, i / 2, rows[axis + allies + i], fade);
+		}
+	}
+}
+
 static void drawRoster(float x, float top, float w, float bottom, float fade, score_t *const *rows, int count) {
 	const float gap = 6;
-	const float summaryWidth = (w-2*gap)/3;
-	for (int team = TEAM_AXIS; team <= TEAM_SPECTATOR; ++team)
-		drawTeamSummary(x+(team-TEAM_AXIS)*(summaryWidth+gap),top,summaryWidth,(team_t)team,fade);
-	top += 24;
 	// The debrief chat owns the lower quarter of the screen. A third column
 	// gives a full server legible rows even during stopwatch intermission.
-	const int columns = count > 44 && bottom-top < 320 ? 3 : 2;
+	const int columns = count > 44 && bottom-top-24 < 320 ? 3 : 2;
 	int cuts[4] = { 0 };
 	float pitch = 18.f;
 	for (int c = 0; c < columns; ++c) {
@@ -396,7 +425,7 @@ static void drawRoster(float x, float top, float w, float bottom, float fade, sc
 		int headings = 1;
 		for (int i = start+1; i < end; ++i)
 			if (rosterTeam(rows[i]) != rosterTeam(rows[i-1])) ++headings;
-		const float space = (bottom-top-14*headings)/(end-start);
+		const float space = (bottom-top-35*headings)/(end-start);
 		if (space < pitch) pitch = space;
 	}
 	const float colWidth = (w-gap*(columns-1))/columns;
@@ -406,6 +435,8 @@ static void drawRoster(float x, float top, float w, float bottom, float fade, sc
 		for (int i = cuts[c]; i < cuts[c+1]; ++i) {
 			team_t team = rosterTeam(rows[i]);
 			if (i == cuts[c] || team != rosterTeam(rows[i-1])) {
+				drawTeamSummary(col.x,y,col.width,team,fade);
+				y += 21;
 				drawRosterHeading(col,y,team,fade);
 				y += 14;
 			}
@@ -958,6 +989,7 @@ qboolean CG_DrawScoreboard( void ) {
 
 	if (cgs.gametype == GT_WOLF_STOPWATCH && cg.snap->ps.pm_type == PM_INTERMISSION)
 		y = WM_DrawInfoLine(x,y,fade);
-	drawRoster(x,y,width,bottom-10,fade,rows,count);
+	if (debrief) drawIntermissionTeams(x, y, width, bottom-10, fade, rows);
+	else drawRoster(x,y,width,bottom-10,fade,rows,count);
 	return qtrue;
 }

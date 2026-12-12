@@ -81,6 +81,7 @@ void Session::reset() {
     timestamp = 0;
     greetingText.clear();
     greetingAudio.clear();
+    notes.clear();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -139,6 +140,9 @@ bool Session::guidReceived(const std::string& hashedGuid, const std::string& has
         // Existing user
         userId = userData.id;
         userLevel = userData.level;
+        greetingText = userData.greeting;
+        greetingAudio = userData.greetingAudio;
+        notes = userData.notes;
         authenticated = true;
         fakeguid = false;
 
@@ -172,6 +176,9 @@ bool Session::guidReceived(const std::string& hashedGuid, const std::string& has
             if (db->getUserData(guid, userData)) {
                 userId = userData.id;
                 userLevel = userData.level;
+                greetingText = userData.greeting;
+                greetingAudio = userData.greetingAudio;
+                notes = userData.notes;
                 authenticated = true;
                 fakeguid = false;
                 G_Printf("^2[SQLite] SUCCESS: New user created (ID=%d, level=%d)\n", userId, userLevel);
@@ -294,6 +301,9 @@ bool Session::getUserAndLevelData() {
     UserData userData;
     if (db->getUserDataById(userId, userData)) {
         userLevel = userData.level;
+        greetingText = userData.greeting;
+        greetingAudio = userData.greetingAudio;
+        notes = userData.notes;
         return true;
     }
 

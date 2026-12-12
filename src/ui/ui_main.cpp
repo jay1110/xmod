@@ -2145,13 +2145,19 @@ static void UI_DrawCampaignMapPreview(rectDef_t *rect, float scale, vec4_t color
 	}
 }
 
-static void UI_DrawMissionBriefingMap( rectDef_t* rect ) {
-	char buffer[64];
-	static qhandle_t image = -1;
+static const char* UI_MissionMapName() {
+	char info[MAX_INFO_STRING];
+	trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
+	return Info_ValueForKey(info, "mapname");
+}
 
-	if(image == -1) {
-		trap_Cvar_VariableStringBuffer( "mapname", buffer, 64 );
-		image = trap_R_RegisterShaderNoMip( va( "levelshots/%s_cc.tga", buffer ) );
+static void UI_DrawMissionBriefingMap( rectDef_t* rect ) {
+	static char cachedMap[MAX_QPATH];
+	static qhandle_t image;
+	const char* map = UI_MissionMapName();
+	if (Q_stricmp(cachedMap, map)) {
+		Q_strncpyz(cachedMap, map, sizeof(cachedMap));
+		image = *map ? trap_R_RegisterShaderNoMip(va("levelshots/%s_cc.tga", map)) : 0;
 	}
 
 	if(image) {
@@ -2162,12 +2168,10 @@ static void UI_DrawMissionBriefingMap( rectDef_t* rect ) {
 }
 
 static void UI_DrawMissionBriefingTitle(rectDef_t *rect, float scale, vec4_t color, int textStyle) {
-	char buffer[64];
 	mapInfo* mi;
 
-	trap_Cvar_VariableStringBuffer( "mapname", buffer, 64 );
 	
-	mi = UI_FindMapInfoByMapname( buffer );
+	mi = UI_FindMapInfoByMapname( UI_MissionMapName() );
 	if(!mi) {
 		return;
 	}
@@ -2182,12 +2186,10 @@ static void UI_DrawMissionBriefingObjectives(rectDef_t *rect, float scale, vec4_
 	float y;
 	rectDef_t textRect;
 
-	char buffer[64];
 	mapInfo* mi;
 
-	trap_Cvar_VariableStringBuffer( "mapname", buffer, 64 );
 	
-	mi = UI_FindMapInfoByMapname( buffer );
+	mi = UI_FindMapInfoByMapname( UI_MissionMapName() );
 	if(!mi) {
 		return;
 	}
@@ -4718,7 +4720,8 @@ void UI_RunMenuScript(char **args) {
 			Menus_CloseAll();
 		} else if (Q_stricmp(name, "voteGeneric") == 0) {
 			const char *question = UI_Cvar_VariableString("ui_voteGeneric");
-			if (*question && !(int(trap_Cvar_VariableValue("cg_ui_voteFlags")) & CV_SVF_GENERIC)) {
+			trap_Cvar_VariableStringBuffer("cg_ui_voteFlags", buff, sizeof(buff));
+			if (*question && !(atoi(buff) & CV_SVF_GENERIC)) {
 				trap_Cmd_ExecuteText(EXEC_APPEND, va("callvote generic \"%s\"\n", question));
 			}
 			trap_Cvar_Set( "ui_voteGeneric", "" );
@@ -5238,7 +5241,8 @@ void UI_RunMenuScript(char **args) {
 			// we use ui_finalURL as an auxiliary variable to gather URLs from various sources
 			trap_openURL( UI_Cvar_VariableString("ui_finalURL") );
 		} else if (Q_stricmp(name, "clientCheckVote") == 0) {
-			int flags = int( trap_Cvar_VariableValue( "cg_ui_voteFlags" ));
+			trap_Cvar_VariableStringBuffer("cg_ui_voteFlags", buff, sizeof(buff));
+			const int flags = atoi(buff);
 
 			if(flags == VOTING_DISABLED) trap_Cvar_SetValue("cg_ui_novote", 1);
 			else trap_Cvar_SetValue("cg_ui_novote", 0);

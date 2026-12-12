@@ -887,6 +887,9 @@ void CG_ConfigStringModified( void )
             CG_QueueMusic();
             return;
 
+        case CS_SYSTEMINFO:
+            CG_ReadSnapshotRate();
+            break;
         case CS_SERVERINFO:
             CG_ParseServerinfo();
             return;

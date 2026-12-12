@@ -1740,17 +1740,13 @@ int QDECL G_SortPlayersByXP( const void *a, const void *b ) {
 int QDECL G_SortPlayersByXPRate( const void *a, const void *b ) {
 	gclient_t* cla = &level.clients[ *((int*)a) ];
 	gclient_t* clb = &level.clients[ *((int*)b) ];
-	float arate, brate;
+	const double elapsedA = static_cast<double>(level.time) - cla->pers.connectTime;
+	const double elapsedB = static_cast<double>(level.time) - clb->pers.connectTime;
+	if (elapsedA <= 0 || elapsedB <= 0)
+		return (elapsedA <= 0) - (elapsedB <= 0);
 
-	if(cla->pers.connectTime <= 0 &&
-		clb->pers.connectTime <= 0) return 0;
-	if(cla->pers.connectTime <= 0) return 1;
-	if(clb->pers.connectTime <= 0) return -1;
-
-	arate = cla->ps.persistant[PERS_SCORE] 
-		/ (level.time - cla->pers.connectTime);
-	brate = clb->ps.persistant[PERS_SCORE] 
-		/ (level.time - clb->pers.connectTime);
+	const double arate = cla->ps.persistant[PERS_SCORE] / elapsedA;
+	const double brate = clb->ps.persistant[PERS_SCORE] / elapsedB;
 	if(arate > brate) {
 		return -1;
 	}

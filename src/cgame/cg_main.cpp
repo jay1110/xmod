@@ -3189,6 +3189,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	// get the gamestate from the client system
 	trap_GetGameState( &cgs.gameState );
 
+	CG_ReadSnapshotRate();
 	CG_ParseServerinfo();
 	CG_ParseWolfinfo();		// NERVE - SMF
 	CG_ParseWeaponScripts();	// Parse weapon script configstrings

@@ -205,12 +205,9 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 		//ccInitial = qtrue;
 	} else {
 		static char prevmap[64] = { 0 };
-		char curmap[64];
 
-		trap_Cvar_VariableStringBuffer( "mapname", curmap, 64 );
-
-		if ( Q_stricmp( curmap, prevmap ) ) {
-			strcpy( prevmap, curmap );
+		if ( Q_stricmp( cgs.rawmapname, prevmap ) ) {
+			Q_strncpyz( prevmap, cgs.rawmapname, sizeof(prevmap) );
 			if(cgs.campaignInfoLoaded) {
 				if( !cg.showGameView ) {
 					CG_LimboMenu_f();

@@ -806,7 +806,7 @@ void G_DebugOpenSkillLog( void )
 	qtime_t		ct;
 	char		*s;
 
-	if( g_debugSkills.integer < 2 )
+	if( g_debugSkills.integer < 2 || skillDebugLog != -1 )
 		return;
 
 	trap_Cvar_Register( &mapname, "mapname", "", CVAR_SERVERINFO | CVAR_ROM );
@@ -816,8 +816,10 @@ void G_DebugOpenSkillLog( void )
 	if( trap_FS_FOpenFile( va( "skills-%d-%02d-%02d-%02d%02d%02d-%s.log",
 								1900+ct.tm_year, ct.tm_mon+1,ct.tm_mday,
 								ct.tm_hour, ct.tm_min, ct.tm_sec,
-								mapname.string ), &skillDebugLog, FS_APPEND_SYNC ) < 0 )
+								mapname.string ), &skillDebugLog, FS_APPEND_SYNC ) < 0 ) {
+		skillDebugLog = -1;
 		return;
+	}
 
 	s = va( "%02d:%02d:%02d : Logfile opened.\n", ct.tm_hour, ct.tm_min, ct.tm_sec );
 
@@ -839,6 +841,7 @@ void G_DebugCloseSkillLog( void )
 	trap_FS_Write( s, strlen( s ), skillDebugLog );
 
 	trap_FS_FCloseFile( skillDebugLog );
+	skillDebugLog = -1;
 }
 
 void G_DebugAddSkillLevel( gentity_t *ent, skillType_t skill )

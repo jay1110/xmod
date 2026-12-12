@@ -5,6 +5,32 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Keep Axis and Allies in separate intermission columns, with adaptive rows and spectators below.
+  - Publish the configured server website in server browser details.
+  - Open and close the skill debug log when g_debugSkills changes during a round.
+  - Send JXAC heartbeats over the available binary channel as well, so HUD traffic can no longer suppress the only heartbeat.
+  - Restore default XP thresholds when a custom skill table decreases, including across disabled levels.
+  - Keep /ma messages private when admin chat is disabled and accept quoted chat input.
+  - Separate long command names in the admin help list.
+  - Lua reports whether built-in or custom server votes are enabled.
+  - The Next Campaign button uses the campaign vote and its own permission in both menu styles.
+  - Preserve all 27 vote restriction bits when opening the voting menu or submitting a question.
+  - Restore forced-cvar test coverage and verify the Antirush v5 presets.
+  - Apply legacy Antirush changes during the current round and prevent long protection timers from expiring immediately.
+  - Restore every saved fireteam member across map changes, including the last slot.
+  - Validate numeric votes for toggles, warmup damage and time limits.
+  - Preserve fractional XP rates when shuffling teams by XP and handle zero elapsed play time.
+  - Reject gametype votes with trailing text in the mode number.
+  - Reserve entity slots when dropping health or ammo packs on death or disconnect.
+  - Show later server MOTD lines after empty entries on the Classic loading screen.
+  - Explicit snaps rules take priority. Without a rule, clients follow the snapshot rate advertised by the server.
+  - Mission briefings and the campaign limbo map check use the connected server's map name.
+  - The vote mask updates immediately when match start or match restart voting is toggled.
+  - Admin account lookup resolves offline GUIDs after a restart and rejects ambiguous suffixes.
+  - Warmup damage mode 1 protects teammates even with friendly fire enabled.
+  - Friendly-fire bit 8 enables explosive damage to friendly vehicles. Bit 64 allows landmine damage to teammates when general team damage is off.
+  - `!useredit` saves admin levels, greeting text, greeting audio and notes across server restarts. Note edits validate line numbers.
+  - Fixed `!unban` removing an unrelated ban when an argument or GUID started with its numeric ID.
   - Lua can read and update live entity spawn fields, including rotation and target names.
   - Fixed immediate admin cancellation for timed public votes.
   - Map scripts can create entities and change their class after map startup.
@@ -57,9 +83,12 @@ Updated: 2026-12-11 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Document how to apply percentage class limits through Windows ET Legacy RCON.
+  - Document friendly-fire flags and reflected damage in the server configuration.
   - Separated the levelshot and campaign map on the loading screen. Grouped server rules beside a shorter progress bar and widened the mission briefing.
   - Fit the command map, objectives and loadout on one Limbo screen. The pause menu has two rows. Settings tabs retain pending changes when switching pages.
   - Restyled server browsing, radio menus and match reports. Standings, mission and player stats have direct tabs.
+  - Scoreboard headers follow the team in each column. First-person weapons and the occupied tank MG render early in crowded scenes.
   - Show all 64 players on one scoreboard, including spectators. Restyled the fireteam roster and weapon stats. The HUD uses continuous gauges and the original ammo readout over the game world.
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
@@ -113,7 +142,7 @@ Updated: 2026-12-11 · Unreleased
   - Sphinx documentation and Read the Docs configuration with searchable command and cvar references.
   - Built-in Antirush and VPN admin commands with permissions, help and audit logs.
   - Persistent VPN IP/range lists and authenticated Xmod GUID exemptions, compatible with the old Java database.
-  - Native Antirush with 30 map presets, objective/trickplant protection, bot holds, class charge drain and an authenticated GUID editor.
+  - Native Antirush with 32 map presets including Railgun and Tramfight, objective/trickplant protection, bot holds, class charge drain and an authenticated GUID editor.
   - Integrated PR #192 VPN providers with bundled JsonCpp and native Windows, Linux and macOS support.
   - Extended VPN release builds to Linux x86/x64/ARM64, macOS Intel/Apple Silicon and separate Alpine/musl modules.
   - `weaponcard03.tga` for the PPSH in the Limbo menu.
@@ -131,6 +160,32 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - In der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
+  - Die konfigurierte Server-Website erscheint in den Serverbrowser-Daten.
+  - Das Skill-Debuglog folgt einem Wechsel von g_debugSkills auch in der laufenden Runde.
+  - JXAC sendet Heartbeats zus�tzlich �ber den freien Bin�rkanal, damit HUD-Abfragen nicht die einzige Meldung verdr�ngen.
+  - Fallende XP-Schwellen setzen die jeweilige Fertigkeit auf Standardwerte zur�ck, auch �ber deaktivierte Stufen hinweg.
+  - Nachrichten an /ma bleiben bei deaktiviertem Adminchat privat. Eingaben in Anf�hrungszeichen werden unterst�tzt.
+  - Lange Befehlsnamen in der Adminhilfe werden getrennt angezeigt.
+  - Lua meldet, ob eingebaute oder benutzerdefinierte Serverabstimmungen verfügbar sind.
+  - Die Schaltfläche für die nächste Kampagne verwendet in beiden Menüansichten den Kampagnenbefehl und die zugehörige Abstimmungsfreigabe.
+  - Beim Öffnen des Abstimmungsmenüs und beim Absenden einer Frage bleiben alle 27 Sperrbits erhalten.
+  - Forcecvar-Test repariert und Tests an die Antirush-v5-Kartenregeln angepasst.
+  - Änderungen am klassischen Antirush greifen in der laufenden Runde. Lange Schutzzeiten laufen beim Aktivieren nicht mehr sofort ab.
+  - Beim Kartenwechsel bleiben alle gespeicherten Fireteam-Mitglieder bis zum letzten Platz erhalten.
+  - Abstimmungen akzeptieren nur zulässige Zahlenwerte für Schalter, Aufwärmschaden und Zeitlimit.
+  - XP-Teamverteilung wertet auch kleine XP-Raten aus und behandelt Spieler ohne verstrichene Spielzeit.
+  - Spielmodus-Abstimmungen mit Text hinter der Modusnummer werden abgewiesen.
+  - Bei Paketabwürfen nach Tod oder Verbindungsabbruch bleiben Entity-Plätze für den Spielbetrieb frei.
+  - Der Classic-Ladebildschirm zeigt weitere MOTD-Zeilen auch nach leeren Einträgen.
+  - Explizite snaps-Regeln haben Vorrang. Ohne Regel folgt der Client der vom Server gemeldeten Snapshotrate.
+  - Missionsbriefing und Kartenprüfung im Kampagnen-Limbo verwenden den Kartennamen des verbundenen Servers.
+  - Die Abstimmungsmaske aktualisiert Matchstart und Matchneustart sofort nach einer Konfigurationsänderung.
+  - Adminbefehle finden Offline-Konten nach einem Neustart per GUID und weisen mehrdeutige Kurz-IDs zurück.
+  - Warmup-Schadensmodus 1 schützt Mitspieler auch bei aktiviertem Friendly Fire.
+  - Friendly-Fire-Bit 8 erlaubt Explosionsschaden an eigenen Fahrzeugen. Bit 64 erlaubt Landminenschaden an Teammitgliedern bei ausgeschaltetem allgemeinem Teamschaden.
+  - `!useredit` speichert Adminlevel, Begrüßungstext, Begrüßungsaudio und Notizen über Serverneustarts hinweg. Notizbefehle prüfen die Zeilennummer.
+  - `!unban` entfernt bei Argumenten oder GUIDs mit vorangestellter Bann-ID keinen fremden Bann mehr.
   - Lua kann Spawnfelder aktiver Entities lesen und ändern, einschließlich Drehbewegung und Zielnamen.
   - Sofortigen Abbruch zeitgesteuerter öffentlicher Abstimmungen durch Admins korrigiert.
   - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
@@ -183,9 +238,12 @@ Stand: 11.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
 
 - **Modified:**
+  - Anwendung prozentualer Klassenlimits per RCON unter Windows mit ET Legacy dokumentiert.
+  - Die Serverkonfiguration erklärt die Friendly-Fire-Bits und die Berechnung des reflektierten Schadens.
   - Ladebildschirm mit getrenntem Mapbild und Kampagnenkarte, mehr Platz fürs Briefing und Serverregeln neben dem kürzeren Ladebalken.
   - Kommandokarte, Ziele und Ausrüstung auf einer Limbo-Seite. Das ESC-Menü hat zwei Reihen. Beim Reiterwechsel bleiben ausstehende Einstellungen erhalten.
   - Serverbrowser, Funkmenüs und Spielauswertung überarbeitet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
+  - Scoreboard-Überschriften folgen dem Team in jeder Spalte. Die eigene Waffe und das besetzte Tank-MG werden bei voller Szene früh gezeichnet.
   - Alle 64 Spieler einschließlich Zuschauer auf einem Scoreboard sichtbar. Fireteam-Liste und Waffenstatistik überarbeitet. Das HUD zeigt durchgehende Balken und die ursprüngliche Munitionsanzeige direkt über der Spielwelt.
   - JXAC versucht vor bestätigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
@@ -239,7 +297,7 @@ Stand: 11.12.2026 · Noch nicht veröffentlicht
   - Sphinx-Dokumentation und Read-the-Docs-Konfiguration mit durchsuchbarer Befehls- und Cvar-Referenz.
   - Antirush- und VPN-Befehle im Adminsystem mit Rechten, Hilfe und Protokollierung.
   - Gespeicherte VPN-IP-/Bereichslisten und authentifizierte Xmod-GUID-Ausnahmen, kompatibel mit der alten Java-Datenbank.
-  - Natives Antirush mit 30 Map-Vorgaben, Objective-/Trickplant-Schutz, Bot-Sperren, Klassenladungsentzug und Editor mit authentifizierten GUID-Rechten.
+  - Natives Antirush mit 32 Map-Vorgaben einschließlich Railgun und Tramfight, Objective-/Trickplant-Schutz, Bot-Sperren, Klassenladungsentzug und Editor mit authentifizierten GUID-Rechten.
   - VPN-Anbieter aus PR #192 mit gebündeltem JsonCpp und nativer Windows-, Linux- und macOS-Unterstützung übernommen.
   - VPN-Release-Builds um Linux x86/x64/ARM64, macOS Intel/Apple Silicon und getrennte Alpine-/musl-Module erweitert.
   - `weaponcard03.tga` für die PPSH im Limbo-Menü.

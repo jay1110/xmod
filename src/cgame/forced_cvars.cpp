@@ -4,12 +4,24 @@
 static XmodForcedCvars forcedCvars;
 static std::map<std::string, std::string> notifiedValues;
 
+static int serverSnapshotRate;
+
 void CG_ClearForcedCvars() {
+    serverSnapshotRate = 0;
     forcedCvars.clear();
     notifiedValues.clear();
 }
 
+void CG_ReadSnapshotRate() {
+    serverSnapshotRate = atoi(Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO), "sv_fps"));
+}
+
 void CG_UpdateForcedCvars() {
+    if (!forcedCvars.controlsSnaps()) {
+        const int rate = serverSnapshotRate > 0 ? serverSnapshotRate : cvars::sv_fps.ivalue;
+        if (rate > 0 && cvars::cl_snaps.ivalue != rate)
+            cvars::cl_snaps.set(rate);
+    }
     forcedCvars.enforce([](const char* name) {
         char value[MAX_STRING_CHARS];
         trap_Cvar_VariableStringBuffer(name, value, sizeof(value));

@@ -179,7 +179,7 @@ void G_InitCustomLevels() {
 			&skillLevels[i][5] );
 
 		// ... and error check it.
-		if (!*str || scanned == 0) {
+		if (scanned <= 0) {
 			skillLevels[i][1] = 20;
 			skillLevels[i][2] = 50;
 			skillLevels[i][3] = 90;
@@ -201,6 +201,8 @@ void G_InitCustomLevels() {
 				skillLevels[i][4] = 140;
 				skillLevels[i][5] = 200;
 				break;
+			} else {
+				temp = skillLevels[i][j];
 			}
 		}
 
@@ -572,7 +574,7 @@ Admin-only chat command (/ma)
 Sends a message to all admins with the adminChat privilege
 ====================
 */
-void G_AdminChat( gentity_t *ent ) 
+void G_AdminChat( gentity_t *ent, const std::string& message ) 
 {
 	// Just for good measure
 	if (!ent || !ent->client)
@@ -599,31 +601,14 @@ void G_AdminChat( gentity_t *ent )
 	if (::xmod::isClientMuted(clientIndex))
 		return;
 
-	// Get the arguments
-    vector<string> args;
-    Engine::args( args );
-
-    // Chop off first arg if say
-    string s = args[0];
-    str::toLower( s );
-    if (s.find( "say" ) != string::npos)
-        args.erase( args.begin() );
-
-    using namespace text;
-    Buffer ebuf;
-    ebuf << xfail( args[0] + " error: " );
-
-    // At this point, we can enforce usage
-	if (args.size() < 2) {
-		ebuf << ' ' << xvalue( "MESSAGE..." );
-        cmd::printChat( &actor, ebuf );
-		return;
-	}
-
-	// Message
-    string message;
-    str::concatArgs( args, message, 1 );
-    if (message.empty() || !::xmod::checkClientNospam(clientIndex)) return;
+    if (message.empty()) {
+        using namespace text;
+        Buffer ebuf;
+        ebuf << xfail("ma error: ") << xvalue("MESSAGE...");
+        cmd::printChat(&actor, ebuf);
+        return;
+    }
+    if (!::xmod::checkClientNospam(clientIndex)) return;
 
     // Build admin list
     set<int> admins;
@@ -2866,7 +2851,7 @@ void G_AntiRushInit( void ) {
         return;
     }
 
-    level.antirushEndTime = level.startTime + ( g_antirushTime.integer * 1000 );
+    level.antirushEndTime = level.startTime + g_antirushTime.integer * 1000LL;
 }
 
 /*
@@ -2955,7 +2940,7 @@ void G_AntiRushNotify( int clientNum ) {
     if ( !G_AntiRushActive() )
         return;
 
-    int remaining = ( level.antirushEndTime - level.time ) / 1000;
+    const int remaining = static_cast<int>((level.antirushEndTime - level.time) / 1000);
     trap_SendServerCommand( clientNum, va( "cp \"^8AntiRush ^7enabled! (%d seconds remaining)\n\"", remaining ) );
 }
 
