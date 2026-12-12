@@ -5137,9 +5137,12 @@ void UI_RunMenuScript(char **args) {
 			Q_CleanStr( buff );
 			Q_CleanDirName( buff );
 
-			Q_strncpyz( uiprofile, ui_profile.string, sizeof(uiprofile) );
+			trap_Cvar_VariableStringBuffer( "ui_profile", uiprofile, sizeof(uiprofile) );
 			Q_CleanStr( uiprofile );
 			Q_CleanDirName( uiprofile );
+			if (!uiprofile[0] || !buff[0]) {
+				return;
+			}
 
 			if( trap_FS_FOpenFile( va( "profiles/%s/profile.dat", buff ), &f, FS_WRITE ) >= 0 ) {
 				trap_FS_Write( va( "\"%s\"", ui_renameprofileto ), strlen(ui_renameprofileto) + 2, f );
@@ -5164,7 +5167,7 @@ void UI_RunMenuScript(char **args) {
 				}
 
 				if( trap_FS_FOpenFile( va( "profiles/%s/servercache.dat", buff ), &f, FS_WRITE ) >= 0 ) {
-					if( ( len = trap_FS_FOpenFile( va( "profiles/%s/servercache.dat", cl_profile.string ), &f2, FS_READ ) ) >= 0 ) {
+					if( ( len = trap_FS_FOpenFile( va( "profiles/%s/servercache.dat", uiprofile ), &f2, FS_READ ) ) >= 0 ) {
 						int i;
 
 						for( i = 0; i < len; i++ ) {

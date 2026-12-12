@@ -5,6 +5,7 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Keep the selected profile's server cache when renaming an inactive profile.
   - Load the configured arena file alongside map-pack arenas.
   - Register saved single-player scores, awards and videos with compatible profile flags.
   - Honor fixed movement steps when antiwarp processes player commands.
@@ -189,6 +190,7 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Beim Umbenennen eines inaktiven Profils dessen eigenen Servercache übernehmen.
   - Konfigurierte Arenadatei zusammen mit den Arenen der Kartenpakete laden.
   - Gespeicherte Einzelspieler-Punkte, Auszeichnungen und Videos mit kompatiblen Profilflags registrieren.
   - Feste Bewegungsschritte auch bei aktivem Antiwarp anwenden.
