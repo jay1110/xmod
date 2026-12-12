@@ -2,9 +2,10 @@
 
 ## English
 
-Updated: 2026-12-11 · Unreleased
+Updated: 2026-12-12 · Unreleased
 
 - **Fixed:**
+  - Restore the Windows authentication test and release packaging. Honor the optional prerelease switch.
   - Keep the selected profile's server cache when renaming an inactive profile.
   - Load the configured arena file alongside map-pack arenas.
   - Register saved single-player scores, awards and videos with compatible profile flags.
@@ -187,9 +188,10 @@ Updated: 2026-12-11 · Unreleased
 
 ## Deutsch
 
-Stand: 11.12.2026 · Noch nicht veröffentlicht
+Stand: 12.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Windows-Authentifizierungstest und Release-Paketierung repariert. Der Schalter zum Erstellen eines Vorab-Releases wird jetzt beachtet.
   - Beim Umbenennen eines inaktiven Profils dessen eigenen Servercache übernehmen.
   - Konfigurierte Arenadatei zusammen mit den Arenen der Kartenpakete laden.
   - Gespeicherte Einzelspieler-Punkte, Auszeichnungen und Videos mit kompatiblen Profilflags registrieren.

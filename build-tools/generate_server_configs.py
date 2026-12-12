@@ -74,6 +74,8 @@ NOTES = {
     "g_sniperWarOptions": "Sniper War loadout: -1 keeps Xmod, otherwise bits 1 binoculars, 2 lethal scoped headshots, 4 extra Axis scope.",
     "g_rockets": "Player Panzer flight mode at launch: 0 normal, 1 follow player view, 2 seek visible enemy players.",
     "g_missileSpeed": "Panzer speed in game units/s; 0 uses mode defaults (2500, 300, 750).",
+    "g_damageweapons": ("Damageable items: 1 grenades, 2 satchels, 4 airstrike markers, 8 smoke,\n"
+                        "16 bombs, 32 tripmines, 64 poison gas, 128 Panzerfaust (if g_missileHealth < 0)."),
     "g_missileHealth": "Panzer projectile HP: -1 follows g_damageweapons, 0 indestructible, positive HP shootable.",
     "g_tripmineTimeout": "When the owner leaves the team: -1 follows g_landminetimeout, 0 keeps the tripmine without an owner, 1 removes it.",
     "g_poisonCure": "Cure one poison stack per heal: 1 own pack, 2 teammate, 4 enemy, 8 cabinet, 16 exclude the poisoner. Default 14.",
@@ -231,7 +233,7 @@ def generate():
         for cvar in filter(matches, owned_cvars):
             note = description(cvar.name, sources)
             if note:
-                lines.append("// " + note)
+                lines.extend("// " + line for line in note.splitlines())
             if "CVAR_LATCH" in cvar.flags:
                 lines.append("// Latched: takes effect after restart / Wirksam nach Neustart.")
             value = STARTER_OVERRIDES.get(cvar.name, cvar.default)

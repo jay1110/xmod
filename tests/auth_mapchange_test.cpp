@@ -3,11 +3,13 @@
 #include <game/xm_main_ext.h>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 
 // Exercise the production command handler, session, UserManager and SQLite.
 // Only the engine boundary is mocked; no map assets or running ET server needed.
 static std::string guidArg, hwidArg;
 static int drops;
+static std::map<std::string, std::string> engineCvars;
 
 static void check(bool condition, const char *message)
 {
@@ -22,6 +24,26 @@ static intptr_t QDECL syscallStub(intptr_t command, ...)
     va_list args;
     va_start(args, command);
     switch (command) {
+    case G_CVAR_REGISTER: {
+        check(va_arg(args, vmCvar_t *) == nullptr, "expected engine-owned session cvar");
+        const char *name = va_arg(args, const char *);
+        const char *initial = va_arg(args, const char *);
+        engineCvars.emplace(name, initial);
+        break;
+    }
+    case G_CVAR_SET: {
+        const char *name = va_arg(args, const char *);
+        engineCvars[name] = va_arg(args, const char *);
+        break;
+    }
+    case G_CVAR_VARIABLE_STRING_BUFFER: {
+        const char *name = va_arg(args, const char *);
+        char *buffer = va_arg(args, char *);
+        int size = va_arg(args, int);
+        auto found = engineCvars.find(name);
+        Q_strncpyz(buffer, found == engineCvars.end() ? "" : found->second.c_str(), size);
+        break;
+    }
     case G_ARGV: {
         int index = va_arg(args, int);
         char *buffer = va_arg(args, char *);
