@@ -2029,7 +2029,7 @@ void bani_storemapxp( void ) {
 	k = strcut( u, level.axisMapsXP, SNIPSIZE );
 	while( strlen( u ) ) {
 		//"to be continued..."
-		if( strlen( u ) == SNIPSIZE ) {
+		if( *k ) {
 			strcat( u, "+" );
 		}
 		trap_Cvar_Set( va( "%s_axismapxp%i", GAMEVERSION, j ), u );
@@ -2048,7 +2048,7 @@ void bani_storemapxp( void ) {
 	k = strcut( u, level.alliedMapsXP, SNIPSIZE );
 	while( strlen( u ) ) {
 		//"to be continued..."
-		if( strlen( u ) == SNIPSIZE ) {
+		if( *k ) {
 			strcat( u, "+" );
 		}
 		trap_Cvar_Set( va( "%s_alliedmapxp%i", GAMEVERSION, j ), u );
@@ -2057,32 +2057,30 @@ void bani_storemapxp( void ) {
 	}
 }
 
+static void readMapXP(const char *team, char *dest, size_t capacity) {
+	size_t used = 0;
+	dest[0] = '\0';
+	for (int index = 0; index <= (int)((capacity - 1) / SNIPSIZE); ++index) {
+		char chunk[MAX_STRING_CHARS];
+		trap_Cvar_VariableStringBuffer(va("%s_%smapxp%i", GAMEVERSION, team, index), chunk, sizeof(chunk));
+		size_t length = strlen(chunk);
+		bool more = length == SNIPSIZE + 1 && chunk[SNIPSIZE] == '+';
+		if (more) length--;
+		if (length > SNIPSIZE || length >= capacity - used) {
+			G_Printf("Invalid campaign XP history for %s\n", team);
+			dest[0] = '\0';
+			return;
+		}
+		memcpy(dest + used, chunk, length);
+		used += length;
+		dest[used] = '\0';
+		if (!more) return;
+	}
+}
+
 void bani_getmapxp( void ) {
-	int j;
-	char s[MAX_STRING_CHARS];
-	char t[MAX_STRING_CHARS];
-
-	j = 0;
-	trap_Cvar_VariableStringBuffer( va( "%s_axismapxp%i", GAMEVERSION, j ), s, sizeof(s) );
-	//reassemble string...
-	while( strrchr( s, '+' ) ) {
-		j++;
-		*strrchr( s, '+' ) = (char)0;
-		trap_Cvar_VariableStringBuffer( va( "%s_axismapxp%i", GAMEVERSION, j ), t, sizeof(t) );
-		strcat( s, t );
-	}
-	Q_strncpyz( level.axisMapsXP, s, sizeof(level.axisMapsXP) );
-
-	j = 0;
-	trap_Cvar_VariableStringBuffer( va( "%s_alliedmapxp%i", GAMEVERSION, j ), s, sizeof(s) );
-	//reassemble string...
-	while( strrchr( s, '+' ) ) {
-		j++;
-		*strrchr( s, '+' ) = (char)0;
-		trap_Cvar_VariableStringBuffer( va( "%s_alliedmapxp%i", GAMEVERSION, j ), t, sizeof(t) );
-		strcat( s, t );
-	}
-	Q_strncpyz( level.alliedMapsXP, s, sizeof(level.alliedMapsXP) );
+	readMapXP("axis", level.axisMapsXP, sizeof(level.axisMapsXP));
+	readMapXP("allied", level.alliedMapsXP, sizeof(level.alliedMapsXP));
 }
 
 /*
@@ -3324,7 +3322,9 @@ void LogExit( const char *string ) {
 		if ( !g_currentRound.integer ) {
 			if ( winner == defender ) {
 				// if the defenders won, use default timelimit
-				trap_Cvar_Set( "g_nextTimeLimit", va( "%f", g_timelimit.value ) );
+				char limit[MAX_CVAR_VALUE_STRING];
+				trap_Cvar_VariableStringBuffer( "timelimit", limit, sizeof(limit) );
+				trap_Cvar_Set( "g_nextTimeLimit", limit );
 			}
 			else {
 				// use remaining time as next timer

@@ -5,6 +5,13 @@
 Updated: 2026-12-11 · Unreleased
 
 - **Fixed:**
+  - Allow referee team placement with a negative team_maxplayers limit, matching regular joins.
+  - Report level.db errors in !dbload and !dbsave, and reject admin level edits after a failed load.
+  - Clear revives and headshots when resetting player match statistics.
+  - Keep campaign names when parsing next and avoid duplicate entries for the selected campaign file.
+  - Bound campaign XP history reads and stop at the final stored chunk.
+  - Preserve the stopwatch timelimit when a map script sets it and ends the round in the same frame.
+  - Apply kick duration and message changes independently, including messages without $TIME.
   - Make cg_drawBuddies toggle fireteam icons on the compass.
   - Accept the config title in the shipped JXAC forced-CVAR file.
   - Show active players and occupied connection slots separately in !status.
@@ -170,6 +177,13 @@ Updated: 2026-12-11 · Unreleased
 Stand: 11.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Bei negativem team_maxplayers können Referees Spieler wie beim normalen Beitritt ins Team setzen.
+  - !dbload und !dbsave melden Fehler der level.db. Nach einem Ladefehler weisen !levadd und !levedit auf die Wiederherstellung hin.
+  - Beim Zurücksetzen der Spielstatistik werden auch Wiederbelebungen und Kopftreffer gelöscht.
+  - Kampagnennamen bleiben bei next erhalten. Die ausgewaehlte Kampagnendatei wird nur einmal eingelesen.
+  - Kampagnen-XP werden beim Laden begrenzt und enden am letzten gespeicherten Abschnitt.
+  - Stopwatch behält das Zeitlimit, wenn das Kartenskript es im selben Frame wie das Rundenende setzt.
+  - Kickdauer und Kickmeldung lassen sich einzeln aktualisieren, auch bei Meldungen ohne $TIME.
   - cg_drawBuddies schaltet die Fireteam-Symbole im Kompass ein und aus.
   - JXAC akzeptiert den Konfigurationstitel der mitgelieferten Forcecvar-Datei.
   - !status zeigt aktive Spieler und belegte Verbindungsplätze getrennt an.

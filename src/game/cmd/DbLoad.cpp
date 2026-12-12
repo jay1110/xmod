@@ -43,6 +43,10 @@ DbLoad::doExecute( Context& txt )
 
     if (!doMigration) {
         G_DbLoad();
+        if (!levelDB.loadedSuccessfully()) {
+            txt._ebuf << "Could not load level.db. Check the file in the server home directory.";
+            return PA_ERROR;
+        }
     }
     
     // Get counts from SQLite

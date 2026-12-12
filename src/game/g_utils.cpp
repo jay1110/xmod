@@ -1282,7 +1282,7 @@ static qboolean G_LoadCampaignsFromFile( const char *filename ) {
 				trap_PC_FreeSource( handle );
 				return qfalse;
 			} else {
-				Q_strncpyz( g_campaigns[level.campaignCount].shortname, s, sizeof(g_campaigns[level.campaignCount].next) );
+				Q_strncpyz( g_campaigns[level.campaignCount].next, s, sizeof(g_campaigns[level.campaignCount].next) );
 			}
 		} else if( !Q_stricmp( token.string, "type" ) ) {
 			if( !trap_PC_ReadToken( handle, &token ) ) {
@@ -1307,7 +1307,7 @@ static qboolean G_LoadCampaignsFromFile( const char *filename ) {
 				g_campaigns[level.campaignCount].typeBits |= (1 << GT_WOLF_LMS);
 			}
 		} else if( !Q_stricmp( token.string, "maps" ) ) {
-			char *ptr, mapname[128], *mapnamePtr;
+			char *ptr, *mapname;
 
 			if( !trap_PC_ReadToken( handle, &token ) ) {
 				G_Printf( S_COLOR_RED "unexpected end of file inside: %s\n", filename );
@@ -1317,13 +1317,9 @@ static qboolean G_LoadCampaignsFromFile( const char *filename ) {
 
 			ptr = token.string;
 			while( *ptr ) {
-				mapnamePtr = mapname;
-				while( *ptr && *ptr != ';' ) {
-					*mapnamePtr++ = *ptr++;
-				}
-				if( *ptr )
-					ptr++;
-				*mapnamePtr = '\0';
+				mapname = ptr;
+				while( *ptr && *ptr != ';' ) ptr++;
+				if( *ptr ) *ptr++ = '\0';
 
 				if( g_gametype.integer == GT_WOLF_CAMPAIGN ) {
 					if( !mapFound &&
@@ -1385,7 +1381,7 @@ qboolean G_MapIsValidCampaignStartMap( void ) {
 extern char bigTextBuffer[100000];
 void G_ParseCampaigns( void ) {
 	int			numdirs;
-	char		filename[128];
+	char		filename[MAX_STRING_CHARS];
 	//char		dirlist[1024];
 	char*		dirptr;
 	int			i;
@@ -1398,8 +1394,7 @@ void G_ParseCampaigns( void ) {
 
 	if( g_campaignFile.string[0] ) {
 		// Jaybird - find the campaign file they specified.
-		strcpy(filename, "scripts/");
-		strcat(filename, g_campaignFile.string);
+		Com_sprintf(filename, sizeof(filename), "scripts/%s", g_campaignFile.string);
 		if( G_LoadCampaignsFromFile(filename) ) {
 			mapFound = qtrue;
 		}
@@ -1415,8 +1410,8 @@ void G_ParseCampaigns( void ) {
 				break; 
 			} 
 			dirlen = strlen(dirptr);
-			strcpy(filename, "scripts/");
-			strcat(filename, dirptr);
+			if (level.campaignCount && !Q_stricmp(dirptr, g_campaignFile.string)) continue;
+			Com_sprintf(filename, sizeof(filename), "scripts/%s", dirptr);
 			
 			if( G_LoadCampaignsFromFile(filename) ) {
 				mapFound = qtrue;
@@ -1439,7 +1434,7 @@ void G_ParseCampaigns( void ) {
 
 				level.newCampaign = qtrue;
 
-				g_campaigns[level.campaignCount].current = 0;
+				g_campaigns[i].current = 0;
 				level.currentCampaign = i;
 
 				break;

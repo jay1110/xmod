@@ -20,6 +20,7 @@ public:
 
     void load();
     bool save();
+    bool loadedSuccessfully() const { return _canSave; }
 
     Level& fetchByKey  ( int, string&, bool = false );
     Level& fetchByKey  ( const string&, string&, bool = false );

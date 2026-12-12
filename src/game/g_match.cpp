@@ -493,6 +493,8 @@ void G_deleteStats(int nClient)
 	cl->sess.game_points = 0;
 	cl->sess.rounds = 0;
 	cl->sess.kills = 0;
+	cl->sess.revives = 0;
+	cl->sess.headshots = 0;
 	cl->sess.suicides = 0;
 	cl->sess.team_damage = 0;
 	cl->sess.team_kills = 0;
