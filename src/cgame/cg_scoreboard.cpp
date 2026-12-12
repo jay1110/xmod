@@ -989,7 +989,7 @@ qboolean CG_DrawScoreboard( void ) {
 
 	if (cgs.gametype == GT_WOLF_STOPWATCH && cg.snap->ps.pm_type == PM_INTERMISSION)
 		y = WM_DrawInfoLine(x,y,fade);
-	if (debrief) drawIntermissionTeams(x, y, width, bottom-10, fade, rows);
+	if (debrief || cg.snap->ps.pm_type == PM_INTERMISSION) drawIntermissionTeams(x, y, width, bottom-10, fade, rows);
 	else drawRoster(x,y,width,bottom-10,fade,rows,count);
 	return qtrue;
 }

@@ -5,11 +5,16 @@
 Updated: 2026-12-11 Â· Unreleased
 
 - **Fixed:**
+  - Accept the config title in the shipped JXAC forced-CVAR file.
+  - Show active players and occupied connection slots separately in !status.
+  - Keep active players in play when changing teams at the player limit.
+  - Honor the configured timeout length, including back-to-back pauses.
+  - Report the actual match pause state to Lua, including the resume countdown.
   - Load the final IP mask from g_banIPs even without a trailing space.
   - Enter activates focused checkboxes, yes/no options and selection lists when the pointer is elsewhere.
   - Use the active mode's team balance rule for joins and server browser listings, including FFA and LMS.
   - Keep connection passwords out of Xmod userinfo logs.
-  - Keep Axis and Allies in separate intermission columns, with adaptive rows and spectators below.
+  - Keep Axis and Allies in separate columns in both intermission scoreboard views, with adaptive rows and spectators below.
   - Publish the configured server website in server browser details.
   - Open and close the skill debug log when g_debugSkills changes during a round.
   - Send JXAC heartbeats over the available binary channel as well, so HUD traffic can no longer suppress the only heartbeat.
@@ -164,11 +169,16 @@ Updated: 2026-12-11 Â· Unreleased
 Stand: 11.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - JXAC akzeptiert den Konfigurationstitel der mitgelieferten Forcecvar-Datei.
+  - !status zeigt aktive Spieler und belegte VerbindungsplÃ¤tze getrennt an.
+  - Aktive Spieler bleiben bei einem Teamwechsel am Spielerlimit im Spiel.
+  - Auch direkt aufeinanderfolgende Auszeiten dauern so lange wie eingestellt.
+  - Lua meldet den aktuellen Pausenzustand auch beim Countdown zur Spielfortsetzung.
   - Die letzte IP-Maske aus g_banIPs wird auch ohne abschlieÃŸendes Leerzeichen geladen.
   - Enter bedient fokussierte KontrollkÃ¤stchen, Ja/Nein-Optionen und Auswahllisten auch bei entferntem Mauszeiger.
   - Teambeitritt und Serverbrowser verwenden die Teamausgleichsregel des aktiven Modus, auch in FFA und LMS.
   - Xmod protokolliert bei Userinfo-Meldungen nur Slot, Rate und Snaps.
-  - In der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
+  - In beiden Scoreboard-Ansichten der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
   - Die konfigurierte Server-Website erscheint in den Serverbrowser-Daten.
   - Das Skill-Debuglog folgt einem Wechsel von g_debugSkills auch in der laufenden Runde.
   - JXAC sendet Heartbeats zusätzlich über den freien Binärkanal, damit HUD-Abfragen nicht die einzige Meldung verdrängen.

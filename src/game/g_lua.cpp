@@ -2623,10 +2623,7 @@ static int _et_G_MatchIsIntermission(lua_State* L)
 // et.G_MatchIsPaused() - Check if match is paused
 static int _et_G_MatchIsPaused(lua_State* L)
 {
-    // Use a simple cvar check instead
-    char buff[8];
-    trap_Cvar_VariableStringBuffer("g_paused", buff, sizeof(buff));
-    lua_pushboolean(L, atoi(buff) != 0);
+    lua_pushboolean(L, level.match_pause != PAUSE_NONE);
     return 1;
 }
 

@@ -83,6 +83,11 @@ void G_globalSound( const char* sound )
 }
 
 
+static int pauseNoticeDelay(double remainingMsec)
+{
+	return remainingMsec > 15000 ? 15000 : remainingMsec > 0 ? (int)remainingMsec : 1;
+}
+
 void G_delayPrint(gentity_t *dpent)
 {
 	int think_next = 0;
@@ -92,11 +97,11 @@ void G_delayPrint(gentity_t *dpent)
 		case DP_PAUSEINFO:
 		{
 			if(level.match_pause > PAUSE_UNPAUSING) {
-				int cSeconds = match_timeoutlength.integer*1000 - (level.time - dpent->timestamp);
+				double remainingMsec = match_timeoutlength.integer * 1000.0 - (level.time - dpent->timestamp);
 
-				if(cSeconds > 1000) {
-					AP(va("cp \"^3Match resuming in ^1%d^3 seconds!\n\"", cSeconds/1000));
-					think_next = level.time + 15000;
+				if(remainingMsec > 0) {
+					AP(va("cp \"^3Match resuming in ^1%d^3 seconds!\n\"", (int)((remainingMsec + 999) / 1000)));
+					think_next = level.time + pauseNoticeDelay(remainingMsec);
 					fFree = qfalse;
 				} else {
 					level.match_pause = PAUSE_UNPAUSING;
@@ -171,6 +176,21 @@ static char *pszDPInfo[] = {
 	"DPRINTF_UNK4",
 	"DPRINTF_UNK5"
 };
+
+void G_spawnPauseInfo()
+{
+	const int nextNotice = level.time + pauseNoticeDelay(match_timeoutlength.integer * 1000.0);
+	// A referee can end the previous timeout before its next scheduled notice.
+	gentity_t *notice = NULL;
+	while ((notice = G_Find(notice, FOFS(classname), pszDPInfo[DP_PAUSEINFO])) != NULL) {
+		if (notice->think == G_delayPrint && notice->spawnflags == DP_PAUSEINFO) {
+			notice->timestamp = level.time;
+			notice->nextthink = nextNotice;
+			return;
+		}
+	}
+	G_spawnPrintf(DP_PAUSEINFO, nextNotice, NULL);
+}
 
 void G_spawnPrintf(int print_type, int print_time, gentity_t *owner)
 {
