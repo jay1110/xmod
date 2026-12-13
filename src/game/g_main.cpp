@@ -574,6 +574,7 @@ cvarTable_t		gameCvarTable[] = {
     { &g_allowDropWeapon,   "g_allowDropWeapon",    "0",        CVAR_ARCHIVE },
 
     // Some useful mod-info cvars.
+    { NULL, "xmod_syncAck", "1", CVAR_SERVERINFO | CVAR_ROM },
     { NULL, "mod_binary",  XMOD_buildTarget, CVAR_SERVERINFO | CVAR_ROM },
     { NULL, "mod_url",     XMOD_website,     CVAR_SERVERINFO | CVAR_ROM },
     { NULL, "mod_version", XMOD_version,     CVAR_SERVERINFO | CVAR_ROM },
@@ -2206,10 +2207,6 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
     jxac::Server::init();  // Timers use this map's initialized server time.
     vpnblocker::init();
 
-	// Initialize per-client NCS pending state (no pending sends)
-	for ( i = 0; i < MAX_CLIENTS; i++ ) {
-		level.ncsPendingNext[i] = -1;
-	}
 
 	for( i =0; i < level.numConnectedClients; i++ ) {
 		level.clients[ level.sortedClients[ i ] ].sess.spawnObjectiveIndex = 0;

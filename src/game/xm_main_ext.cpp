@@ -265,14 +265,39 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 		return qtrue;
 	}
 
+    const bool standaloneAck = !Q_stricmp(cmd, "ncsack");
+    if (standaloneAck || (!Q_stricmp(cmd, "roundhud") && trap_Argc() == 3)) {
+        if (clientNum >= 0 && clientNum < level.maxclients) {
+            char epoch[24], sequence[24];
+            trap_Argv(1, epoch, sizeof(epoch));
+            trap_Argv(2, sequence, sizeof(sequence));
+            auto &sync = level.ncsClient[clientNum];
+            if (sync.supportsAck && sync.awaiting && atoi(epoch) == level.startTime &&
+                atoi(sequence) == sync.awaiting) {
+                sync.awaiting = 0;
+            }
+        }
+        if (standaloneAck) return qtrue;
+    }
+
 	// Handle xmod_request command - client requests NCS/XCS resend
 	// This is needed after vid_restart: the cgame module is reloaded and all
 	// NCS/XCS data is lost, but the server doesn't call ClientBegin again.
 	if (Q_stricmp(cmd, "xmod_request") == 0) {
 		if (clientNum >= 0 && clientNum < MAX_CLIENTS) {
 			// The renderer reloads cgame without a new engine ClientBegin.
-			jxac::Server::clientBegin(clientNum, true);
-			G_SendXmodCS( clientNum );
+			char value[24];
+            trap_Argv(1, value, sizeof(value));
+            const int requestId = atoi(value);
+            auto &sync = level.ncsClient[clientNum];
+            if (requestId <= 0 || requestId != sync.requestId) {
+                jxac::Server::clientBegin(clientNum, true);
+                G_SendXmodCS(clientNum);
+                sync.requestId = requestId;
+            }
+            if (requestId > 0) {
+                trap_SendServerCommand(clientNum, va("xmod_sync_started %d", requestId));
+            }
 		}
 		return qtrue;
 	}

@@ -1726,6 +1726,13 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	cg.time = serverTime;
 	cgDC.realTime = cg.time;
 	cg.demoPlayback = demoPlayback;
+    if (!demoPlayback && cgs.syncRequestId) {
+        int now = trap_Milliseconds();
+        if ((unsigned)now - (unsigned)cgs.syncRequestTime >= 2500u) {
+            cgs.syncRequestTime = now;
+            trap_SendClientCommand(va("xmod_request %d", cgs.syncRequestId));
+        }
+    }
 
 #ifdef FAKELAG
 	cg.time -= snapshotDelayTime;

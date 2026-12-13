@@ -2407,6 +2407,51 @@ void CG_dumpStats(void)
 // -OSP
 
 
+static void CG_ApplyNcsEntry(int ncsIndex, const char *data) {
+	if ( ncsIndex < 0 || ncsIndex >= NCS_MAX ) {
+		CG_Printf( "^3WARNING: ncs index %d out of range\n", ncsIndex );
+		return;
+	}
+
+	// Store in NCS buffer (rebuild like NitMod does)
+	const char *oldData = CG_NcsConfigString( ncsIndex );
+	if ( strcmp( oldData, data ) != 0 ) {
+		// Rebuild NCS string data (like NitMod's nitrox_ConfigStringModified)
+		int oldOffsets[NCS_MAX];
+		memcpy( oldOffsets, cgs.ncsStringOffsets, sizeof(oldOffsets) );
+		char oldStringData[32000];
+		memcpy( oldStringData, cgs.ncsStringData, sizeof(oldStringData) );
+
+		memset( cgs.ncsStringOffsets, -1, sizeof(cgs.ncsStringOffsets) );
+		cgs.ncsDataUsed = 0;
+
+		for ( int i = 0; i < NCS_MAX; i++ ) {
+			const char *src;
+			if ( i == ncsIndex ) {
+				src = data;
+			} else if ( oldOffsets[i] >= 0 ) {
+				src = oldStringData + oldOffsets[i];
+			} else {
+				continue;
+			}
+			if ( !src[0] ) {
+				continue;
+			}
+			int len = strlen( src ) + 1;
+			if ( cgs.ncsDataUsed + len > (int)sizeof(cgs.ncsStringData) ) {
+				CG_Printf( "^1ERROR: NCS string data overflow\n" );
+				break;
+			}
+			cgs.ncsStringOffsets[i] = cgs.ncsDataUsed;
+			memcpy( cgs.ncsStringData + cgs.ncsDataUsed, src, len );
+			cgs.ncsDataUsed += len;
+		}
+
+		// Register the resource
+		CG_NcsResourceRegister( ncsIndex );
+	}
+}
+
 /*
 =================
 CG_ServerCommand
@@ -2752,53 +2797,26 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
-	// NCS (NitMod ConfigStrings): handle model/sound/shader/skin/character data
-	// Format: "ncs <ncsIndex> "<data>""
-	if ( !Q_stricmp( cmd, "ncs" ) ) {
-		int ncsIndex = atoi( CG_Argv(1) );
-		const char *data = CG_Argv(2);
+    if (!Q_stricmp(cmd, "xmod_sync_started")) {
+        if (atoi(CG_Argv(1)) == cgs.syncRequestId) cgs.syncRequestId = 0;
+        return;
+    }
 
-		if ( ncsIndex < 0 || ncsIndex >= NCS_MAX ) {
-			CG_Printf( "^3WARNING: ncs index %d out of range\n", ncsIndex );
-			return;
-		}
+    if (!Q_stricmp(cmd, "ncsblock")) {
+        int epoch = atoi(CG_Argv(1));
+        int sequence = atoi(CG_Argv(2));
+        cgs.ncsAckEpoch = epoch;
+        cgs.ncsAckSequence = sequence;
+        trap_SendClientCommand(va("ncsack %d %d", epoch, sequence));
+        return;
+    }
 
-		// Store in NCS buffer (rebuild like NitMod does)
-		const char *oldData = CG_NcsConfigString( ncsIndex );
-		if ( strcmp( oldData, data ) != 0 ) {
-			// Rebuild NCS string data (like NitMod's nitrox_ConfigStringModified)
-			int oldOffsets[NCS_MAX];
-			memcpy( oldOffsets, cgs.ncsStringOffsets, sizeof(oldOffsets) );
-			char oldStringData[32000];
-			memcpy( oldStringData, cgs.ncsStringData, sizeof(oldStringData) );
-
-			memset( cgs.ncsStringOffsets, -1, sizeof(cgs.ncsStringOffsets) );
-			cgs.ncsDataUsed = 0;
-
-			for ( int i = 0; i < NCS_MAX; i++ ) {
-				const char *src;
-				if ( i == ncsIndex ) {
-					src = data;
-				} else if ( oldOffsets[i] >= 0 ) {
-					src = oldStringData + oldOffsets[i];
-				} else {
-					continue;
-				}
-				if ( !src[0] ) {
-					continue;
-				}
-				int len = strlen( src ) + 1;
-				if ( cgs.ncsDataUsed + len > (int)sizeof(cgs.ncsStringData) ) {
-					CG_Printf( "^1ERROR: NCS string data overflow\n" );
-					break;
-				}
-				cgs.ncsStringOffsets[i] = cgs.ncsDataUsed;
-				memcpy( cgs.ncsStringData + cgs.ncsDataUsed, src, len );
-				cgs.ncsDataUsed += len;
-			}
-
-			// Register the resource
-			CG_NcsResourceRegister( ncsIndex );
+	// Each pair carries one NCS resource. Original servers send one pair.
+	if (!Q_stricmp(cmd, "ncs")) {
+		const int argc = trap_Argc();
+		for (int arg = 1; arg + 1 < argc; arg += 2) {
+			int index = atoi(CG_Argv(arg));
+			CG_ApplyNcsEntry(index, CG_Argv(arg + 1));
 		}
 		return;
 	}

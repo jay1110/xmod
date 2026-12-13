@@ -378,6 +378,8 @@ typedef struct {
 } cvarTable_t;
 
 cvarTable_t		cvarTable[] = {
+    { NULL, "ncsbatch", "1", CVAR_ROM | CVAR_USERINFO },
+    { NULL, "ncsproto", "1", CVAR_ROM | CVAR_USERINFO },
     { NULL, "cg_xmod_title",       XMOD_title,       CVAR_ROM | CVAR_USERINFO },
     { NULL, "cg_xmod_buildTarget", XMOD_buildTarget, CVAR_ROM },
     { NULL, "cg_xmod_repoLCDate",  XMOD_repoLCDate,  CVAR_ROM },
@@ -3357,7 +3359,15 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	// lost (models, sounds, shaders, etc.), but the server does not call
 	// ClientBegin again. This command tells the server to re-queue the
 	// deferred NCS/XCS sends for this client.
-	trap_SendClientCommand( "xmod_request" );
+	if (!demoPlayback) {
+        if (!strcmp(Info_ValueForKey(CG_ConfigString(CS_SERVERINFO), "xmod_syncAck"), "1")) {
+            cgs.syncRequestTime = trap_Milliseconds();
+            cgs.syncRequestId = (serverMessageNum & 0x3fffffff) + 1;
+            trap_SendClientCommand(va("xmod_request %d", cgs.syncRequestId));
+        } else {
+            trap_SendClientCommand("xmod_request");
+        }
+    }
 
     cg.profileClass = cg.profileTeam = -1;
     if ((cg_autoexec.integer & 1) && !CG_ExecPlayerProfile(cgs.rawmapname))

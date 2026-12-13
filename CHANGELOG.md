@@ -2,9 +2,11 @@
 
 ## English
 
-Updated: 2026-12-12 · Unreleased
+Updated: 2026-12-13 · Unreleased
 
 - **Fixed:**
+  - Retry unconfirmed resource sync requests after a renderer restart.
+  - Send model and command-map updates in acknowledged blocks of up to 24 commands, packing up to eight entries per command for compatible clients after map restarts.
   - Restore the Windows authentication test and release packaging. Honor the optional prerelease switch.
   - Keep the selected profile's server cache when renaming an inactive profile.
   - Load the configured arena file alongside map-pack arenas.
@@ -184,13 +186,16 @@ Updated: 2026-12-12 · Unreleased
   - `/records`, `!records` and `!stats`, with SQLite records for kill sprees, frags and revive sprees (`g_mapRecords`, default 1). Admins can clear records with `!delrecords`.
 
 - **Removed:**
+  - Removed the custom weapon and ammo pickup sound so the base game sound plays again.
   - Obsolete bomb models replaced by the new models.
 
 ## Deutsch
 
-Stand: 12.12.2026 · Noch nicht veröffentlicht
+Stand: 13.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Unbestätigte Ressourcenanfragen nach einem Renderer-Neustart wiederholen.
+  - Modell- und Commandmap-Daten nach Kartenneustarts in bestätigten Blöcken mit bis zu 24 Befehlen und für kompatible Clients bis zu acht Einträgen je Befehl übertragen.
   - Windows-Authentifizierungstest und Release-Paketierung repariert. Der Schalter zum Erstellen eines Vorab-Releases wird jetzt beachtet.
   - Beim Umbenennen eines inaktiven Profils dessen eigenen Servercache übernehmen.
   - Konfigurierte Arenadatei zusammen mit den Arenen der Kartenpakete laden.
@@ -370,4 +375,5 @@ Stand: 12.12.2026 · Noch nicht veröffentlicht
   - `/records`, `!records` und `!stats` mit SQLite-Rekorden für Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins können Rekorde mit `!delrecords` löschen.
 
 - **Removed:**
+  - Eigenen Sound beim Aufheben von Waffen und Munition entfernt. Der Originalton des Spiels ist wieder zu hören.
   - Alte, ersetzte Bombenmodelle.

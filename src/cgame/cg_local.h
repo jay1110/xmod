@@ -2255,6 +2255,8 @@ typedef struct {
 	int					dbPlayerListOffset;
 	int					dbWeaponListOffset;
 	cg_weaponstats_t	dbWeaponStats[WS_MAX];
+    int ncsAckEpoch, ncsAckSequence;
+    int syncRequestId, syncRequestTime;
     int hudStatsSubject, hudStatsRequestedAt, hudStatsReceivedAt;
     int hudStatsKills, hudStatsDeaths, hudStatsSpree, hudStatsHead, hudStatsOther;
 	int					dbChatMode;

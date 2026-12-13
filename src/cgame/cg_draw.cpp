@@ -913,7 +913,7 @@ static float CG_DrawRoundStats(float y) {
     }
     if (!cg.demoPlayback && (!cgs.hudStatsRequestedAt || cg.time - cgs.hudStatsRequestedAt >= 1000)) {
         cgs.hudStatsRequestedAt = cg.time;
-        trap_SendClientCommand("roundhud");
+        trap_SendClientCommand(cgs.ncsAckSequence ? va("roundhud %d %d", cgs.ncsAckEpoch, cgs.ncsAckSequence) : "roundhud");
     }
     if (!cgs.hudStatsReceivedAt || cg.time - cgs.hudStatsReceivedAt > 2500) return y;
     const char *line = va("K %d   D %d   Spree %d   Head %d   Body %d", cgs.hudStatsKills, cgs.hudStatsDeaths,
