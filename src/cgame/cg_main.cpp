@@ -638,7 +638,7 @@ cvarTable_t		cvarTable[] = {
     { &cg_locationJustify,  "cg_locationJustify",   "0",    CVAR_ARCHIVE },
 
     { &cg_drawSpeed,        "cg_drawSpeed",         "0",    CVAR_ARCHIVE },
-    { &cg_speedRefresh,     "cg_speedRefresh",      "100",  CVAR_ARCHIVE },
+    { &cg_speedRefresh,     "cg_speedRefresh",      "1000",  CVAR_ARCHIVE },
 
     { &cg_autoRate,         "cg_autoRate",          "1",    CVAR_ARCHIVE },
     { &cg_savedRate,        "cg_savedRate",         "0",    CVAR_ARCHIVE },

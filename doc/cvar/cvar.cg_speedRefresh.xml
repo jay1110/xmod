@@ -21,7 +21,7 @@
 <title>Default</title>
     <cmdsynopsis>
         <command>cg_speedRefresh</command>
-        <arg choice="plain"><literal>100</literal></arg>
+        <arg choice="plain"><literal>1000</literal></arg>
     </cmdsynopsis>
 </refsection>
 
@@ -30,7 +30,8 @@
 <para>
     <command>cg_speedRefresh</command>
     sets the update interval in milliseconds for the speed display.
-    Lower values update the speed reading more frequently.
+    Values below 1000 are treated as 1000. The current speed and displayed maximum
+    refresh together; maximum-speed tracking still runs every frame.
 </para>
 </refsection>
 

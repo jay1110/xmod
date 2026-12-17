@@ -5,6 +5,7 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Place the spawn-protection timer directly below ping in both HUD styles.
   - Package current Windows builds from the reusable build directories.
   - Restore the Windows authentication test and release packaging; honor the optional prerelease switch.
   - Keep Classic and Modern standings in two team columns and split spectators evenly beneath them. Make spectator and Name headers more compact.
@@ -210,6 +211,7 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Refresh FPS and ping once per second; refresh speed and its displayed maximum no faster than once per second while preserving per-frame peak tracking.
   - Enable mod message flood protection by default with a six-message window per second and a 1000 ms minimum interval.
   - Documented IRC port truncation and version-specific tracker settings in Windows ET Legacy.
   - Document all eight g_damageweapons flags and the rocket health override.
@@ -296,6 +298,7 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - Spawn-Schutz-Timer in beiden HUD-Stilen direkt unter Ping anzeigen.
   - Aktuelle Windows-Builds aus den wiederverwendeten Build-Verzeichnissen paketieren.
   - Windows-Authentifizierungstest und Release-Paketierung reparieren; optionalen Vorab-Release-Schalter beachten.
   - Classic- und Modern-Spielerlisten in zwei Teamspalten halten und Zuschauer gleichmÃ¤ÃŸig darunter verteilen. Zuschauer- und Name-Kopfzeilen kompakter darstellen.
@@ -501,6 +504,7 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - FPS und Ping sekündlich aktualisieren; Geschwindigkeit und angezeigtes Maximum höchstens sekündlich erneuern und Spitzenwerte weiterhin pro Frame erfassen.
   - Mod-Nachrichtenfloodschutz standardmÃ¤ÃŸig aktivieren, mit sechs Nachrichten pro Sekundenfenster und 1000 ms Mindestabstand.
   - Hinweise zu gekÃ¼rzten IRC-Ports und versionsabhÃ¤ngigen Tracker-Einstellungen in ET Legacy unter Windows ergÃ¤nzt.
   - Alle acht g_damageweapons-Bits und den Vorrang von g_missileHealth dokumentiert.

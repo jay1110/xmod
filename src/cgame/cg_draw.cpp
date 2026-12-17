@@ -664,51 +664,43 @@ static float CG_DrawSnapshot( float y ) {
 CG_DrawFPS
 ==================
 */
-#define	FPS_FRAMES	4
-static float CG_DrawFPS( float y ) {
-	char		*s;
-	int			w;
-	static int	previousTimes[FPS_FRAMES];
-	static int	index;
-	int		i, total;
-	int		fps;
-	static	int	previous;
-	int		t, frameTime;
-	vec4_t		timerBackground;
-	vec4_t		timerBorder;
-	CG_GetHudBackgroundColor( timerBackground );
-	CG_GetHudBorderColor( timerBorder );
-	vec4_t		tclr			=	{ 0.625f,	0.625f,	0.6f,	1.0f	};
+static const int HUD_METER_INTERVAL = 1000;
+static int hudFpsStart = -1;
+static int hudFpsPrevious = -1;
+static int hudFpsFrames = 0;
+static int hudFpsValue = -1;
 
-	// don't use serverTime, because that will be drifting to
-	// correct for internet lag changes, timescales, timedemos, etc
-	t = trap_Milliseconds();
-	frameTime = t - previous;
-	previous = t;
+// Sample every rendered frame, including frames where these boxes are hidden.
+void CG_UpdateHudFrameRate() {
+    const int now = trap_Milliseconds();
+    if (hudFpsStart < 0 || now < hudFpsPrevious) {
+        hudFpsStart = now;
+        hudFpsFrames = 0;
+        hudFpsValue = -1;
+    } else {
+        ++hudFpsFrames;
+        const long long elapsed = (long long)now - hudFpsStart;
+        if (elapsed >= HUD_METER_INTERVAL) {
+            hudFpsValue = (int)(1000LL * hudFpsFrames / elapsed);
+            hudFpsFrames = 0;
+            hudFpsStart = now;
+        }
+    }
+    hudFpsPrevious = now;
+}
 
-	previousTimes[index % FPS_FRAMES] = frameTime;
-	index++;
-	if ( index > FPS_FRAMES ) {
-		// average multiple frames together to smooth changes out a bit
-		total = 0;
-		for ( i = 0 ; i < FPS_FRAMES ; i++ ) {
-			total += previousTimes[i];
-		}
-		if ( !total ) {
-			total = 1;
-		}
-		fps = 1000 * FPS_FRAMES / total;
-
-		s = va( "%i FPS", fps );
-		w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
-
-		CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
-		CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
-
-		CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
-	}
-
-	return y + 12 + 4;
+static float CG_DrawFPS(float y) {
+    const char* text = hudFpsValue < 0 ? "-- FPS" : va("%i FPS", hudFpsValue);
+    const int width = CG_Text_Width_Ext(text, .19f, 0, &cgs.media.roundStatsFont);
+    vec4_t background, border;
+    vec4_t color = { .625f, .625f, .6f, 1.f };
+    CG_GetHudBackgroundColor(background);
+    CG_GetHudBorderColor(border);
+    CG_FillRect(UPPERRIGHT_X - width - 2, y, width + 5, 14, background);
+    CG_DrawRect_FixedBorder(UPPERRIGHT_X - width - 2, y, width + 5, 14, 1, border);
+    CG_Text_Paint_Ext(UPPERRIGHT_X - width, y + 11, .19f, .19f, color,
+                      text, 0, 0, 0, &cgs.media.roundStatsFont);
+    return y + 16;
 }
 
 /*
@@ -725,7 +717,15 @@ static float CG_DrawPing( float y ) {
 	CG_GetHudBorderColor( timerBorder );
 	vec4_t		tclr			=	{ 0.625f,	0.625f,	0.6f,	1.0f	};
 
-	s = va( "%i ms", cg.snap->ping );
+	static int updated = -1, subject = -1, shownPing = 0;
+    const int now = trap_Milliseconds();
+    if (updated < 0 || now < updated || (long long)now - updated >= HUD_METER_INTERVAL ||
+        subject != cg.snap->ps.clientNum) {
+        shownPing = cg.snap->ping;
+        subject = cg.snap->ps.clientNum;
+        updated = now;
+    }
+    s = va("%i ms", shownPing);
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
@@ -744,17 +744,20 @@ CG_DrawSpeed
 #define   SPEED_US_TO_KPH   15.58f  
 #define   SPEED_US_TO_MPH   23.44f  
 void CG_UpdateSpeed() {
-	const float speed = VectorLength(cg.predictedPlayerState.velocity);
-	if (cg.speedClient != cg.snap->ps.clientNum) {
-		cg.speedClient = cg.snap->ps.clientNum;
-		cg.maxSpeed = 0;
-		cg.speedTime = 0;
-	}
-	if (speed > cg.maxSpeed) cg.maxSpeed = speed;
-	if (cg.time >= cg.speedTime) {
-		cg.lastSpeed = speed;
-		cg.speedTime = cg.time + cg_speedRefresh.integer;
-	}
+    const float speed = VectorLength(cg.predictedPlayerState.velocity);
+    const int now = trap_Milliseconds();
+    const int interval = max(HUD_METER_INTERVAL, cg_speedRefresh.integer);
+    const bool changedPlayer = cg.speedClient != cg.snap->ps.clientNum;
+    if (changedPlayer) {
+        cg.speedClient = cg.snap->ps.clientNum;
+        cg.maxSpeed = 0;
+    }
+    if (speed > cg.maxSpeed) cg.maxSpeed = speed;
+    if (changedPlayer || !cg.speedTime || now < cg.speedTime ||
+        (long long)now - cg.speedTime >= interval) {
+        cg.lastSpeed = speed;
+        cg.speedTime = now;
+    }
 }
 
 static float CG_DrawSpeed( float y ) {
@@ -768,11 +771,18 @@ static float CG_DrawSpeed( float y ) {
 	CG_GetHudBackgroundColor( timerBackground );
 	CG_GetHudBorderColor( timerBorder );
 
+    static int sampleTime = -1, subject = -1;
+    static float shownMaximum = 0;
+    if (sampleTime != cg.speedTime || subject != cg.speedClient || cg.maxSpeed < shownMaximum) {
+        shownMaximum = cg.maxSpeed;
+        sampleTime = cg.speedTime;
+        subject = cg.speedClient;
+    }
 	const int mode = cg_drawSpeed.integer;
 	const float divisor = mode == 3 || mode == 4 ? SPEED_US_TO_KPH : mode == 5 || mode == 6 ? SPEED_US_TO_MPH : 1.f;
 	const char *unit = mode == 3 || mode == 4 ? "km/hr" : mode == 5 || mode == 6 ? "mi/hr" : "UPS";
 	if (mode == 2 || mode == 4 || mode == 6) {
-		s = va("%.1f %s (max %.1f)", cg.lastSpeed / divisor, unit, cg.maxSpeed / divisor);
+		s = va("%.1f %s (max %.1f)", cg.lastSpeed / divisor, unit, shownMaximum / divisor);
 	} else {
 		s = va("%.1f %s", cg.lastSpeed / divisor, unit);
 	}
@@ -1010,7 +1020,9 @@ static void CG_DrawUpperRight( void ) {
 		y = CG_DrawSnapshot( y );
 	}
 
-	// Spawn invulnerability shield indicator (right-side HUD, ET:Legacy parity)
+    if (cg_drawPing.integer) y = CG_DrawPing(y);
+
+	// Spawn invulnerability shield indicator, directly below ping.
 	if ( cg_drawSpawnShieldTimer.integer && cg.snap->ps.powerups[PW_INVULNERABLE] > cg.time && !(cg.snap->ps.pm_flags & PMF_LIMBO) && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
 		float iconSize = 20;
 		float textW;
@@ -1045,8 +1057,6 @@ static void CG_DrawUpperRight( void ) {
 	}
 
 
-    // Keep the logo directly after ping in both menu/HUD styles.
-    if (cg_drawPing.integer) y = CG_DrawPing(y);
     rightHudBottom = y;
 
 }

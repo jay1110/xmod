@@ -1894,6 +1894,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	CG_PredictPlayerState();
 	CG_AutoSelectFireteam();
 	CG_UpdateSpeed();
+    CG_UpdateHudFrameRate();
 
 	DEBUGTIME
 

@@ -31,7 +31,7 @@
 <para>
     <command>cg_drawPing</command>
     displays the current network latency (ping) in milliseconds
-    on the upper-right area of the HUD.
+    on the upper-right area of the HUD. The displayed value refreshes once per second.
     A value of <literal>0</literal> hides the ping display.
 </para>
 </refsection>

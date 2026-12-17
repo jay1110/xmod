@@ -3595,6 +3595,7 @@ clientInfo_t*	CG_FireTeamPlayerForPosition(	int pos, int max );
 void CG_SortClientFireteam();
 void CG_AutoSelectFireteam();
 void CG_UpdateSpeed();
+void CG_UpdateHudFrameRate();
 
 void CG_DrawFireTeamOverlay( rectDef_t* rect );
 clientInfo_t* CG_SortedFireTeamPlayerForPosition(int pos, int max);
