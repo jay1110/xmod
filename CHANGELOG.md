@@ -5,11 +5,12 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Draw objective indicators behind the entire HUD and use one two-column Classic roster at every player count.
   - Fix documentation builds with UTF-8 server text, the NCS contents entry and cleanup of obsolete generated references.
   - Place the spawn-protection timer directly below ping in both HUD styles.
   - Package current Windows builds from the reusable build directories.
   - Restore the Windows authentication test and release packaging; honor the optional prerelease switch.
-  - Keep Classic and Modern standings in two team columns and split spectators evenly beneath them. Make spectator and Name headers more compact.
+  - Keep Classic and Modern standings in two team columns and split spectators evenly beneath them. Make Name headers more compact.
   - Use the Modern timer font in both right-side HUD styles; fit statistics to their values and separate the graph and statistics panels.
   - Fix Le Lac anti-ship gun sequences referencing missing explosion effects and a missing ship sound entity.
   - Keep the statistics box visible during respawn and spectator switches while new statistics arrive.
@@ -289,6 +290,8 @@ Updated: 2026-12-17 Â· Unreleased
   - `/records`, `!records` and `!stats`, with SQLite records for kill sprees, frags and revive sprees (`g_mapRecords`, default 1). Admins can clear records with `!delrecords`.
 
 - **Removed:**
+  - Remove spectator section and column headings from scoreboards and intermission in both styles.
+  - Remove the repeated weapon-table status message during weapon-script synchronization.
   - Remove the custom weapon and ammo pickup sound so the base game sound plays again.
   - Remove the HUD watermark, its network message, cvars, menu controls and asset.
   - Removed the unused `jxac_checkSpeedhack` setting and its client mirror.
@@ -299,11 +302,12 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - Zielindikatoren hinter der gesamten HUD zeichnen und die zweispaltige Classic-Spielerliste bei jeder Spielerzahl einheitlich darstellen.
   - Dokumentationsbuild mit UTF-8-Servertext, NCS-Inhaltsverzeichniseintrag und Bereinigung veralteter generierter Referenzen reparieren.
   - Spawn-Schutz-Timer in beiden HUD-Stilen direkt unter Ping anzeigen.
   - Aktuelle Windows-Builds aus den wiederverwendeten Build-Verzeichnissen paketieren.
   - Windows-Authentifizierungstest und Release-Paketierung reparieren; optionalen Vorab-Release-Schalter beachten.
-  - Classic- und Modern-Spielerlisten in zwei Teamspalten halten und Zuschauer gleichmÃ¤ÃŸig darunter verteilen. Zuschauer- und Name-Kopfzeilen kompakter darstellen.
+  - Classic- und Modern-Spielerlisten in zwei Teamspalten halten und Zuschauer gleichmÃ¤ÃŸig darunter verteilen. Name-Kopfzeilen kompakter darstellen.
   - Rechts in beiden HUD-Stilen die moderne Timer-Schrift nutzen; Statistikbreite an Werte anpassen und Graph und Statistik trennen.
   - Fehlende Explosionseffekte und Schiff-Sound-Entity in den Le-Lac-Schiffsgeschuetz-Sequenzen korrigieren.
   - Statistikbox bei Respawn und Spielerwechseln sichtbar halten, waehrend neue Werte eintreffen.
@@ -583,6 +587,8 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - `/records`, `!records` und `!stats` mit SQLite-Rekorden fÃ¼r Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins kÃ¶nnen Rekorde mit `!delrecords` lÃ¶schen.
 
 - **Removed:**
+  - Zuschauer- und zugehörige Spaltenkopfzeilen in Scoreboard und Intermission beider Stile entfernen.
+  - Wiederholte Waffen-Tabellen-Statusmeldung bei der Waffen-Skriptsynchronisierung entfernen.
   - Eigenen Waffen- und Munitions-Aufnahmeton entfernen; wieder den Originalton verwenden.
   - HUD-Wasserzeichen samt Netzwerknachricht, Cvars, MenÃ¼reglern und Grafik entfernen.
   - Wirkungslosen Schalter `jxac_checkSpeedhack` und die zugehÃ¶rige Clienteinstellung entfernt.

@@ -5942,6 +5942,14 @@ static void CG_Draw2D( void ) {
 	}
 
 	if( !cg.cameraMode ) {
+        // World markers are a background HUD layer. Menus, portraits, medals,
+        // text and all other HUD elements must be painted over them.
+        if (cg_drawObjectiveIndicators.integer && !cg.showScores &&
+            !CG_FadeColor(cg.scoreFadeTime, FADE_TIME) &&
+            cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR &&
+            (cg.snap->ps.stats[STAT_HEALTH] > 0 || (cg.snap->ps.pm_flags & PMF_FOLLOW))) {
+            CG_DrawObjectiveIndicators();
+        }
 		CG_DrawFlashBlendBehindHUD();
 
 		if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ) {
@@ -6036,11 +6044,6 @@ static void CG_Draw2D( void ) {
 			CG_DrawNewCompass();
 		}
 
-		if ( cg_drawObjectiveIndicators.integer &&
-		     cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR &&
-		     ( cg.snap->ps.stats[STAT_HEALTH] > 0 || (cg.snap->ps.pm_flags & PMF_FOLLOW) ) ) {
-			CG_DrawObjectiveIndicators();
-		}
 
 		CG_DrawObjectiveInfo();
 
