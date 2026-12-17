@@ -5366,30 +5366,8 @@ static void CG_DrawPlayerEquipment(void) {
  trap_R_SetColor(NULL);
  if (COM_BitCheck(ps->weapons, WP_BINOCULARS))
   CG_DrawPic(x, y, 18, 18, trap_R_RegisterShaderNoMip("icons/iconw_binoculars_1_select"));
- if (!(ps->eFlags & EF_HEADSHOT)) {
-  bg_character_t *character = CG_CharacterForPlayerstate(&cg.snap->ps);
-  const qhandle_t model = character->accModels[ACC_HAT];
-  if (model) {
-   vec3_t mins, maxs;
-   trap_R_ModelBounds(model, mins, maxs);
-   refEntity_t helmet = {};
-   refdef_t view = {};
-   float rx=x+22, ry=y, rw=18, rh=18;
-   CG_AdjustFrom640(&rx, &ry, &rw, &rh);
-   view.x=int(rx); view.y=int(ry); view.width=int(rw); view.height=int(rh);
-   view.fov_x=view.fov_y=30; view.rdflags=RDF_NOWORLDMODEL; view.time=cg.time;
-   AxisClear(view.viewaxis);
-   vec3_t angles = {0, 180, 0};
-   AnglesToAxis(angles, helmet.axis);
-   helmet.hModel=model; helmet.customSkin=character->accSkins[ACC_HAT];
-   helmet.renderfx=RF_NOSHADOW | RF_MINLIGHT;
-   // Center the rotated accessory itself, rather than the head attachment tag.
-   helmet.origin[0]=max(maxs[2]-mins[2], maxs[1]-mins[1])*2.8f + .5f*(mins[0]+maxs[0]);
-   helmet.origin[1]=.5f*(mins[1]+maxs[1]);
-   helmet.origin[2]=-.5f*(mins[2]+maxs[2]);
-   trap_R_ClearScene(); trap_R_AddRefEntityToScene(&helmet); trap_R_RenderScene(&view);
-  }
- }
+ if (!(ps->eFlags & EF_HEADSHOT))
+  CG_DrawPic(x+22, y, 18, 18, trap_R_RegisterShaderNoMip("ui/assets/filter_lives.tga"));
  if (ci->skill[SK_EXPLOSIVES_AND_CONSTRUCTION] >= 4 &&
      (ci->cls == PC_ENGINEER || (cvars::bg_skills.ivalue & SBS_ENGI)))
   CG_DrawPic(x+44, y, 18, 18, trap_R_RegisterShaderNoMip("gfx/flakjacket_axis"));

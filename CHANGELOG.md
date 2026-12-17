@@ -5,6 +5,7 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Use the original N!tmod helmet icon instead of a rendered helmet model.
   - Draw objective indicators behind the entire HUD and use one two-column Classic roster at every player count.
   - Fix documentation builds with UTF-8 server text, the NCS contents entry and cleanup of obsolete generated references.
   - Place the spawn-protection timer directly below ping in both HUD styles.
@@ -303,6 +304,7 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - Originales N!tmod-Helmsymbol statt eines gerenderten Helmmodells verwenden.
   - Zielindikatoren hinter der gesamten HUD zeichnen und die zweispaltige Classic-Spielerliste bei jeder Spielerzahl einheitlich darstellen.
   - Dokumentationsbuild mit UTF-8-Servertext, NCS-Inhaltsverzeichniseintrag und Bereinigung veralteter generierter Referenzen reparieren.
   - Spawn-Schutz-Timer in beiden HUD-Stilen direkt unter Ping anzeigen.
