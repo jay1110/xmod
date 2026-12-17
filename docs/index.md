@@ -37,24 +37,6 @@ JXAC_IMPLEMENTATION
 README
 ```
 
-```{toctree}
-:maxdepth: 1
-:caption: Vergleich mit N!tmod 2.3.5
-
-vergleich-nitmod/uebersicht
-vergleich-nitmod/umsetzungsplan
-vergleich-nitmod/spielmechanik
-vergleich-nitmod/randfaelle
-vergleich-nitmod/client-ui
-vergleich-nitmod/admin-server
-vergleich-nitmod/befehle
-vergleich-nitmod/konfiguration
-vergleich-nitmod/serverextras
-vergleich-nitmod/betrieb
-vergleich-nitmod/paketwirkung
-vergleich-nitmod/inventar
-```
-
 Source code and releases: [github.com/jay1110/xmod](https://github.com/jay1110/xmod).
 
 ## Deutsch

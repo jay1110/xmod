@@ -2,9 +2,10 @@
 
 ## English
 
-Updated: 2026-12-17 · Unreleased
+Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Restore the Windows authentication test and release packaging; honor the optional prerelease switch.
   - Keep Classic and Modern standings in two team columns and split spectators evenly beneath them. Make spectator and Name headers more compact.
   - Use the Modern timer font in both right-side HUD styles; fit statistics to their values and separate the graph and statistics panels.
   - Fix Le Lac anti-ship gun sequences referencing missing explosion effects and a missing ship sound entity.
@@ -28,7 +29,7 @@ Updated: 2026-12-17 · Unreleased
   - Apply ui_ffa_fraglimit when hosting Deathmatch and preserve server limits on older profiles.
   - Apply a positive ui_team_fraglimit to the hosted TDM score target when kill scoring is enabled.
   - Restore optional French, German, Italian and Spanish menu files via cl_language in both UI styles.
-  - Use ET Legacy’s UDP download limit and default in advanced host settings.
+  - Use ET Legacyâ€™s UDP download limit and default in advanced host settings.
   - Fix the depth buffer selector getting stuck at 24 bits and clarify sound and zone memory settings.
   - Keep internal Xmod flags out of ET Legacy CVar registration.
   - Autoswitch modes 2 and 4 recognize newly acquired items on manual pickup.
@@ -63,8 +64,8 @@ Updated: 2026-12-17 · Unreleased
   - cg_popupLimboMenu now controls automatic Limbo opening on campaign map changes.
   - Breath on snow now appears only on living players who are not playing dead.
   - The legacy g_floodProtection setting now follows g_floodProtect. cg_messagePlayerName prefills the next private message recipient once.
-  - Restored view sizing (30–100%), timed third-person camera rotation and gradual playback speed changes in demos and local devmaps.
-  - Binoculars use their own zoom and step settings (8–36°, cg_zoomfov when cg_zoomDefaultBinoc is 0). Scoped sensitivity now follows cg_scopedSensitivityScaler.
+  - Restored view sizing (30â€“100%), timed third-person camera rotation and gradual playback speed changes in demos and local devmaps.
+  - Binoculars use their own zoom and step settings (8â€“36Â°, cg_zoomfov when cg_zoomDefaultBinoc is 0). Scoped sensitivity now follows cg_scopedSensitivityScaler.
   - Classic and Modern remember the server sort column and apply the game type and master server settings.
   - With revive sprees enabled, needle heals now count independently toward revive stats (bit 2) and multi-revives (bit 16).
   - With g_fastres 1, g_fastResMsec sets revive protection in milliseconds (default 1000, zero disables it).
@@ -79,7 +80,7 @@ Updated: 2026-12-17 · Unreleased
   - Corrected country names for GeoIP database indices.
   - Wait for the objective name when showing dynamite notifications after a renderer restart.
   - Restore HUD notifications and expire them at the configured notification time.
-  - Clamp HUD console history to 0–60 lines and save the corrected value once.
+  - Clamp HUD console history to 0â€“60 lines and save the corrected value once.
   - Suppress time-limit announcements in Team Deathmatch when the round timer is disabled.
   - Keep the Limbo mission clock at 00:00 after time expires and show fractional time limits on both scoreboards.
   - Hide the spawn shield indicator as soon as protection expires.
@@ -264,7 +265,7 @@ Updated: 2026-12-17 · Unreleased
   - Team Deathmatch with XP or frag scoring, objective bonuses, score HUD and team results in both UI styles (`g_gametype 7`).
   - Free-for-all Deathmatch with individual frags, independent spawns and ranked standings in both UI styles (`g_gametype 8`).
   - Bundled 20 N!tmod Deathmatch map scripts, including all 22 green spawn points on Rail Gun.
-  - Public votes for surrender, campaign control, team shuffle/swap, anti-lag and polls. Custom votes load from the server’s editable `votes.db`.
+  - Public votes for surrender, campaign control, team shuffle/swap, anti-lag and polls. Custom votes load from the serverâ€™s editable `votes.db`.
   - Documented the Xmod and N!tmod feature comparison, original binary evidence and implementation roadmap.
   - Local MD5 cheat denylist with filename-independent GAMEHACK detection and `!jxac_reload`, without a masterserver.
   - Bounded Windows memory checks for a compound, source-derived CCHookReloaded fingerprint, including eligible unlisted allocations.
@@ -284,16 +285,18 @@ Updated: 2026-12-17 · Unreleased
   - `/records`, `!records` and `!stats`, with SQLite records for kill sprees, frags and revive sprees (`g_mapRecords`, default 1). Admins can clear records with `!delrecords`.
 
 - **Removed:**
+  - Remove the custom weapon and ammo pickup sound so the base game sound plays again.
   - Remove the HUD watermark, its network message, cvars, menu controls and asset.
   - Removed the unused `jxac_checkSpeedhack` setting and its client mirror.
   - Obsolete bomb models replaced by the new models.
 
 ## Deutsch
 
-Stand: 16.12.2026 · Noch nicht veröffentlicht
+Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
-  - Classic- und Modern-Spielerlisten in zwei Teamspalten halten und Zuschauer gleichmäßig darunter verteilen. Zuschauer- und Name-Kopfzeilen kompakter darstellen.
+  - Windows-Authentifizierungstest und Release-Paketierung reparieren; optionalen Vorab-Release-Schalter beachten.
+  - Classic- und Modern-Spielerlisten in zwei Teamspalten halten und Zuschauer gleichmÃ¤ÃŸig darunter verteilen. Zuschauer- und Name-Kopfzeilen kompakter darstellen.
   - Rechts in beiden HUD-Stilen die moderne Timer-Schrift nutzen; Statistikbreite an Werte anpassen und Graph und Statistik trennen.
   - Fehlende Explosionseffekte und Schiff-Sound-Entity in den Le-Lac-Schiffsgeschuetz-Sequenzen korrigieren.
   - Statistikbox bei Respawn und Spielerwechseln sichtbar halten, waehrend neue Werte eintreffen.
@@ -303,82 +306,82 @@ Stand: 16.12.2026 · Noch nicht veröffentlicht
   - Wiederverwendete Menue-Steuerdaten initialisieren und Dropdown-Zeiger beim Cvar-Parsen erhalten; verhindert Display-Menue-Abstuerze nach Theme-Wechseln.
   - Spielerspalten im modernen Scoreboard mit "Name" beschriften.
   - Automatische Client-Berichte durch bestaetigte Befehlsfenster begrenzen und bei ausbleibenden Server-Snapshots pausieren, um Berichtsfluten nach Serverausfall zu verhindern.
-  - Standardtasten korrekt den Tabellenfeldern zuordnen und ALT für Spielerstatistiken wiederherstellen.
-  - Floodschutz in Xmod statt im Engine-Filter ausführen. Nachrichten, Votes und Fireteam-Anfragen schützen, ohne NCS/JXAC-Antworten zu verwerfen; Sekundenlimits und begrenzte Hinweise verwenden.
-  - NCS-Marker und Client-Bestätigungen begrenzt wiederholen, veraltete Synchronisierungsanfragen ignorieren und übergroße oder ungültige Ressourcenwerte vor der Übertragung abweisen.
-  - Kartendaten wieder blockweise mit Bestätigung senden, um Befehlsüberläufe zu vermeiden. Konsolenhinweise und Referee-Bestätigung aus dem HUD nehmen.
-  - Konsolenwert `s_muted` mit dem tatsächlichen Stummschaltstatus in ET Legacy 2.83.2, 2.86.0 und 2.86.2 abgeglichen.
-  - Ladehänger unter Windows mit ET Legacy bei weniger als 64 MiB Soundspeicher behoben. Die UI wählt 128 MiB oder übernimmt einen bereits vorgemerkten ausreichenden Wert.
+  - Standardtasten korrekt den Tabellenfeldern zuordnen und ALT fÃ¼r Spielerstatistiken wiederherstellen.
+  - Floodschutz in Xmod statt im Engine-Filter ausfÃ¼hren. Nachrichten, Votes und Fireteam-Anfragen schÃ¼tzen, ohne NCS/JXAC-Antworten zu verwerfen; Sekundenlimits und begrenzte Hinweise verwenden.
+  - NCS-Marker und Client-BestÃ¤tigungen begrenzt wiederholen, veraltete Synchronisierungsanfragen ignorieren und Ã¼bergroÃŸe oder ungÃ¼ltige Ressourcenwerte vor der Ãœbertragung abweisen.
+  - Kartendaten wieder blockweise mit BestÃ¤tigung senden, um BefehlsÃ¼berlÃ¤ufe zu vermeiden. Konsolenhinweise und Referee-BestÃ¤tigung aus dem HUD nehmen.
+  - Konsolenwert `s_muted` mit dem tatsÃ¤chlichen Stummschaltstatus in ET Legacy 2.83.2, 2.86.0 und 2.86.2 abgeglichen.
+  - LadehÃ¤nger unter Windows mit ET Legacy bei weniger als 64 MiB Soundspeicher behoben. Die UI wÃ¤hlt 128 MiB oder Ã¼bernimmt einen bereits vorgemerkten ausreichenden Wert.
   - ET-Legacy-Grenzwerte der Sichtbarkeitsbox auch bei Startbefehlen und im laufenden Spiel einhalten.
-  - Optionale Bot-Einträge aus g_botsFile beim Start und bei ui_load laden. ui_report zeigt die Anzahl.
-  - Beim Hosten von Deathmatch ui_ffa_timelimit berücksichtigen. Ausdrückliche Zeitvorgaben haben Vorrang vor Kartenskripten.
-  - TDM-Zeitlimit und Friendly Fire beim Hosten berücksichtigen. Die Checkbox erhält zusätzliche Friendly-Fire-Flags.
-  - Beim Hosten von Deathmatch ui_ffa_fraglimit übernehmen und Serverlimits bei alten Profilen erhalten.
+  - Optionale Bot-EintrÃ¤ge aus g_botsFile beim Start und bei ui_load laden. ui_report zeigt die Anzahl.
+  - Beim Hosten von Deathmatch ui_ffa_timelimit berÃ¼cksichtigen. AusdrÃ¼ckliche Zeitvorgaben haben Vorrang vor Kartenskripten.
+  - TDM-Zeitlimit und Friendly Fire beim Hosten berÃ¼cksichtigen. Die Checkbox erhÃ¤lt zusÃ¤tzliche Friendly-Fire-Flags.
+  - Beim Hosten von Deathmatch ui_ffa_fraglimit Ã¼bernehmen und Serverlimits bei alten Profilen erhalten.
   - Beim Hosten mit aktiver Killwertung setzt ein positives ui_team_fraglimit das TDM-Punkteziel.
-  - Optionale französische, deutsche, italienische und spanische Menüdateien über cl_language in beiden UI-Stilen wieder laden.
+  - Optionale franzÃ¶sische, deutsche, italienische und spanische MenÃ¼dateien Ã¼ber cl_language in beiden UI-Stilen wieder laden.
   - Erweiterte Serveroptionen nutzen in ET Legacy das UDP-Downloadlimit und dessen Standardwert.
-  - Die Tiefenpuffer-Auswahl bleibt nicht mehr bei 24 Bit hängen. Hinweise zu Sound- und Zonenspeicher korrigiert.
-  - Interne Xmod-Flags bleiben bei der CVar-Registrierung in ET Legacy außen vor.
-  - Autoswitch-Modi 2 und 4 erkennen neue Gegenstände bei manueller Aufnahme.
+  - Die Tiefenpuffer-Auswahl bleibt nicht mehr bei 24 Bit hÃ¤ngen. Hinweise zu Sound- und Zonenspeicher korrigiert.
+  - Interne Xmod-Flags bleiben bei der CVar-Registrierung in ET Legacy auÃŸen vor.
+  - Autoswitch-Modi 2 und 4 erkennen neue GegenstÃ¤nde bei manueller Aufnahme.
   - Kartenwechsel in Kampagnen stellen Waffen- und Schadensstatistiken korrekt wieder her.
-  - cg_gibs schaltet die Darstellung von Körperteilen unabhängig von Blutspuren ein und aus.
-  - cg_tracerchance gilt jetzt für Treffer auf Oberflächen und Spieler gleichermaßen.
+  - cg_gibs schaltet die Darstellung von KÃ¶rperteilen unabhÃ¤ngig von Blutspuren ein und aus.
+  - cg_tracerchance gilt jetzt fÃ¼r Treffer auf OberflÃ¤chen und Spieler gleichermaÃŸen.
   - g_misc sperrt mit Bit 32 Kampf-XP gegen inaktive Spieler, mit 64 Heilpaket-XP und mit 128 Munitionspaket-XP.
   - g_misc Bit 512 begrenzt die Kopfneigung beim Lehnen auf 15 Grad. Die Bewegung bleibt gleich.
-  - !warn speichert Punkte pro Spieler, baut sie stundenweise ab und beachtet die Schwellen für Stummschaltung und Zeitbann.
-  - Trennungen vor der Server-Entfernung bestätigen, auch bei Admin-Abweisungen nach Kartenneustarts; abgewiesene Clients bis dahin vom Spiel ausschließen.
-  - Vollständige Max-Lives-GUIDs speichern, frisch authentifizierte Identitäten prüfen und unbeteiligte Spieler hinter derselben NAT-Adresse nicht abweisen.
-  - Entity-Slots für das Spiel reservieren, abgelaufene Ereignisse freigeben und Treffer-Effekte sowie Flammen bei Entity-Druck begrenzen.
-  - Der Soldier-Ladebonus erfordert in beiden Fällen Stufe 5. Field-Ops-Bestand präzisiert (2 beim Spawn, 4 nach Auffüllen).
-  - cg_delag 0 deaktiviert die Trefferkompensation für den Spieler. Bit 1 von cg_debugDelag zeigt Einstellungen und Zeitwerte.
-  - Mit cg_weapaltReloads kann weapalt nachladen. cg_weapaltSwitches steuert die Auswahl von Alternativmodi über die Waffentasten. Leere Modi überschreiben keine nutzbare Auswahl mehr.
-  - cg_fastSolids überspringt Kollisionsboxen außerhalb des Bewegungsbereichs.
-  - Der FG-Zoom verwendet cg_zoomDefaultFG und cg_zoomStepFG. Der bisherige Standardwert 55 übernimmt weiterhin den gemeinsamen Zoomwert.
-  - Bit 4 von g_sk5_eng steuert jetzt die längere Erkennungszeit für Minen der Stufe 5. Bit 16 beschleunigt MG-Reparaturen erst ab Stufe 5.
+  - !warn speichert Punkte pro Spieler, baut sie stundenweise ab und beachtet die Schwellen fÃ¼r Stummschaltung und Zeitbann.
+  - Trennungen vor der Server-Entfernung bestÃ¤tigen, auch bei Admin-Abweisungen nach Kartenneustarts; abgewiesene Clients bis dahin vom Spiel ausschlieÃŸen.
+  - VollstÃ¤ndige Max-Lives-GUIDs speichern, frisch authentifizierte IdentitÃ¤ten prÃ¼fen und unbeteiligte Spieler hinter derselben NAT-Adresse nicht abweisen.
+  - Entity-Slots fÃ¼r das Spiel reservieren, abgelaufene Ereignisse freigeben und Treffer-Effekte sowie Flammen bei Entity-Druck begrenzen.
+  - Der Soldier-Ladebonus erfordert in beiden FÃ¤llen Stufe 5. Field-Ops-Bestand prÃ¤zisiert (2 beim Spawn, 4 nach AuffÃ¼llen).
+  - cg_delag 0 deaktiviert die Trefferkompensation fÃ¼r den Spieler. Bit 1 von cg_debugDelag zeigt Einstellungen und Zeitwerte.
+  - Mit cg_weapaltReloads kann weapalt nachladen. cg_weapaltSwitches steuert die Auswahl von Alternativmodi Ã¼ber die Waffentasten. Leere Modi Ã¼berschreiben keine nutzbare Auswahl mehr.
+  - cg_fastSolids Ã¼berspringt Kollisionsboxen auÃŸerhalb des Bewegungsbereichs.
+  - Der FG-Zoom verwendet cg_zoomDefaultFG und cg_zoomStepFG. Der bisherige Standardwert 55 Ã¼bernimmt weiterhin den gemeinsamen Zoomwert.
+  - Bit 4 von g_sk5_eng steuert jetzt die lÃ¤ngere Erkennungszeit fÃ¼r Minen der Stufe 5. Bit 16 beschleunigt MG-Reparaturen erst ab Stufe 5.
   - Nachgereichte cl_mac-Werte werden schon beim ersten Beitritt gespeichert.
-  - Vollbildwechsel auch bei gleicher Auflösung bestätigen und zurücknehmen.
-  - Beide Hauptmenüs berücksichtigen cl_autoupdate 0.
-  - Beim Herunterfahren keine Anmeldedaten für bereits entfernte Slots abrufen.
-  - Bit 64 von g_weapons prüft beim Field-Ops-Fernglas jetzt Battle Sense.
+  - Vollbildwechsel auch bei gleicher AuflÃ¶sung bestÃ¤tigen und zurÃ¼cknehmen.
+  - Beide HauptmenÃ¼s berÃ¼cksichtigen cl_autoupdate 0.
+  - Beim Herunterfahren keine Anmeldedaten fÃ¼r bereits entfernte Slots abrufen.
+  - Bit 64 von g_weapons prÃ¼ft beim Field-Ops-Fernglas jetzt Battle Sense.
   - cg_bobyaw steuert die seitliche Kamerabewegung beim Kriechen. Der Wert 0 schaltet sie aus.
-  - Geänderte Schwellen für ui_smallFont und ui_bigFont wählen passende Menüschriften und aktualisieren Textbreiten. Die Standardwerte erhalten das bisherige Layout.
-  - g_axismapxp und g_alliedmapxp zeigen die jüngsten vollständigen Karten, die in beide Puffer passen. Die nummerierten Blöcke speichern den gesamten Verlauf und werden beim Kampagnenneustart geleert.
-  - Abstimmungsmenüs aktualisieren sich bei Vergabe und Entzug der Referee-Rechte.
-  - g_voteFlags zeigt gesperrte Abstimmungen. g_allowvote (Standard 1) steuert öffentliche Abstimmungen einschließlich eigener Votes.
-  - Limbo-Variablen zeigen Menüstatus, Team, Klasse, Ausrüstung im aktiven Slot, Zielseite sowie aktuelle und vorherige Kartenfilter an. Ohne sichtbare Zielseite meldet `ui_limboObjective` den Wert 0. Beim Beitritt wird die alte Auswahl zurückgesetzt.
-  - Schreibgeschützte UI-Werte für Snipermodus, Ausrüstung und Klassenfähigkeiten folgen dem Server und werden beim Trennen zurückgesetzt.
+  - GeÃ¤nderte Schwellen fÃ¼r ui_smallFont und ui_bigFont wÃ¤hlen passende MenÃ¼schriften und aktualisieren Textbreiten. Die Standardwerte erhalten das bisherige Layout.
+  - g_axismapxp und g_alliedmapxp zeigen die jÃ¼ngsten vollstÃ¤ndigen Karten, die in beide Puffer passen. Die nummerierten BlÃ¶cke speichern den gesamten Verlauf und werden beim Kampagnenneustart geleert.
+  - AbstimmungsmenÃ¼s aktualisieren sich bei Vergabe und Entzug der Referee-Rechte.
+  - g_voteFlags zeigt gesperrte Abstimmungen. g_allowvote (Standard 1) steuert Ã¶ffentliche Abstimmungen einschlieÃŸlich eigener Votes.
+  - Limbo-Variablen zeigen MenÃ¼status, Team, Klasse, AusrÃ¼stung im aktiven Slot, Zielseite sowie aktuelle und vorherige Kartenfilter an. Ohne sichtbare Zielseite meldet `ui_limboObjective` den Wert 0. Beim Beitritt wird die alte Auswahl zurÃ¼ckgesetzt.
+  - SchreibgeschÃ¼tzte UI-Werte fÃ¼r Snipermodus, AusrÃ¼stung und KlassenfÃ¤higkeiten folgen dem Server und werden beim Trennen zurÃ¼ckgesetzt.
   - Bit 2 von g_censorPenalty weist verbotene Spielernamen beim Verbinden ab und kickt bei Umbenennung.
-  - cg_popupLimboMenu steuert das automatische Öffnen des Limbo-Menüs beim Kampagnenkartenwechsel.
+  - cg_popupLimboMenu steuert das automatische Ã–ffnen des Limbo-MenÃ¼s beim Kampagnenkartenwechsel.
   - Auf Schnee ist der Atem nur bei lebenden Spielern sichtbar, die sich nicht totstellen.
-  - Die ältere Einstellung g_floodProtection ist mit g_floodProtect gekoppelt. cg_messagePlayerName füllt einmalig den Empfänger der nächsten Privatnachricht aus.
-  - Bildgröße (30–100 %), zeitgesteuerte Kameradrehung in der Außenansicht und sanfte Tempoänderungen in Demos und lokalen Devmaps wiederhergestellt.
-  - Das Fernglas nutzt eigene Zoomwerte und Schritte (8–36°, cg_zoomfov bei cg_zoomDefaultBinoc 0). Die Empfindlichkeit im Zielfernrohr folgt cg_scopedSensitivityScaler.
-  - Classic und Modern merken sich die Sortierspalte der Serverliste und verwenden die Einstellungen für Spieltyp und Masterserver.
-  - Bei aktiven Wiederbelebungsserien zählen Spritzenheilungen separat für die Wiederbelebungsstatistik (Bit 2) und Mehrfach-Wiederbelebungen (Bit 16).
+  - Die Ã¤ltere Einstellung g_floodProtection ist mit g_floodProtect gekoppelt. cg_messagePlayerName fÃ¼llt einmalig den EmpfÃ¤nger der nÃ¤chsten Privatnachricht aus.
+  - BildgrÃ¶ÃŸe (30â€“100 %), zeitgesteuerte Kameradrehung in der AuÃŸenansicht und sanfte TempoÃ¤nderungen in Demos und lokalen Devmaps wiederhergestellt.
+  - Das Fernglas nutzt eigene Zoomwerte und Schritte (8â€“36Â°, cg_zoomfov bei cg_zoomDefaultBinoc 0). Die Empfindlichkeit im Zielfernrohr folgt cg_scopedSensitivityScaler.
+  - Classic und Modern merken sich die Sortierspalte der Serverliste und verwenden die Einstellungen fÃ¼r Spieltyp und Masterserver.
+  - Bei aktiven Wiederbelebungsserien zÃ¤hlen Spritzenheilungen separat fÃ¼r die Wiederbelebungsstatistik (Bit 2) und Mehrfach-Wiederbelebungen (Bit 16).
   - Bei g_fastres 1 legt g_fastResMsec den Schutz nach Wiederbelebung in Millisekunden fest (Standard 1000, 0 deaktiviert ihn).
-  - Beschleunigte und abbremsende Objekte erreichen bei angepasstem Tempo ihr Ziel. Bei Überlauf der Spielzeit wird die Fahrt mit einer Warnung übersprungen.
-  - Das erweiterte Spielermodell meldet die rechte Rumpfhälfte nun als Zone 9.
-  - Das Abschalten von Antilag per Referee oder Abstimmung deaktiviert nun den Positionsrückgriff.
+  - Beschleunigte und abbremsende Objekte erreichen bei angepasstem Tempo ihr Ziel. Bei Ãœberlauf der Spielzeit wird die Fahrt mit einer Warnung Ã¼bersprungen.
+  - Das erweiterte Spielermodell meldet die rechte RumpfhÃ¤lfte nun als Zone 9.
+  - Das Abschalten von Antilag per Referee oder Abstimmung deaktiviert nun den PositionsrÃ¼ckgriff.
   - Antilag nutzt bei exakten Framezeiten auch ohne Interpolation den passenden Snapshot.
-  - Bei Beschwerden und Fireteam-Anfragen nur yes, y (auch großgeschrieben) oder 1 als Zustimmung werten.
-  - Fortschritt der ausgewählten Kampagne anzeigen und ungültige Kartenstarts nach Abschluss verhindern.
-  - Beim Kartenstart mit deaktiviertem Omni-Bot alte Bot-Slots freigeben und den Botzähler zurücksetzen.
-  - Zuschauerstatus im Menü beim Teamwechsel aktualisieren.
-  - GeoIP-Ländernamen den richtigen Datenbankindizes zugeordnet.
+  - Bei Beschwerden und Fireteam-Anfragen nur yes, y (auch groÃŸgeschrieben) oder 1 als Zustimmung werten.
+  - Fortschritt der ausgewÃ¤hlten Kampagne anzeigen und ungÃ¼ltige Kartenstarts nach Abschluss verhindern.
+  - Beim Kartenstart mit deaktiviertem Omni-Bot alte Bot-Slots freigeben und den BotzÃ¤hler zurÃ¼cksetzen.
+  - Zuschauerstatus im MenÃ¼ beim Teamwechsel aktualisieren.
+  - GeoIP-LÃ¤ndernamen den richtigen Datenbankindizes zugeordnet.
   - Sprengmeldungen nach einem Renderer-Neustart mit dem nachgeladenen Zielnamen anzeigen.
   - HUD-Meldungen werden wieder angezeigt und verschwinden nach der eingestellten Dauer.
-  - Die HUD-Konsole begrenzt den Verlauf auf 0–60 Zeilen und speichert den korrigierten Wert einmal.
+  - Die HUD-Konsole begrenzt den Verlauf auf 0â€“60 Zeilen und speichert den korrigierten Wert einmal.
   - Zeitansagen im Team Deathmatch entfallen bei deaktiviertem Rundenzeitlimit.
   - Die Missionsuhr im Limbo bleibt nach Ablauf bei 00:00. Beide Scoreboards zeigen Zeitlimits mit Sekunden an.
   - Spawn-Schutzsymbol direkt beim Ablauf des Schutzes ausblenden.
   - Clientrate auf Servern ohne Ratenlimit beibehalten und beim Beenden den zuletzt gespeicherten Wert wiederherstellen.
-  - Beim Durchschalten nach der letzten Waffengruppe wieder die gemerkte Waffe auswählen.
+  - Beim Durchschalten nach der letzten Waffengruppe wieder die gemerkte Waffe auswÃ¤hlen.
   - Spielerpositionen bei globalen Sprachrufen beibehalten und Spott-Rufe auch bei abweichender Schreibweise filtern.
   - Aktive Artilleriewarnungen beim Abschalten ausblenden und veraltete Hinweise beenden.
   - Spree-Meldungen auch bei stummgeschalteten Spree-Stimmen anzeigen.
-  - Kopftrefferton bei Gegnern auch beim Umspringen des vier Bit breiten Trefferzählers abspielen.
+  - Kopftrefferton bei Gegnern auch beim Umspringen des vier Bit breiten TrefferzÃ¤hlers abspielen.
   - Waffenstatistiken beim Teamdamage-Kicklimit jeweils nur einmal anrechnen.
-  - Beim Umbenennen eines inaktiven Profils dessen eigenen Servercache übernehmen.
+  - Beim Umbenennen eines inaktiven Profils dessen eigenen Servercache Ã¼bernehmen.
   - Konfigurierte Arenadatei zusammen mit den Arenen der Kartenpakete laden.
   - Gespeicherte Einzelspieler-Punkte, Auszeichnungen und Videos mit kompatiblen Profilflags registrieren.
   - Die letzte erlaubte Stolpermine eines Teams kann scharfgeschaltet werden.
@@ -388,190 +391,191 @@ Stand: 16.12.2026 · Noch nicht veröffentlicht
   - Schadens-XP bei Projektiltreffern gegen Gegner im Deathmatch vergeben.
   - Assist-XP nur bei einer Aenderung der Skillpunkte anzeigen.
   - Feste Bewegungsschritte auch bei aktivem Antiwarp anwenden.
-  - Schwellen für Kill- und Niederlagenserien getrennt prüfen und Standardwerte beim Kartenstart wiederherstellen.
-  - Abschließende Trennzeichen in der Lua-Modulliste zulassen.
+  - Schwellen fÃ¼r Kill- und Niederlagenserien getrennt prÃ¼fen und Standardwerte beim Kartenstart wiederherstellen.
+  - AbschlieÃŸende Trennzeichen in der Lua-Modulliste zulassen.
   - Standard- und Kartenkonfigurationen aus Ordnern mit Leerzeichen laden.
-  - Unbegrenzte Team-Respawns bleiben beim späten Beitritt erhalten. Auf Karten ohne Zeitlimit entfällt die Zeitskalierung.
-  - Beim Öffnen des Abstimmungsmenüs bleibt das Zeitlimit des Servers auch mit Nachkommastellen erhalten.
+  - Unbegrenzte Team-Respawns bleiben beim spÃ¤ten Beitritt erhalten. Auf Karten ohne Zeitlimit entfÃ¤llt die Zeitskalierung.
+  - Beim Ã–ffnen des AbstimmungsmenÃ¼s bleibt das Zeitlimit des Servers auch mit Nachkommastellen erhalten.
   - Beim Einschalten des Chatfilters im laufenden Spiel wird censor.db geladen.
-  - Beim Scharfschalten gilt das aktuelle Schadensbit auch für bereits platzierte Stolperminen.
-  - Die positive Medpack-Wartezeit gilt für Packs des eigenen Teams. Gegnerische Packs lassen sich sofort aufnehmen.
-  - Bei negativem team_maxplayers können Referees Spieler wie beim normalen Beitritt ins Team setzen.
+  - Beim Scharfschalten gilt das aktuelle Schadensbit auch fÃ¼r bereits platzierte Stolperminen.
+  - Die positive Medpack-Wartezeit gilt fÃ¼r Packs des eigenen Teams. Gegnerische Packs lassen sich sofort aufnehmen.
+  - Bei negativem team_maxplayers kÃ¶nnen Referees Spieler wie beim normalen Beitritt ins Team setzen.
   - !dbload und !dbsave melden Fehler der level.db. Nach einem Ladefehler weisen !levadd und !levedit auf die Wiederherstellung hin.
-  - Beim Zurücksetzen der Spielstatistik werden auch Wiederbelebungen und Kopftreffer gelöscht.
+  - Beim ZurÃ¼cksetzen der Spielstatistik werden auch Wiederbelebungen und Kopftreffer gelÃ¶scht.
   - Kampagnennamen bleiben bei next erhalten. Die ausgewaehlte Kampagnendatei wird nur einmal eingelesen.
   - Kampagnen-XP werden beim Laden begrenzt und enden am letzten gespeicherten Abschnitt.
-  - Stopwatch behält das Zeitlimit, wenn das Kartenskript es im selben Frame wie das Rundenende setzt.
+  - Stopwatch behÃ¤lt das Zeitlimit, wenn das Kartenskript es im selben Frame wie das Rundenende setzt.
   - Kickdauer und Kickmeldung lassen sich einzeln aktualisieren, auch bei Meldungen ohne $TIME.
   - cg_drawBuddies schaltet die Fireteam-Symbole im Kompass ein und aus.
   - JXAC akzeptiert den Konfigurationstitel der mitgelieferten Forcecvar-Datei.
-  - !status zeigt aktive Spieler und belegte Verbindungsplätze getrennt an.
+  - !status zeigt aktive Spieler und belegte VerbindungsplÃ¤tze getrennt an.
   - Aktive Spieler bleiben bei einem Teamwechsel am Spielerlimit im Spiel.
   - Auch direkt aufeinanderfolgende Auszeiten dauern so lange wie eingestellt.
   - Die Spieluhr bleibt in Pausen auch bei wechselnder Serverbildrate synchron.
-  - Servervorlage um Standardwerte für Abstimmungen und Wiederbelebung, Pausenstatus und Hinweise zu alten Einstellungen ergänzt.
-  - Bei Änderungen veralteter Einstellungen verweist die Serverkonsole auf `g_DMFragLimit` und `omnibot_enable`.
-  - Veraltetes `sv_paused` beim Fortsetzen auf ET-Legacy-Listenservern zurücksetzen. Lua und die schreibgeschützte Servervariable `g_paused` melden Spielpausen einschließlich Countdown.
-  - Die letzte IP-Maske aus g_banIPs wird auch ohne abschließendes Leerzeichen geladen.
-  - Enter bedient fokussierte Kontrollkästchen, Ja/Nein-Optionen und Auswahllisten auch bei entferntem Mauszeiger.
+  - Servervorlage um Standardwerte fÃ¼r Abstimmungen und Wiederbelebung, Pausenstatus und Hinweise zu alten Einstellungen ergÃ¤nzt.
+  - Bei Ã„nderungen veralteter Einstellungen verweist die Serverkonsole auf `g_DMFragLimit` und `omnibot_enable`.
+  - Veraltetes `sv_paused` beim Fortsetzen auf ET-Legacy-Listenservern zurÃ¼cksetzen. Lua und die schreibgeschÃ¼tzte Servervariable `g_paused` melden Spielpausen einschlieÃŸlich Countdown.
+  - Die letzte IP-Maske aus g_banIPs wird auch ohne abschlieÃŸendes Leerzeichen geladen.
+  - Enter bedient fokussierte KontrollkÃ¤stchen, Ja/Nein-Optionen und Auswahllisten auch bei entferntem Mauszeiger.
   - Teambeitritt und Serverbrowser verwenden die Teamausgleichsregel des aktiven Modus, auch in FFA und LMS.
   - Xmod protokolliert bei Userinfo nur Slot, Rate und Snaps. Serverwarnung bei aktivem Debuglog und gesetztem Beitritts- oder Slotpasswort.
   - In beiden Scoreboard-Ansichten der modernen Intermission stehen Axis und Allies in eigenen Spalten mit angepasster Zeilenhoehe und Zuschauern darunter.
   - Die konfigurierte Server-Website erscheint in den Serverbrowser-Daten.
   - Das Skill-Debuglog folgt einem Wechsel von g_debugSkills auch in der laufenden Runde.
-  - JXAC sendet Heartbeats zusätzlich über den freien Binärkanal, damit HUD-Abfragen nicht die einzige Meldung verdrängen.
-  - Fallende XP-Schwellen setzen die jeweilige Fertigkeit auf Standardwerte zurück, auch über deaktivierte Stufen hinweg.
-  - Nachrichten an /ma bleiben bei deaktiviertem Adminchat privat. Eingaben in Anführungszeichen werden unterstützt.
+  - JXAC sendet Heartbeats zusÃ¤tzlich Ã¼ber den freien BinÃ¤rkanal, damit HUD-Abfragen nicht die einzige Meldung verdrÃ¤ngen.
+  - Fallende XP-Schwellen setzen die jeweilige Fertigkeit auf Standardwerte zurÃ¼ck, auch Ã¼ber deaktivierte Stufen hinweg.
+  - Nachrichten an /ma bleiben bei deaktiviertem Adminchat privat. Eingaben in AnfÃ¼hrungszeichen werden unterstÃ¼tzt.
   - Lange Befehlsnamen in der Adminhilfe werden getrennt angezeigt.
-  - Lua meldet, ob eingebaute oder benutzerdefinierte Serverabstimmungen verfügbar sind.
-  - Die Schaltfläche für die nächste Kampagne verwendet in beiden Menüansichten den Kampagnenbefehl und die zugehörige Abstimmungsfreigabe.
-  - Beim Öffnen des Abstimmungsmenüs und beim Absenden einer Frage bleiben alle 27 Sperrbits erhalten.
-  - Alte Team-XP verschwinden aus der Intermission, wenn der Server einen kürzeren Kampagnenverlauf sendet.
-  - Der native Antirush übernimmt das Zeitlimit eine Sekunde nach Matchbeginn. Spätere Änderungen verschieben das Schutzende nicht.
+  - Lua meldet, ob eingebaute oder benutzerdefinierte Serverabstimmungen verfÃ¼gbar sind.
+  - Die SchaltflÃ¤che fÃ¼r die nÃ¤chste Kampagne verwendet in beiden MenÃ¼ansichten den Kampagnenbefehl und die zugehÃ¶rige Abstimmungsfreigabe.
+  - Beim Ã–ffnen des AbstimmungsmenÃ¼s und beim Absenden einer Frage bleiben alle 27 Sperrbits erhalten.
+  - Alte Team-XP verschwinden aus der Intermission, wenn der Server einen kÃ¼rzeren Kampagnenverlauf sendet.
+  - Der native Antirush Ã¼bernimmt das Zeitlimit eine Sekunde nach Matchbeginn. SpÃ¤tere Ã„nderungen verschieben das Schutzende nicht.
   - Forcecvar-Test repariert und Tests an die Antirush-v5-Kartenregeln angepasst.
-  - Änderungen am klassischen Antirush greifen in der laufenden Runde. Lange Schutzzeiten laufen beim Aktivieren nicht mehr sofort ab.
+  - Ã„nderungen am klassischen Antirush greifen in der laufenden Runde. Lange Schutzzeiten laufen beim Aktivieren nicht mehr sofort ab.
   - Beim Kartenwechsel bleiben alle gespeicherten Fireteam-Mitglieder bis zum letzten Platz erhalten.
-  - Abstimmungen akzeptieren nur zulässige Zahlenwerte für Schalter, Aufwärmschaden und Zeitlimit.
+  - Abstimmungen akzeptieren nur zulÃ¤ssige Zahlenwerte fÃ¼r Schalter, AufwÃ¤rmschaden und Zeitlimit.
   - XP-Teamverteilung wertet auch kleine XP-Raten aus und behandelt Spieler ohne verstrichene Spielzeit.
   - Spielmodus-Abstimmungen mit Text hinter der Modusnummer werden abgewiesen.
-  - Bei Paketabwürfen nach Tod oder Verbindungsabbruch bleiben Entity-Plätze für den Spielbetrieb frei.
-  - Der Classic-Ladebildschirm zeigt weitere MOTD-Zeilen auch nach leeren Einträgen.
+  - Bei PaketabwÃ¼rfen nach Tod oder Verbindungsabbruch bleiben Entity-PlÃ¤tze fÃ¼r den Spielbetrieb frei.
+  - Der Classic-Ladebildschirm zeigt weitere MOTD-Zeilen auch nach leeren EintrÃ¤gen.
   - Explizite snaps-Regeln haben Vorrang. Ohne Regel folgt der Client der vom Server gemeldeten Snapshotrate.
-  - Missionsbriefing und Kartenprüfung im Kampagnen-Limbo verwenden den Kartennamen des verbundenen Servers.
-  - Die Abstimmungsmaske aktualisiert Matchstart und Matchneustart sofort nach einer Konfigurationsänderung.
-  - Adminbefehle finden Offline-Konten nach einem Neustart per GUID und weisen mehrdeutige Kurz-IDs zurück.
-  - Warmup-Schadensmodus 1 schützt Mitspieler auch bei aktiviertem Friendly Fire.
+  - Missionsbriefing und KartenprÃ¼fung im Kampagnen-Limbo verwenden den Kartennamen des verbundenen Servers.
+  - Die Abstimmungsmaske aktualisiert Matchstart und Matchneustart sofort nach einer KonfigurationsÃ¤nderung.
+  - Adminbefehle finden Offline-Konten nach einem Neustart per GUID und weisen mehrdeutige Kurz-IDs zurÃ¼ck.
+  - Warmup-Schadensmodus 1 schÃ¼tzt Mitspieler auch bei aktiviertem Friendly Fire.
   - Friendly-Fire-Bit 8 erlaubt Explosionsschaden an eigenen Fahrzeugen. Bit 64 erlaubt Landminenschaden an Teammitgliedern bei ausgeschaltetem allgemeinem Teamschaden.
-  - `!useredit` speichert Adminlevel, Begrüßungstext, Begrüßungsaudio und Notizen über Serverneustarts hinweg. Notizbefehle prüfen die Zeilennummer.
+  - `!useredit` speichert Adminlevel, BegrÃ¼ÃŸungstext, BegrÃ¼ÃŸungsaudio und Notizen Ã¼ber Serverneustarts hinweg. Notizbefehle prÃ¼fen die Zeilennummer.
   - `!unban` entfernt bei Argumenten oder GUIDs mit vorangestellter Bann-ID keinen fremden Bann mehr.
-  - Lua kann Spawnfelder aktiver Entities lesen und ändern, einschließlich Drehbewegung und Zielnamen.
-  - Sofortigen Abbruch zeitgesteuerter öffentlicher Abstimmungen durch Admins korrigiert.
-  - Kartenskripte können auch nach dem Kartenstart Entitäten erzeugen und deren Klasse ändern.
-  - Die Release-PK3 enthält dieselben bereitgestellten Clientmodule wie das ZIP.
+  - Lua kann Spawnfelder aktiver Entities lesen und Ã¤ndern, einschlieÃŸlich Drehbewegung und Zielnamen.
+  - Sofortigen Abbruch zeitgesteuerter Ã¶ffentlicher Abstimmungen durch Admins korrigiert.
+  - Kartenskripte kÃ¶nnen auch nach dem Kartenstart EntitÃ¤ten erzeugen und deren Klasse Ã¤ndern.
+  - Die Release-PK3 enthÃ¤lt dieselben bereitgestellten Clientmodule wie das ZIP.
   - Eigene Treffermodelle erkennen Gegner im Free-for-all auch bei deaktiviertem Friendly Fire.
-  - Buildfehler durch `min`- und `max`-Makros im Linux-Server behoben, auch in der XP-Berechnung auf x86 und x64. Inkrementelle Make-Builds erneuern die Serverobjekte bei geänderter Entity-Struktur.
-  - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und übernimmt die Rechte sofort.
+  - Buildfehler durch `min`- und `max`-Makros im Linux-Server behoben, auch in der XP-Berechnung auf x86 und x64. Inkrementelle Make-Builds erneuern die Serverobjekte bei geÃ¤nderter Entity-Struktur.
+  - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und Ã¼bernimmt die Rechte sofort.
   - Aktive Spieler bleiben im Spiel, wenn ein zuvor mit der Zuschauerkamera verfolgter Spieler stirbt.
-  - Syntaxfehler in den Deathmatch-Kartenskripten für SP Delivery TE, V2 Base und Warbell behoben.
-  - Auf SP Delivery TE funktionieren die Hebelgeräusche und der zeitgesteuerte Alarm der Ladetore wieder.
+  - Syntaxfehler in den Deathmatch-Kartenskripten fÃ¼r SP Delivery TE, V2 Base und Warbell behoben.
+  - Auf SP Delivery TE funktionieren die HebelgerÃ¤usche und der zeitgesteuerte Alarm der Ladetore wieder.
   - Die unsichtbare Sperre der Lkw-Ladung wird beim Deathmatch-Start auf Supply entfernt.
-  - Fehlende Deathmatch-Kameraziele auf Caen, Caen2 und Braundorf B4 behoben, einschließlich der Ansicht zum Rundenende auf Braundorf.
+  - Fehlende Deathmatch-Kameraziele auf Caen, Caen2 und Braundorf B4 behoben, einschlieÃŸlich der Ansicht zum Rundenende auf Braundorf.
   - Zehn Anzeige- und Soundoptionen angebunden, darunter Leuchtspuren, Teampositionen und Zuschauernamen. Einheiten und Spitzenwerte des Tachos korrigiert.
-  - JXAC berücksichtigt Prüfzeiten, Warngrenze und eingestellte Screenshot-Qualität.
-  - Bestätigte Adminlevel nach Mapwechseln und Modulneuladungen aus SQLite wiederhergestellt; neue Verbindungen übernehmen keine fremde Sitzung.
+  - JXAC berÃ¼cksichtigt PrÃ¼fzeiten, Warngrenze und eingestellte Screenshot-QualitÃ¤t.
+  - BestÃ¤tigte Adminlevel nach Mapwechseln und Modulneuladungen aus SQLite wiederhergestellt; neue Verbindungen Ã¼bernehmen keine fremde Sitzung.
   - XP-Anzeige beim erneuten Teambeitritt korrigiert, XP-Nachkommastellen bei Kartenwechseln und neue XP bei manuellen Neustarts im Kartenwahlzyklus erhalten.
   - XP-Reset gespeicherter Konten beim Kampagnenstart mit `g_xpSave`-Bit 2 korrigiert.
-  - Gespeicherte XP werden auch geladen, wenn die Karte während der ersten GUID-Prüfung nach dem Warmup neu startet.
-  - Abschließende Sitzungsdaten und XP beim Mapende vor dem Schließen von SQLite gespeichert.
-  - Verspätete erste Spawns nach Warmup oder Map-Restarts schicken Spieler nicht mehr in eine zusätzliche Respawn-Welle.
+  - Gespeicherte XP werden auch geladen, wenn die Karte wÃ¤hrend der ersten GUID-PrÃ¼fung nach dem Warmup neu startet.
+  - AbschlieÃŸende Sitzungsdaten und XP beim Mapende vor dem SchlieÃŸen von SQLite gespeichert.
+  - VerspÃ¤tete erste Spawns nach Warmup oder Map-Restarts schicken Spieler nicht mehr in eine zusÃ¤tzliche Respawn-Welle.
   - macOS-Universal-Pakete und Alpine-Linux-Header korrigiert. Alle drei gepackten Mac-Module bestanden die nativen Ladetests auf Intel und Apple Silicon.
-  - Config-Dokumentation auch auf Dateisystemen mit Groß-/Kleinschreibung korrekt gefunden; Linux-Dokumentationsbuilds repariert.
-  - Heartbeat- und Screenshot-Übertragungsfehler von permanenten Cheatsperren ausgenommen.
-  - CCHookReloaded 1.4.0 unter Windows x86 mit deaktiviertem DEP erkannt; GAMEHACK-Kick im lokalen Live-Test bestätigt.
-  - Windows-Screenshots kopieren das angezeigte Bild vor dem Auslesen; unterbrochene Aufnahmen gelten als ungeprüft, bestätigte Cheatmeldungen haben Vorrang vor Bilduploads.
-  - Verbundene JXAC-Clients nicht mehr unbelegt als sauber markiert; Statusausgabe im Spiel samt gemeldeter Speicherprüfung wiederhergestellt.
-  - Native Modulprüfung begrenzt, laufende JXAC-Umschaltungen synchronisiert und Log-/Kick-/Ban-Aktionen alter Signaturen getrennt.
-  - JXAC korrigiert eingebaute Cvar-Grenzen statt zu kicken oder zu bannen; ausdrückliche Regeln haben Vorrang, deaktivierte Prüfungen entfernen ihre Grenzen und fehlende Cvars werden toleriert.
+  - Config-Dokumentation auch auf Dateisystemen mit GroÃŸ-/Kleinschreibung korrekt gefunden; Linux-Dokumentationsbuilds repariert.
+  - Heartbeat- und Screenshot-Ãœbertragungsfehler von permanenten Cheatsperren ausgenommen.
+  - CCHookReloaded 1.4.0 unter Windows x86 mit deaktiviertem DEP erkannt; GAMEHACK-Kick im lokalen Live-Test bestÃ¤tigt.
+  - Windows-Screenshots kopieren das angezeigte Bild vor dem Auslesen; unterbrochene Aufnahmen gelten als ungeprÃ¼ft, bestÃ¤tigte Cheatmeldungen haben Vorrang vor Bilduploads.
+  - Verbundene JXAC-Clients nicht mehr unbelegt als sauber markiert; Statusausgabe im Spiel samt gemeldeter SpeicherprÃ¼fung wiederhergestellt.
+  - Native ModulprÃ¼fung begrenzt, laufende JXAC-Umschaltungen synchronisiert und Log-/Kick-/Ban-Aktionen alter Signaturen getrennt.
+  - JXAC korrigiert eingebaute Cvar-Grenzen statt zu kicken oder zu bannen; ausdrÃ¼ckliche Regeln haben Vorrang, deaktivierte PrÃ¼fungen entfernen ihre Grenzen und fehlende Cvars werden toleriert.
   - Doppelte Cvar-Referenz entfernt, die Read-the-Docs-Builds unter Linux verhinderte.
-  - Relative Admin- und JXAC-Logs im Mod-Verzeichnis abgelegt; JXAC verwendet standardmäßig `jxac/jxac.log`.
-  - Doppelte Archiveinträge beim erneuten Bauen der WASM-Bibliotheken verhindert.
-  - VPN-API-Prüfungen in den Hintergrund verlegt; veraltete Ergebnisse nach Disconnects und Mapwechseln verworfen.
+  - Relative Admin- und JXAC-Logs im Mod-Verzeichnis abgelegt; JXAC verwendet standardmÃ¤ÃŸig `jxac/jxac.log`.
+  - Doppelte ArchiveintrÃ¤ge beim erneuten Bauen der WASM-Bibliotheken verhindert.
+  - VPN-API-PrÃ¼fungen in den Hintergrund verlegt; veraltete Ergebnisse nach Disconnects und Mapwechseln verworfen.
   - Unix-VPN-Socketsignale getrennt und DNS-Code bei Mapwechseln geladen gehalten; musl-Crashlogs erhalten.
   - Pointerbreite native Engine-Argumente erhalten, auch unter macOS ARM64; musl-Botkompilierung korrigiert.
-  - Erneuten Daybreak-Countdown-Abschluss verhindert; Bomben- und Geheimraumzähler getrennt.
-  - `level.db` gegen Überschreiben nach Ladefehlern geschützt; atomisches Speichern mit Backup.
+  - Erneuten Daybreak-Countdown-Abschluss verhindert; Bomben- und GeheimraumzÃ¤hler getrennt.
+  - `level.db` gegen Ãœberschreiben nach Ladefehlern geschÃ¼tzt; atomisches Speichern mit Backup.
   - Bombenmodelle, Texturen und Waffenicons korrigiert.
-  - Ladeprobleme durch zu große MD3-Modellflächen behoben.
-  - Beide Bomben nach `/give all` unabhängig vom Team verwendbar.
+  - Ladeprobleme durch zu groÃŸe MD3-ModellflÃ¤chen behoben.
+  - Beide Bomben nach `/give all` unabhÃ¤ngig vom Team verwendbar.
   - Verschieben von Limbo- und Intermission-Panels bei Mapwechseln behoben.
-  - Ein offenes Limbo-Menü schließt sich am Matchende, damit der Abschlussbildschirm sofort Eingaben annimmt.
-  - Fireteam-Daten nach `vid_restart` korrekt zurückgesetzt und neu geladen.
-  - PPSH-Waffenkarte korrigiert und Waffenvorschauen mit ihren ursprünglichen Proportionen zentriert.
-  - Limbo sperrt nicht verfügbare Waffen und berücksichtigt reservierte Klassenplätze sowie prozentuale Limits.
-  - Primärwaffe und Seitenwaffe nach einem Grafikneustart wiederhergestellt, einschließlich optionaler Sten und Akimbo-Pistolen.
-  - Eigene Waffeneinstellungen auf Server und Client durchgängig angewendet, einschließlich Nullwerten und deaktivierten Flags.
+  - Ein offenes Limbo-MenÃ¼ schlieÃŸt sich am Matchende, damit der Abschlussbildschirm sofort Eingaben annimmt.
+  - Fireteam-Daten nach `vid_restart` korrekt zurÃ¼ckgesetzt und neu geladen.
+  - PPSH-Waffenkarte korrigiert und Waffenvorschauen mit ihren ursprÃ¼nglichen Proportionen zentriert.
+  - Limbo sperrt nicht verfÃ¼gbare Waffen und berÃ¼cksichtigt reservierte KlassenplÃ¤tze sowie prozentuale Limits.
+  - PrimÃ¤rwaffe und Seitenwaffe nach einem Grafikneustart wiederhergestellt, einschlieÃŸlich optionaler Sten und Akimbo-Pistolen.
+  - Eigene Waffeneinstellungen auf Server und Client durchgÃ¤ngig angewendet, einschlieÃŸlich Nullwerten und deaktivierten Flags.
   - Erzwungene Cvars laufend und nach Client-Neustarts durchgesetzt, mit sichtbarer Meldung der korrigierten Werte.
-  - Chattext und Sonderzeichen erhalten; JXAC-Massendaten gedrosselt und UDP-Screenshot-Blöcke an Engine-Grenzen angepasst.
-  - Falsche JXAC-Heartbeat-Timeouts nach Verbindung, Mapwechseln und Client-Neustarts behoben; veraltete Clientzustände bereinigt.
-  - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit für Text- und Sprachkanäle.
+  - Chattext und Sonderzeichen erhalten; JXAC-Massendaten gedrosselt und UDP-Screenshot-BlÃ¶cke an Engine-Grenzen angepasst.
+  - Falsche JXAC-Heartbeat-Timeouts nach Verbindung, Mapwechseln und Client-Neustarts behoben; veraltete ClientzustÃ¤nde bereinigt.
+  - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
   - Mod- und Release-Version auf 2.1.0 anheben.
-  - Mod-Nachrichtenfloodschutz standardmäßig aktivieren, mit sechs Nachrichten pro Sekundenfenster und 1000 ms Mindestabstand.
-  - Hinweise zu gekürzten IRC-Ports und versionsabhängigen Tracker-Einstellungen in ET Legacy unter Windows ergänzt.
+  - Mod-Nachrichtenfloodschutz standardmÃ¤ÃŸig aktivieren, mit sechs Nachrichten pro Sekundenfenster und 1000 ms Mindestabstand.
+  - Hinweise zu gekÃ¼rzten IRC-Ports und versionsabhÃ¤ngigen Tracker-Einstellungen in ET Legacy unter Windows ergÃ¤nzt.
   - Alle acht g_damageweapons-Bits und den Vorrang von g_missileHealth dokumentiert.
   - Anwendung prozentualer Klassenlimits per RCON unter Windows mit ET Legacy dokumentiert.
-  - Die Serverkonfiguration erklärt die Friendly-Fire-Bits und die Berechnung des reflektierten Schadens.
-  - Ladebildschirm mit getrenntem Mapbild und Kampagnenkarte, mehr Platz fürs Briefing und Serverregeln neben dem kürzeren Ladebalken.
-  - Kommandokarte, Ziele und Ausrüstung auf einer Limbo-Seite. Das ESC-Menü hat zwei Reihen. Beim Reiterwechsel bleiben ausstehende Einstellungen erhalten.
-  - Serverbrowser, Funkmenüs und Spielauswertung überarbeitet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
-  - Scoreboard-Überschriften folgen dem Team in jeder Spalte. Die eigene Waffe und das besetzte Tank-MG werden bei voller Szene früh gezeichnet.
-  - Alle 64 Spieler einschließlich Zuschauer auf einem Scoreboard sichtbar. Fireteam-Liste und Waffenstatistik überarbeitet. Das HUD zeigt durchgehende Balken und die ursprüngliche Munitionsanzeige direkt über der Spielwelt.
-  - JXAC versucht vor bestätigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
+  - Die Serverkonfiguration erklÃ¤rt die Friendly-Fire-Bits und die Berechnung des reflektierten Schadens.
+  - Ladebildschirm mit getrenntem Mapbild und Kampagnenkarte, mehr Platz fÃ¼rs Briefing und Serverregeln neben dem kÃ¼rzeren Ladebalken.
+  - Kommandokarte, Ziele und AusrÃ¼stung auf einer Limbo-Seite. Das ESC-MenÃ¼ hat zwei Reihen. Beim Reiterwechsel bleiben ausstehende Einstellungen erhalten.
+  - Serverbrowser, FunkmenÃ¼s und Spielauswertung Ã¼berarbeitet. Tabelle, Mission und Spielerstatistik sind direkt per Reiter erreichbar.
+  - Scoreboard-Ãœberschriften folgen dem Team in jeder Spalte. Die eigene Waffe und das besetzte Tank-MG werden bei voller Szene frÃ¼h gezeichnet.
+  - Alle 64 Spieler einschlieÃŸlich Zuschauer auf einem Scoreboard sichtbar. Fireteam-Liste und Waffenstatistik Ã¼berarbeitet. Das HUD zeigt durchgehende Balken und die ursprÃ¼ngliche Munitionsanzeige direkt Ã¼ber der Spielwelt.
+  - JXAC versucht vor bestÃ¤tigten Cheat-Sanktionen einen Screenshot; `jxac_autoBan 1` speichert permanente Adminsperren, auch bei Disconnects und Mapwechseln.
   - Server-, Mod- und private Einstellungen ohne doppelte Zuweisungen auf drei Configs verteilt.
   - Bearbeitbare Antirush-Regeln neben den Servermodulen statt in der PK3 ausgeliefert.
-  - Modversion, Build-Metadaten (einschließlich macOS-Bundles) und PK3-/Release-Namen auf 2.0.5 angehoben.
-  - Eigene Bomben für Axis und Allies mit getrennten Modellen und Waffenskripten.
-  - Intermission mit zwölf Auszeichnungen, Icons und Ergebniswerten im Nitmod-Stil.
-  - Spielwelt bleibt hinter dem Intermission-Menü sichtbar.
-  - Objective-Namen beim Legen, Entschärfen, Fallenlassen, Zurückbringen, Erobern und Zerstören protokolliert.
-  - `g_logOptions`: Flag 1 ergänzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
+  - Modversion, Build-Metadaten (einschlieÃŸlich macOS-Bundles) und PK3-/Release-Namen auf 2.0.5 angehoben.
+  - Eigene Bomben fÃ¼r Axis und Allies mit getrennten Modellen und Waffenskripten.
+  - Intermission mit zwÃ¶lf Auszeichnungen, Icons und Ergebniswerten im Nitmod-Stil.
+  - Spielwelt bleibt hinter dem Intermission-MenÃ¼ sichtbar.
+  - Objective-Namen beim Legen, EntschÃ¤rfen, Fallenlassen, ZurÃ¼ckbringen, Erobern und ZerstÃ¶ren protokolliert.
+  - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
   - Vollstaendiges Beispiel fuer veraenderbare Cvars mit Defaults, dokumentierten Flags und getrennten Server-, Client- und Menueabschnitten generieren.
-  - Mit /ui_importFavorites lassen sich die gespeicherten Adressen server1 bis server16 zu den Favoriten hinzufügen.
-  - Separate Stolperminen-Bereinigung, Sniper-War-Ausrüstung sowie Panzer-Flugmodus, Tempo und Projektil-HP ergänzt.
-  - Wurfweiten von Heil- und Munitionspacks akzeptieren Dezimalwerte. Server können einstellen, welche Heilquellen eine Giftwirkung aufheben.
-  - Kompakte Klassen- und Waffenwahl sowie Killfeed mit Konsolenausgabe und wählbarer Namensreihenfolge ergänzt.
-  - Sechs zweifarbige Fadenkreuze, einen manuellen Verstärkungstimer und optionale Karten-, Klassen- und Teamprofile ergänzt.
-  - Trefferzonen des ausgewählten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergänzt.
-  - Lokale Offline-Post für authentifizierte Spieler ergänzt.
-  - Namensfilter, zeitliche Sprachstrafen, blätterbare Serverregeln und Ankündigungen aus Textdateien ergänzt.
-  - Offline-Import für N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergänzt.
-  - Lua-Abfragen für Teamgrößen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergänzt. Serverweite Chatlimits sind optional.
-  - Alle 184 N!tmod-Feldeinträge für Entities und Spieler in Lua verfügbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.
-  - Lua kann Todesmeldungen ersetzen, Skilländerungen stoppen, Module per SHA-1 freigeben, beim Laden per IPC senden und Hilfsdateien aus PK3 lesen.
-  - Gezielte Gegenstandsvergabe, Klassenverkleidung und ein- und ausschaltbare Sichtblenden ergänzt.
-  - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergänzt.
-  - Eigene Rechte für `!burn` und `!nade`, ein ausdrückliches Ziel für alle Spieler und eine Kapazitätsprüfung für Granatenbefehle ergänzt.
-  - Eigene Rechte für Votes, Privatnachrichten, verdeckte Adminlevel und Teamschaden ergänzt. Zuschauer brauchen ein ausdrückliches Recht zum Mitlesen von PMs.
+  - Mit /ui_importFavorites lassen sich die gespeicherten Adressen server1 bis server16 zu den Favoriten hinzufÃ¼gen.
+  - Separate Stolperminen-Bereinigung, Sniper-War-AusrÃ¼stung sowie Panzer-Flugmodus, Tempo und Projektil-HP ergÃ¤nzt.
+  - Wurfweiten von Heil- und Munitionspacks akzeptieren Dezimalwerte. Server kÃ¶nnen einstellen, welche Heilquellen eine Giftwirkung aufheben.
+  - Kompakte Klassen- und Waffenwahl sowie Killfeed mit Konsolenausgabe und wÃ¤hlbarer Namensreihenfolge ergÃ¤nzt.
+  - Sechs zweifarbige Fadenkreuze, einen manuellen VerstÃ¤rkungstimer und optionale Karten-, Klassen- und Teamprofile ergÃ¤nzt.
+  - Trefferzonen des ausgewÃ¤hlten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergÃ¤nzt.
+  - Lokale Offline-Post fÃ¼r authentifizierte Spieler ergÃ¤nzt.
+  - Namensfilter, zeitliche Sprachstrafen, blÃ¤tterbare Serverregeln und AnkÃ¼ndigungen aus Textdateien ergÃ¤nzt.
+  - Offline-Import fÃ¼r N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergÃ¤nzt.
+  - Lua-Abfragen fÃ¼r TeamgrÃ¶ÃŸen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergÃ¤nzt. Serverweite Chatlimits sind optional.
+  - Alle 184 N!tmod-FeldeintrÃ¤ge fÃ¼r Entities und Spieler in Lua verfÃ¼gbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.
+  - Lua kann Todesmeldungen ersetzen, SkillÃ¤nderungen stoppen, Module per SHA-1 freigeben, beim Laden per IPC senden und Hilfsdateien aus PK3 lesen.
+  - Gezielte Gegenstandsvergabe, Klassenverkleidung und ein- und ausschaltbare Sichtblenden ergÃ¤nzt.
+  - Adminbefehle zum Ablegen von Gesundheits- und Munitionspacks, Vergiften eines Spielers und eigenen Soforttod ergÃ¤nzt.
+  - Eigene Rechte fÃ¼r `!burn` und `!nade`, ein ausdrÃ¼ckliches Ziel fÃ¼r alle Spieler und eine KapazitÃ¤tsprÃ¼fung fÃ¼r Granatenbefehle ergÃ¤nzt.
+  - Eigene Rechte fÃ¼r Votes, Privatnachrichten, verdeckte Adminlevel und Teamschaden ergÃ¤nzt. Zuschauer brauchen ein ausdrÃ¼ckliches Recht zum Mitlesen von PMs.
   - `!swap_restart` tauscht die Teams und startet die Partie im Warmup oder im Spiel neu.
-  - Offlinekonten lassen sich nach Level, IP und MAC filtern. Benutzer- und Banlisten unterstützen direkte Seitenwahl.
-  - Eigene Adminrechte für `!warn` und `!passvote` sowie Banlistenfilter für Ersteller und Grund ergänzt.
-  - Im Haupt- oder Pausenmenü zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
-  - Fünf moderne Limbo-Layouts mit größerer Kommandokarte und kompakter Ausrüstungsauswahl. Das Voting hat Reiter für Karten, Spieler und weitere Einstellungen.
-  - Kartenskripte können einzelne Omni-bots per Skriptname erzeugen und entfernen. Karten können Botziele für Scharfschützen, Verteidigung und Minenlegen festlegen.
-  - Klassisches und modernes Limbo zeigen Soldier-Limits und die Gewehrgranaten-Ausrüstung für alle fünf Klassen.
-  - Optionalen Online- und Offline-XP-Verfall mit Untergrenze je Skill und einstellbaren Ausnahmen ergänzt.
-  - Stufengrenzen je Skill, eine Aufstiegssperre und eine Reset-Schwelle für persönliche Gesamt-XP ergänzt.
-  - Optionalen XP-Reset im Kartenwahlzyklus mit Ankündigung in Classic und Modern ergänzt.
-  - Separate Wartezeiten für Luftangriffe und Artillerie, Ladungserstattung und Lebensdauer für Gesundheits- und Munitionspakete ergänzt.
-  - Präzisen Minenkontakt, Kopftreffer-Minimum und -Faktor je Waffe sowie Wartezeiten für Haltungswechsel und erneutes Besteigen des Tank-MG ergänzt.
-  - Karten können den Spawnschutz bei Berührung von `trigger_removeProtection` aufheben.
+  - Offlinekonten lassen sich nach Level, IP und MAC filtern. Benutzer- und Banlisten unterstÃ¼tzen direkte Seitenwahl.
+  - Eigene Adminrechte fÃ¼r `!warn` und `!passvote` sowie Banlistenfilter fÃ¼r Ersteller und Grund ergÃ¤nzt.
+  - Im Haupt- oder PausenmenÃ¼ zwischen klassischem Xmod und moderner Ansicht wechseln. Das Spiel merkt sich die Auswahl.
+  - FÃ¼nf moderne Limbo-Layouts mit grÃ¶ÃŸerer Kommandokarte und kompakter AusrÃ¼stungsauswahl. Das Voting hat Reiter fÃ¼r Karten, Spieler und weitere Einstellungen.
+  - Kartenskripte kÃ¶nnen einzelne Omni-bots per Skriptname erzeugen und entfernen. Karten kÃ¶nnen Botziele fÃ¼r ScharfschÃ¼tzen, Verteidigung und Minenlegen festlegen.
+  - Klassisches und modernes Limbo zeigen Soldier-Limits und die Gewehrgranaten-AusrÃ¼stung fÃ¼r alle fÃ¼nf Klassen.
+  - Optionalen Online- und Offline-XP-Verfall mit Untergrenze je Skill und einstellbaren Ausnahmen ergÃ¤nzt.
+  - Stufengrenzen je Skill, eine Aufstiegssperre und eine Reset-Schwelle fÃ¼r persÃ¶nliche Gesamt-XP ergÃ¤nzt.
+  - Optionalen XP-Reset im Kartenwahlzyklus mit AnkÃ¼ndigung in Classic und Modern ergÃ¤nzt.
+  - Separate Wartezeiten fÃ¼r Luftangriffe und Artillerie, Ladungserstattung und Lebensdauer fÃ¼r Gesundheits- und Munitionspakete ergÃ¤nzt.
+  - PrÃ¤zisen Minenkontakt, Kopftreffer-Minimum und -Faktor je Waffe sowie Wartezeiten fÃ¼r Haltungswechsel und erneutes Besteigen des Tank-MG ergÃ¤nzt.
+  - Karten kÃ¶nnen den Spawnschutz bei BerÃ¼hrung von `trigger_removeProtection` aufheben.
   - Kartenwahl am Rundenende in beiden UI-Stilen mit Vorschau, Live-Stimmenstand, optionaler Rangwahl und dauerhaftem Kartenverlauf (`g_gametype 6`).
   - Team Deathmatch mit XP- oder Fragwertung, Zielboni, Punkteanzeige und Teamergebnis in beiden UI-Stilen (`g_gametype 7`).
-  - Free-for-all Deathmatch mit eigener Fragwertung, unabhängigen Spawns und Rangliste in beiden UI-Stilen (`g_gametype 8`).
-  - 20 N!tmod-Kartenskripte für Deathmatch mitgeliefert, einschließlich aller 22 grünen Spawnpunkte auf Rail Gun.
-  - Öffentliche Votes für Teamaufgabe, Kampagnen, Teammischung/-tausch, Antilag und Umfragen. Eigene Votes lädt der Server aus der editierbaren `votes.db`.
+  - Free-for-all Deathmatch mit eigener Fragwertung, unabhÃ¤ngigen Spawns und Rangliste in beiden UI-Stilen (`g_gametype 8`).
+  - 20 N!tmod-Kartenskripte fÃ¼r Deathmatch mitgeliefert, einschlieÃŸlich aller 22 grÃ¼nen Spawnpunkte auf Rail Gun.
+  - Ã–ffentliche Votes fÃ¼r Teamaufgabe, Kampagnen, Teammischung/-tausch, Antilag und Umfragen. Eigene Votes lÃ¤dt der Server aus der editierbaren `votes.db`.
   - Funktionsvergleich Xmod/N!tmod mit Belegen aus den Originalmodulen und priorisiertem Umsetzungsplan dokumentiert.
-  - Lokale MD5-Cheatliste mit dateinamenunabhängiger GAMEHACK-Erkennung und `!jxac_reload`, ohne Masterserver.
-  - Begrenzte Windows-Speicherprüfung für einen kombinierten, aus dem Quellcode abgeleiteten CCHookReloaded-Fingerabdruck ergänzt, auch in passenden nicht gelisteten Speicherblöcken.
-  - Render-Manipulationsprüfung nach Nitmod-Vorbild mit sauberem Neustart und einmaliger Meldung.
-  - Vollständige `server.cfg`, `xmod.cfg` und leere Vorlage `server-private.cfg` in Release-Archiven.
+  - Lokale MD5-Cheatliste mit dateinamenunabhÃ¤ngiger GAMEHACK-Erkennung und `!jxac_reload`, ohne Masterserver.
+  - Begrenzte Windows-SpeicherprÃ¼fung fÃ¼r einen kombinierten, aus dem Quellcode abgeleiteten CCHookReloaded-Fingerabdruck ergÃ¤nzt, auch in passenden nicht gelisteten SpeicherblÃ¶cken.
+  - Render-ManipulationsprÃ¼fung nach Nitmod-Vorbild mit sauberem Neustart und einmaliger Meldung.
+  - VollstÃ¤ndige `server.cfg`, `xmod.cfg` und leere Vorlage `server-private.cfg` in Release-Archiven.
   - Sphinx-Dokumentation und Read-the-Docs-Konfiguration mit durchsuchbarer Befehls- und Cvar-Referenz.
   - Antirush- und VPN-Befehle im Adminsystem mit Rechten, Hilfe und Protokollierung.
   - Gespeicherte VPN-IP-/Bereichslisten und authentifizierte Xmod-GUID-Ausnahmen, kompatibel mit der alten Java-Datenbank.
-  - Natives Antirush mit 32 Map-Vorgaben einschließlich Railgun und Tramfight, Objective-/Trickplant-Schutz, Bot-Sperren, Klassenladungsentzug und Editor mit authentifizierten GUID-Rechten.
-  - VPN-Anbieter aus PR #192 mit gebündeltem JsonCpp und nativer Windows-, Linux- und macOS-Unterstützung übernommen.
+  - Natives Antirush mit 32 Map-Vorgaben einschlieÃŸlich Railgun und Tramfight, Objective-/Trickplant-Schutz, Bot-Sperren, Klassenladungsentzug und Editor mit authentifizierten GUID-Rechten.
+  - VPN-Anbieter aus PR #192 mit gebÃ¼ndeltem JsonCpp und nativer Windows-, Linux- und macOS-UnterstÃ¼tzung Ã¼bernommen.
   - VPN-Release-Builds um Linux x86/x64/ARM64, macOS Intel/Apple Silicon und getrennte Alpine-/musl-Module erweitert.
-  - `weaponcard03.tga` für die PPSH im Limbo-Menü.
-  - Rundenzähler für Spree-, Heilungs-, Wiederbelebungs- und Klassenleistungen.
+  - `weaponcard03.tga` fÃ¼r die PPSH im Limbo-MenÃ¼.
+  - RundenzÃ¤hler fÃ¼r Spree-, Heilungs-, Wiederbelebungs- und Klassenleistungen.
   - Lokale Linux-32-/64-Bit-Builds unter Windows ohne WSL.
-  - Aktualisierte Windows-, Linux-32-/64-Bit- und WASM32-Builds; Windows-x86/x64-Test-DLLs und passende PK3 für 2.0.5 neu gebaut.
-  - Gitignore-Regeln für Testumgebung, lokale Tests, Screenshots, Logs und Cheat-Dateien.
-  - `/records`, `!records` und `!stats` mit SQLite-Rekorden für Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins können Rekorde mit `!delrecords` löschen.
+  - Aktualisierte Windows-, Linux-32-/64-Bit- und WASM32-Builds; Windows-x86/x64-Test-DLLs und passende PK3 fÃ¼r 2.0.5 neu gebaut.
+  - Gitignore-Regeln fÃ¼r Testumgebung, lokale Tests, Screenshots, Logs und Cheat-Dateien.
+  - `/records`, `!records` und `!stats` mit SQLite-Rekorden fÃ¼r Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins kÃ¶nnen Rekorde mit `!delrecords` lÃ¶schen.
 
 - **Removed:**
-  - HUD-Wasserzeichen samt Netzwerknachricht, Cvars, Menüreglern und Grafik entfernen.
-  - Wirkungslosen Schalter `jxac_checkSpeedhack` und die zugehörige Clienteinstellung entfernt.
+  - Eigenen Waffen- und Munitions-Aufnahmeton entfernen; wieder den Originalton verwenden.
+  - HUD-Wasserzeichen samt Netzwerknachricht, Cvars, MenÃ¼reglern und Grafik entfernen.
+  - Wirkungslosen Schalter `jxac_checkSpeedhack` und die zugehÃ¶rige Clienteinstellung entfernt.
   - Alte, ersetzte Bombenmodelle.

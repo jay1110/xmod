@@ -1671,8 +1671,8 @@ G_ProcessPendingCommands
 Called every server frame from G_RunFrame.
 Processes all deferred reliable commands with per-client throttling:
 1. CS_PLAYERS dirty flags: update at most two player slots per frame
-2. Per-client XCS pending → sends xcs commands when throttle allows
-3. Per-client NCS pending → sends ncs entries when throttle allows
+2. Per-client XCS pending â†’ sends xcs commands when throttle allows
+3. Per-client NCS pending â†’ sends ncs entries when throttle allows
 4. NCS dirty flags queue the latest value for each connected human client.
 
 Limited to CMDS_PER_CLIENT_PER_FRAME reliable commands per client per frame
