@@ -10,7 +10,7 @@ void SetHeadOrigin(clientInfo_t *ci, playerInfo_t *pi);
 void CG_DrawOverlays();
 int activeFont;
 
-#define CHATLOC_X 155
+#define CHATLOC_X (cg_althud.integer ? 155 : 100)
 #define CHATLOC_Y 478
 #define CHATLOC_TEXT_X (CHATLOC_X + 0.25f * TINYCHAR_WIDTH)
 
@@ -5189,67 +5189,6 @@ static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
     return weap;
 }
 
-#define HEAD_TURNTIME 10000
-#define HEAD_TURNANGLE 20
-#define HEAD_PITCHANGLE 2.5
-static void CG_DrawPlayerStatusHead( void ) {
-	hudHeadAnimNumber_t anim;
-	rectDef_t headRect =		{ 44, 480 - 92, 62, 80 };
-//	rectDef_t headHintRect =	{ 40, 480 - 22, 20, 20 };
-	bg_character_t* character = CG_CharacterForPlayerstate( &cg.snap->ps );
-	bg_character_t* headcharacter = BG_GetCharacter( cgs.clientinfo[ cg.snap->ps.clientNum ].team, cgs.clientinfo[ cg.snap->ps.clientNum ].cls );
-
-	qhandle_t painshader = 0;
-
-	// Jaybird - Alternate Hud
-	if (cg_althud.integer)
-		return;
-
-	anim = (hudHeadAnimNumber_t)cg.idleAnim;
-
-	if( cg.weaponFireTime > 500 ) {
-		anim = HD_ATTACK;
-	} else if( cg.time - cg.lastFiredWeaponTime < 500 ) {
-		anim = HD_ATTACK_END;
-	} else if( cg.time - cg.painTime < (character->hudheadanimations[ HD_PAIN ].numFrames * character->hudheadanimations[ HD_PAIN ].frameLerp) ) {
-		anim = HD_PAIN;
-	} else if( cg.time > cg.nextIdleTime ) { 
-		cg.nextIdleTime = cg.time + 7000 + rand() % 1000;
-		if( cg.snap->ps.stats[ STAT_HEALTH ] < 40 ) {
-			cg.idleAnim = (rand() % (HD_DAMAGED_IDLE3 - HD_DAMAGED_IDLE2 + 1)) + HD_DAMAGED_IDLE2;
-		} else {
-			cg.idleAnim = (rand() % (HD_IDLE8 - HD_IDLE2 + 1)) + HD_IDLE2;
-		}
-
-		cg.lastIdleTimeEnd = cg.time + character->hudheadanimations[ cg.idleAnim ].numFrames * character->hudheadanimations[ cg.idleAnim ].frameLerp;
-	}
-
-	if( cg.snap->ps.stats[ STAT_HEALTH ] < 5 ) {
-		painshader = cgs.media.hudDamagedStates[3];
-	} else if( cg.snap->ps.stats[ STAT_HEALTH ] < 20 ) {
-		painshader = cgs.media.hudDamagedStates[2];
-	} else if( cg.snap->ps.stats[ STAT_HEALTH ] < 40 ) {
-		painshader = cgs.media.hudDamagedStates[1];
-	} else if( cg.snap->ps.stats[ STAT_HEALTH ] < 60 ) {
-		painshader = cgs.media.hudDamagedStates[0];
-	}
-
-	if( cg.time > cg.lastIdleTimeEnd ) {
-		if( cg.snap->ps.stats[ STAT_HEALTH ] < 40 ) {
-			cg.idleAnim = HD_DAMAGED_IDLE1;
-		} else {
-			cg.idleAnim = HD_IDLE1;
-		}
-	}
-	
-
-	CG_DrawPlayerHead( &headRect, character, headcharacter, 180, 0, cg.snap->ps.eFlags & EF_HEADSHOT ? qfalse : qtrue, anim, painshader, cgs.clientinfo[ cg.snap->ps.clientNum ].rank, qfalse );
-
-	// Spawn protection is shown by the dedicated upper-right timer.
-
-//	CG_DrawKeyHint( &headHintRect, "openlimbomenu" );
-}
-
 // All four meters use the same continuous track. The shaded edge follows the fill.
 static void statusGaugeTrack(vec4_t track, float classicAlpha) {
 	if (cg_uiStyle.integer) CG_GetHudBackgroundColor(track);
@@ -5417,27 +5356,44 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 	trap_R_SetColor(NULL);
 }
 
-/*
-=================
-CG_DrawPlayerRank
-=================
-Jaybird
-*/
-static void CG_DrawPlayerRank ( void ) {
-	int w, h;
-	char *str;
-
-	if (!cg_althud.integer)
-		return;
-
-	if (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_AXIS) {
-		str = va("%s", miniRankNames_Axis[cgs.clientinfo[cg.snap->ps.clientNum].rank]);
-	} else {
-		str = va("%s", miniRankNames_Allies[cgs.clientinfo[cg.snap->ps.clientNum].rank]);
-	}
-	w = CG_Text_Width_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
-	h = CG_Text_Height_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
-	CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 27 - w, SCREEN_HEIGHT - 92 + (3 * (h + 3)), 0.2f, 0.2f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
+// Equipment belongs to the displayed snapshot (including followed players).
+static void CG_DrawPlayerEquipment(void) {
+ if (!cg_althud.integer) return;
+ const playerState_t *ps = &cg.snap->ps;
+ const clientInfo_t *ci = &cgs.clientinfo[ps->clientNum];
+ const float x = Ccg_WideX(SCREEN_WIDTH) - 90;
+ const float y = SCREEN_HEIGHT - 68;
+ trap_R_SetColor(NULL);
+ if (COM_BitCheck(ps->weapons, WP_BINOCULARS))
+  CG_DrawPic(x, y, 18, 18, trap_R_RegisterShaderNoMip("icons/iconw_binoculars_1_select"));
+ if (!(ps->eFlags & EF_HEADSHOT)) {
+  bg_character_t *character = CG_CharacterForPlayerstate(&cg.snap->ps);
+  const qhandle_t model = character->accModels[ACC_HAT];
+  if (model) {
+   vec3_t mins, maxs;
+   trap_R_ModelBounds(model, mins, maxs);
+   refEntity_t helmet = {};
+   refdef_t view = {};
+   float rx=x+22, ry=y, rw=18, rh=18;
+   CG_AdjustFrom640(&rx, &ry, &rw, &rh);
+   view.x=int(rx); view.y=int(ry); view.width=int(rw); view.height=int(rh);
+   view.fov_x=view.fov_y=30; view.rdflags=RDF_NOWORLDMODEL; view.time=cg.time;
+   AxisClear(view.viewaxis);
+   vec3_t angles = {0, 180, 0};
+   AnglesToAxis(angles, helmet.axis);
+   helmet.hModel=model; helmet.customSkin=character->accSkins[ACC_HAT];
+   helmet.renderfx=RF_NOSHADOW | RF_MINLIGHT;
+   // Center the rotated accessory itself, rather than the head attachment tag.
+   helmet.origin[0]=max(maxs[2]-mins[2], maxs[1]-mins[1])*2.8f + .5f*(mins[0]+maxs[0]);
+   helmet.origin[1]=.5f*(mins[1]+maxs[1]);
+   helmet.origin[2]=-.5f*(mins[2]+maxs[2]);
+   trap_R_ClearScene(); trap_R_AddRefEntityToScene(&helmet); trap_R_RenderScene(&view);
+  }
+ }
+ if (ci->skill[SK_EXPLOSIVES_AND_CONSTRUCTION] >= 4 &&
+     (ci->cls == PC_ENGINEER || (cvars::bg_skills.ivalue & SBS_ENGI)))
+  CG_DrawPic(x+44, y, 18, 18, trap_R_RegisterShaderNoMip("gfx/flakjacket_axis"));
+ trap_R_SetColor(NULL);
 }
 
 /*
@@ -5542,9 +5498,9 @@ static void CG_DrawPlayerStatus( void ) {
 	
 	// Draw weapon icon and overheat bar
 	rect.x = Ccg_WideX(SCREEN_WIDTH) - 82;
-	rect.y = SCREEN_HEIGHT - 56;
+	rect.y = SCREEN_HEIGHT - (cg_althud.integer ? 48 : 56);
 	rect.w = 60;
-	rect.h = 32;
+	rect.h = cg_althud.integer ? 24 : 32;
 	CG_DrawWeapHeat( &rect, HUD_HORIZONTAL );
 	if( cg.mvTotalClients < 1 && cg_drawWeaponIconFlash.integer == 0 ) {
 		CG_DrawPlayerWeaponIcon(&rect, qtrue, ITEM_ALIGN_RIGHT, &colorWhite);
@@ -5638,7 +5594,7 @@ static void CG_DrawSkillBar( float x, float y, float w, float h, int skill ) {
 
 #define SKILL_ICON_SIZE		14
 
-#define SKILLS_X 112
+#define SKILLS_X 44
 #define SKILLS_Y 20
 
 #define SKILL_BAR_OFFSET	(2*SKILL_BAR_X_INDENT)
@@ -5681,17 +5637,19 @@ static void CG_DrawPlayerStats( void ) {
 	str = va( "%i", cg.snap->ps.stats[STAT_HEALTH] );
 	// Jaybird - Alternate Hud
 	if (cg_althud.integer == 0) {
-		w = CG_Text_Width_Ext( str, 0.25f, 0, &cgs.media.limboFont1 );
-		h = CG_Text_Height_Ext( str, 0.25f, 0, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( SKILLS_X - 28 - w, SCREEN_HEIGHT - 4, 0.25f, 0.25f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( SKILLS_X - 28 + 2, SCREEN_HEIGHT - 4, 0.2f, 0.2f, colorWhite, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-	}
+        w = CG_Text_Width_Ext(str, .25f, 0, &cgs.media.limboFont1);
+        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-40-w, SCREEN_HEIGHT-64, .25f, .25f,
+                         colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-38, SCREEN_HEIGHT-64, .2f, .2f,
+                         colorWhite, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+    }
 	else {
 		w = CG_Text_Width_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
 		h = CG_Text_Height_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
 		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 - w, SCREEN_HEIGHT - 92 + h + 3, 0.2f, 0.2f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + h + 3, 0.16f, 0.16f, colorWhite, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 	}
+	CG_DrawPlayerEquipment();
 	if( cgs.gametype == GT_WOLF_LMS ) {
 		return;
 	}
@@ -5730,10 +5688,12 @@ static void CG_DrawPlayerStats( void ) {
 
 	// Jaybird - Alternate Hud
 	if (cg_althud.integer == 0) {
-        w = CG_Text_Width_Ext( str, 0.25f, 0, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( SKILLS_X + 28 - w, SCREEN_HEIGHT - 4, 0.25f, 0.25f, clr, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( SKILLS_X + 28 + 2, SCREEN_HEIGHT - 4, 0.2f, 0.2f, clr, "XP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-	}
+        const char *xp = va("%s XP", str);
+        w = CG_Text_Width_Ext(xp, .22f, 0, &cgs.media.limboFont1);
+        const float scaleX = w > 46.f ? .22f * 46.f / w : .22f;
+        CG_Text_Paint_Ext(SKILLS_X, SCREEN_HEIGHT-4, scaleX, .22f, clr, xp,
+                         0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+    }
 	else {
 		w = CG_Text_Width_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
 		h = CG_Text_Height_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
@@ -5741,7 +5701,6 @@ static void CG_DrawPlayerStats( void ) {
 		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + (2 * (h + 3)), 0.16f, 0.16f, clr, "XP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 	}
 
-	CG_DrawPlayerRank();
 
 	// draw treasure icon if we have the flag
 	// rain - #274 - use the playerstate instead of the clientinfo
@@ -5994,7 +5953,6 @@ static void CG_Draw2D( void ) {
 			rectDef_t rect;
 
 			if( cg.snap->ps.stats[STAT_HEALTH] > 0 ) {
-				CG_DrawPlayerStatusHead();
 				CG_DrawPlayerStatus();
 				CG_DrawObjectiveStatus();
 				CG_DrawPlayerStats();
