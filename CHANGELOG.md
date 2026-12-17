@@ -5,6 +5,7 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Fix documentation builds with UTF-8 server text, the NCS contents entry and cleanup of obsolete generated references.
   - Place the spawn-protection timer directly below ping in both HUD styles.
   - Package current Windows builds from the reusable build directories.
   - Restore the Windows authentication test and release packaging; honor the optional prerelease switch.
@@ -298,6 +299,7 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - Dokumentationsbuild mit UTF-8-Servertext, NCS-Inhaltsverzeichniseintrag und Bereinigung veralteter generierter Referenzen reparieren.
   - Spawn-Schutz-Timer in beiden HUD-Stilen direkt unter Ping anzeigen.
   - Aktuelle Windows-Builds aus den wiederverwendeten Build-Verzeichnissen paketieren.
   - Windows-Authentifizierungstest und Release-Paketierung reparieren; optionalen Vorab-Release-Schalter beachten.

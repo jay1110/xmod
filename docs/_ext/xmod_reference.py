@@ -222,6 +222,22 @@ def generate(app) -> None:
                     references[node.get("id")] = page
             entries.append((category, source, entry, name, page))
 
+    # Removed XML entries must not leave orphan source pages on reused checkouts.
+    # Limit cleanup to this generator's reference directories inside docs.
+    generated_root = generated.resolve()
+    if not generated_root.is_relative_to(docs.resolve()):
+        raise ValueError("Generated documentation directory escapes the source tree")
+    expected_pages = {page.resolve() for _, _, _, _, page in entries}
+    for category in ("cmd", "cvar"):
+        directory = (generated / category).resolve()
+        if directory.parent != generated_root:
+            raise ValueError("Reference directory escapes generated documentation")
+        for stale in directory.glob("*.md"):
+            if stale.is_symlink() or stale.resolve().parent != directory:
+                raise ValueError("Unexpected link in generated reference pages")
+            if stale.is_file() and stale.resolve() not in expected_pages:
+                stale.unlink()
+
     for category, source, entry, name, page in entries:
         renderer = Renderer(page, references, generated)
         content = f"# {'!' if category == 'cmd' else ''}{name}\n\n"
