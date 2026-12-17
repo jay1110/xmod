@@ -36,6 +36,12 @@ static intptr_t QDECL syscallStub(intptr_t command, ...)
         engineCvars[name] = va_arg(args, const char *);
         break;
     }
+    case G_CVAR_VARIABLE_INTEGER_VALUE: {
+        const char *name = va_arg(args, const char *);
+        const int value = std::atoi(engineCvars[name].c_str());
+        va_end(args);
+        return value;
+    }
     case G_CVAR_VARIABLE_STRING_BUFFER: {
         const char *name = va_arg(args, const char *);
         char *buffer = va_arg(args, char *);

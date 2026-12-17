@@ -5,6 +5,7 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Package current Windows builds from the reusable build directories.
   - Restore the Windows authentication test and release packaging; honor the optional prerelease switch.
   - Keep Classic and Modern standings in two team columns and split spectators evenly beneath them. Make spectator and Name headers more compact.
   - Use the Modern timer font in both right-side HUD styles; fit statistics to their values and separate the graph and statistics panels.
@@ -209,7 +210,6 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Bump mod and release version to 2.1.0.
   - Enable mod message flood protection by default with a six-message window per second and a 1000 ms minimum interval.
   - Documented IRC port truncation and version-specific tracker settings in Windows ET Legacy.
   - Document all eight g_damageweapons flags and the rocket health override.
@@ -223,7 +223,7 @@ Updated: 2026-12-17 Â· Unreleased
   - JXAC attempts a screenshot before confirmed cheat sanctions; `jxac_autoBan 1` saves permanent admin bans, including across disconnects and map changes.
   - Separate host, mod and private settings across three configs without duplicate assignments.
   - Ship editable Antirush rules beside the server modules, outside the PK3.
-  - Updated mod version, build metadata (including macOS bundles) and PK3/release names to 2.0.5.
+  - Updated mod version, build metadata (including macOS bundles) and PK3/release names to 2.1.0.
   - Separate Axis and Allies bombs with dedicated models and weapon scripts.
   - Nitmod-style intermission with twelve awards, icons and result values.
   - The game world remains visible behind the intermission menu.
@@ -231,6 +231,7 @@ Updated: 2026-12-17 Â· Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Include the 50 supplied custom weapon scripts under `weapss/` in the PK3.
   - Generate a complete writable-cvar example with defaults, documented flags and separate server, client and menu sections.
   - Use /ui_importFavorites to add saved server1 through server16 addresses to your favorites.
   - Added separate tripmine cleanup, Sniper War loadout options and configurable Panzer flight, speed and projectile health.
@@ -295,6 +296,7 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - Aktuelle Windows-Builds aus den wiederverwendeten Build-Verzeichnissen paketieren.
   - Windows-Authentifizierungstest und Release-Paketierung reparieren; optionalen Vorab-Release-Schalter beachten.
   - Classic- und Modern-Spielerlisten in zwei Teamspalten halten und Zuschauer gleichmÃ¤ÃŸig darunter verteilen. Zuschauer- und Name-Kopfzeilen kompakter darstellen.
   - Rechts in beiden HUD-Stilen die moderne Timer-Schrift nutzen; Statistikbreite an Werte anpassen und Graph und Statistik trennen.
@@ -499,7 +501,6 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
-  - Mod- und Release-Version auf 2.1.0 anheben.
   - Mod-Nachrichtenfloodschutz standardmÃ¤ÃŸig aktivieren, mit sechs Nachrichten pro Sekundenfenster und 1000 ms Mindestabstand.
   - Hinweise zu gekÃ¼rzten IRC-Ports und versionsabhÃ¤ngigen Tracker-Einstellungen in ET Legacy unter Windows ergÃ¤nzt.
   - Alle acht g_damageweapons-Bits und den Vorrang von g_missileHealth dokumentiert.
@@ -521,6 +522,7 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Die 50 bereitgestellten Waffen-Skripte unter `weapss/` in die PK3 aufnehmen.
   - Vollstaendiges Beispiel fuer veraenderbare Cvars mit Defaults, dokumentierten Flags und getrennten Server-, Client- und Menueabschnitten generieren.
   - Mit /ui_importFavorites lassen sich die gespeicherten Adressen server1 bis server16 zu den Favoriten hinzufÃ¼gen.
   - Separate Stolperminen-Bereinigung, Sniper-War-AusrÃ¼stung sowie Panzer-Flugmodus, Tempo und Projektil-HP ergÃ¤nzt.

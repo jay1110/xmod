@@ -11,8 +11,8 @@ import zipfile
 from stage_server_files import ROOT, private_template, stage, version
 
 PLATFORMS = {
-    "windows-x86": ("build/msvc-x86/{kind}/Release/{stem}_mp_x86.dll",),
-    "windows-x64": ("build/msvc-x64/{kind}/Release/{stem}_mp_x64.dll",),
+    "windows-x86": ("build/windows-x86/{kind}/Release/{stem}_mp_x86.dll", "build/msvc-x86/{kind}/Release/{stem}_mp_x86.dll"),
+    "windows-x64": ("build/windows-x64/{kind}/Release/{stem}_mp_x64.dll", "build/msvc-x64/{kind}/Release/{stem}_mp_x64.dll"),
     "linux-x86": ("build.linux-release/{kind}/{stem}.mp.i386.so",),
     "linux-x64": ("build.linux64-release/{kind}/{stem}.mp.x86_64.so",),
     "wasm32": ("build.wasm-release/{kind}/{stem}.mp.wasm32.so",),
@@ -34,7 +34,8 @@ def main():
     modules = []
     for platform in args.platforms:
         for kind, stem in (("game", "qagame"), ("cgame", "cgame"), ("ui", "ui")):
-            source = ROOT / PLATFORMS[platform][0].format(kind=kind, stem=stem)
+            candidates = [ROOT / pattern.format(kind=kind, stem=stem) for pattern in PLATFORMS[platform]]
+            source = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
             if not source.is_file() or release_version.encode() not in source.read_bytes():
                 raise ValueError(f"Missing or mismatched version: {source}")
             modules.append(source)

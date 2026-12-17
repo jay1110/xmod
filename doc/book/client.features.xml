@@ -269,19 +269,6 @@
 </para>
 </section>
 
-<section id="client.features.watermarks">
-<title>Watermarks</title>
-<para>
-    Server admins have the option of displaying a small logo on every player’s screen
-    using <xref linkend="cvar.g_watermark"/>.
-    Usually this logo will fade after a specified period of time,
-    but admins may decide to keep the logo for an extended or indefinite amount of time
-    using <xref linkend="cvar.g_watermarkFadeAfter"/> and <xref linkend="cvar.g_watermarkFadeTime"/>.
-    Clients can adjust the opacity or even completely disable this logo using the in-game
-    &project:name; preferences menu.
-</para>
-</section>
-
 <section id="client.features.m97">
 <title>Winchester M1897</title>
 <para>
