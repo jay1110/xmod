@@ -1325,7 +1325,7 @@ void Server::kickPlayer( int clientNum, const char* reason ) {
     Com_Printf( "JXAC: Kicking client %d (%s): %s\n", 
                 clientNum, ent->client->pers.netname, reason ? reason : "JXAC Violation" );
     
-    trap_DropClient( clientNum, reason ? reason : "JXAC Violation", 0 );
+    SEngine::dropClientWithReason( clientNum, reason ? reason : "JXAC Violation", 0 );
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1345,7 +1345,7 @@ void Server::banPlayer( int clientNum, const char* reason ) {
         playerData[clientNum].status |= JXAC_STATUS_BANNED;
     
     // Drop client
-    trap_DropClient( clientNum, reason ? reason : "JXAC Ban", 0 );
+    SEngine::dropClientWithReason( clientNum, reason ? reason : "JXAC Ban", 0 );
 }
 
 ///////////////////////////////////////////////////////////////////////////////

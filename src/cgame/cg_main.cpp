@@ -6,6 +6,8 @@
 */
 
 #include <bgame/impl.h>
+#include <cgame/client_command_transport.h>
+#include <bgame/sound_status.h>
 #include <cgame/jxac/jxac_client.h>
 #include <cgame/xm_client_auth.h>
 #include <cgame/xm_server_commands_handler.h>
@@ -138,6 +140,7 @@ vmCvar_t	cg_showmiss;
 vmCvar_t	cg_footsteps;
 vmCvar_t	cg_markTime;
 vmCvar_t	cg_brassTime;
+vmCvar_t	cg_viewsize;
 vmCvar_t	cg_letterbox;//----(SA)	added
 vmCvar_t	cg_drawGun;
 vmCvar_t	cg_drawGunAlpha;
@@ -154,6 +157,7 @@ vmCvar_t	cg_autoswitch;
 vmCvar_t	cg_ignore;
 vmCvar_t	cg_fov;
 vmCvar_t	cg_zoomFov;
+vmCvar_t	cg_scopedSensitivityScaler;
 vmCvar_t	cg_zoomStepBinoc;
 vmCvar_t	cg_zoomStepSniper;
 vmCvar_t	cg_zoomStepSnooper;
@@ -307,7 +311,6 @@ vmCvar_t	cg_killspreesounds;
 vmCvar_t	cg_pmsounds;
 vmCvar_t	cg_obituaryLocation;
 vmCvar_t	cg_obituaryFilter;
-vmCvar_t	cg_watermarkOpacity;
 vmCvar_t cg_uiStyle;
 vmCvar_t cg_limboLayout;
 vmCvar_t	cg_althud;
@@ -346,6 +349,8 @@ vmCvar_t    cg_savedRate;
 //unlagged - client options
 vmCvar_t	cg_delag;
 vmCvar_t	cg_debugDelag;
+vmCvar_t cg_weapaltReloads;
+vmCvar_t cg_weapaltSwitches;
 vmCvar_t	cg_optimizePrediction;
 //unlagged - client options
 
@@ -378,8 +383,11 @@ typedef struct {
 } cvarTable_t;
 
 cvarTable_t		cvarTable[] = {
+    { NULL, "ncsbatch", "1", CVAR_ROM | CVAR_USERINFO },
+    { NULL, "ncsproto", "1", CVAR_ROM | CVAR_USERINFO },
     { NULL, "cg_xmod_title",       XMOD_title,       CVAR_ROM | CVAR_USERINFO },
     { NULL, "cg_xmod_buildTarget", XMOD_buildTarget, CVAR_ROM },
+    { NULL, "g_voteFlags", "0", CVAR_ROM },
     { NULL, "cg_xmod_repoLCDate",  XMOD_repoLCDate,  CVAR_ROM },
     { NULL, "cg_xmod_repoLCRev",   XMOD_repoLCRev,   CVAR_ROM },
     { NULL, "cg_xmod_repoUUID",    XMOD_repoUUID,    CVAR_ROM },
@@ -394,6 +402,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_gun_frame, "cg_gun_frame", "0", CVAR_TEMP },
 	{ &cg_cursorHints, "cg_cursorHints", "1", CVAR_ARCHIVE },
 	{ &cg_zoomFov, "cg_zoomfov", "22.5", CVAR_ARCHIVE },
+	{ &cg_scopedSensitivityScaler, "cg_scopedSensitivityScaler", "0.6", CVAR_ARCHIVE },
 	{ &cg_zoomDefaultBinoc, "cg_zoomDefaultBinoc", "22.5", CVAR_ARCHIVE },
 	{ &cg_zoomDefaultSniper, "cg_zoomDefaultSniper", "20", CVAR_ARCHIVE }, // JPW NERVE changed per atvi req
 	{ &cg_zoomDefaultSnooper, "cg_zoomDefaultSnooper", "40", CVAR_ARCHIVE }, // JPW NERVE made temp
@@ -403,6 +412,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_zoomStepSnooper, "cg_zoomStepSnooper", "5", CVAR_ARCHIVE },
 	{ &cg_zoomStepFG, "cg_zoomStepFG", "10", CVAR_ARCHIVE },			//----(SA)	added
 	{ &cg_fov, "cg_fov", "90", CVAR_ARCHIVE },
+	{ &cg_viewsize, "cg_viewsize", "100", CVAR_ARCHIVE },
 	{ &cg_letterbox, "cg_letterbox", "0", CVAR_TEMP },	//----(SA)	added
 	{ &cg_stereoSeparation, "cg_stereoSeparation", "0.4", CVAR_ARCHIVE  },
 	{ &cg_shadows, "cg_shadows", "1", CVAR_ARCHIVE  },
@@ -598,7 +608,6 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_pmsounds,			"cg_pmsounds",			"1",	CVAR_ARCHIVE },
 	{ &cg_obituaryLocation,	"cg_obituaryLocation",	"0",	CVAR_ARCHIVE },
 	{ &cg_obituaryFilter,	"cg_obituaryFilter",	"0",	CVAR_ARCHIVE },
-	{ &cg_watermarkOpacity,	"cg_watermarkOpacity",	"1.0",	CVAR_ARCHIVE },
 	{ &cg_uiStyle, "cg_uiStyle", "1", CVAR_ARCHIVE },
 	{ &cg_limboLayout, "cg_limboLayout", "1", CVAR_ARCHIVE },
 	{ &cg_althud,			"cg_althud",			"1",	CVAR_ARCHIVE },
@@ -636,6 +645,8 @@ cvarTable_t		cvarTable[] = {
 
 //unlagged - client options
 	{ &cg_delag,			"cg_delag",				"1",	CVAR_ARCHIVE | CVAR_USERINFO },
+	{ &cg_weapaltReloads, "cg_weapaltReloads", "0", CVAR_ARCHIVE },
+	{ &cg_weapaltSwitches, "cg_weapaltSwitches", "1", CVAR_ARCHIVE },
 	{ &cg_debugDelag,		"cg_debugDelag",		"0",	CVAR_CHEAT },
 	// this will be automagically copied from the server
 	{ &cg_optimizePrediction, "cg_optimizePrediction", "1", CVAR_ARCHIVE },
@@ -768,6 +779,8 @@ static void CG_RegisterStyleFonts() {
 	trap_R_RegisterFont(heading, 27, &cgs.media.limboFont1);
 	trap_R_RegisterFont(heading, 16, &cgs.media.limboFont1_lo);
 	trap_R_RegisterFont(body, 30, &cgs.media.limboFont2);
+	// Keep right-side HUD typography identical in Classic and Modern.
+	trap_R_RegisterFont("tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.roundStatsFont);
 }
 
 /*
@@ -776,6 +789,7 @@ CG_UpdateCvars
 =================
 */
 void CG_UpdateCvars( void ) {
+    UpdateMuteStatus();
     CG_UpdateForcedCvars();
     needClientFlagsUpdated = false; // must come before Cvar global update.
     Cvar::update();
@@ -894,6 +908,11 @@ void QDECL CG_Printf( const char *msg, ... ) {
 	va_end (argptr);
 	if ( !Q_strncmp( text, "[cgnotify]", 10 ) ) {
 		char buf[1024];
+
+		if ( !Q_strncmp( &text[10], "[skipnotify]", 12 ) ) {
+			trap_Print( &text[10] );
+			return;
+		}
 
 		if ( !cg_drawNotifyText.integer ) {
 			Q_strncpyz( buf, &text[10], 1013 );
@@ -1797,11 +1816,6 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.gibModels[8]   = trap_R_RegisterModel   ( "models/gibs/skull.md3" );
 	cgs.media.gibModels[9]   = trap_R_RegisterModel   ( "models/gibs/abdomen.md3" ); 
 
-	// Jaybird - Watermark (loaded when "xcs m" server command arrives)
-	// Watermark data is sent via RPCS to avoid gamestate overflow
-	cgs.media.watermark			= 0;
-	cgs.media.watermarkFadeAfter	= 0;
-	cgs.media.watermarkFadeTime		= 0;
 
 	// Rafael
 	cgs.media.smallgunBrassModel = trap_R_RegisterModel ( "models/weapons2/shells/sm_shell.md3" );
@@ -3050,6 +3064,8 @@ bool CG_ExecPlayerProfile(const char *stem) {
 }
 
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qboolean demoPlayback ) {
+    extern void CG_ResetDropNotice();
+    CG_ResetDropNotice();
     BG_InitWeaponScriptState();
     CG_ClearForcedCvars();
 
@@ -3070,6 +3086,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	memset( cg_items, 0, sizeof(cg_items) );
 	memset( cg_weapons, 0, sizeof(cg_weapons) );
 	memset( &cgs, 0, sizeof( cgs ) );
+    CG_ResetAutomaticCommands();
 	memset( &cg, 0, sizeof( cg ) );
 	memset( cg_entities, 0, sizeof(cg_entities) );
 
@@ -3177,6 +3194,11 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 		cgs.media.lagometerShader = cgs.media.whiteShader;
 
 	CG_RegisterCvars();
+	InitMuteStatus();
+	// A fresh connection has no preceding CG_Shutdown to clear the Limbo selection.
+	CG_LimboPanel_UpdateUI(false);
+	trap_Cvar_Set("ui_limboOptions", "0");
+	trap_Cvar_Set("ui_limboPrevOptions", "0");
 	process.init();
 	BG_cpuUpdate();
 
@@ -3357,7 +3379,15 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	// lost (models, sounds, shaders, etc.), but the server does not call
 	// ClientBegin again. This command tells the server to re-queue the
 	// deferred NCS/XCS sends for this client.
-	trap_SendClientCommand( "xmod_request" );
+	if (!demoPlayback) {
+        if (!strcmp(Info_ValueForKey(CG_ConfigString(CS_SERVERINFO), "xmod_syncAck"), "1")) {
+            cgs.syncRequestTime = trap_Milliseconds();
+            cgs.syncRequestId = (serverMessageNum & 0x3fffffff) + 1;
+            trap_SendClientCommand(va("xmod_request %d", cgs.syncRequestId));
+        } else {
+            trap_SendClientCommand("xmod_request");
+        }
+    }
 
     cg.profileClass = cg.profileTeam = -1;
     if ((cg_autoexec.integer & 1) && !CG_ExecPlayerProfile(cgs.rawmapname))
@@ -3388,6 +3418,20 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
     CG_AdjustRate();
 }
 
+void CG_UpdateUIRules(bool clear) {
+    const struct { const char *name; const Cvar *value; } rules[] = {
+        { "ui_sniperWar", &cvars::bg_sniperWar },
+        { "ui_weapons", &cvars::bg_weapons },
+        { "ui_sk5_cvops", &cvars::bg_sk5_cvops },
+        { "ui_sk5_eng", &cvars::bg_sk5_eng },
+        { "ui_sk5_fdops", &cvars::bg_sk5_fdops },
+        { "ui_sk5_medic", &cvars::bg_sk5_medic },
+        { "ui_sk5_soldier", &cvars::bg_sk5_soldier }
+    };
+    for (const auto &rule : rules)
+        trap_Cvar_Set(rule.name, clear ? "0" : va("%d", rule.value->ivalue));
+}
+
 /*
 =================
 CG_Shutdown
@@ -3396,6 +3440,9 @@ Called before every level change or subsystem restart
 =================
 */
 void CG_Shutdown( void ) {
+    CG_LimboPanel_UpdateUI(false);
+    CG_UpdateUIRules(true);
+    if (!cgs.localServer) trap_Cvar_Set("g_voteFlags", "0");
 	// some mods may need to do cleanup work here,
 	// like closing files or archiving session data
 
@@ -3420,6 +3467,7 @@ void CG_Shutdown( void ) {
 	}
 
     // Restore rate
+    trap_Cvar_Update(&cg_savedRate);
     if (cg_savedRate.integer) {
         trap_Cvar_Set("rate", cg_savedRate.string);
         trap_Cvar_Set("cg_savedRate", "");

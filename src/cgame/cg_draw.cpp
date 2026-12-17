@@ -627,6 +627,18 @@ void CG_DrawTeamBackground( int x, int y, int w, int h, float alpha, int team )
 
 // Right-aligned elements: use Ccg_WideX for correct widescreen placement
 #define UPPERRIGHT_X (Ccg_WideX(SCREEN_WIDTH) - 6)
+
+static float rightHudBottom = 140.f;
+static const float RIGHT_STATS_HEIGHT = 49.f;
+
+// Reserve the ammo/charge area below y=388. The graph yields a little height
+// when all diagnostic rows and the temporary protection timer are visible.
+static rectDef_t CG_RightLagometerRect() {
+    rectDef_t rect = { UPPERRIGHT_X + 3.f - 48.f, max(280.f, rightHudBottom + 2.f), 48.f, 48.f };
+    rect.h = max(16.f, min(48.f, 384.f - RIGHT_STATS_HEIGHT - 4.f - rect.y));
+    return rect;
+}
+
 /*
 ==================
 CG_DrawSnapshot
@@ -638,11 +650,13 @@ static float CG_DrawSnapshot( float y ) {
 
 	s = va( "time:%i snap:%i cmd:%i", cg.snap->serverTime, 
 		cg.latestSnapshotNum, cgs.serverCommandSequence );
-	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-
-	CG_DrawBigString( UPPERRIGHT_X - w, int(y) + 2, s, 1.0F);
-
-	return y + BIGCHAR_HEIGHT + 4;
+    w = CG_Text_Width_Ext(s, .19f, 0, &cgs.media.roundStatsFont);
+    vec4_t background, border;
+    CG_GetHudBackgroundColor(background); CG_GetHudBorderColor(border);
+    CG_FillRect(UPPERRIGHT_X - w - 2, y, w + 5, 14, background);
+    CG_DrawRect_FixedBorder(UPPERRIGHT_X - w - 2, y, w + 5, 14, 1, border);
+    CG_Text_Paint_Ext(UPPERRIGHT_X - w, y + 11, .19f, .19f, colorWhite, s, 0, 0, 0, &cgs.media.roundStatsFont);
+    return y + 16;
 }
 
 /*
@@ -686,12 +700,12 @@ static float CG_DrawFPS( float y ) {
 		fps = 1000 * FPS_FRAMES / total;
 
 		s = va( "%i FPS", fps );
-		w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
+		w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 		CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
 		CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
 
-		CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
 	}
 
 	return y + 12 + 4;
@@ -712,12 +726,12 @@ static float CG_DrawPing( float y ) {
 	vec4_t		tclr			=	{ 0.625f,	0.625f,	0.6f,	1.0f	};
 
 	s = va( "%i ms", cg.snap->ping );
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
+	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
 	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
 
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 	return y + 12 + 4;
 }
@@ -763,12 +777,12 @@ static float CG_DrawSpeed( float y ) {
 		s = va("%.1f %s", cg.lastSpeed / divisor, unit);
 	}
 
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
+	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
 	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
 
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 	return y + 12 + 4;
 }
@@ -794,12 +808,12 @@ static float CG_DrawClock( float y ) {
 	else
 		strftime( s, sizeof( s ), "%I:%M:%S%p", timestamp_s );
 
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
+	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
 	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
 
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 	return y + 12 + 4;
 }
@@ -859,12 +873,12 @@ static float CG_DrawTimer( float y ) {
     }
 
 	if (!*s) return y;
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
+	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
 	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
 
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.limboFont1 );
+	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 	return y + 12 + 4;
 }
@@ -905,29 +919,59 @@ CG_DrawUpperRight
 static float CG_DrawRoundStats(float y) {
     if (!cg_drawRoundStats.integer || !cg.snap || !atoi(Info_ValueForKey(cgs.rpcsXmodinfo, "imws2"))) return y;
     const int subject = cg.snap->ps.clientNum;
-    if (subject < 0 || subject >= MAX_CLIENTS || !cgs.clientinfo[subject].infoValid ||
-        cgs.clientinfo[subject].team == TEAM_SPECTATOR) return y;
-    if (cgs.hudStatsSubject != subject || cgs.hudStatsRequestedAt > cg.time) {
+    const bool validSubject = subject >= 0 && subject < MAX_CLIENTS && cgs.clientinfo[subject].infoValid &&
+        cgs.clientinfo[subject].team != TEAM_SPECTATOR;
+    // Keep the last complete display during respawn/follow transitions. An
+    // unrelated delayed reply is still rejected by the roundhud receiver.
+    const bool activePlayer = cg.clientNum >= 0 && cg.clientNum < MAX_CLIENTS &&
+        (cgs.clientinfo[cg.clientNum].team == TEAM_AXIS || cgs.clientinfo[cg.clientNum].team == TEAM_ALLIES);
+    if (!validSubject && (!cgs.hudStatsReceivedAt ||
+        (!(cg.snap->ps.pm_flags & PMF_FOLLOW) && !activePlayer && cg.time - cgs.hudStatsReceivedAt > 2500))) return y;
+    if (validSubject && (cgs.hudStatsSubject != subject || cgs.hudStatsRequestedAt > cg.time)) {
         cgs.hudStatsSubject = subject;
-        cgs.hudStatsRequestedAt = cgs.hudStatsReceivedAt = 0;
+        cgs.hudStatsRequestedAt = 0;
     }
-    if (!cg.demoPlayback && (!cgs.hudStatsRequestedAt || cg.time - cgs.hudStatsRequestedAt >= 1000)) {
+    if (validSubject && !cg.demoPlayback && (!cgs.hudStatsRequestedAt || cg.time - cgs.hudStatsRequestedAt >= 1000)) {
         cgs.hudStatsRequestedAt = cg.time;
-        trap_SendClientCommand("roundhud");
+        trap_SendClientCommand(cgs.ncsAckSequence ? va("roundhud %d %d", cgs.ncsAckEpoch, cgs.ncsAckSequence) : "roundhud");
     }
-    if (!cgs.hudStatsReceivedAt || cg.time - cgs.hudStatsReceivedAt > 2500) return y;
-    const char *line = va("K %d   D %d   Spree %d   Head %d   Body %d", cgs.hudStatsKills, cgs.hudStatsDeaths,
-                          cgs.hudStatsSpree, cgs.hudStatsHead, cgs.hudStatsOther);
-    const float w = CG_Text_Width_Ext(line, .19f, 0, &cgs.media.limboFont1);
-    CG_Text_Paint_Ext(UPPERRIGHT_X - w, y + 11, .19f, .19f, colorWhite, line, 0, 0,
-                      ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
-    return y + 14;
+    const char *labels[] = { "Spree:", "BS:", "HS:", "K:", "D:" };
+    const int values[] = { cgs.hudStatsSpree, cgs.hudStatsOther, cgs.hudStatsHead,
+                           cgs.hudStatsKills, cgs.hudStatsDeaths };
+    const float scale = .17f, pitch = 9.f, padding = 3.f;
+    float lineWidth = 0.f;
+    for (int i = 0; i < 5; ++i) {
+        const float rowWidth = CG_Text_Width_Ext(labels[i], scale, 0, &cgs.media.roundStatsFont) + 1.f +
+            CG_Text_Width_Ext(va("%d", values[i]), scale, 0, &cgs.media.roundStatsFont);
+        lineWidth = max(lineWidth, rowWidth);
+    }
+    const float width = ceilf(lineWidth) + 2.f * padding;
+    const float height = RIGHT_STATS_HEIGHT;
+    const rectDef_t graph = CG_RightLagometerRect();
+    y = max(332.f, rightHudBottom + 2.f);
+    if (cg_lagometer.integer && !cgs.localServer) y = max(y, graph.y + graph.h + 4.f);
+    const float x = UPPERRIGHT_X + 3.f - width;
+    vec4_t background, border;
+    CG_GetHudBackgroundColor(background); CG_GetHudBorderColor(border);
+    vec4_t valueColor = { .20f, .62f, .82f, 1.f };
+    CG_FillRect(x, y, width, height, background);
+    CG_DrawRect_FixedBorder(x, y, width, height, 1, border);
+    for (int i = 0; i < 5; ++i) {
+        const float baseline = y + 9.f + i * pitch;
+        CG_Text_Paint_Ext(x + padding, baseline, scale, scale, colorWhite, labels[i], 0, 0,
+                          ITEM_TEXTSTYLE_NORMAL, &cgs.media.roundStatsFont);
+        const float valueX = x + padding + CG_Text_Width_Ext(labels[i], scale, 0, &cgs.media.roundStatsFont) + 1.f;
+        CG_Text_Paint_Ext(valueX, baseline, scale, scale, valueColor, va("%d", values[i]), 0, 0,
+                          ITEM_TEXTSTYLE_NORMAL, &cgs.media.roundStatsFont);
+    }
+    return y;
 }
 
 static void CG_DrawUpperRight( void ) {
 	float	y;
 
-	y = 20 + 100 + 32;
+	y = 140;
+    rightHudBottom = y;
 
 	// CHRUKER: b008 - Round timer and respawn timer gone when cg_drawFireteamOverlay
 	if( cg_drawFireteamOverlay.integer && cgs.gametype != GT_WOLF_DM ) {
@@ -959,18 +1003,15 @@ static void CG_DrawUpperRight( void ) {
 		y = CG_DrawFPS( y );
 	}
 
-	if ( cg_drawPing.integer ) {
-		y = CG_DrawPing( y );
-	}
 
-    y = CG_DrawRoundStats(y);
+
 
 	if ( cg_drawSnapshot.integer ) {
 		y = CG_DrawSnapshot( y );
 	}
 
 	// Spawn invulnerability shield indicator (right-side HUD, ET:Legacy parity)
-	if ( cg_drawSpawnShieldTimer.integer && cg.snap->ps.powerups[PW_INVULNERABLE] > 0 && !(cg.snap->ps.pm_flags & PMF_LIMBO) && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
+	if ( cg_drawSpawnShieldTimer.integer && cg.snap->ps.powerups[PW_INVULNERABLE] > cg.time && !(cg.snap->ps.pm_flags & PMF_LIMBO) && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
 		float iconSize = 20;
 		float textW;
 		char *s;
@@ -983,10 +1024,9 @@ static void CG_DrawUpperRight( void ) {
 		CG_GetHudBorderColor( timerBorder );
 
 		remaining = (cg.snap->ps.powerups[PW_INVULNERABLE] - cg.time);
-		if ( remaining < 0 ) remaining = 0;
 
 		s = va( "%i.%is", remaining / 1000, (remaining % 1000) / 100 );
-		textW = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.limboFont1 );
+		textW = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 		// Background + border box (icon + text)
 		CG_FillRect( UPPERRIGHT_X - iconSize - textW - 6, y, iconSize + textW + 9, iconSize + 2, timerBackground );
@@ -999,10 +1039,16 @@ static void CG_DrawUpperRight( void ) {
 		trap_R_SetColor( NULL );
 
 		// Remaining time text
-		CG_Text_Paint_Ext( UPPERRIGHT_X - textW, y + 14, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.limboFont1 );
+		CG_Text_Paint_Ext( UPPERRIGHT_X - textW, y + 14, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 		y += iconSize + 6;
 	}
+
+
+    // Keep the logo directly after ping in both menu/HUD styles.
+    if (cg_drawPing.integer) y = CG_DrawPing(y);
+    rightHudBottom = y;
+
 }
 
 /*
@@ -1114,66 +1160,24 @@ CG_DrawNotify
 #define NOTIFYLOC_Y_SP 128
 
 static void CG_DrawNotify( void ) {
-	int w, h;
-	int i, len;
-	vec4_t		hcolor;
-	int		chatHeight;
-	float	alphapercent;
-	char	var[MAX_TOKEN_CHARS];
-	float	notifytime = 1.0f;
-	int		yLoc;
+	if (!cg_drawNotifyText.integer || cgs.notifyLastPos == cgs.notifyPos) return;
 
-	return;
+	char value[MAX_TOKEN_CHARS];
+	trap_Cvar_VariableStringBuffer("con_notifytime", value, sizeof(value));
+	const float duration = atof(value) * 1000.f;
+	while (cgs.notifyLastPos < cgs.notifyPos &&
+	       cg.time - cgs.notifyMsgTimes[cgs.notifyLastPos % NOTIFY_HEIGHT] >= duration) {
+		++cgs.notifyLastPos;
+	}
+	if (duration <= 0.f) return;
 
-	yLoc = NOTIFYLOC_Y;
-
-	trap_Cvar_VariableStringBuffer( "con_notifytime", var, sizeof( var ) );
-	notifytime = atof( var ) * 1000;
-
-	if ( notifytime <= 100.f )
-		notifytime = 100.0f;
-
-	chatHeight = NOTIFY_HEIGHT;
-
-	if (cgs.notifyLastPos != cgs.notifyPos) {
-		if (cg.time - cgs.notifyMsgTimes[cgs.notifyLastPos % chatHeight] > notifytime) {
-			cgs.notifyLastPos++;
-		}
-
-		h = (cgs.notifyPos - cgs.notifyLastPos) * TINYCHAR_HEIGHT;
-
-		w = 0;
-
-		for (i = cgs.notifyLastPos; i < cgs.notifyPos; i++) {
-			len = CG_DrawStrlen(cgs.notifyMsgs[i % chatHeight]);
-			if (len > w)
-				w = len;
-		}
-		w *= TINYCHAR_WIDTH;
-		w += TINYCHAR_WIDTH * 2;
-
-		if ( maxCharsBeforeOverlay <= 0 )
-			maxCharsBeforeOverlay = 80;
-
-		for (i = cgs.notifyPos - 1; i >= cgs.notifyLastPos; i--) {
-			alphapercent = 1.0f - ((cg.time - cgs.notifyMsgTimes[i % chatHeight]) / notifytime);
-			if (alphapercent > 0.5f)
-				alphapercent = 1.0f;
-			else 
-				alphapercent *= 2;
-			
-			if (alphapercent < 0.f)
-				alphapercent = 0.f;
-
-			hcolor[0] = hcolor[1] = hcolor[2] = 1.0;
-			hcolor[3] = alphapercent;
-			trap_R_SetColor( hcolor );
-
-			CG_DrawStringExt( NOTIFYLOC_X + TINYCHAR_WIDTH, 
-				yLoc - (cgs.notifyPos - i)*TINYCHAR_HEIGHT, 
-				cgs.notifyMsgs[i % chatHeight], hcolor, qfalse, qfalse,
-				TINYCHAR_WIDTH, TINYCHAR_HEIGHT, maxCharsBeforeOverlay );
-		}
+	for (int i = cgs.notifyLastPos; i < cgs.notifyPos; ++i) {
+		const int slot = i % NOTIFY_HEIGHT;
+		const float remaining = 1.f - (cg.time - cgs.notifyMsgTimes[slot]) / duration;
+		vec4_t color = { 1.f, 1.f, 1.f, Com_Clamp(0.f, 1.f, remaining * 2.f) };
+		CG_DrawStringExt(NOTIFYLOC_X + TINYCHAR_WIDTH, NOTIFYLOC_Y - (cgs.notifyPos - i) * TINYCHAR_HEIGHT,
+		                 cgs.notifyMsgs[slot], color, qfalse, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT,
+		                 maxCharsBeforeOverlay > 0 ? maxCharsBeforeOverlay : 80);
 	}
 }
 
@@ -1307,55 +1311,6 @@ static void CG_DrawDisconnect( void ) {
 	CG_DrawPic( x, y, 48, 48, cgs.media.disconnectIcon );
 }
 
-/*
-========================
-CG_DrawXmodWaterMark
-Jaybird
-========================
-*/
-static void CG_DrawXmodWatermark(void) {
-	int x, y;
-	static int startTime = 0;
-	int fadeafter = cgs.media.watermarkFadeAfter;
-	int fadetime = cgs.media.watermarkFadeTime;
-	int currentMapTime;
-	vec4_t color = { 1.f, 1.f, 1.f, 1.f };
-
-	if (fadeafter >= 0)
-		fadeafter *= 1000;
-	if (fadetime <= 0)
-		fadetime = 1;
-	fadetime *= 1000;
-
-	if (!cgs.media.watermark)
-		return;
-
-	x = Ccg_WideX(SCREEN_WIDTH) - 48;
-	y = 104;  // positioned above the timelimit (timer starts at y=152)
-
-	// Initialize the start time
-	if (startTime == 0) {
-		startTime = cg.time;
-	}
-
-	currentMapTime = cg.time - startTime;
-
-	// Get tentative opacity value
-	if (currentMapTime < fadeafter || fadeafter < 0)
-		color[3] = 1.f;
-	else if (currentMapTime > fadeafter && currentMapTime < fadeafter + fadetime)
-		color[3] = 1.f - (float)(((float)cg.time - (float)startTime - (float)fadeafter) / (float)fadetime);
-	else
-		color[3] = 0;
-
-	// If a specified opacity is set, use it.
-	color[3] = min(color[3], max(0,cg_watermarkOpacity.value));
-
-	trap_R_SetColor( color );
-	CG_DrawPic( x, y, 48, 48, cgs.media.watermark);
-	trap_R_SetColor( NULL );
-}
-
 #define	MAX_LAGOMETER_PING	900
 #define	MAX_LAGOMETER_RANGE	300
 
@@ -1365,7 +1320,8 @@ CG_DrawLagometer
 ==============
 */
 static void CG_DrawLagometer( void ) {
-	int		a, x, y, i;
+	int		a, i;
+    float x, y;
 	float	v;
 	float	ax, ay, aw, ah, mid, range;
 	int		color;
@@ -1385,22 +1341,23 @@ static void CG_DrawLagometer( void ) {
 	//
 	// draw the graph
 	//
-	x = Ccg_WideX(SCREEN_WIDTH) - 48;
-	y = SCREEN_HEIGHT - 200;
+	const rectDef_t graph = CG_RightLagometerRect();
+    x = graph.x;
+    y = graph.y;
 
 	trap_R_SetColor( NULL );
 	if (cgs.media.lagometerShader == cgs.media.whiteShader) {
-		CG_FillRect( x, y, 48, 48, colorBG );
-		CG_DrawRect_FixedBorder( x, y, 48, 48, 1, colorBD );
+		CG_FillRect( x, y, graph.w, graph.h, colorBG );
+		CG_DrawRect_FixedBorder( x, y, graph.w, graph.h, 1, colorBD );
 	}
 	else {
-		CG_DrawPic( x, y, 48, 48, cgs.media.lagometerShader );
+		CG_DrawPic( x, y, graph.w, graph.h, cgs.media.lagometerShader );
 	}
 
 	ax = x;
 	ay = y;
-	aw = 48;
-	ah = 48;
+	aw = graph.w;
+	ah = graph.h;
 	CG_AdjustFrom640( &ax, &ay, &aw, &ah );
 
 	color = -1;
@@ -1488,7 +1445,7 @@ static void CG_DrawLagometer( void ) {
 	trap_R_SetColor( NULL );
 
 	if ( cg_nopredict.integer ) {
-		CG_DrawBigString( int(ax), int(ay), "snc", 1.0 );
+		CG_Text_Paint_Ext(x + 2, y + 10, .16f, .16f, colorWhite, "snc", 0, 0, 0, &cgs.media.roundStatsFont);
 	}
 
 	CG_DrawDisconnect();
@@ -1509,8 +1466,10 @@ static void CG_DrawLagometer( void ) {
         oss << avg;
         const string s = oss.str();
 
-        const int x = int(ax+aw) - s.length()*console.fontShadowed.charWidth - 2;
-        console.fontShadowed.drawLine( x, int(ay+2), s, *color );
+        const float textScale = .14f;
+        const float textWidth = CG_Text_Width_Ext(s.c_str(), textScale, 0, &cgs.media.roundStatsFont);
+        CG_Text_Paint_Ext(x + graph.w - textWidth - 2, y + 8, textScale, textScale, *color,
+                          s.c_str(), 0, 0, 0, &cgs.media.roundStatsFont);
     }
 }
 
@@ -2082,7 +2041,7 @@ static void CG_DrawArtilleryHint( void ) {
 	int x, y, w;
 	const char *text = "friendly artillery area";
 
-	if ( !cg.artilleryHintTime ) {
+	if ( !cg_artilleryHints.integer || !cg.artilleryHintTime || cg.time - cg.artilleryHintTime > 3000 ) {
 		return;
 	}
 
@@ -2632,8 +2591,8 @@ static void CG_DrawCrosshair(void) {
 
 	// RF, crosshair size represents aim spread
 	f = (float)((cg_crosshairPulse.integer == 0) ? 0 : cg.snap->ps.aimSpreadScale / 255.0);
-	w *= ( 1 + f*2.0 );
-	h *= ( 1 + f*2.0 );
+	w *= ( 1 + f*2.0 ) * BG_WeaponScriptStanceSpread(&cg.snap->ps);
+	h *= ( 1 + f*2.0 ) * BG_WeaponScriptStanceSpread(&cg.snap->ps);
 	
 	x = cg_crosshairX.integer;
 	y = cg_crosshairY.integer;
@@ -5276,10 +5235,7 @@ static void CG_DrawPlayerStatusHead( void ) {
 
 	CG_DrawPlayerHead( &headRect, character, headcharacter, 180, 0, cg.snap->ps.eFlags & EF_HEADSHOT ? qfalse : qtrue, anim, painshader, cgs.clientinfo[ cg.snap->ps.clientNum ].rank, qfalse );
 
-	// Spawn invulnerability shield overlay
-	if ( cg.snap->ps.powerups[PW_INVULNERABLE] > 0 && !(cg.snap->ps.pm_flags & PMF_LIMBO) ) {
-		CG_DrawPic( headRect.x, headRect.y, headRect.w, headRect.h, cgs.media.spawnInvincibleShader );
-	}
+	// Spawn protection is shown by the dedicated upper-right timer.
 
 //	CG_DrawKeyHint( &headHintRect, "openlimbomenu" );
 }
@@ -6047,10 +6003,11 @@ static void CG_Draw2D( void ) {
 
 		if (!cg_paused.integer) {
 			CG_DrawUpperRight();
+
 		}
 
-		CG_DrawXmodWatermark();
 		CG_DrawLagometer();
+        if (!cg_paused.integer) CG_DrawRoundStats(0);
 
 		CG_DrawCenterString();
 		CG_DrawBCenterString();

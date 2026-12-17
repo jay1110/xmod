@@ -1,0 +1,30 @@
+<refentry id="cvar.cl_language">
+<refmeta>
+    <refentrytitle>cl_language</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>cl_language</refname>
+    <refpurpose>select optional localized menu files</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>cl_language</command>
+        <arg><replaceable>language</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>0</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>Choose 0 for the original menus, 1 for French, 2 for German, 3 for Italian or 4 for Spanish. Run <literal>ui_load</literal> to reload the menus after a change.</para>
+    <para>Translations require separate menu files. For example, German uses <filename>ui/german/main.menu</filename> in Classic and <filename>ui/modern/german/main.menu</filename> in Modern. The supported folder names are french, german, italian and spanish. Each missing file falls back to the original menu in the selected style.</para>
+    <para>This setting is independent of the ET Legacy engine language <literal>cl_lang</literal>.</para>
+</refsection>
+<refsection>
+    <title>See Also</title>
+    <para><xref linkend="cvar.cg_uiStyle"/></para>
+</refsection>
+</refentry>

@@ -155,24 +155,6 @@ static int collectRoster(score_t **ordered) {
 	return count;
 }
 
-// Prefer a clean break between squads. An unbalanced team can continue on
-// the next column, using exactly the same player row and statistics.
-static int nextColumn(score_t *const *rows, int begin, int count, int columnsLeft) {
-	if (columnsLeft == 1 || count - begin < 2) return count;
-	const int target = (count - begin + columnsLeft - 1) / columnsLeft;
-	int cut = begin + target;
-	int best = 999;
-	for (int i = begin + 1; i < count; ++i) {
-		const int split = rosterTeam(rows[i-1]) == rosterTeam(rows[i]) ? 2 : 0;
-		const int cost = abs(i - begin - target) + split;
-		if (cost < best) {
-			best = cost;
-			cut = i;
-		}
-	}
-	return cut;
-}
-
 static void rosterText(float x, float baseline, float scale, const char *label,
                        const float *color, fontInfo_t *font, float width, bool right = false) {
 	int ink = CG_Text_Width_Ext(label, scale, 0, font);
@@ -217,7 +199,7 @@ static int drawMatchHeader(int x, int y, int width, float fade) {
 		else if (cgs.gamestate != GS_PLAYING) time = CG_TranslateString("WARMUP");
 		else if (cgs.timelimit <= 0) time = "--";
 		else if (msec < 0) time = CG_TranslateString("SUDDEN DEATH");
-		else time = va("%s / %d:00",WM_TimeToString(msec),(int)cgs.timelimit);
+		else time = va("%s / %s", WM_TimeToString(msec), WM_TimeToString(cgs.timelimit * 60000.f));
 		rosterText(x+width*.35f,y+32,.21f,va("%s  %s",CG_TranslateString("MISSION TIME:"),time),muted,font,width*.39f);
 		const char *detail;
 		if (cgs.gametype == GT_WOLF_LMS) {
@@ -254,19 +236,23 @@ struct rosterColumn_t {
 	float end() const { return x + width - 3; }
 };
 
+static const float rosterHeadingHeight = 10.f;
+static const float rosterTeamHeight = 20.f;
+static const float rosterSpectatorHeight = 13.f;
+
 static void drawRosterHeading(const rosterColumn_t &col, float y, team_t team, float fade) {
 	vec4_t text = { .83f, .86f, .89f, fade };
 	vec4_t strip = { .11f, .15f, .18f, .96f * fade };
-	CG_FillRect(col.x, y, col.width, 13, cg_uiStyle.integer ? strip : classicBar);
-	CG_FillRect(col.x, y, 2, 13, rosterAccent(team));
+	CG_FillRect(col.x, y, col.width, rosterHeadingHeight, cg_uiStyle.integer ? strip : classicBar);
+	CG_FillRect(col.x, y, 2, rosterHeadingHeight, rosterAccent(team));
 	fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.scoreboardFont : &cgs.media.limboFont1;
-	rosterText(col.x + 5, y + 10, .21f, rosterTeamName(team), text, font, col.kd() - col.x - 8);
+	rosterText(col.x + 5, y + 8, .18f, CG_TranslateString("Name"), text, font, col.kd() - col.x - 8);
 	if (team != TEAM_SPECTATOR) {
 		const bool lms = cgs.gametype == GT_WOLF_LMS;
-		if (!lms) rosterText(col.kd(), y+10, .18f, "K/D", text, font, col.xp()-col.kd()-2, true);
-		rosterText(col.xp(), y+10, .18f, CG_TranslateString(lms ? "Score" : "XP"), text, font, col.ping()-col.xp()-2, true);
+		if (!lms) rosterText(col.kd(), y+8, .16f, "K/D", text, font, col.xp()-col.kd()-2, true);
+		rosterText(col.xp(), y+8, .16f, CG_TranslateString(lms ? "Score" : "XP"), text, font, col.ping()-col.xp()-2, true);
 	}
-	rosterText(col.ping(), y+10, .18f, CG_TranslateString("Ping"), text, font, col.end()-col.ping(), true);
+	rosterText(col.ping(), y+8, .16f, CG_TranslateString("Ping"), text, font, col.end()-col.ping(), true);
 }
 
 static void drawRosterRow(const rosterColumn_t &col, float y, float pitch, int ordinal,
@@ -354,17 +340,18 @@ static void teamPing(team_t team, float &average, float &deviation) {
 	deviation = variance > 0 ? sqrt(variance) : 0.f;
 }
 
-static void drawTeamSummary(float x, float y, float w, team_t team, float fade) {
+static void drawTeamSummary(float x, float y, float w, team_t team, float fade, int displayedPlayers = -1) {
 	fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.scoreboardFont : &cgs.media.limboFont1;
 	vec4_t muted = { .75f, .79f, .82f, fade };
-	CG_FillRect(x, y, w, 20, cg_uiStyle.integer ? clrUiBar : classicBar);
-	CG_FillRect(x, y, 2, 20, rosterAccent(team));
-	const int players = cg.teamPlayers[team];
 	const bool spec = team == TEAM_SPECTATOR;
+	const float height = spec ? rosterSpectatorHeight : rosterTeamHeight;
+	CG_FillRect(x, y, w, height, cg_uiStyle.integer ? clrUiBar : classicBar);
+	CG_FillRect(x, y, 2, height, rosterAccent(team));
+	const int players = displayedPlayers >= 0 ? displayedPlayers : cg.teamPlayers[team];
 	const char *label = spec ? va("%s  %d", rosterTeamName(team), players)
 		: va("%s  [%d]    %d %s", rosterTeamName(team), cg.teamScores[team-TEAM_AXIS],
 		     players, CG_TranslateString("PLAYERS"));
-	rosterText(x+5,y+13,.22f,label,colorWhite,font,spec ? w-9 : w*.64f-10);
+	rosterText(x+5,y+(spec ? 9.f : 13.f),spec ? .18f : .22f,label,colorWhite,font,spec ? w-9 : w*.64f-10);
 	if (spec) return;
 	if (cgs.gametype == GT_WOLF_LMS) {
 		if (cg.teamFirstBlood == team)
@@ -378,71 +365,38 @@ static void drawTeamSummary(float x, float y, float w, team_t team, float fade) 
 	           muted,font,w*.35f-4,true);
 }
 
-static void drawIntermissionTeams(float x, float top, float width, float bottom,
-                                  float fade, score_t *const *rows) {
+// Keep teams in fixed columns and alternate spectators between their footers.
+// A shared row pitch fits the larger column without moving players across teams.
+static void drawRoster(float x, float top, float width, float bottom, float fade,
+                       score_t *const *rows, int count) {
 	const float gap = 6.f;
 	const float colWidth = (width - gap) * .5f;
 	const int axis = cg.teamPlayers[TEAM_AXIS];
 	const int allies = cg.teamPlayers[TEAM_ALLIES];
 	const int specs = cg.teamPlayers[TEAM_SPECTATOR];
-	const int teamRows = axis > allies ? axis : allies;
+	const int teamRows = max(axis, allies);
 	const int totalRows = teamRows + (specs + 1) / 2;
-	const float header = 35.f;
-	const float available = bottom - top - header - (specs ? gap + 21.f : 0.f);
-	const float pitch = totalRows && available < 18.f * totalRows ? available / totalRows : 18.f;
+	const float header = rosterTeamHeight + rosterHeadingHeight + 2.f;
+	const float spectatorHeader = rosterSpectatorHeight + rosterHeadingHeight + 2.f;
+	const float available = bottom - top - header - (specs ? gap + spectatorHeader : 0.f);
+	const float pitch = totalRows ? min(18.f, available / totalRows) : 18.f;
+	const float spectatorY = top + header + teamRows * pitch + gap;
 
 	for (int side = 0; side < 2; ++side) {
 		const rosterColumn_t col = { x + side * (colWidth + gap), colWidth };
 		const team_t team = side ? TEAM_ALLIES : TEAM_AXIS;
 		drawTeamSummary(col.x, top, col.width, team, fade);
-		drawRosterHeading(col, top + 21.f, team, fade);
-		for (int i = 0; i < cg.teamPlayers[team]; ++i) {
+		drawRosterHeading(col, top + rosterTeamHeight + 1.f, team, fade);
+		for (int i = 0; i < cg.teamPlayers[team]; ++i)
 			drawRosterRow(col, top + header + i * pitch, pitch, i,
 			              rows[(side ? axis : 0) + i], fade);
-		}
-	}
-	if (specs) {
-		const float y = top + header + teamRows * pitch + gap;
-		drawTeamSummary(x, y, width, TEAM_SPECTATOR, fade);
-		for (int i = 0; i < specs; ++i) {
-			const rosterColumn_t col = { x + (i % 2) * (colWidth + gap), colWidth };
-			drawRosterRow(col, y + 21.f + (i / 2) * pitch, pitch, i / 2, rows[axis + allies + i], fade);
-		}
-	}
-}
-
-static void drawRoster(float x, float top, float w, float bottom, float fade, score_t *const *rows, int count) {
-	const float gap = 6;
-	// The debrief chat owns the lower quarter of the screen. A third column
-	// gives a full server legible rows even during stopwatch intermission.
-	const int columns = count > 44 && bottom-top-24 < 320 ? 3 : 2;
-	int cuts[4] = { 0 };
-	float pitch = 18.f;
-	for (int c = 0; c < columns; ++c) {
-		const int start = cuts[c];
-		const int end = cuts[c+1] = nextColumn(rows,start,count,columns-c);
-		if (end <= start) continue;
-		int headings = 1;
-		for (int i = start+1; i < end; ++i)
-			if (rosterTeam(rows[i]) != rosterTeam(rows[i-1])) ++headings;
-		const float space = (bottom-top-35*headings)/(end-start);
-		if (space < pitch) pitch = space;
-	}
-	const float colWidth = (w-gap*(columns-1))/columns;
-	for (int c = 0; c < columns; ++c) {
-		rosterColumn_t col = { x+c*(colWidth+gap), colWidth };
-		float y = top;
-		for (int i = cuts[c]; i < cuts[c+1]; ++i) {
-			team_t team = rosterTeam(rows[i]);
-			if (i == cuts[c] || team != rosterTeam(rows[i-1])) {
-				drawTeamSummary(col.x,y,col.width,team,fade);
-				y += 21;
-				drawRosterHeading(col,y,team,fade);
-				y += 14;
-			}
-			drawRosterRow(col,y,pitch,i-cuts[c],rows[i],fade);
-			y += pitch;
-		}
+		const int sideSpecs = (specs + 1 - side) / 2;
+		if (!sideSpecs) continue;
+		drawTeamSummary(col.x, spectatorY, col.width, TEAM_SPECTATOR, fade, sideSpecs);
+		drawRosterHeading(col, spectatorY + rosterSpectatorHeight + 1.f, TEAM_SPECTATOR, fade);
+		for (int i = 0; i < sideSpecs; ++i)
+			drawRosterRow(col, spectatorY + spectatorHeader + i * pitch, pitch, i,
+			              rows[axis + allies + side + i * 2], fade);
 	}
 }
 
@@ -488,7 +442,7 @@ static int drawClassicMatchHeader(int x, int y, int width, bool compact) {
 	}
 	{
 		int reinfSeconds = 0;
-		int totalTimelimit = 0;
+		const float totalMsec = cgs.timelimit * 60000.f;
 
 		CG_FillRect( x-5, y-2, width+5, 42, classicBack );
 		CG_FillRect( x-5, y-2, width+5, 42, classicBar );
@@ -519,7 +473,6 @@ static int drawClassicMatchHeader(int x, int y, int width, bool compact) {
 
 		if( cgs.timelimit > 0.0f ) {
 			msec = int( ( cgs.timelimit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime ) );
-			totalTimelimit = int(cgs.timelimit);
 
 			seconds = msec / 1000;
 			mins = seconds / 60;
@@ -538,8 +491,8 @@ static int drawClassicMatchHeader(int x, int y, int width, bool compact) {
 			else
 				s = va( "^9%s ^dSUDDEN DEATH", CG_TranslateString( "MISSION TIME:" ) );
 		} else {
-			if (totalTimelimit > 0) {
-				s = va( "^9%s ^d%i:%i%i^7/^9%i:00", CG_TranslateString( "MISSION TIME:" ), mins, tens, seconds, totalTimelimit );
+			if (totalMsec > 0) {
+				s = va( "^9%s ^d%i:%i%i^7/^9%s", CG_TranslateString( "MISSION TIME:" ), mins, tens, seconds, WM_TimeToString(totalMsec) );
 			} else {
 				s = va( "^9%s ^d%i:%i%i", CG_TranslateString( "MISSION TIME:" ), mins, tens, seconds );
 			}
@@ -989,7 +942,7 @@ qboolean CG_DrawScoreboard( void ) {
 
 	if (cgs.gametype == GT_WOLF_STOPWATCH && cg.snap->ps.pm_type == PM_INTERMISSION)
 		y = WM_DrawInfoLine(x,y,fade);
-	if (debrief || cg.snap->ps.pm_type == PM_INTERMISSION) drawIntermissionTeams(x, y, width, bottom-10, fade, rows);
+	if (debrief || cg.snap->ps.pm_type == PM_INTERMISSION) drawRoster(x, y, width, bottom-10, fade, rows, count);
 	else drawRoster(x,y,width,bottom-10,fade,rows,count);
 	return qtrue;
 }

@@ -739,6 +739,8 @@ typedef struct ipFilter_s {
 typedef struct {
 	clientConnected_t	connected;	
 	unsigned int chatWindowStart;
+    unsigned int floodNoticeTime;
+    qboolean floodNoticeSent;
 	unsigned int lastChatTime;
 	int chatWindowCount;
 	usercmd_t	cmd;				// we would lose angles if not persistant
@@ -1334,8 +1336,21 @@ typedef struct {
 	// data, but the ET engine's reliable command buffer is only 128 slots per client.
 	// We defer everything and send throttled per-frame.
 #define CMDS_PER_CLIENT_PER_FRAME	6
-#define NCS_DIRTY_PER_FRAME			4	// max NCS dirty broadcasts per frame (each goes to all clients)
-	int			ncsPendingNext[MAX_CLIENTS];	// -1 = complete, else next NCS index to send
+	struct {
+        byte pending[NCS_MAX]; // coalesce changes, including entries cleared during sync
+        int cursor;
+        int remaining;
+        int requestId;
+        int requestReplyTime;
+        int legacyRequestTime;
+        int markerRetries;
+        int blockEntries;
+        int awaiting;
+        int nextSendTime;
+        qboolean supportsAck;
+        qboolean supportsBatch;
+    } ncsClient[MAX_CLIENTS];
+    int ncsSequence;
 	int			xcsPendingPhase[MAX_CLIENTS];	// -1 = complete, else next XCS phase to send
 	int			deferredSendDelay;				// frames to wait before sending deferred commands
 
@@ -1469,6 +1484,8 @@ void	G_SetMovedir ( vec3_t angles, vec3_t movedir);
 
 void	G_InitGentity( gentity_t *e );
 int G_AvailableEntitySlots();
+bool G_ReserveEntitySlots(int reserve, const char* purpose);
+gentity_t *G_TryTempEntity(const vec3_t origin, int event);
 gentity_t	*G_Spawn (void);
 gentity_t *G_TempEntity( const vec3_t origin, int event );
 gentity_t* G_PopupMessage( popupMessageType_t type );
@@ -1929,10 +1946,12 @@ extern	vmCvar_t	g_filtercams;
 extern	vmCvar_t	g_maxlives;				// DHM - Nerve :: number of respawns allowed (0==infinite)
 extern	vmCvar_t	g_maxlivesRespawnPenalty;
 extern vmCvar_t g_floodProtect, g_floodThreshold, g_floodWait;
+void G_ConfigureFloodProtection();
 extern	vmCvar_t	g_voiceChatsAllowed;	// DHM - Nerve :: number before spam control
 extern	vmCvar_t	g_alliedmaxlives;		// Xian
 extern	vmCvar_t	g_axismaxlives;			// Xian
 extern	vmCvar_t	g_fastres;				// Xian - Fast medic res'ing
+extern vmCvar_t	g_fastResMsec;
 extern	vmCvar_t	g_knifeonly;			// Xian - Wacky Knife-Only rounds
 extern	vmCvar_t	g_enforcemaxlives;		// Xian - Temp ban with maxlives between rounds
 
@@ -2036,6 +2055,7 @@ extern vmCvar_t vote_allow_poll;
 extern vmCvar_t vote_allow_antilag;
 extern vmCvar_t vote_allow_nextcampaign;
 extern vmCvar_t vote_allow_restartcampaign;
+extern vmCvar_t g_allowvote;
 extern vmCvar_t		vote_allow_kick;
 extern vmCvar_t		vote_allow_map;
 extern vmCvar_t		vote_allow_matchreset;
@@ -2417,7 +2437,7 @@ bool G_IsSkillPolicyCvar(const vmCvar_t *cv);
 void G_RefreshSkillPolicy();
 void G_RunXPDecay();
 bool G_DecayOfflineXP(float *points, double seconds);
-void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points );
+float G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points );
 void G_LoseSkillPoints( gentity_t *ent, skillType_t skill, float points );
 void G_AddKillSkillPoints( gentity_t *attacker, meansOfDeath_t mod, hitRegion_t hr, qboolean splash );
 void G_AddKillSkillPointsForDestruction( gentity_t *attacker, meansOfDeath_t mod, g_constructible_stats_t *constructibleStats );

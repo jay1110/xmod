@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <cgame/client_command_transport.h>
 #include <bgame/jxac_common.h>
 #include <bgame/jxac_command.h>
 #include <bgame/reliable_budget.h>
@@ -304,7 +305,7 @@ void Client::frame() {
     // FPS or cg.time (which can pause/restart). No catch-up burst after a stall.
     // A confirmed cheat must not wait behind an entire screenshot upload.
     // Screenshots otherwise retain priority over status/module reports.
-    while (bulkCommandBudget.take(now)) {
+    while (CG_AutomaticCommandsReady() && bulkCommandBudget.take(now)) {
         if (isModuleScanEnabled() && processMemoryHitQueue()) {
             continue;
         } else if (screenshotTransferActive) {

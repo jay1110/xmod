@@ -26,6 +26,13 @@ Use your engine's actual executable name and set `fs_homepath` explicitly if
 you keep the writable data outside its default directory. The chosen map must
 be installed in the engine's search path.
 
+### Tracker destinations
+
+On Windows ET Legacy 2.83.2, pass a single destination at process startup
+with `+set sv_tracker "host:port"`. Restart the process to change it.
+With ET Legacy 2.86.2, separate destinations with spaces inside one quoted
+value. Changes apply to subsequent events without restarting the server.
+
 ### Configuration order
 
 | File | Purpose |
@@ -40,15 +47,29 @@ The seven credential fields in the supplied private template are empty:
 Fill only the credentials needed by your server. Preserve this local file
 when installing updates and keep it out of Git and client PK3s.
 
+Keep `developer 0` on live servers. With `developer 1`, ET Legacy can
+write the join or private slot password to `etconsole.log` in a
+`clientCommand` line when a player changes their name. This happens
+before Xmod processes the command. Use temporary credentials for debugging,
+review logs before sharing them and rotate any exposed passwords.
+
 The [registered server cvars](_generated/registered-cvars.md) show the defaults
 compiled into the current source. The release templates also apply documented
 starter settings, such as enabling the admin system. Personal client settings
 (`cg_`, renderer settings and key bindings) belong to the client configuration.
 Latched cvars take effect after the required map/server restart.
 
+When using IRC with ET Legacy 2.83.2 or 2.86.0 on Windows, specify
+`irc_port` with at most four digits and no leading zeros. The engine
+can connect to a different port than the one in its log. For example,
+`65535` reached `6553` and `09999` reached `999` in local tests.
+Confirm the destination before relaying messages.
+
 ### Administration and logs
 
 `!warn <slot|name> <reason>` sends the reason privately to one player and announces the warning. For a confidential reason, use RCON or enter the command in the game console with the `B/commandSilent` right. Commands typed in public chat are visible there. `!passvote` accepts the current public vote immediately. `!cancelvote` closes it without applying its action. The rights are independent. For example, `!levedit 5 -acl +c/warn` grants warnings to level 5. Use `!banlist -banner Alice -reason spam` to combine issuer and reason filters with the optional `-name` filter. All three match part of the text regardless of case.
+
+Each warning adds one point to the authenticated account in SQLite. With `g_warnDecay 1`, the next warning first deducts one point per full hour elapsed. With `0`, the full balance carries over. `g_warnMuteLevel` defaults to 50 points and uses `g_muteTime`. `g_warnBanLevel` defaults to 100 and applies a temporary account ban for `g_kickTime`. Set either threshold to 0 to disable that action. A zero ban duration skips the ban. A ban takes precedence over a mute. Player admins also need the corresponding `C/mute` or `C/ban` right. If saving the warning fails, the player receives the message without an automatic penalty.
 
 `set g_admin "1"` enables the admin system. `!help` lists commands available to
 the authenticated user; `!help COMMAND` shows syntax and its privilege name.
@@ -69,7 +90,7 @@ Existing explicit absolute log paths remain supported. Legacy paths beginning
 with the current mod folder, such as `xmod/admin.log`, are normalized to avoid
 an extra nested `xmod` directory.
 
-`g_floodProtect 1` enables a shared limit for chat, private messages, admin chat and voice. The Xmod default is off. `g_floodThreshold` allows six messages per 30-second window by default. `g_floodWait` sets the minimum interval in milliseconds (default 1000). A value of zero or less disables the respective limit. Changes take effect during play. `B/censorImmunity` exempts an account. A personal `!nospam` restriction still applies.
+`g_floodProtect 1` enables a shared limit for chat, private messages, admin chat, mail, voice, callvotes and fireteam requests. The Xmod default is on. `g_floodThreshold` allows six messages per one-second window by default. `g_floodWait` sets the minimum interval in milliseconds (default 1000). A value of zero or less disables the respective limit. Changes take effect during play. `B/censorImmunity` exempts an account. A personal `!nospam` restriction still applies.
 
 Add imported script filenames, including the `.lua` extension, to `lua_nitmodModules` as well as `lua_modules` to enable N!tmod field checks. Read-only writes and invalid array indices raise Lua errors. Player `origin` accesses `ps.origin`. Other modules keep native Xmod field behavior. Both use Xmod weapon, entity and powerup IDs. Imported modules can return replacement obituary text, veto a skill change with `-1`, and load loose or PK3 helpers through the game filesystem. `lua_allowedModules` accepts complete SHA-1 digests and legacy Xmod IDs separated by spaces, commas or semicolons.
 
@@ -169,9 +190,19 @@ Einstellungen bei Updates erhalten. Der Serverstart erfolgt beispielsweise
 mit `etlded64 +set fs_game xmod +exec server.cfg`; den Dateinamen der Engine
 und bei Bedarf `fs_homepath` an die eigene Installation anpassen.
 
+### Tracker-Ziele
+
+Unter Windows mit ET Legacy 2.83.2 beim Prozessstart ein einzelnes Ziel
+mit `+set sv_tracker "host:port"` angeben. Ein Wechsel erfordert einen
+Prozessneustart. In ET Legacy 2.86.2 mehrere Ziele innerhalb eines Paars
+Anführungszeichen durch Leerzeichen trennen. Änderungen gelten ab dem
+nächsten Ereignis ohne Serverneustart.
+
 ### Konfiguration und Verwaltung
 
 `!warn <Slot|Name> <Grund>` sendet dem Spieler den Grund privat und kündigt die Warnung öffentlich an. Für einen vertraulichen Grund verwende RCON oder die Spielkonsole mit dem Recht `B/commandSilent`. Im öffentlichen Chat ist die eingegebene Befehlszeile sichtbar. `!passvote` nimmt die laufende öffentliche Abstimmung sofort an. `!cancelvote` beendet sie ohne Ausführung. Die Rechte lassen sich einzeln vergeben. Beispielsweise erlaubt `!levedit 5 -acl +c/warn` dem Level 5, Spieler zu verwarnen. Mit `!banlist -banner Alice -reason spam` lassen sich Ersteller und Grund kombinieren, optional auch mit `-name`. Alle drei Filter finden Teiltexte unabhängig von der Großschreibung.
+
+Jede Warnung erhöht den Stand des angemeldeten Kontos in SQLite um einen Punkt. Bei `g_warnDecay 1` wird vor der nächsten Warnung pro voller Stunde ein Punkt abgezogen. Bei `0` bleibt der Stand erhalten. `g_warnMuteLevel` schaltet ab 50 Punkten für `g_muteTime` stumm. `g_warnBanLevel` sperrt das Konto ab 100 Punkten für `g_kickTime`. Die Schwellen sind konfigurierbar. Der Wert 0 deaktiviert die jeweilige Maßnahme. Bei einer Banndauer von null entfällt die Sperre. Ein Bann hat Vorrang vor der Stummschaltung. Spieler-Admins benötigen zusätzlich das jeweilige Recht `C/mute` oder `C/ban`. Schlägt das Speichern fehl, erhält der Spieler nur die Nachricht.
 
 `server.cfg` enthält Host-, Netzwerk-, MOTD- und Maprotationseinstellungen.
 Es lädt zuerst `xmod.cfg` für Mod-/Gameplay-/Admin-/Log-Einstellungen und danach
@@ -183,6 +214,19 @@ Werte eintragen, die vorhandene Datei bei Updates erhalten und keine echten
 Keys oder Passwörter in Git oder eine PK3 übernehmen. Die
 [Cvar-Referenz](_generated/registered-cvars.md) zeigt die Quellcode-Defaults;
 die Release-Vorlagen enthalten zusätzlich dokumentierte Starteinstellungen.
+
+Auf öffentlichen Servern `developer 0` verwenden. Bei `developer 1` kann
+ET Legacy beim Namenswechsel das Serverpasswort oder das Passwort für
+reservierte Plätze in einer `clientCommand`-Zeile in `etconsole.log`
+speichern. Das geschieht vor der Verarbeitung durch Xmod. Für Debugtests
+temporäre Passwörter verwenden, Logs vor der Weitergabe prüfen und
+offengelegte Passwörter ändern.
+
+Bei IRC unter ET Legacy 2.83.2 oder 2.86.0 auf Windows für `irc_port`
+höchstens vier Ziffern ohne führende Nullen verwenden. Der tatsächlich
+verwendete Port kann von der Logausgabe abweichen. In lokalen Tests
+führte `65535` zu `6553` und `09999` zu `999`. Vor der Weiterleitung
+von Nachrichten das Verbindungsziel prüfen.
 
 `g_admin 1` aktiviert das Adminsystem. `!help` und `!help BEFEHL` zeigen die
 verfügbaren Befehle und Rechte. Spieler benötigen eine bestätigte interne
@@ -312,7 +356,7 @@ Copy the loose `server-rules.example.txt` and `announcements.example.txt` to you
 - N!tmod exempts active players with inactivity protection when bit 4 is **clear**. Xmod exempts them when it is **set**. Configure that bit independently of spectator flags.
 - With suicide assists enabled, N!tmod can deduct Battle Sense XP from the helper. Xmod awards positive XP and evaluates each helper's damage separately. Leave the suicide-assist bit off to avoid that difference.
 - N!tmod `g_msgs` specifies seconds. Xmod `g_banners` specifies a count. Transfer the interval to `g_bannerTime` and the texts to the announcement file or `g_banner1` onward.
-- Xmod applies `g_floodProtect`, `g_floodThreshold` (messages per 30 seconds) and `g_floodWait` (milliseconds between messages) across public chat, PMs, mail and voice. `!nospam` is a separate per-account restriction.
+- Xmod applies `g_floodProtect`, `g_floodThreshold` (messages per second) and `g_floodWait` (milliseconds between messages) across public chat, PMs, mail and voice. `!nospam` is a separate per-account restriction.
 
 ## Local player mail
 
@@ -357,3 +401,8 @@ Existing XP is retained when the source has no XP payload. A permanent or longer
 - Use `/classmenu` in a playing team to select a class and primary weapon by number or mouse. `/class engineer 2` selects the engineer's second primary slot directly. Class caps, weapon restrictions and war-mode loadouts also apply here. Bind the menu under Xmod **Tweaks/Misc**.
 - Under **Obituary Location**, choose the left popup, chat, console only, attacker first or victim first. Both graphical orders place the weapon icon between names. The obituary filter applies in each mode.
 - Set **Load Profiles** in Xmod **Tweaks/Misc** or use `cg_autoexec`. Add 1 for map, 2 for class and 4 for team profiles. The default is 0. Put optional files in the local mod directory. A map loads `autoexec_<map>.cfg` or the fallback `autoexec_default.cfg`. On spawn, a changed class loads `autoexec_Soldier.cfg`, `autoexec_Medic.cfg`, `autoexec_Engineer.cfg`, `autoexec_Fieldops.cfg` or `autoexec_Covertops.cfg`. A changed team then loads `autoexec_axis.cfg`, `autoexec_allies.cfg` or `autoexec_spectator.cfg`. Revives and following another player skip these spawn profiles.
+
+
+Xmod forces the engine setting `sv_floodProtect` to read-only `0`, including when the mod flood protection is disabled. Control player-message protection with `g_floodProtect`, `g_floodThreshold` and `g_floodWait`. NCS acknowledgements, authentication and JXAC replies bypass this player-message limit and keep their protocol-specific validation and bounds. Flood notices are limited to one per second. A positive threshold and a wait above 500 ms are recommended for public servers. Existing explicit `g_floodProtect 0` settings remain disabled until changed.
+
+Xmod setzt den Engine-Wert `sv_floodProtect` schreibgesch�tzt auf `0`, auch bei ausgeschaltetem Mod-Floodschutz. Der Nachrichtenschutz wird �ber `g_floodProtect`, `g_floodThreshold` und `g_floodWait` gesteuert. NCS-Best�tigungen, Authentifizierung und JXAC-Antworten umgehen dieses Nachrichtenlimit und behalten ihre eigenen Protokollpr�fungen und Grenzen. Flood-Hinweise erscheinen h�chstens einmal pro Sekunde. F�r �ffentliche Server werden ein positives Nachrichtenlimit und ein Abstand �ber 500 ms empfohlen. Bereits ausdr�cklich gesetztes `g_floodProtect 0` bleibt bis zur �nderung deaktiviert.

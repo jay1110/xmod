@@ -17,8 +17,6 @@ dnl
 // Gameplay, administration and server defaults / Spiel, Verwaltung und Server
 // ==========================================================================
 
-set fraglimit "0"
-
 // Admin command system; set to 1 to enable (!help, !levedit, etc.).
 // Latched: takes effect after restart / Wirksam nach Neustart.
 // Starter choice / Startvorgabe; registered default / Quellcode-Default: ""
@@ -36,6 +34,8 @@ set g_alliedmaxlives "0"
 
 // allow players to drop their primary weapon.
 set g_allowDropWeapon "0"
+
+set g_allowvote "1"
 
 // enable/disable alternative stopwatch gametype.
 set g_altStopwatchMode "0"
@@ -220,6 +220,8 @@ set g_excludedMaps ""
 // enables fast player revives.
 set g_fastres "0"
 
+set g_fastResMsec "1000"
+
 // awards a kill to on attacker if their victim suicides.
 set g_fear "0"
 
@@ -238,7 +240,7 @@ set g_fixedphysics "1"
 // sets the emulated FPS used for fixed physics.
 set g_fixedphysicsfps "125"
 
-set g_floodProtect "0"
+set g_floodProtect "1"
 
 set g_floodThreshold "6"
 
@@ -702,15 +704,6 @@ set g_warnDecay "1"
 // sets the warning level at which a player is automatically muted.
 set g_warnMuteLevel "50"
 
-// set server watermark used for client display.
-set g_watermark "xmod"
-
-// set amount of time before watermark begins to fade.
-set g_watermarkFadeAfter "60"
-
-// set amount of time to fade watermark.
-set g_watermarkFadeTime "60"
-
 // set bitflags for various weapons behavior.
 set g_weapons "0"
 
@@ -959,9 +952,6 @@ set jxac_cheatFile "jxac/jxac_cheats.cfg"
 // enables built-in client CVAR range checks and correction.
 set jxac_checkCvars "1"
 
-// is reserved for compatibility with existing server configurations.
-set jxac_checkSpeedhack "0"
-
 // enables JXAC wallhack detection.
 set jxac_checkWallhack "1"
 
@@ -1057,15 +1047,16 @@ set lua_nitmodModules ""
 // URL: server.cfg
 
 // ==========================================================================
-// Read-only, engine/session state and development cvars (reference only)
-// Nur lesbar, Engine-/Matchstatus und Entwicklung (nur Referenz)
+// Legacy, read-only, engine/session state and development cvars (reference only)
+// Veraltet, nur lesbar, Engine-/Matchstatus und Entwicklung (nur Referenz)
 // Do not enable these lines in a production configuration.
 // Diese Zeilen in einer Produktionskonfiguration nicht aktivieren.
 // ==========================================================================
-// bot_enable "0" (engine/session state)
+// bot_enable "0" (legacy, use / verwende omnibot_enable)
 // cg_letterbox "0" (engine/session state)
 // dedicated "0" (engine/session state)
 // developer "0" (engine/session state)
+// fraglimit "0" (legacy, use / verwende g_DMFragLimit)
 // g_alliedmapxp "0" (read-only)
 // g_alliedwins "0" (read-only)
 // g_antilag "1" (read-only)
@@ -1082,12 +1073,14 @@ set lua_nitmodModules ""
 // g_needpass "0" (read-only)
 // g_nextTimeLimit "0" (engine/session state)
 // g_oldCampaign "" (read-only)
+// g_paused "0" (read-only)
 // g_restarted "0" (read-only)
 // g_scriptDebug "0" (cheat/development)
 // g_scriptDebugLevel "0" (cheat/development)
 // g_scriptName "" (cheat/development)
 // g_swapteams "0" (read-only)
 // g_test "0" (engine/session state)
+// g_voteFlags "0" (read-only)
 // g_xmod_buildTarget "<build-dependent>" (read-only)
 // g_xmod_repoLCDate "<build-dependent>" (read-only)
 // g_xmod_repoLCRev "<build-dependent>" (read-only)
@@ -1112,4 +1105,6 @@ set lua_nitmodModules ""
 // sv_uptime "" (read-only)
 // sv_uptimeStamp "-1" (read-only)
 // voteFlags "0" (read-only)
+// xmod_cmdAck "1" (read-only)
+// xmod_syncAck "1" (read-only)
 // z_serverflags "0" (engine/session state)

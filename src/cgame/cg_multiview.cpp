@@ -6,6 +6,7 @@
 
 #include <bgame/impl.h> 
 
+float CG_BinocularFov();
 void CG_CalcVrect(void);
 void CG_DrawPlayerWeaponIcon( rectDef_t *rect, qboolean drawHighlighted, int align, vec4_t *refcolor );
 
@@ -478,7 +479,7 @@ void CG_mvDraw(cg_window_t *sw)
 	refdef.fov_x = (cgs.clientinfo[pID].health > 0 &&
 				   (/*cent->currentState.weapon == WP_SNIPERRIFLE ||*/	// ARNOUT: this needs updating?
 				   (cent->currentState.eFlags & EF_ZOOMING))) ?
-							cg_zoomDefaultSniper.value :
+							CG_BinocularFov() :
 							(cgs.clientinfo[pID].fCrewgun) ?
 													55 : cg_fov.integer;
 

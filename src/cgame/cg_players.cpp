@@ -107,6 +107,9 @@ void CG_ParseTeamXPs( int n ) {
 	char* cs = (n == 0) ? cgs.rpcsAxisMapsXP : cgs.rpcsAlliedMapsXP;
 	const char* token;
 
+	auto history = n == 0 ? cgs.tdbAxisMapsXP : cgs.tdbAlliedMapsXP;
+	memset(history, 0, sizeof(cgs.tdbAxisMapsXP));
+
 	for( i = 0; i < MAX_MAPS_PER_CAMPAIGN; i++ ) {
 		for( j = 0; j < SK_NUM_SKILLS; j++ ) {
 			token = COM_ParseExt( &cs, qfalse );
@@ -115,11 +118,7 @@ void CG_ParseTeamXPs( int n ) {
 				return;
 			}
 
-			if( n == 0 ) {
-				cgs.tdbAxisMapsXP[ j ][ i ] = atoi( token );
-			} else {
-				cgs.tdbAlliedMapsXP[ j ][ i ] = atoi( token );
-			}
+			history[j][i] = atoi(token);
 		}
 	}
 }
@@ -250,6 +249,8 @@ void CG_NewClientInfo( int clientNum ) {
 	if( clientNum == cg.clientNum ) {
 		int i;
 
+		trap_Cvar_Set( "ui_isSpectator", newInfo.team == TEAM_SPECTATOR ? "1" : "0" );
+
 		if( newInfo.team != cgs.clientinfo[ cg.clientNum ].team ) {
 			if( cgs.autoFireteamCreateEndTime != cg.time + 20000) { 
 				cgs.autoFireteamCreateEndTime = 0;
@@ -325,12 +326,12 @@ void CG_NewClientInfo( int clientNum ) {
 			if( newInfo.refStatus <= RL_NONE ) {
 				const char *info = CG_ConfigString( CS_SERVERINFO );
 
-				trap_Cvar_Set( "cg_ui_voteFlags", Info_ValueForKey(info, "voteFlags"));
+				trap_Cvar_Set("cg_ui_voteFlags", CG_DisabledVoteMask(info));
 				CG_Printf("[cgnotify]^3*** You have been stripped of your referee status! ***\n");
 
 			} else {
 				trap_Cvar_Set( "cg_ui_voteFlags", "0");
-				CG_Printf("[cgnotify]^2*** You have been authorized \"%s\" status ***\n", ((newInfo.refStatus == RL_RCON) ? "rcon" : "referee"));
+				CG_Printf("[skipnotify]^2*** You have been authorized \"%s\" status ***\n", ((newInfo.refStatus == RL_RCON) ? "rcon" : "referee"));
 				CG_Printf("Type: ^3ref^7 (by itself) for a list of referee commands.\n");
 			}
 		}
@@ -1191,8 +1192,10 @@ static void CG_PlayerAngles( centity_t *cent, vec3_t legs[3], vec3_t torso[3], v
 			// Apply visual lean to torso
 			torsoAngles[ROLL] += visualLean;
 
-			// Head follows the lean so it doesn't stay unnaturally straight
-			headAngles[ROLL] += visualLean * headRatio;
+			// Compensate at the neck without changing torso motion or player movement.
+			const float headLean = visualLean * headRatio;
+			headAngles[ROLL] += (cvars::bg_misc.ivalue & MISC_REALISTICLEAN)
+				? Com_Clamp(-15.0f, 15.0f, headLean) : headLean;
 		}
 	}
 
@@ -1228,11 +1231,11 @@ static void CG_BreathPuffs( centity_t *cent, refEntity_t *head ) {
 		return;
 	}
 
-	if( !(cent->currentState.eFlags & (EF_DEAD | EF_PLAYDEAD)) ) {
+	if( cent->currentState.eFlags & (EF_DEAD | EF_PLAYDEAD) ) {
 		return;
 	}
 
-	// allow cg_enableBreath to force everyone to have breath
+	// PM_WalkMove sets EF_BREATH on snow.
 	if( !(cent->currentState.eFlags & EF_BREATH) ) {
 		return;
 	}

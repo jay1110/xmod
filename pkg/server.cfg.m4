@@ -12,11 +12,11 @@ dnl
 // Vorhandene private Konfigurationen bei Updates erhalten.
 
 // Identity and player slots / Servername und Spielerplaetze
-set sv_hostname "Xmod 2.0.5 Server"
+set sv_hostname "Xmod 2.1.0 Server"
 set sv_maxclients "20"
 set sv_privateClients "0"
 set URL ""
-set server_motd0 "^3Welcome to Xmod 2.0.5"
+set server_motd0 "^3Welcome to Xmod 2.1.0"
 set server_motd1 "^7Have fun and respect other players."
 set server_motd2 ""
 set server_motd3 ""
@@ -33,7 +33,8 @@ set sv_maxPing "0"
 set sv_timeout "240"
 set sv_zombietime "2"
 set sv_reconnectlimit "3"
-set sv_floodProtect "1"
+// Xmod handles message flooding through g_floodProtect. Engine filter is read-only.
+set sv_floodProtect "0"
 set sv_lanForceRate "1"
 set sv_pure "1"
 set sv_allowDownload "1"

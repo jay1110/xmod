@@ -1,0 +1,90 @@
+weaponDef
+{
+//Custom stuff start here.
+	both {
+		// Available parameters.
+		name "^d-Sten-"					// Name of the weapon
+		damage 18					// Damage inflicted (see lower for headshots)
+		spread 250					// Bullets spread (higher = less accuracy)
+		coolRate 0						// Speed at which weapon cools after overheating
+		defaultStartingAmmo 30			// Ammount of ammo you spanw with
+		defaultStartingClip 30			// Ammout of ammo in the 1st clip you spawn with
+		fireDelayTime 100				// Delay before firing first round
+		maxammo 90					// Max ammo you can carry for this weapon
+		maxclip 30						// Max ammount of ammo in clip for this weapon
+		maxHeat 0					// Time it takes for this weapon to overheat
+		nextShotTime 120				// Delay between rounds
+		SpreadScaleAdd 15				// Ammout of spread to add
+		SpreadScaleAddRand 10			// Random ammout of spread to add to SpreadScaleAdd
+		recoilDuration 0					// Recoil duration
+		recoilYaw 0.0					// Distance left or right to move view from weapon firing
+		recoilPitch 0.0					// Distance up or down to move view from weapon firing
+//		limboKill 						// Add this parameter to enable : Players killed by this weapon are not reviveable
+		KillMessage "^dwas killed by^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		KillMessage2 "^d's Sten^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		selfKillMessage "^dkilled himself^7"		// Selfkill message
+		HeadshotWeapon yes				// yes/no : Allow headshots from this weapon
+		GibbingWeapon no				// yes/no : Allow this weapon to gib dead bodies
+		movementSpeedScale 0			// Speed reduction when player is holding this weapon
+//		noMidclipReload					// Add this parameter to disable mid-clip reload
+		DistanceFalloff no				// yes/no : Damage of this weapon is reduced by distance
+		HeadshotRatio 2.0				// Multiplier of damage by headshots inflicted with this weapon
+		minHeadshotDamage 50			// Minimum damage inflicted by headshots with this weapon
+		spreadRatio 0.6					// Ratio at which the spread is increased by moving/turning
+		velocity2spread no				// yes/no : Moving around will cause this weapon to increase its spread
+		viewchange2spread	no			// yes/no : Turning around will cause this weapon to increase its spread
+	}
+//End of custom stuff
+
+// This is from the original .weap files (found in etmain/pak0.pk3 
+// or nitmod/nitmod_*.*.pk3.
+// MUST BE ADDED IN EVERY WEAPON SCRIPT
+
+	client {
+		standModel			"models/weapons2/sten/sten_stand.mdc"
+		pickupModel			"models/weapons2/sten/sten.md3"
+		
+		weaponConfig		"models/weapons2/sten/weapon.cfg"
+		handsModel		"models/weapons2/sten/v_sten_hand.mdc"
+		
+		flashDlightColor	1.0 0.6 0.23
+		flashSound			"sound/weapons/sten/sten_fire.wav"
+		flashEchoSound		""
+		overheatSound		"sound/weapons/sten/sten_heat.wav"
+		reloadSound			"sound/weapons/sten/sten_reload.wav"
+		reloadFastSound		"sound/weapons/sten/sten_reload.wav"
+
+		weaponSelectedIcon	"icons/iconw_sten_1_select"
+
+		ejectBrassFunc		"MachineGunEjectBrass"		
+		
+		firstPerson {
+			model		"models/weapons2/sten/v_sten.md3"
+			flashModel		"models/weapons2/sten/v_sten_flash.mdc"
+
+			weaponLink
+			{
+				part 0
+				{
+					tag		"tag_barrel"
+					model	"models/weapons2/sten/v_sten_barrel.mdc"
+				}
+				part 1
+				{
+					tag		"tag_barrel2"
+					model	"models/weapons2/sten/v_sten_barrel2.mdc"
+				}
+				part 2
+				{
+					tag		"tag_barrel3"
+					model	"models/weapons2/sten/v_sten_barrel3.mdc"
+				}
+			}
+		}
+		
+		thirdPerson {
+			model		"models/weapons2/sten/ss_sten.mdc"
+			flashmodel		"models/weapons2/sten/sten_flash.mdc"
+		}
+	}
+}

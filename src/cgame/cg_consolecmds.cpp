@@ -563,7 +563,13 @@ static void CG_MessageMode_f( void ) {
 	else if( !Q_stricmp( cmd, "messagemode4" ) )
 	{
 		trap_Cvar_Set( "cg_messageText", "" );
-		trap_Cvar_Set( "cg_messageRcpt", "" );
+		// Consume a preset once. The visible recipient field remains authoritative.
+		char recipient[MAX_STRING_CHARS];
+		trap_Cvar_VariableStringBuffer("cg_messagePlayerName", recipient, sizeof(recipient));
+		trap_Cvar_Set("cg_messagePlayerName", "");
+		if (strlen(recipient) >= 36 || strpbrk(recipient, "\";\r\n"))
+			recipient[0] = '\0';
+		trap_Cvar_Set("cg_messageRcpt", recipient);
 
 		// open the menu
 		trap_UI_Popup( UIMENU_INGAME_PRIVATEMESSAGE );

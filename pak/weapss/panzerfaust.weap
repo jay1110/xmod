@@ -1,0 +1,115 @@
+weaponDef
+{
+//Custom stuff start here.
+	both {
+		// Available parameters.
+		name "^d-Panzerfaust-"					// Name of the weapon
+		damage 550					// Damage inflicted (see lower for headshots)
+		//spread 250					// Bullets spread (higher = less accuracy)
+		//coolRate 0						// Speed at which weapon cools after overheating
+		//defaultStartingAmmo 30			// Ammount of ammo you spanw with
+		//defaultStartingClip 30			// Ammout of ammo in the 1st clip you spawn with
+		//fireDelayTime 100				// Delay before firing first round
+		//maxammo 90					// Max ammo you can carry for this weapon
+		//maxclip 30						// Max ammount of ammo in clip for this weapon
+		//maxHeat 0					// Time it takes for this weapon to overheat
+		//nextShotTime 110				// Delay between rounds
+		//SpreadScaleAdd 15				// Ammout of spread to add
+		//SpreadScaleAddRand 10			// Random ammout of spread to add to SpreadScaleAdd
+		//recoilDuration 0					// Recoil duration
+		//recoilYaw 0.0					// Distance left or right to move view from weapon firing
+		//recoilPitch 0.0					// Distance up or down to move view from weapon firing
+		KillMessage "^dwas killed by^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		KillMessage2 "^d's Panzerfaust^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		selfKillMessage "^dPanzerfausted his Ass.^7"		// Selfkill message
+		GibbingWeapon yes				// yes/no : Allow this weapon to gib dead bodies
+		movementSpeedScale 0			// Speed reduction when player is holding this weapon
+		DistanceFalloff no				// yes/no : Damage of this weapon is reduced by distance
+		//spreadRatio 0.6					// Ratio at which the spread is increased by moving/turning
+		//velocity2spread no				// yes/no : Moving around will cause this weapon to increase its spread
+		//viewchange2spread	no			// yes/no : Turning around will cause this weapon to increase its spread
+		}
+//End of custom stuff
+
+// This is from the original .weap files (found in etmain/pak0.pk3 
+// or nitmod/nitmod_*.*.pk3.
+// MUST BE ADDED IN EVERY WEAPON SCRIPT
+
+	// This basically fills out weaponInfo_t
+	client {
+		standModel			"models/weapons2/panzerfaust/pf_stand.mdc"		// weapon pickup 'stand' (do we still use this?)
+		pickupModel			"models/weapons2/panzerfaust/pf.md3"
+		//pickupSound		"sound/misc/w_pkup.wav"
+		
+		weaponConfig		"models/weapons2/panzerfaust/weapon.cfg"
+		handsModel			"models/weapons2/panzerfaust/v_pf_hand.mdc"
+		
+		flashDlightColor	0.75 0.3 0.0
+		flashSound			"sound/weapons/rocket/rocket_fire.wav"	// supports up to 4 flash sounds
+//		flashEchoSound		"sound/weapons/rocket/rocket_expl_far.wav"	// supports up to 4 flash echo sounds
+		//lastShotSound		""										// supports up to 4 last shot sounds
+		
+		//readySound		""
+		//firingSound		""									// no weapons seem to use this, basically it's a replacement hum for readysound, but then when firing
+		//overheatSound		""
+		//reloadSound		""
+		//reloadFastSound	""									// some weapons have fast reloads due to the skill system
+		spinupSound			"sound/weapons/rocket/rocket_charge.wav"		// sound started when fire button goes down, and stepped on when the first fire event happens
+		//spindownSound		""									// sound called if the above is running but player doesn't follow through and fire
+		//switchSound		""									// allow overriding of weaponswitch sound
+		
+		//weaponIcon			"icons/iconw_panzerfaust_1"
+		weaponSelectedIcon	"icons/iconw_panzerfaust_1_select"
+		
+		missileModel		"models/ammo/rocket/rocket.md3"
+		missileSound		"sound/weapons/rocket/rocket_fly.wav"
+		missileTrailFunc	"RocketTrail"						// supports "GrenadeTrail", "RocketTrail", "PyroSmokeTrail" and "DynamiteTrail" (we REALLY want a particle system for this)
+		missileDlight		200
+		missileDlightColor	0.75 0.3 0.0
+		
+		ejectBrassFunc		"PanzerFaustEjectBrass"				// supports "MachineGunEjectBrass" and "PanzerFaustEjectBrass"
+		
+		//modModel 1		""
+		
+		firstPerson {
+			model			"models/weapons2/panzerfaust/v_pf.md3"
+			flashModel		"models/weapons2/panzerfaust/v_pf_flash.mdc"
+
+			// weapon building
+			// the parts are numbered because there are some hardcoded references for some weapons to certain parts
+			weaponLink
+			{
+				part 0
+				{
+					tag		"tag_barrel"
+					model	"models/weapons2/panzerfaust/v_pf_barrel.mdc"
+				}
+				part 1
+				{
+					tag		"tag_barrel2"
+					model	"models/weapons2/panzerfaust/v_pf_barrel2.mdc"
+				}
+				part 2
+				{
+					tag		"tag_barrel3"
+					model	"models/weapons2/panzerfaust/v_pf_barrel3.mdc"
+				}
+				part 3
+				{
+					tag		"tag_barrel4"
+					model	"models/weapons2/panzerfaust/v_pf_barrel4.mdc"
+				}
+				part 4
+				{
+					tag		"tag_barrel5"
+					model	"models/weapons2/panzerfaust/v_pf_barrel5.mdc"
+				}
+			}
+		}
+		
+		thirdPerson {
+			model			"models/multiplayer/panzerfaust/multi_pf.md3"
+			flashmodel		"models/weapons2/panzerfaust/pf_flash.mdc"
+		}
+	}
+}

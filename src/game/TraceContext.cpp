@@ -21,15 +21,13 @@ __clientForContext( gentity_t& source, gentity_t& actor )
 int
 __timeForContext( gentity_t& source, gentity_t& actor )
 {
-    if (source.client) {
+    gentity_t& player = source.client ? source : actor;
+    if (player.client) {
+        // An explicit opt-out uses the current hit model, without rewinding.
+        if (!player.client->pers.antilag && !(player.r.svFlags & SVF_BOT))
+            return level.time;
         usercmd_t cmd;
-        trap_GetUsercmd( source.s.number, &cmd );
-        return cmd.serverTime;
-    }
-
-    if (actor.client) {
-        usercmd_t cmd;
-        trap_GetUsercmd( actor.s.number, &cmd );
+        trap_GetUsercmd( player.s.number, &cmd );
         return cmd.serverTime;
     }
 

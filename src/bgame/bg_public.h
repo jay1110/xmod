@@ -381,7 +381,7 @@ extern const unsigned int aReinfSeeds[MAX_REINFSEEDS];
 #define CS_AVAILABLESTRIKES				40
 
 // RPCS (Reliable Per-Client Server Commands) for mod-specific data:
-// CS_XMODINFO, CS_XMODINFO2, CS_WEAPONSCRIPTS, CS_SKILLLEVELS, CS_WATERMARKINFO,
+// CS_XMODINFO, CS_XMODINFO2, CS_WEAPONSCRIPTS, CS_SKILLLEVELS,
 // CS_AXIS_MAPS_XP, CS_ALLIED_MAPS_XP, CS_CHARGETIMES,
 // CS_FILTERCAMS, CS_ENDGAME_STATS are sent via server commands ("xcs").
 // CS_PLAYERS contains full player data in engine configstrings (like nitmod).

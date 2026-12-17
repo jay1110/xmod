@@ -826,6 +826,7 @@ void CG_EventHandling( int type, qboolean fForced )
 			if( (cgameEvent_e)cgs.eventHandling == CGAME_EVENT_GAMEVIEW || cg.showGameView ) {
 				BG_PanelButtons_SetFocusButton(NULL);
 				cg.showGameView = qfalse;
+				CG_LimboPanel_UpdateUI(false);
 				trap_S_FadeBackgroundTrack( 0.0f, 500, 0 );
 
 				trap_S_StopStreamingSound( -1 );
@@ -870,6 +871,7 @@ void CG_EventHandling( int type, qboolean fForced )
 	} else if( type == CGAME_EVENT_GAMEVIEW ) {
 		cg.showGameView = qtrue;
 		CG_LimboPanel_Setup(true);
+		CG_LimboPanel_UpdateUI(true);
 		trap_Key_SetCatcher(KEYCATCH_CGAME);
 		// Dismiss scoreboard when ESC opens the limbo panel
 		CG_ScoresUp_f();

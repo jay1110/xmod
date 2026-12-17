@@ -1,6 +1,6 @@
 # Xmod
 
-Xmod is a popular server-side modification for **Wolfenstein: Enemy Territory** that adds extensive gameplay features, admin tools, and customization options. This repository contains version 2.0.5.
+Xmod is a popular server-side modification for **Wolfenstein: Enemy Territory** that adds extensive gameplay features, admin tools, and customization options. This repository contains version 2.1.0.
 
 ## Table of Contents
 
@@ -98,7 +98,7 @@ Full **Omnibot** integration for AI-controlled players:
 
 ```
 xmod/
-├── xmod-2.0.5.pk3      # Client-side assets (cgame, ui)
+├── xmod-2.1.0.pk3      # Client-side assets (cgame, ui)
 ├── qagame.mp.*.so      # Linux server module
 ├── qagame_mp_*.dll     # Windows server module
 ├── xmod.cfg            # Mod configuration
@@ -362,7 +362,7 @@ workflows build and check the Unix targets through `build-native-unix.yml`.
 .\build-all.ps1
 ```
 
-**Output:** `release/xmod-2.0.5.zip` with all platform binaries, pk3 file, and configs.
+**Output:** `release/xmod-2.1.0.zip` with all platform binaries, pk3 file, and configs.
 
 📖 **Full Documentation:** [docs/BUILD_VS2022.md](docs/BUILD_VS2022.md)
 

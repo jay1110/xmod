@@ -1069,7 +1069,7 @@ void G_UpdateTeamMapData( void ) {
 												ent2->s.density = ent-g_entities+1;
 												ent2->missionLevel = level.time;
 
-												if (ent2->landmineSkillWhenPlanted >= 5)
+												if (ent2->landmineSkillWhenPlanted >= 5 && (cvars::bg_sk5_eng.ivalue & SK5_ENG_MINE_SPOT))
 													ent->client->landmineSpotted->count2 += 25;
 												else
 													ent->client->landmineSpotted->count2 += 50;
@@ -1118,7 +1118,7 @@ void G_UpdateTeamMapData( void ) {
 												ent2->s.density = ent-g_entities+1;
 												ent2->missionLevel = level.time;
 
-												if (ent2->landmineSkillWhenPlanted >= 5)
+												if (ent2->landmineSkillWhenPlanted >= 5 && (cvars::bg_sk5_eng.ivalue & SK5_ENG_MINE_SPOT))
 													ent->client->landmineSpotted->count2 += 25;
 												else
 													ent->client->landmineSpotted->count2 += 50;

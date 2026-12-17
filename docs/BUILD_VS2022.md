@@ -72,7 +72,7 @@ WSL2 is required to build the Linux variants. If you only need Windows builds, y
 
 4. **Find your release package:**
    ```
-   release/xmod-2.0.5.zip
+   release/xmod-2.1.0.zip
    ```
 
 ### Building Without Linux Support
@@ -111,11 +111,11 @@ wsl bash build-tools/build-linux.sh
 
 ## Release Package Structure
 
-The `xmod-2.0.5.zip` package contains:
+The `xmod-2.1.0.zip` package contains:
 
 ```
 xmod/
-├── xmod-2.0.5.pk3          # Client binaries + pak data (all platforms)
+├── xmod-2.1.0.pk3          # Client binaries + pak data (all platforms)
 ├── qagame_mp_x86.dll       # Windows 32-bit server
 ├── qagame_mp_x64.dll       # Windows 64-bit server
 ├── qagame.mp.i386.so       # Linux 32-bit server

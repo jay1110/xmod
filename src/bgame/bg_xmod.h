@@ -67,7 +67,7 @@
 #define SK5_ENG_LM_PGAS     0x0040 // enable poison-gas landmines
 
 #define SK5_FDO_CHARGE      0x0001 // consume less charge
-#define SK5_FDO_GRENADES    0x0002 // spawn/capacity 2 grenades
+#define SK5_FDO_GRENADES    0x0002 // spawn with 2 grenades, refill up to 4
 
 #define SK5_MED_CHARGE      0x0001 // consume less charge
 #define SK5_MED_GRENADES    0x0002 // spawn/capacity 4 grenades

@@ -9,6 +9,7 @@
 #include <bgame/impl.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <string>
+#include <climits>
 
 /*
 Contains the code to handle the various commands available with an event script.
@@ -1256,8 +1257,16 @@ qboolean G_ScriptAction_GotoMarker( gentity_t *ent, char *params )
 			VectorCopy( vec, ent->movedir );
 			VectorCopy( ent->r.currentOrigin, ent->pos1 );
 			VectorAdd( ent->r.currentOrigin, vec, ent->pos2 );
-			ent->speed = speed * (float)g_moverScale.value;
-			dist = VectorDistance( ent->pos1, ent->pos2 );
+			const float scaledSpeed = speed * (float)g_moverScale.value;
+			// Match InitMover's zero-speed fallback and reserve room for frame rounding.
+			const float linearMs = VectorDistance( ent->pos1, ent->pos2 ) * 1000 / (scaledSpeed ? scaledSpeed : 100.0f);
+			const int multiplier = trType == TR_LINEAR_STOP ? 1 : 2;
+			const double available = double(INT_MAX) - (level.time > 0 ? level.time : 0) - (wait ? 0 : 49);
+			if (!(linearMs >= 0 && double(linearMs) * multiplier <= available && available >= multiplier)) {
+				G_Printf("WARNING: gotomarker duration out of range, skipping move.\n");
+				return qtrue;
+			}
+			ent->speed = scaledSpeed;
 			// setup the movement with the new parameters
 			InitMover(ent);
 
@@ -1269,8 +1278,8 @@ qboolean G_ScriptAction_GotoMarker( gentity_t *ent, char *params )
 			SetMoverState( ent, MOVER_1TO2, level.time );
 			if (trType != TR_LINEAR_STOP) 
 			{	
-				// allow for acceleration/decceleration
-				ent->s.pos.trDuration = int( 1000.0f * dist / (speed / 2.0f) );
+				// Half the average velocity takes twice the duration used by SetMoverState.
+				ent->s.pos.trDuration = 2 * ent->gDuration;
 				ent->s.pos.trType = (trType_t)trType;
 			}
 			ent->reached = NULL;
@@ -1303,10 +1312,6 @@ qboolean G_ScriptAction_GotoMarker( gentity_t *ent, char *params )
 				ent->s.apos.trDuration = duration;
 				ent->s.apos.trTime = level.time;
 				ent->s.apos.trType = TR_LINEAR_STOP;
-				if (trType != TR_LINEAR_STOP) {	// allow for acceleration/decceleration
-					ent->s.pos.trDuration = int( 1000.0f * dist / (speed / 2.0f) );
-					ent->s.pos.trType = (trType_t)trType;
-				}
 			}
 
 		} else {

@@ -478,6 +478,7 @@ void G_MakeReferee()
 	if (cnum != MAX_CLIENTS ) {
 		if(level.clients[cnum].sess.referee == RL_NONE) {
 			level.clients[cnum].sess.referee = RL_REFEREE;
+			ClientUserinfoChanged(cnum);
 			AP(va("cp \"%s\n^3has been made a referee\n\"", cmd));
 			G_Printf("%s has been made a referee.\n", cmd);
 		} else {
@@ -503,6 +504,7 @@ void G_RemoveReferee()
 	if (cnum != MAX_CLIENTS ) {
 		if( level.clients[cnum].sess.referee == RL_REFEREE ) {
 			level.clients[cnum].sess.referee = RL_NONE;
+			ClientUserinfoChanged(cnum);
 			G_Printf( "%s is no longer a referee.\n", cmd );
 		} else {
 			G_Printf( "User is not a referee.\n" );

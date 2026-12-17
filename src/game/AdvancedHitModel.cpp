@@ -37,7 +37,7 @@ AdvancedHitModel::AdvancedHitModel( Client& client_, vitality_t vitality_ )
     , _handLeftBox     ( AbstractHitVolume::ZONE_HAND_LEFT,  *this, AbstractHitVolume::SCOPE_PLAYER )
     , _handRightBox    ( AbstractHitVolume::ZONE_HAND_RIGHT, *this, AbstractHitVolume::SCOPE_PLAYER )
     , _torsoLeftBox    ( AbstractHitVolume::ZONE_TORSO_LEFT, *this, AbstractHitVolume::SCOPE_PLAYER )
-    , _torsoRightBox   ( AbstractHitVolume::ZONE_TORSO_LEFT, *this, AbstractHitVolume::SCOPE_PLAYER )
+    , _torsoRightBox   ( AbstractHitVolume::ZONE_TORSO_RIGHT,*this, AbstractHitVolume::SCOPE_PLAYER )
     , _footLeftBox     ( AbstractHitVolume::ZONE_FOOT_LEFT,  *this, AbstractHitVolume::SCOPE_PLAYER )
     , _footRightBox    ( AbstractHitVolume::ZONE_FOOT_RIGHT, *this, AbstractHitVolume::SCOPE_PLAYER )
 {

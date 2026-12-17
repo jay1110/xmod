@@ -8,8 +8,8 @@ copyright = Copyright (c) 2005-2011 Jaybird, 2025 ETc|#.Jay.#. All Rights Reserv
 irc       = 
 
 versionMajor = 2
-versionMinor = 0
-versionPoint = 5
+versionMinor = 1
+versionPoint = 0
 
 buildDate    = enable
 buildRelease = enable

@@ -1,6 +1,6 @@
 # Current build entry points
 
-Use these entry points for Xmod 2.0.5. The longer platform guides in the sidebar
+Use these entry points for Xmod 2.1.0. The longer platform guides in the sidebar
 also describe older toolchains and remain available as background material.
 
 ## Windows with Omni-bot support

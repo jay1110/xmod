@@ -3,6 +3,8 @@
 // be a valid snapshot this frame
 
 #include <bgame/impl.h>
+#include <cgame/client_command_transport.h>
+#include <bgame/ncs_transport.h>
 #include <cgame/jxac/jxac_client.h>
 #include <cgame/xm_client_auth.h>
 #include <cgame/xm_server_commands_handler.h>
@@ -10,6 +12,7 @@
 #define SCOREPARSE_COUNT	9
 
 void CG_LimboMenu_f();
+
 
 static void CG_PrivateMessage( const char *from, const char *to, int sent, const char *message, qboolean sound ) {
 	char text[MAX_STRING_CHARS + 2 * MAX_QPATH + 32]; // sender/recipient prefix
@@ -114,6 +117,12 @@ static void CG_ParseTeamInfo( void ) {
 	}
 }
 
+const char *CG_DisabledVoteMask(const char *info) {
+	const char *disabledVotes = Info_ValueForKey(info, "voteFlags");
+	if (!*disabledVotes) disabledVotes = Info_ValueForKey(info, "g_voteFlags");
+	return va("%d", atoi(disabledVotes) & VOTING_DISABLED);
+}
+
 /*
 ================
 CG_ParseServerinfo
@@ -153,7 +162,9 @@ void CG_ParseServerinfo( void ) {
 	cgs.minclients = atoi( Info_ValueForKey( info, "g_minGameClients" ) );		// NERVE - SMF -- OSP: overloaded for ready counts
 
 	// TTimo - make this available for ingame_callvote	
-	trap_Cvar_Set( "cg_ui_voteFlags", ((authLevel.integer == RL_NONE) ? Info_ValueForKey(info, "voteFlags") : "0"));
+	const char *mask = CG_DisabledVoteMask(info);
+	if (!cgs.localServer) trap_Cvar_Set("g_voteFlags", mask);
+	trap_Cvar_Set("cg_ui_voteFlags", authLevel.integer == RL_NONE ? mask : "0");
 	
 	// Parse custom weapon scripts directory for client-side weapon media loading
 	Q_strncpyz( cgs.weaponScriptsDir, Info_ValueForKey( info, "g_weaponScriptsDir" ), sizeof(cgs.weaponScriptsDir) );
@@ -329,6 +340,9 @@ void CG_ParseXmodinfo( void) {
     cvars::bg_sk5_medic.set     ( Info_ValueForKey( info, "t" ));
     cvars::bg_sk5_soldier.set   ( Info_ValueForKey( info, "u" ));
 
+    // Keep the UI's read-only mirrors in sync with the parsed game settings.
+    CG_UpdateUIRules(false);
+
     // Class Specific
     cvars::bg_covertops.set( Info_ValueForKey( info, "v" ));
 
@@ -380,7 +394,6 @@ void CG_ParseXmodinfo2( void) {
     // JXAC feature flags - client checks these before sending data
     cvars::bg_jxacModuleScan.set  ( Info_ValueForKey( info, "H" ));
     cvars::bg_jxacAntiTamper.set  ( Info_ValueForKey( info, "I" ));
-    cvars::bg_jxacSpeedhack.set   ( Info_ValueForKey( info, "J" ));
 
 	// "K" is taken
 
@@ -1619,6 +1632,7 @@ typedef struct bufferedVoiceChat_s
 	sfxHandle_t snd;
 	qhandle_t	sprite;
 	int voiceOnly;
+	bool hasOrigin;
 	char cmd[MAX_SAY_TEXT];
 	char message[MAX_SAY_TEXT];
 	vec3_t origin;			// NERVE - SMF
@@ -1653,7 +1667,8 @@ void CG_PlayVoiceChat( bufferedVoiceChat_t *vchat ) {
 					cg.predictedPlayerEntity.voiceChatSpriteTime = cg.time + cg_voiceSpriteTime.integer*2;
 			} else {
 				cg_entities[ vchat->clientNum ].voiceChatSprite = vchat->sprite;
-				VectorCopy( vchat->origin, cg_entities[ vchat->clientNum ].lerpOrigin );			// NERVE - SMF
+				if (vchat->hasOrigin)
+					VectorCopy( vchat->origin, cg_entities[ vchat->clientNum ].lerpOrigin );			// NERVE - SMF
 				if ( vchat->sprite == cgs.media.voiceChatShader )
 					cg_entities[ vchat->clientNum ].voiceChatSpriteTime = cg.time + cg_voiceSpriteTime.integer;
 				else
@@ -1710,7 +1725,7 @@ void CG_VoiceChatLocal( int mode, qboolean voiceOnly, int clientNum, int teamNum
 	clientInfo_t *ci;
 	sfxHandle_t snd;
 	qhandle_t	sprite;
-	bufferedVoiceChat_t vchat;
+	bufferedVoiceChat_t vchat = {};
 	std::string location;
 	const char *loc = " ";			// NERVE - SMF
 
@@ -1738,7 +1753,9 @@ void CG_VoiceChatLocal( int mode, qboolean voiceOnly, int clientNum, int teamNum
 			vchat.snd = snd;
 			vchat.sprite = sprite;
 			vchat.voiceOnly = voiceOnly;
-			VectorCopy( origin, vchat.origin );		// NERVE - SMF
+			vchat.hasOrigin = mode != SAY_ALL;
+			if (vchat.hasOrigin)
+				VectorCopy( origin, vchat.origin );		// NERVE - SMF
 			Q_strncpyz(vchat.cmd, cmd, sizeof(vchat.cmd));
 
 			// Jaybird - custom vsay's
@@ -1797,9 +1814,9 @@ void CG_VoiceChat( int mode ) {
 	Q_strncpyz( msg, CG_Argv(6), sizeof( msg ) );
 
 	if (cg_noTaunt.integer != 0) {
-		if (!strcmp(cmd, VOICECHAT_KILLINSULT)  || !strcmp(cmd, VOICECHAT_TAUNT) || \
-			!strcmp(cmd, VOICECHAT_DEATHINSULT) || !strcmp(cmd, VOICECHAT_KILLGAUNTLET) || \
-			!strcmp(cmd, VOICECHAT_PRAISE)) {
+		if (!Q_stricmp(cmd, VOICECHAT_KILLINSULT)  || !Q_stricmp(cmd, VOICECHAT_TAUNT) || \
+			!Q_stricmp(cmd, VOICECHAT_DEATHINSULT) || !Q_stricmp(cmd, VOICECHAT_KILLGAUNTLET) || \
+			!Q_stricmp(cmd, VOICECHAT_PRAISE)) {
 			return;
 		}
 	}
@@ -2407,6 +2424,51 @@ void CG_dumpStats(void)
 // -OSP
 
 
+static void CG_ApplyNcsEntry(int ncsIndex, const char *data) {
+	if ( ncsIndex < 0 || ncsIndex >= NCS_MAX ) {
+		CG_Printf( "^3WARNING: ncs index %d out of range\n", ncsIndex );
+		return;
+	}
+
+	// Store in NCS buffer (rebuild like NitMod does)
+	const char *oldData = CG_NcsConfigString( ncsIndex );
+	if ( strcmp( oldData, data ) != 0 ) {
+		// Rebuild NCS string data (like NitMod's nitrox_ConfigStringModified)
+		int oldOffsets[NCS_MAX];
+		memcpy( oldOffsets, cgs.ncsStringOffsets, sizeof(oldOffsets) );
+		char oldStringData[32000];
+		memcpy( oldStringData, cgs.ncsStringData, sizeof(oldStringData) );
+
+		memset( cgs.ncsStringOffsets, -1, sizeof(cgs.ncsStringOffsets) );
+		cgs.ncsDataUsed = 0;
+
+		for ( int i = 0; i < NCS_MAX; i++ ) {
+			const char *src;
+			if ( i == ncsIndex ) {
+				src = data;
+			} else if ( oldOffsets[i] >= 0 ) {
+				src = oldStringData + oldOffsets[i];
+			} else {
+				continue;
+			}
+			if ( !src[0] ) {
+				continue;
+			}
+			int len = strlen( src ) + 1;
+			if ( cgs.ncsDataUsed + len > (int)sizeof(cgs.ncsStringData) ) {
+				CG_Printf( "^1ERROR: NCS string data overflow\n" );
+				break;
+			}
+			cgs.ncsStringOffsets[i] = cgs.ncsDataUsed;
+			memcpy( cgs.ncsStringData + cgs.ncsDataUsed, src, len );
+			cgs.ncsDataUsed += len;
+		}
+
+		// Register the resource
+		CG_NcsResourceRegister( ncsIndex );
+	}
+}
+
 /*
 =================
 CG_ServerCommand
@@ -2418,6 +2480,11 @@ Cmd_Argc() / Cmd_Argv()
 
 void CG_ForceTapOut_f( void );
 
+static bool disconnectQueued;
+void CG_ResetDropNotice() {
+    disconnectQueued = false;
+}
+
 static void CG_ServerCommand( void ) {
 	const char	*cmd;
 	char		text[MAX_STRING_CHARS];
@@ -2428,6 +2495,27 @@ static void CG_ServerCommand( void ) {
 		// server claimed the command
 		return;
 	}
+
+    if (!strcmp(cmd, "xmod_drop")) {
+        // ETL 2.83.2 can unload this DLL while unwinding trap_GetServerCommand.
+        // Leave that callback normally. Never execute server text as a command.
+        if (!cg.demoPlayback && !cgs.localServer && !disconnectQueued) {
+            const bool acknowledgedDrop = trap_Argc() == 3;
+            char token[16];
+            Q_strncpyz(token, CG_Argv(1), sizeof(token));
+            if (acknowledgedDrop) {
+                for (const char* p = token; *p; ++p) if (*p < '0' || *p > '9') return;
+                if (!token[0]) return;
+            }
+            Com_sprintf(text, sizeof(text), "Server Disconnected - %s", CG_Argv(acknowledgedDrop ? 2 : 1));
+            trap_Cvar_Set("com_errorMessage", text);
+            CG_Printf("%s\n", text);
+            disconnectQueued = true;
+            if (acknowledgedDrop) trap_SendClientCommand(va("xmod_dropack %s", token));
+            trap_SendConsoleCommand("disconnect\n");
+        }
+        return;
+    }
 
     if (!strcmp(cmd, "roundhud")) {
         if (trap_Argc() == 7 && cg.snap && atoi(CG_Argv(1)) == cg.snap->ps.clientNum) {
@@ -2700,7 +2788,7 @@ static void CG_ServerCommand( void ) {
 
 	// RPCS: xmod configstring data sent via server command instead of configstrings
 	// Format: "xcs <type> [index] <data>"
-	// Types: 1=xmodinfo, 2=xmodinfo2, s=skilllevels, m=watermark, w=weaponscript,
+	// Types: 1=xmodinfo, 2=xmodinfo2, s=skilllevels, w=weaponscript,
 	//        a=axisMapsXP, b=alliedMapsXP, p=playerinfo, c=chargetimes, f=filtercams,
 	//        e=endgamestats
 	if ( !Q_stricmp( cmd, "xcs" ) ) {
@@ -2714,16 +2802,6 @@ static void CG_ServerCommand( void ) {
 		} else if ( !Q_stricmp( type, "s" ) ) {
 			Q_strncpyz( cgs.rpcsSkillLevels, CG_Argv(2), sizeof(cgs.rpcsSkillLevels) );
 			CG_ParseSkillLevels();
-		} else if ( !Q_stricmp( type, "m" ) ) {
-			Q_strncpyz( cgs.rpcsWatermark, CG_Argv(2), sizeof(cgs.rpcsWatermark) );
-			// Load watermark when RPCS data arrives
-			const char* wmInfo = cgs.rpcsWatermark;
-			const char* wmFN = Info_ValueForKey( wmInfo, "wmFN" );
-			if ( wmFN[0] ) {
-				cgs.media.watermark = trap_R_RegisterShader( va( "watermark/%s", wmFN ) );
-			}
-			cgs.media.watermarkFadeAfter = atoi( Info_ValueForKey( wmInfo, "wmFA" ) );
-			cgs.media.watermarkFadeTime = atoi( Info_ValueForKey( wmInfo, "wmFT" ) );
 		} else if ( !Q_stricmp( type, "w" ) ) {
 			int weapon = atoi( CG_Argv(2) );
 			const char* data = CG_Argv(3);
@@ -2752,53 +2830,35 @@ static void CG_ServerCommand( void ) {
 		return;
 	}
 
-	// NCS (NitMod ConfigStrings): handle model/sound/shader/skin/character data
-	// Format: "ncs <ncsIndex> "<data>""
-	if ( !Q_stricmp( cmd, "ncs" ) ) {
-		int ncsIndex = atoi( CG_Argv(1) );
-		const char *data = CG_Argv(2);
+    if (!Q_stricmp(cmd, "xmod_sync_started")) {
+        if (atoi(CG_Argv(1)) == cgs.syncRequestId) cgs.syncRequestId = 0;
+        return;
+    }
 
-		if ( ncsIndex < 0 || ncsIndex >= NCS_MAX ) {
-			CG_Printf( "^3WARNING: ncs index %d out of range\n", ncsIndex );
-			return;
-		}
+    if (!Q_stricmp(cmd, "xmod_cmdack")) {
+        const int epoch = XmodNcsParseRequest(CG_Argv(1));
+        const int sequence = XmodNcsParseRequest(CG_Argv(2));
+        if (trap_Argc() == 3 && epoch > 0 && sequence > 0)
+            CG_ConfirmAutomaticCommands(epoch, sequence);
+        return;
+    }
+    if (!Q_stricmp(cmd, "ncsblock")) {
+        int epoch = atoi(CG_Argv(1));
+        int sequence = atoi(CG_Argv(2));
+        cgs.ncsAckEpoch = epoch;
+        cgs.ncsAckSequence = sequence;
+        cgs.ncsAckTime = trap_Milliseconds();
+        cgs.ncsAckRetries = 0;
+        trap_SendClientCommand(va("ncsack %d %d", epoch, sequence));
+        return;
+    }
 
-		// Store in NCS buffer (rebuild like NitMod does)
-		const char *oldData = CG_NcsConfigString( ncsIndex );
-		if ( strcmp( oldData, data ) != 0 ) {
-			// Rebuild NCS string data (like NitMod's nitrox_ConfigStringModified)
-			int oldOffsets[NCS_MAX];
-			memcpy( oldOffsets, cgs.ncsStringOffsets, sizeof(oldOffsets) );
-			char oldStringData[32000];
-			memcpy( oldStringData, cgs.ncsStringData, sizeof(oldStringData) );
-
-			memset( cgs.ncsStringOffsets, -1, sizeof(cgs.ncsStringOffsets) );
-			cgs.ncsDataUsed = 0;
-
-			for ( int i = 0; i < NCS_MAX; i++ ) {
-				const char *src;
-				if ( i == ncsIndex ) {
-					src = data;
-				} else if ( oldOffsets[i] >= 0 ) {
-					src = oldStringData + oldOffsets[i];
-				} else {
-					continue;
-				}
-				if ( !src[0] ) {
-					continue;
-				}
-				int len = strlen( src ) + 1;
-				if ( cgs.ncsDataUsed + len > (int)sizeof(cgs.ncsStringData) ) {
-					CG_Printf( "^1ERROR: NCS string data overflow\n" );
-					break;
-				}
-				cgs.ncsStringOffsets[i] = cgs.ncsDataUsed;
-				memcpy( cgs.ncsStringData + cgs.ncsDataUsed, src, len );
-				cgs.ncsDataUsed += len;
-			}
-
-			// Register the resource
-			CG_NcsResourceRegister( ncsIndex );
+	// Each pair carries one NCS resource. Original servers send one pair.
+	if (!Q_stricmp(cmd, "ncs")) {
+		const int argc = trap_Argc();
+		for (int arg = 1; arg + 1 < argc; arg += 2) {
+			int index = atoi(CG_Argv(arg));
+			CG_ApplyNcsEntry(index, CG_Argv(arg + 1));
 		}
 		return;
 	}
@@ -2809,7 +2869,13 @@ static void CG_ServerCommand( void ) {
 	}
 
 	if ( !Q_stricmp( cmd, "print" ) ) {
-		CG_Printf( "[cgnotify]%s", CG_LocalizeServerCommand( CG_Argv( 1 ) ) );
+		const char *message = CG_Argv( 1 );
+		// ET Legacy sends this transient userinfo throttle warning as ordinary print.
+		if ( !Q_stricmp( message, "^7Command ^1delayed^7 due to sv_userInfoFloodProtect.\n" ) ) {
+			CG_Printf( "[skipnotify]%s", message );
+			return;
+		}
+		CG_Printf( "[cgnotify]%s", CG_LocalizeServerCommand( message ) );
 		return;
 	}
 
@@ -3223,6 +3289,7 @@ with this this snapshot.
 */
 void CG_ExecuteNewServerCommands( int latestSequence ) {
 	while ( cgs.serverCommandSequence < latestSequence ) {
+        if (disconnectQueued) return;
 		if ( trap_GetServerCommand( ++cgs.serverCommandSequence ) ) {
 			CG_ServerCommand();
 		}

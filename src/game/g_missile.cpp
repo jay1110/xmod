@@ -308,7 +308,8 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int impactDamage ) {
 	
 //	G_SetOrigin( ent, trace->endpos );
 
-	temp = G_TempEntity( trace->endpos, event );
+	temp = G_TryTempEntity( trace->endpos, event );
+    if (temp) {
 	temp->s.otherEntityNum = otherentnum;
 //	temp->r.svFlags |= SVF_BROADCAST;
 	temp->s.eventParm = param;
@@ -319,6 +320,7 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int impactDamage ) {
 		temp->s.legsAnim = ent->s.legsAnim; // need this one as well
 		temp->r.svFlags |= SVF_BROADCAST;
 	}
+    }
 
 	// splash damage (doesn't apply to person directly hit)
 	if ( ent->splashDamage ) {
@@ -1333,6 +1335,9 @@ gentity_t *fire_flamechunk (gentity_t *self, vec3_t start, vec3_t dir) {
 	}
 
 	self->count2 = 1;
+
+    // Do not exhaust the shared entity array with lingering flame simulation.
+    if (!G_ReserveEntitySlots(MAX_CLIENTS * 2, "flame chunk")) return NULL;
 	VectorNormalize (dir);
 
 	bolt = G_Spawn();
@@ -2742,23 +2747,23 @@ void fire_lead (gentity_t *self, vec3_t start, vec3_t dir, int damage) {
 
 	// send bullet impact
 	if ( traceEnt->takedamage && traceEnt->client ) {
-		tent = G_TempEntity( tr.endpos, EV_BULLET_HIT_FLESH );
-		tent->s.eventParm = traceEnt->s.number;
+		tent = G_TryTempEntity( tr.endpos, EV_BULLET_HIT_FLESH );
+		if (tent) tent->s.eventParm = traceEnt->s.number;
 	} else {
 		// Ridah, bullet impact should reflect off surface
 		vec3_t	reflect;
 		float	dot;
 
-		tent = G_TempEntity( tr.endpos, EV_BULLET_HIT_WALL );
+		tent = G_TryTempEntity( tr.endpos, EV_BULLET_HIT_WALL );
 
 		dot = DotProduct( forward, tr.plane.normal );
 		VectorMA( forward, -2*dot, tr.plane.normal, reflect );
 		VectorNormalize( reflect );
 
-		tent->s.eventParm = DirToByte( reflect );
+		if (tent) tent->s.eventParm = DirToByte( reflect );
 		// done.
 	}
-	tent->s.otherEntityNum = self->s.number;
+	if (tent) tent->s.otherEntityNum = self->s.number;
 
 	if ( traceEnt->takedamage) {
 		G_Damage( traceEnt, self, self, forward, tr.endpos,

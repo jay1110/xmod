@@ -1,0 +1,25 @@
+<refentry id="cvar.ui_team_timelimit">
+<refmeta>
+    <refentrytitle>ui_team_timelimit</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>ui_team_timelimit</refname>
+    <refpurpose>set the fallback time limit for hosted Team Deathmatch</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>ui_team_timelimit</command>
+        <arg><replaceable>minutes</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>0</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>A positive number of minutes applies when g_TDMOptions includes bit 16 and the general host time limit is zero. An explicit host time limit takes precedence. Zero uses the map time. This setting does not enable bit 16.</para>
+    <para>On first load, profiles with a saved ui_team_fraglimit are checked for the old automatic defaults of 20 minutes and friendly fire enabled. These defaults are reset to 0 and -1 respectively. Reapply them after updating if intended. The ui_teamDefaultsMigrated flag records this check.</para>
+</refsection>
+</refentry>

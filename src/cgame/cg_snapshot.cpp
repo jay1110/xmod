@@ -26,7 +26,7 @@ void CG_AdjustRate()
 
     // 2 means set to server max
     if (cg_autoRate.integer == 2) {
-        if (cvars::cl_rate.ivalue != cvars::sv_maxRate.ivalue)
+        if (cvars::sv_maxRate.ivalue > 0 && cvars::cl_rate.ivalue != cvars::sv_maxRate.ivalue)
             cvars::cl_rate.set( cvars::sv_maxRate.ivalue );
     } else {
         // No increase request?  Bail.
@@ -165,6 +165,7 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 	char			buff[16];
 
 	cg.snap = snap;
+	memcpy( cg.previousWeapons, snap->ps.weapons, sizeof(cg.previousWeapons) );
 
 //	trap_S_ClearSounds( qtrue );
 
@@ -208,7 +209,7 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 
 		if ( Q_stricmp( cgs.rawmapname, prevmap ) ) {
 			Q_strncpyz( prevmap, cgs.rawmapname, sizeof(prevmap) );
-			if(cgs.campaignInfoLoaded) {
+			if( cgs.campaignInfoLoaded && cg_popupLimboMenu.integer ) {
 				if( !cg.showGameView ) {
 					CG_LimboMenu_f();
 				}
@@ -281,6 +282,13 @@ static void CG_TransitionSnapshot( void ) {
 	// move nextSnap to snap and do the transitions
 	oldFrame = cg.snap;
 	cg.snap = cg.nextSnap;
+	// Manual pickup events already carry the updated inventory.
+	const playerState_t *prior = &oldFrame->ps;
+	if (prior->clientNum != cg.snap->ps.clientNum ||
+	    prior->persistant[PERS_SPAWN_COUNT] != cg.snap->ps.persistant[PERS_SPAWN_COUNT]) {
+		prior = &cg.snap->ps;
+	}
+	memcpy( cg.previousWeapons, prior->weapons, sizeof(cg.previousWeapons) );
 
 	if( cg.snap->ps.clientNum == cg.clientNum ) {
 		if( cg.xp < cg.snap->ps.stats[STAT_XP] ) {

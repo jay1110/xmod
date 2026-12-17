@@ -1,6 +1,6 @@
 # JXAC - Jays XMod AntiCheat
 
-JXAC 1.2.1 is included in Xmod 2.0.5. It uses local server rules and the updated
+JXAC 1.2.1 is included in Xmod 2.1.0. It uses local server rules and the updated
 Xmod client module. File, memory and renderer checks do not contact a masterserver
 or a third-party service.
 
@@ -318,9 +318,6 @@ Rules with action `log` record the match immediately. Rules with action
 `none` ignore it. Reloading retains the connection's warning count and discards
 pending replies from the previous rules. Names covered by a forced or numeric
 correction rule are excluded from presence sanctions.
-
-`jxac_checkSpeedhack` is reserved for compatibility. Xmod currently ships
-no speed detector controlled by this switch.
 
 ## Admin commands and logs
 

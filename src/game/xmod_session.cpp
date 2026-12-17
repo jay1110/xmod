@@ -220,14 +220,7 @@ bool Session::guidReceived(const std::string& hashedGuid, const std::string& has
                 str::toLower(mac);
             }
             
-            // Retain the authenticated host without its ephemeral UDP port.
-            std::string host = ip;
-            const size_t colon = host.find(':');
-            if (!host.empty() && host[0] == '[' && host.find(']') != std::string::npos)
-                host = host.substr(1, host.find(']') - 1);
-            else if (colon != std::string::npos && colon == host.rfind(':'))
-                host.resize(colon);
-            if (!db->saveConnectionAddress(userId, host, mac))
+            if (!db->saveConnectionAddress(userId, ip, mac))
                 G_Printf("Could not save connection address for account %d\n", userId);
 
             // Store session data locally for quick access

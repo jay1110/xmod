@@ -1,0 +1,123 @@
+weaponDef
+{
+//Custom stuff start here.
+		both {
+		// Available parameters.
+		name "-Silenced Luger-"					// Name of the weapon
+		damage 20				// Damage inflicted (see lower for headshots)
+		spread 300					// Bullets spread (higher = less accuracy)
+		coolRate 0						// Speed at which weapon cools after overheating
+		defaultStartingAmmo 32			// Ammount of ammo you spanw with
+		defaultStartingClip 18			// Ammout of ammo in the 1st clip you spawn with
+		fireDelayTime 100				// Delay before firing first round
+		maxammo 80				// Max ammo you can carry for this weapon
+		maxclip 18						// Max ammount of ammo in clip for this weapon
+		maxHeat 0					// Time it takes for this weapon to overheat
+		nextShotTime 350				// Delay between rounds
+		SpreadScaleAdd 15				// Ammout of spread to add
+		SpreadScaleAddRand 10			// Random ammout of spread to add to SpreadScaleAdd
+		recoilDuration 0					// Recoil duration
+		recoilYaw 0.0					// Distance left or right to move view from weapon firing
+		recoilPitch 0.0					// Distance up or down to move view from weapon firing
+		KillMessage "^dwas killed by^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		KillMessage2 "^d's Silenced Luger^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		selfKillMessage "^dkilled himself^7"		// Selfkill message
+		HeadshotWeapon yes				// yes/no : Allow headshots from this weapon
+		GibbingWeapon no				// yes/no : Allow this weapon to gib dead bodies
+		movementSpeedScale 0			// Speed reduction when player is holding this weapon
+		DistanceFalloff no				// yes/no : Damage of this weapon is reduced by distance
+		HeadshotRatio 2.0				// Multiplier of damage by headshots inflicted with this weapon
+		minHeadshotDamage 50			// Minimum damage inflicted by headshots with this weapon
+		spreadRatio 0.3					// Ratio at which the spread is increased by moving/turning
+		velocity2spread no				// yes/no : Moving around will cause this weapon to increase its spread
+		viewchange2spread	no			// yes/no : Turning around will cause this weapon to increase its spread
+		}
+//End of custom stuff
+
+// This is from the original .weap files (found in etmain/pak0.pk3 
+// or nitmod/nitmod_*.*.pk3.
+// MUST BE ADDED IN EVERY WEAPON SCRIPT
+
+	// This basically fills out weaponInfo_t
+	client {
+		standModel			"models/weapons2/silencer/silencer_stand.mdc"	// weapon pickup 'stand' (do we still use this?)
+		//pickupModel		""
+		//pickupSound		"sound/misc/w_pkup.wav"
+		
+		weaponConfig		"models/weapons2/silencer/weapon.cfg"
+		handsModel			"models/weapons2/silencer/v_silencer_hand.mdc"
+		
+		flashDlightColor	1.0 0.6 0.23
+		flashSound			"sound/weapons/luger/luger_silence.wav"	// supports up to 4 flash sounds
+		//flashEchoSound	""										// supports up to 4 flash echo sounds
+		//lastShotSound		""										// supports up to 4 last shot sounds
+		
+		//readySound		""
+		//firingSound		""									// no weapons seem to use this, basically it's a replacement hum for readysound, but then when firing
+		//overheatSound		""
+		reloadSound			"sound/weapons/luger/luger_reload.wav"
+		reloadFastSound		"sound/weapons/luger/luger_reload_fast.wav"		// some weapons have fast reloads due to the skill system
+		//spinupSound		""									// sound started when fire button goes down, and stepped on when the first fire event happens
+		//spindownSound		""									// sound called if the above is running but player doesn't follow through and fire
+		switchSound			"sound/weapons/misc/silence_on.wav"	// allow overriding of weaponswitch sound
+		
+		//weaponIcon			"icons/iconw_silencer_1"
+		weaponSelectedIcon	"icons/iconw_silencer_1_select"
+		
+		//missileModel		""
+		//missileSound		""
+		//missileTrailFunc	""									// supports "GrenadeTrail", "RocketTrail", "PyroSmokeTrail" and "DynamiteTrail" (we REALLY want a particle system for this)
+		//missileDlight		0
+		//missileDlightColor	0 0 0							// do we still use this?
+		
+		ejectBrassFunc		"MachineGunEjectBrass"				// supports "MachineGunEjectBrass" and "PanzerFaustEjectBrass"
+		
+		//modModel 1		""
+		
+		firstPerson {
+			model			"models/weapons2/silencer/v_silencer.md3"
+			//flashModel		"models/weapons2/luger/v_luger_flash.mdc"
+
+			// weapon building
+			// the parts are numbered because there are some hardcoded references for some weapons to certain parts
+			weaponLink
+			{
+				part 0
+				{
+					tag		"tag_barrel"
+					model	"models/weapons2/silencer/v_silencer_barrel.mdc"
+				}
+				part 1
+				{
+					tag		"tag_barrel2"
+					model	"models/weapons2/silencer/v_silencer_barrel2.mdc"
+				}
+				part 2
+				{
+					tag		"tag_barrel3"
+					model	"models/weapons2/silencer/v_silencer_barrel3.mdc"
+				}
+				part 3
+				{
+					tag		"tag_barrel4"
+					model	"models/weapons2/silencer/v_silencer_barrel4.mdc"
+				}
+				part 4
+				{
+					tag		"tag_barrel5"
+					model	"models/weapons2/silencer/v_silencer_barrel5.mdc"
+				}
+				part 5
+				{
+					tag		"tag_barrel6"
+					model	"models/weapons2/silencer/v_silencer_barrel6.mdc"
+				}
+			}
+		}
+		
+		thirdPerson {
+			model			"models/weapons2/silencer/silencer.md3"
+			//flashmodel		"models/weapons2/luger/luger_flash.mdc"
+		}
+	}
+}

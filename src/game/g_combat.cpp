@@ -6,6 +6,7 @@
 */
 
 #include <bgame/impl.h>
+#include <game/kill_xp.h>
 #include <game/g_lua.h>
 #include <omnibot/et/g_etbot_interface.h>
 
@@ -493,7 +494,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	if( meansOfDeath == MOD_FEAR ) {
 		G_addStats( self, attacker, damage, self->client->lasthurt_mod );
 		// tjw: this would normally be handled in G_Damage()
-		G_AddKillSkillPoints( attacker, (meansOfDeath_t)self->client->lasthurt_mod, HR_HEAD, qfalse );
+		if (G_AllowCombatXP(self->client))
+			G_AddKillSkillPoints( attacker, (meansOfDeath_t)self->client->lasthurt_mod, HR_HEAD, qfalse );
 	}
 	else {
 		G_addStats(self, attacker, damage, meansOfDeath);
@@ -670,7 +672,8 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 			    attacker->client->lastkilledby_client == self->s.number) {
 				isRevenge = qtrue;
 				// Award 1 XP for revenge kill
-				G_AddSkillPoints(attacker, SK_BATTLE_SENSE, 1.f);
+				if (G_AllowCombatXP(self->client))
+					G_AddSkillPoints(attacker, SK_BATTLE_SENSE, 1.f);
 				G_DebugAddSkillPoints(attacker, SK_BATTLE_SENSE, 1.f, "revenge kill");
 				// Reset lastkilledby_client since revenge is complete
 				attacker->client->lastkilledby_client = -1;
@@ -1125,7 +1128,8 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 	// Friendly fire knockback - disable unless FF_KNOCKBACK flag is set
 	const bool friendlyDamageEnabled = (g_friendlyFire.integer & FF_ENABLE) ||
         (mod == MOD_LANDMINE && targ->client && (g_friendlyFire.integer & FF_LANDMINE_HURT));
-	if( targ->client && friendlyDamageEnabled && OnSameTeam(targ, attacker) && !(g_friendlyFire.integer & FF_KNOCKBACK) ) {
+	if( targ->client && targ != attacker && OnSameTeam(targ, attacker) &&
+	    (!friendlyDamageEnabled || !(g_friendlyFire.integer & FF_KNOCKBACK)) ) {
 		knockback = 0;
 	}
 	
@@ -1337,7 +1341,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 			}
 		}
 
-		if( g_damagexp.integer && client && G_GetTeamFromEntity( inflictor ) != G_GetTeamFromEntity( targ )) {
+		if( g_damagexp.integer && client && G_AllowCombatXP(client) && attacker->client && !OnSameTeam( attacker, targ )) {
 			// Jaybird - give them some per hit
 			// They get 1 XP per 50 damage, so multiple .02 * take
 			int skill = G_SkillForMOD( mod );
@@ -1382,7 +1386,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 				targ->sound2to3 = (dflags & DAMAGE_RADIUS) ? 1 : 0;
 
 				if( client ) {
-					if( G_GetTeamFromEntity( inflictor ) != G_GetTeamFromEntity( targ ) ) {
+					if( G_AllowCombatXP(client) && G_GetTeamFromEntity( inflictor ) != G_GetTeamFromEntity( targ ) ) {
 						G_AddKillSkillPoints( attacker, (meansOfDeath_t)mod, hr, (qboolean)(dflags & DAMAGE_RADIUS)  );
 					}
 				}
@@ -1471,7 +1475,8 @@ explosions and melee attacks.
 */
 
 void G_RailTrail( vec_t* start, vec_t* end ) {
-	gentity_t* temp = G_TempEntity( start, EV_RAILTRAIL );
+	gentity_t* temp = G_TryTempEntity( start, EV_RAILTRAIL );
+    if (!temp) return;
 	VectorCopy( end, temp->s.origin2 );
 	temp->s.dmgFlags = 0;
 }

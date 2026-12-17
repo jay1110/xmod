@@ -666,6 +666,16 @@ qboolean ReviveEntity(gentity_t *ent, gentity_t *traceEnt)
 // END - Mad Doc
 
 
+static void CountRevive(gentity_t *medic) {
+	medic->client->sess.revives++;
+	if (cvars::gameState.ivalue == GS_PLAYING) {
+		roundAwardCounters_t& awards = medic->client->pers.roundAwards;
+		if (++awards.reviveSpree > awards.bestReviveSpree)
+			awards.bestReviveSpree = awards.reviveSpree;
+		G_TrackMapRecords(medic);
+	}
+}
+
 // JPW NERVE Weapon_Syringe:
 /*
 ======================
@@ -712,14 +722,7 @@ void Weapon_Syringe(gentity_t *ent) {
 					traceEnt->client->pers.lastReviverClient = ent->s.number;
 					Q_strncpyz(traceEnt->client->pers.lastrevive, ent->client->pers.netname, sizeof(traceEnt->client->pers.lastrevive));
 
-					// Stats
-					ent->client->sess.revives++;
-                    if (cvars::gameState.ivalue == GS_PLAYING) {
-                        roundAwardCounters_t& awards = ent->client->pers.roundAwards;
-                        if (++awards.reviveSpree > awards.bestReviveSpree)
-                            awards.bestReviveSpree = awards.reviveSpree;
-                        G_TrackMapRecords(ent);
-                    }
+					CountRevive(ent);
 
 					// Multi-revive tracking
 					G_ProcessRevive(ent, traceEnt);
@@ -752,6 +755,14 @@ void Weapon_Syringe(gentity_t *ent) {
 				traceEnt->health = traceEnt->client->ps.stats[STAT_MAX_HEALTH];
 				traceEnt->client->ps.stats[STAT_HEALTH] = traceEnt->health;
 				usedSyringe = qtrue;
+
+				const int options = g_reviveSpreeOptions.integer;
+				if (options & REVIVESPREE_ENABLE) {
+					if (options & REVIVESPREE_COUNT_HEALS)
+						CountRevive(ent);
+					if (options & REVIVESPREE_HEALS_MULTI)
+						G_ProcessRevive(ent, traceEnt);
+				}
 
 				// Feedback to target
 				trap_SendServerCommand( traceEnt-g_entities,
@@ -1840,7 +1851,7 @@ void Weapon_Engineer( gentity_t *ent ) {
 			trap_SendServerCommand(ent-g_entities, "cp \"You have repaired the MG!\n\"");
 			G_AddEvent( ent, EV_MG42_FIXED, 0 );
 		} else {
-			if (cvars::bg_sk5_eng.ivalue & SK5_ENG_CONSTRUCT)
+			if (ent->client->sess.skill[SK_EXPLOSIVES_AND_CONSTRUCTION] >= 5 && (cvars::bg_sk5_eng.ivalue & SK5_ENG_CONSTRUCT))
 				traceEnt->health += 4;
 			else
 				traceEnt->health += 3;
@@ -2068,8 +2079,8 @@ evilbanigoto:
 			}
 		} else if ( traceEnt->methodOfDeath == MOD_TRIPMINE ) {
 			// Tripmine arming/disarming
-			// Check tripmine team limit - similar to landmine check
-			if ( G_CountTeamTripmines(ent->client->sess.sessionTeam) >= MAX_TEAM_TRIPMINES && G_LandmineTeam(traceEnt) == ent->client->sess.sessionTeam) {
+			// Placement already counted this mine. Refund it only if the limit was lowered.
+			if ( G_CountTeamTripmines(ent->client->sess.sessionTeam) > MAX_TEAM_TRIPMINES && G_LandmineTeam(traceEnt) == ent->client->sess.sessionTeam) {
 				if(G_LandmineUnarmed(traceEnt)) {
 					trap_SendServerCommand(ent-g_entities, "cp \"Your team has too many tripmines placed...\" 1");
 
@@ -3763,7 +3774,9 @@ EmitterCheck( const gentity_t& ent, gentity_t& attacker, trace_t& tr )
 	SnapVectorTowards( tr.endpos, attacker.s.origin );
 
 	if (Q_stricmp( ent.classname, "func_leaky" ) == 0) {
-		gentity_t& fx = *G_TempEntity( origin, EV_EMITTER );
+		gentity_t* effect = G_TryTempEntity(origin, EV_EMITTER);
+        if (!effect) return;
+        gentity_t& fx = *effect;
 		VectorCopy( origin, fx.s.origin );
 		fx.s.time = 1234;
 		fx.s.density = 9876;
@@ -3848,15 +3861,18 @@ Bullet_Fire_Extended(
     // Send bullet impact
     if (!noEvents) {
         if (traceEnt.takedamage && traceEnt.client) {
-            gentity_t& effect = *G_TempEntity( trx.data.endpos, EV_BULLET_HIT_FLESH );
-            effect.s.eventParm = traceEnt.s.number;
-            effect.s.otherEntityNum = actor->s.number;
+            if (gentity_t* effect = G_TryTempEntity(trx.data.endpos, EV_BULLET_HIT_FLESH)) {
+                effect->s.eventParm = traceEnt.s.number;
+                effect->s.otherEntityNum = actor->s.number;
+            }
 
             if (AccuracyHit( &traceEnt, actor ))
                 hitClient = true;
         } else {
             // Ridah, bullet impact should reflect off surface
-            gentity_t& fx = *G_TempEntity( trx.data.endpos, EV_BULLET_HIT_WALL );
+            gentity_t* optionalFx = G_TryTempEntity(trx.data.endpos, EV_BULLET_HIT_WALL);
+            if (optionalFx) {
+            gentity_t& fx = *optionalFx;
             fx.s.otherEntityNum  = actor->s.number;
             fx.s.otherEntityNum2 = ENTITYNUM_NONE;
 
@@ -3873,6 +3889,7 @@ Bullet_Fire_Extended(
             VectorNormalize( reflect );
 
             fx.s.eventParm = DirToByte( reflect );
+            }
         }
     }
 
@@ -3927,6 +3944,7 @@ Bullet_Fire
 ==============
 */
 void Bullet_Fire (gentity_t *ent, float spread, int damage, qboolean distance_falloff) {
+    if (ent->client) spread *= BG_WeaponScriptStanceSpread(&ent->client->ps);
 	vec3_t		end;
 
 	// Gordon: skill thing should be here Arnout! 
@@ -3972,13 +3990,17 @@ void Weapon_M97( gentity_t *ent ) {
 	vec3_t		end;
 
     // Send the shotgun event
-    gentity_t* ev = G_TempEntity(__muzzleTrace, EV_M97);
-    VectorScale( __forward, 4096, ev->s.origin2 );
-    SnapVector( ev->s.origin2 );
-    ev->s.otherEntityNum = ent->s.number;
-
-    // Provide the seed
-    seed = ev->s.eventParm = rand() % 255;
+    vec3_t shotgunOrigin, shotgunForward;
+    VectorCopy(__muzzleTrace, shotgunOrigin);
+    SnapVector(shotgunOrigin);
+    VectorScale(__forward, 4096, shotgunForward);
+    SnapVector(shotgunForward);
+    seed = rand() % 255;
+    if (gentity_t* ev = G_TryTempEntity(__muzzleTrace, EV_M97)) {
+        VectorCopy(shotgunForward, ev->s.origin2);
+        ev->s.otherEntityNum = ent->s.number;
+        ev->s.eventParm = seed;
+    }
 
     // Back these up so that we only give them a single hit
 	hits = ent->client->sess.aWeaponStats[BG_WeapStatForWeapon(WP_M97)].hits;
@@ -3986,7 +4008,7 @@ void Weapon_M97( gentity_t *ent ) {
 
 	// Derive the right and up vectors from the forward vector, because
 	// the client won't have any other information
-	VectorNormalize2( ev->s.origin2, __forward );
+	VectorNormalize2( shotgunForward, __forward );
 	PerpendicularVector( __right, __forward );
 	CrossProduct( __forward, __right, __up );
 
@@ -3997,7 +4019,7 @@ void Weapon_M97( gentity_t *ent ) {
         // Get the endpoint
 		r = Q_crandom( &seed ) * G_GetWeaponSpread(WP_M97) * 16;
 		u = Q_crandom( &seed ) * G_GetWeaponSpread(WP_M97) * 16;
-		VectorMA( ev->s.pos.trBase, 8192 * 16, __forward, end);
+		VectorMA( shotgunOrigin, 8192 * 16, __forward, end);
 		VectorMA (end, r, __right, end);
 		VectorMA (end, u, __up, end);
     
@@ -4831,7 +4853,10 @@ void FireWeapon( gentity_t *ent ) {
 		
 	case WP_MOBILE_MG42:
 		if( ent->client->ps.pm_flags & PMF_DUCKED || ent->client->ps.eFlags & EF_PRONE ) {
-			Bullet_Fire( ent, MOBILE_MG42_SPREAD*0.6f*aimSpreadScale, MOBILE_MG42_DAMAGE, qfalse );
+			// An explicit NQ stance ratio replaces the stock 0.6 multiplier;
+            // Bullet_Fire applies the configured ratio once.
+            const weaponScriptField_t stance = (ent->client->ps.eFlags & EF_PRONE) ? WSF_PRONE_SPREAD : WSF_CROUCH_SPREAD;
+            Bullet_Fire( ent, MOBILE_MG42_SPREAD*(BG_WeaponScriptHas(ent->s.weapon, stance) ? 1.f : .6f)*aimSpreadScale, MOBILE_MG42_DAMAGE, qfalse );
 		} else {
 			Bullet_Fire( ent, MOBILE_MG42_SPREAD*aimSpreadScale, MOBILE_MG42_DAMAGE, qfalse );
 		}
@@ -4865,7 +4890,7 @@ void FireWeapon( gentity_t *ent ) {
 
 		// g_noCharge: Skip charge consumption if enabled
 		if (!g_noCharge.integer) {
-			if (ent->client->sess.skill[SK_HEAVY_WEAPONS] >= 1 && (cvars::bg_sk5_soldier.ivalue & SK5_SOL_CHARGE))
+			if (ent->client->sess.skill[SK_HEAVY_WEAPONS] >= 5 && (cvars::bg_sk5_soldier.ivalue & SK5_SOL_CHARGE))
 				ent->client->ps.classWeaponTime += int( .66f * level.soldierChargeTime[ent->client->sess.sessionTeam-1] * SK5G_CHARGE_FACTOR );
 			else if (ent->client->sess.skill[SK_HEAVY_WEAPONS] >= 1)
 				ent->client->ps.classWeaponTime += int( .66f * level.soldierChargeTime[ent->client->sess.sessionTeam-1] );

@@ -76,16 +76,20 @@ vmCvar_t	g_restarted;
 vmCvar_t	g_log;
 vmCvar_t	g_logSync;
 vmCvar_t	voteFlags;
+vmCvar_t g_allowvote;
 vmCvar_t	g_complaintlimit;		// DHM - Nerve
 vmCvar_t	g_ipcomplaintlimit;
 vmCvar_t	g_filtercams;
 vmCvar_t	g_maxlives;				// DHM - Nerve
 vmCvar_t	g_maxlivesRespawnPenalty;
 vmCvar_t g_floodProtect, g_floodThreshold, g_floodWait;
+static vmCvar_t g_floodProtection;
+static int floodProtectRevision;
 vmCvar_t	g_voiceChatsAllowed;	// DHM - Nerve
 vmCvar_t	g_alliedmaxlives;		// Xian
 vmCvar_t	g_axismaxlives;			// Xian
 vmCvar_t	g_fastres;				// Xian
+vmCvar_t	g_fastResMsec;
 vmCvar_t	g_knifeonly;			// Xian
 vmCvar_t	g_enforcemaxlives;		// Xian
 
@@ -256,9 +260,6 @@ vmCvar_t		g_censorPenalty;
 vmCvar_t g_censorNames, g_censorMuteTime, g_rulesFile, g_bannerFile;
 
 vmCvar_t		g_moverScale;
-vmCvar_t		g_watermark;
-vmCvar_t		g_watermarkFadeAfter;
-vmCvar_t		g_watermarkFadeTime;
 vmCvar_t		g_goomba;
 vmCvar_t		g_headshot;
 vmCvar_t		g_shortcuts;
@@ -428,7 +429,7 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_xpCap,				"g_xpCap",				"0",		CVAR_ARCHIVE },
 	{ &g_ammoRechargeTime,	"g_ammoRechargeTime",	"60000",	CVAR_ARCHIVE },
 	{ &g_healthRechargeTime,"g_healthRechargeTime",	"10000",	CVAR_ARCHIVE },
-	{ &g_sniperWarOptions, "g_sniperWarOptions", "-1", CVAR_ARCHIVE },
+	{ &g_sniperWarOptions, "g_sniperWarOptions", "-1", CVAR_ARCHIVE | CVAR_XMODINFO },
 	{ &g_rockets, "g_rockets", "0", CVAR_ARCHIVE },
 	{ &g_missileSpeed, "g_missileSpeed", "0", CVAR_ARCHIVE },
 	{ &g_missileHealth, "g_missileHealth", "-1", CVAR_ARCHIVE },
@@ -459,9 +460,6 @@ cvarTable_t		gameCvarTable[] = {
     { &g_bannerFile,        "g_bannerFile",        "",         CVAR_ARCHIVE },
 	{ &g_censorPenalty,		"g_censorPenalty",		"0",		0 },
 
-	{ &g_watermark,			"g_watermark",			"xmod",	CVAR_ARCHIVE },
-	{ &g_watermarkFadeAfter,"g_watermarkFadeAfter",	"60",		CVAR_ARCHIVE },
-	{ &g_watermarkFadeTime,	"g_watermarkFadeTime",	"60",		CVAR_ARCHIVE },
 	{ &g_goomba,			"g_goomba",				"0",		CVAR_ARCHIVE },
 	{ &g_headshot,			"g_headshot",			"0",		CVAR_ARCHIVE },
 	{ &g_shortcuts,			"g_shortcuts",			"0",		CVAR_ARCHIVE },
@@ -574,6 +572,8 @@ cvarTable_t		gameCvarTable[] = {
     { &g_allowDropWeapon,   "g_allowDropWeapon",    "0",        CVAR_ARCHIVE },
 
     // Some useful mod-info cvars.
+    { NULL, "xmod_syncAck", "1", CVAR_SERVERINFO | CVAR_ROM },
+    { NULL, "xmod_cmdAck", "1", CVAR_SERVERINFO | CVAR_ROM },
     { NULL, "mod_binary",  XMOD_buildTarget, CVAR_SERVERINFO | CVAR_ROM },
     { NULL, "mod_url",     XMOD_website,     CVAR_SERVERINFO | CVAR_ROM },
     { NULL, "mod_version", XMOD_version,     CVAR_SERVERINFO | CVAR_ROM },
@@ -587,6 +587,7 @@ cvarTable_t		gameCvarTable[] = {
 	// noset vars
 	{ NULL, "gamename", GAMEVERSION , CVAR_SERVERINFO | CVAR_ROM, 0, qfalse  },
 	{ NULL, "gamedate", __DATE__ , CVAR_ROM, 0, qfalse  },
+	{ NULL, "g_paused", "0", CVAR_ROM },
 	{ &g_restarted, "g_restarted", "0", CVAR_ROM, 0, qfalse  },
 	{ NULL, "sv_mapname", "", CVAR_SERVERINFO | CVAR_ROM, 0, qfalse  },
 
@@ -610,7 +611,7 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_minGameClients, "g_minGameClients", "8", CVAR_SERVERINFO, 0, qfalse  },								// NERVE - SMF
 
 	// change anytime vars
-	{ &g_fraglimit, "fraglimit", "0", /*CVAR_SERVERINFO |*/ CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
+	{ &g_fraglimit, "fraglimit", "0", CVAR_ARCHIVE | CVAR_NORESTART, 0, qfalse },
 	{ &g_timelimit, "timelimit", "0", CVAR_SERVERINFO | CVAR_ARCHIVE | CVAR_NORESTART, 0, qtrue },
 
 	{ &g_friendlyFire, "g_friendlyFire", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qtrue, qtrue },
@@ -657,13 +658,15 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_debugAlloc, "g_debugAlloc", "0", 0, 0, qfalse },
 
 	{ &voteFlags, "voteFlags", "0", CVAR_TEMP|CVAR_ROM|CVAR_SERVERINFO, 0, qfalse },
+	{ NULL, "g_voteFlags", "0", CVAR_ROM | CVAR_SERVERINFO, 0, qfalse },
+	{ &g_allowvote, "g_allowvote", "1", 0, 0, qfalse },
 
 	{ &g_complaintlimit, "g_complaintlimit", "6", CVAR_ARCHIVE, 0, qtrue },						// DHM - Nerve
 	{ &g_ipcomplaintlimit, "g_ipcomplaintlimit", "3", CVAR_ARCHIVE, 0, qtrue },
 	{ &g_filtercams, "g_filtercams", "0", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_maxlives, "g_maxlives", "0", CVAR_ARCHIVE|CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },		// DHM - Nerve
 	{ &g_maxlivesRespawnPenalty, "g_maxlivesRespawnPenalty", "0", CVAR_ARCHIVE|CVAR_LATCH, 0, qtrue },
-	{ &g_floodProtect, "g_floodProtect", "0", CVAR_ARCHIVE, 0, qfalse },
+	{ &g_floodProtect, "g_floodProtect", "1", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_floodThreshold, "g_floodThreshold", "6", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_floodWait, "g_floodWait", "1000", CVAR_ARCHIVE, 0, qfalse },
 	{ &g_voiceChatsAllowed, "g_voiceChatsAllowed", "4", CVAR_ARCHIVE, 0, qfalse },				// DHM - Nerve
@@ -671,6 +674,7 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_alliedmaxlives, "g_alliedmaxlives", "0", CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },		// Xian
 	{ &g_axismaxlives, "g_axismaxlives", "0", CVAR_LATCH|CVAR_SERVERINFO, 0, qtrue },			// Xian
 	{ &g_fastres, "g_fastres", "0", CVAR_ARCHIVE, 0, qtrue, qtrue },							// Xian - Fast Medic Resing
+	{ &g_fastResMsec, "g_fastResMsec", "1000", CVAR_ARCHIVE },
 	{ &g_knifeonly, "g_knifeonly", "0", CVAR_XMODINFO, 0, qtrue },											// Xian - Fast Medic Resing
 	{ &g_enforcemaxlives, "g_enforcemaxlives", "1", CVAR_ARCHIVE, 0, qtrue },					// Xian - Gestapo enforce maxlives stuff by temp banning
 
@@ -1703,8 +1707,19 @@ void G_RemapTeamShaders() {
 G_RegisterCvars
 =================
 */
+void G_ConfigureFloodProtection() {
+    // The engine filters commands before qagame and cannot distinguish internal
+    // resource/security replies from player messages. Xmod owns this policy.
+    trap_Cvar_Set("sv_floodProtect", "0");
+    trap_Cvar_Register(NULL, "sv_floodProtect", "0", CVAR_ROM);
+}
+
 void G_RegisterCvars( void )
 {
+    G_ConfigureFloodProtection();
+	// An existing canonical setting takes precedence over an old config at startup.
+	char currentFlood[32];
+	trap_Cvar_VariableStringBuffer("g_floodProtect", currentFlood, sizeof(currentFlood));
     Cvar::init();
 
 	int i;
@@ -1723,6 +1738,15 @@ void G_RegisterCvars( void )
 
 		remapped = (remapped || cv->teamShader);
 	}
+
+	trap_Cvar_Register(&g_floodProtection, "g_floodProtection", g_floodProtect.string, 0);
+	if (!currentFlood[0] && g_floodProtection.integer != g_floodProtect.integer) {
+		trap_Cvar_Set("g_floodProtect", va("%d", g_floodProtection.integer));
+		trap_Cvar_Update(&g_floodProtect);
+	}
+	trap_Cvar_Set("g_floodProtection", g_floodProtect.string);
+	trap_Cvar_Update(&g_floodProtection);
+	floodProtectRevision = g_floodProtect.modificationCount;
 
 	if(remapped) {
 		G_RemapTeamShaders();
@@ -1748,6 +1772,33 @@ void G_RegisterCvars( void )
 
 }
 
+// ET Legacy clamps these once, before late startup commands and map configs.
+// Leave engines that do not supply the pair alone.
+static bool hasVisibilityBounds;
+static bool legacyListenServer;
+
+static void G_CheckVisibilityBounds()
+{
+    if (!hasVisibilityBounds)
+        return;
+
+    int width = trap_Cvar_VariableIntegerValue("sv_wh_bbox_horz");
+    int height = trap_Cvar_VariableIntegerValue("sv_wh_bbox_vert");
+    if (width < 20 || width > 100)
+        trap_Cvar_Set("sv_wh_bbox_horz", width < 20 ? "20" : "100");
+    if (height < 40 || height > 150)
+        trap_Cvar_Set("sv_wh_bbox_vert", height < 40 ? "40" : "150");
+}
+
+static void G_InitVisibilityBounds()
+{
+    char width[32] = {}, height[32] = {};
+    trap_Cvar_VariableStringBuffer("sv_wh_bbox_horz", width, sizeof(width));
+    trap_Cvar_VariableStringBuffer("sv_wh_bbox_vert", height, sizeof(height));
+    hasVisibilityBounds = width[0] && height[0];
+    G_CheckVisibilityBounds();
+}
+
 /*
 =================
 G_UpdateCvars
@@ -1755,6 +1806,7 @@ G_UpdateCvars
 */
 void G_UpdateCvars( void )
 {
+    G_CheckVisibilityBounds();
 	int i;
 	cvarTable_t	*cv;
 
@@ -1799,6 +1851,12 @@ void G_UpdateCvars( void )
 				if (G_IsSkillPolicyCvar(cv->vmCvar)) skillPolicyChanged = true;
 				if (cv->vmCvar == &g_antirush || cv->vmCvar == &g_antirushTime)
 					antirushChanged = true;
+
+				// Old configs may still set these names. Never override the active rules.
+				if (cv->vmCvar == &g_fraglimit || cv->vmCvar == &bot_enable) {
+					G_Printf("Xmod: %s has no effect. Use %s instead.\n", cv->cvarName,
+						cv->vmCvar == &g_fraglimit ? "g_DMFragLimit" : "omnibot_enable");
+				}
 
 				if ( cv->trackChange && !(cv->cvarFlags & CVAR_LATCH) ) {
 					trap_SendServerCommand( -1, va("print \"Server:[lof] %s [lon]changed to[lof] %s\n\"", cv->cvarName, cv->vmCvar->string ) );
@@ -1891,7 +1949,7 @@ void G_UpdateCvars( void )
 				}
 				else {
 					// OSP - Update vote info for clients, if necessary
-					if(cv->vmCvar == &vote_allow_comp			|| cv->vmCvar == &vote_allow_gametype		||
+					if(cv->vmCvar == &g_allowvote || cv->vmCvar == &vote_allow_comp			|| cv->vmCvar == &vote_allow_gametype		||
 						cv->vmCvar == &vote_allow_kick			|| cv->vmCvar == &vote_allow_map			||
 						cv->vmCvar == &vote_allow_matchreset || cv->vmCvar == &vote_allow_matchrestart || cv->vmCvar == &vote_allow_startmatch ||
 						cv->vmCvar == &vote_allow_mutespecs		|| cv->vmCvar == &vote_allow_nextmap		||
@@ -1931,6 +1989,17 @@ void G_UpdateCvars( void )
 
 	if (antirushChanged && level.rawmapname[0])
 		G_AntiRushInit();
+
+	const int legacyRevision = g_floodProtection.modificationCount;
+	trap_Cvar_Update(&g_floodProtection);
+	if (g_floodProtect.modificationCount != floodProtectRevision) {
+		trap_Cvar_Set("g_floodProtection", g_floodProtect.string);
+		trap_Cvar_Update(&g_floodProtection);
+	} else if (g_floodProtection.modificationCount != legacyRevision) {
+		trap_Cvar_Set("g_floodProtect", va("%d", g_floodProtection.integer));
+		trap_Cvar_Update(&g_floodProtect);
+	}
+	floodProtectRevision = g_floodProtect.modificationCount;
 
 	if(fToggles) {
 		trap_SetConfigstring(CS_SERVERTOGGLES, va("%d", level.server_settings));
@@ -2001,13 +2070,33 @@ char *strcut( char *dest, char *src, int num ) {
 	return src;
 }
 
-//g_{axies,allies}mapxp overflows and crashes the server
+// Keep both legacy ROM cvars within the VM buffer. The numbered chunks
+// remain authoritative. Drop whole maps in pairs, never individual skills.
+static void publishMapXP() {
+	const char *axis = level.axisMapsXP;
+	const char *allies = level.alliedMapsXP;
+	while (strlen(axis) >= MAX_CVAR_VALUE_STRING || strlen(allies) >= MAX_CVAR_VALUE_STRING) {
+		for (int skill = 0; skill < SK_NUM_SKILLS; ++skill) {
+			axis = *axis ? strchr(axis + 1, ' ') : NULL;
+			allies = *allies ? strchr(allies + 1, ' ') : NULL;
+			if (!axis || !allies) {
+				axis = allies = "";
+				break;
+			}
+		}
+	}
+	trap_Cvar_Set("g_axismapxp", *axis ? axis : "0");
+	trap_Cvar_Set("g_alliedmapxp", *allies ? allies : "0");
+}
 void bani_clearmapxp( void ) {
 	level.axisMapsXP[0] = '\0';
 	level.alliedMapsXP[0] = '\0';
+	publishMapXP();
 
-	trap_Cvar_Set( va( "%s_axismapxp0", GAMEVERSION ), "" );
-	trap_Cvar_Set( va( "%s_alliedmapxp0", GAMEVERSION ), "" );
+	for (int index = 0; index <= (int)((sizeof(level.axisMapsXP) - 1) / SNIPSIZE); ++index) {
+		trap_Cvar_Set(va("%s_axismapxp%i", GAMEVERSION, index), "");
+		trap_Cvar_Set(va("%s_alliedmapxp%i", GAMEVERSION, index), "");
+	}
 
 	// Only broadcast if we're past init (clients get XCS data via deferred sends during init)
 	if ( level.numConnectedClients > 0 ) {
@@ -2044,6 +2133,7 @@ void bani_storemapxp( void ) {
 	for( i = 0; i < SK_NUM_SKILLS; i++ ) {
 		Q_strcat( level.alliedMapsXP, sizeof( level.alliedMapsXP ), va( " %i", xpScore::bounded(level.teamXP[i][1]) ) );
 	}
+	publishMapXP();
 	// Broadcast allied XP data to all clients
 	trap_SendServerCommand( -1, va("xcs b \"%s\"", level.alliedMapsXP) );
 
@@ -2084,6 +2174,7 @@ static void readMapXP(const char *team, char *dest, size_t capacity) {
 void bani_getmapxp( void ) {
 	readMapXP("axis", level.axisMapsXP, sizeof(level.axisMapsXP));
 	readMapXP("allied", level.alliedMapsXP, sizeof(level.alliedMapsXP));
+	publishMapXP();
 }
 
 /*
@@ -2132,6 +2223,11 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
     }
 
 	G_RegisterCvars();
+	G_InitVisibilityBounds();
+	char engineVersion[128] = {};
+	trap_Cvar_VariableStringBuffer("etversion", engineVersion, sizeof(engineVersion));
+	legacyListenServer = !g_dedicated.integer && !Q_stricmpn(engineVersion, "ET Legacy ", 10);
+	trap_Cvar_Set("g_paused", "0");
     process.init();
     molotov::init();
 	BG_cpuUpdate();
@@ -2181,6 +2277,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// Reset static entity free list to prevent stale data from previous map loads
 	G_ResetEntityFreeList();
+    for (int slot = 0; slot < MAX_CLIENTS; ++slot) SEngine::clearClientDrop(slot);
 
 	// NERVE - SMF - intialize gamestate
 	if (cvars::gameState.ivalue == GS_INITIALIZE)
@@ -2206,10 +2303,6 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
     jxac::Server::init();  // Timers use this map's initialized server time.
     vpnblocker::init();
 
-	// Initialize per-client NCS pending state (no pending sends)
-	for ( i = 0; i < MAX_CLIENTS; i++ ) {
-		level.ncsPendingNext[i] = -1;
-	}
 
 	for( i =0; i < level.numConnectedClients; i++ ) {
 		level.clients[ level.sortedClients[ i ] ].sess.spawnObjectiveIndex = 0;
@@ -2251,7 +2344,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	// RPCS: Store filtercams for connecting clients (sent in G_SendXmodCS)
 	Q_strncpyz( level.rpcsFilterCams, va( "%i", g_filtercams.integer ), sizeof(level.rpcsFilterCams) );
 
-	// Xmod - Watermarking and XCS: Don't broadcast during init.
+	// Xmod - XCS: Don't broadcast during init.
 	// Clients get this data via deferred G_SendXmodCS during ClientBegin.
 	// Broadcasting here during map_restart wastes reliable command buffer slots.
 
@@ -2627,6 +2720,7 @@ void G_ShutdownGame( int restart ) {
 
 	// zinx - realistic hitboxes
 	mdx_cleanup();
+	trap_Cvar_Set("g_paused", "0");
 
 	levelDB.save();
     // userDB.purge();  // Disabled: Using xmod SQLite database instead of legacy user.db
@@ -3896,6 +3990,15 @@ CheckCvars
 */
 void CheckCvars( void ) {
 	static int g_password_lastMod = -1;
+	static bool warnedDebugPassword = false;
+	// ET Legacy prints raw userinfo before dispatching it to the game DLL.
+	const bool debugPassword = g_developer.integer &&
+		((*g_password.string && Q_stricmp(g_password.string, "none")) || *sv_privatepassword.string);
+	if (debugPassword && !warnedDebugPassword) {
+		G_Printf("WARNING: Engine debug logs can expose join or private slot passwords. Use developer 0 on live servers.\n");
+	}
+	warnedDebugPassword = debugPassword;
+
 
     if ( g_password.modificationCount != g_password_lastMod ) {
 		g_password_lastMod = g_password.modificationCount;
@@ -4294,6 +4397,14 @@ Advances the non-player objects in the world
 void G_RunFrame( int levelTime ) {
     stats::frame.sample( 1 );
 
+    // ET Legacy's SV_CheckPaused returns early when cl_paused clears.
+    // A resumed simulation frame proves the engine pause has ended.
+    // Match pauses (g_paused) keep running frames and are independent.
+    if (legacyListenServer && trap_Cvar_VariableIntegerValue("sv_paused") == 1 &&
+        !trap_Cvar_VariableIntegerValue("cl_paused")) {
+        trap_Cvar_Set("sv_paused", "0");
+    }
+
     if (process.pendingReload) {
         // clear
         process.setPendingReload( false );
@@ -4351,10 +4462,10 @@ void G_RunFrame( int levelTime ) {
 	if( level.match_pause == PAUSE_NONE ) {
 		level.timeCurrent = levelTime - level.timeDelta;
 	} else {
+		const int previousDelta = level.timeDelta;
 		level.timeDelta = levelTime - level.timeCurrent;
-		if((level.time % 500) == 0) {
-			// FIXME: set a PAUSE cs and let the client adjust their local starttimes
-			//        instead of this spam
+		// Frames can skip the exact 500 ms boundary, especially at 30 or 60 Hz.
+		if (level.timeDelta / 500 != previousDelta / 500) {
 			trap_SetConfigstring(CS_LEVEL_START_TIME, va("%i", level.startTime + level.timeDelta));
 		}
 	}
@@ -4365,6 +4476,7 @@ void G_RunFrame( int levelTime ) {
 	level.previousTime = level.time;
 	level.time = levelTime;
     G_FlushPlayerProfiles(false);
+    SEngine::processClientDrops();
 
 	msec = level.time - level.previousTime;
 

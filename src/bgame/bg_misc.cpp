@@ -19,6 +19,12 @@ float BG_WeaponScriptValue(int weapon, weaponScriptField_t field, float fallback
     return BG_WeaponScriptHas(weapon, field) ? bg_weaponScripts[weapon].values[field] : fallback;
 }
 
+float BG_WeaponScriptStanceSpread(const playerState_t* ps) {
+    if (ps->eFlags & EF_PRONE) return BG_WeaponScriptValue(ps->weapon, WSF_PRONE_SPREAD, 1.f);
+    if (ps->pm_flags & PMF_DUCKED) return BG_WeaponScriptValue(ps->weapon, WSF_CROUCH_SPREAD, 1.f);
+    return 1.f;
+}
+
 void BG_ApplyWeaponScriptAmmo(int weapon) {
     if (weapon <= WP_NONE || weapon >= WP_NUM_WEAPONS) return;
     ammotable_t& ammo = ammoTableMP[weapon];
@@ -84,8 +90,8 @@ qboolean BG_ParseWeaponScriptInfo(int weapon, const char* info) {
             token[numberEnd - values] = 0;
             double value;
             if (!XmodParseFiniteDecimal(token, value) || !(value >= 0.0 && value <= 65535.0)) return qfalse;
-            if (i >= WSF_HEADSHOT && i <= WSF_GIBBING && value != 0.0 && value != 1.0) return qfalse;
-            if (i != WSF_SPREAD_RATIO && i != WSF_MOVESPEED && value != (int)value) return qfalse;
+            if (BG_WeaponScriptBoolean(i) && value != 0.0 && value != 1.0) return qfalse;
+            if (!BG_WeaponScriptFractional(i) && value != (int)value) return qfalse;
             parsed.values[i] = (float)value;
             values = numberEnd;
         }

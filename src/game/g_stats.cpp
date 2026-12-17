@@ -463,26 +463,26 @@ static bool G_ResetAtMaxXP(gentity_t *ent, float award) {
 	return true;
 }
 
-void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
+float G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 	int oldskill;
 	float totalXP = 0;
 	int i;
 
 	if (!ent || !ent->client || static_cast<unsigned>(skill) >= SK_NUM_SKILLS || !xpScore::finite(points)) {
-		return;
+		return 0;
 	}
 
     // no skill gaining during warmup
 	if( cvars::gameState.ivalue != GS_PLAYING ) {
-		return;
+		return 0;
 	}
 
 	if( ent->client->sess.sessionTeam != TEAM_AXIS && ent->client->sess.sessionTeam != TEAM_ALLIES ) {
-		return;
+		return 0;
 	}
 
 	if( g_gametype.integer == GT_WOLF_LMS ) {
-		return; // Gordon: no xp in LMS
+		return 0; // Gordon: no xp in LMS
 	}
 
 	// Jaybird - capped XP
@@ -494,11 +494,11 @@ void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 		if( totalXP > g_xpMax.integer ) {
 			if( g_xpCap.integer == XPCAP_ALLOWGAIN ) {
 				if( ent->client->sess.skill[skill] >= NUM_SKILL_LEVELS - 1 ) {
-					return;
+					return 0;
 				}
 			}
 			else if( g_xpCap.integer == XPCAP_STOPGAIN ) {
-				return;
+				return 0;
 			}
 			else if( g_xpCap.integer == XPCAP_RESETXP ) {
                 g_clientObjects[ ent->s.number ].xpReset();
@@ -509,9 +509,11 @@ void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 	float &teamXP = level.teamXP[skill][ent->client->sess.sessionTeam - TEAM_AXIS];
 	teamXP = xpScore::add(teamXP, points);
 
-	if (G_ResetAtMaxXP(ent, points)) return;
+	if (G_ResetAtMaxXP(ent, points)) return 0;
 
-	ent->client->sess.skillpoints[skill] = xpScore::add(ent->client->sess.skillpoints[skill], points);
+	const float previous = ent->client->sess.skillpoints[skill];
+	ent->client->sess.skillpoints[skill] = xpScore::add(previous, points);
+	const float awarded = ent->client->sess.skillpoints[skill] - previous;
 
 	if (g_gametype.integer == GT_WOLF_TDM) {
 		if (!(g_TDMOptions.integer & 1))
@@ -535,6 +537,7 @@ void G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 		// TAT - call the new func that encapsulates the skill giving behavior
 		G_UpgradeSkill( ent, skill );
 	}
+	return awarded;
 }
 
 void G_LoseKillSkillPoints( gentity_t *tker, meansOfDeath_t mod, hitRegion_t hr, qboolean splash ) {

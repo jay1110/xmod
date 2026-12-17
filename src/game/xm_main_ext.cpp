@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <bgame/ncs_transport.h>
 #include <game/g_local.h>
 #include <game/xm_main_ext.h>
 #include <game/jxac/jxac_server.h>
@@ -33,6 +34,30 @@ static bool isValidHexString(const char* str, size_t expectedLen) {
 // This is critical for authentication - the authenticate command arrives
 // before the client is fully connected (ent->client may be NULL)
 qboolean OnClientCommand(int clientNum, const char* cmd) {
+    // Ordered reliable barrier: acknowledge only after preceding commands ran.
+    if (!Q_stricmp(cmd, "xmod_cmdbarrier")) {
+        static int mapStart = -1;
+        static int nextReply[MAX_CLIENTS] = {};
+        if (mapStart != level.startTime) {
+            memset(nextReply, 0, sizeof(nextReply));
+            mapStart = level.startTime;
+        }
+        if (clientNum < 0 || clientNum >= level.maxclients || trap_Argc() != 3 ||
+            !g_entities[clientNum].client ||
+            g_entities[clientNum].client->pers.connected != CON_CONNECTED) return qtrue;
+        char epochText[32], sequenceText[32];
+        int epoch = 0, sequence = 0;
+        trap_Argv(1, epochText, sizeof(epochText));
+        trap_Argv(2, sequenceText, sizeof(sequenceText));
+        epoch = XmodNcsParseRequest(epochText);
+        sequence = XmodNcsParseRequest(sequenceText);
+        if (epoch <= 0 || sequence <= 0 ||
+            level.time < nextReply[clientNum]) return qtrue;
+        nextReply[clientNum] = level.time + 100;
+        trap_SendServerCommand(clientNum, va("xmod_cmdack %u %u", epoch, sequence));
+        return qtrue;
+    }
+
 
 	// Handle authenticate command - this is the xmodguid authentication
 	if (Q_stricmp(cmd, "authenticate") == 0) {
@@ -61,6 +86,13 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 
 		// Validate GUID and HWID format (SHA1 hex = 40 chars)
 		if (isValidHexString(guid, xm_auth::GUID_LENGTH) && isValidHexString(hwid, xm_auth::HWID_LENGTH)) {
+            const bool enforceLives = g_gametype.integer != GT_WOLF_LMS &&
+                g_gametype.integer != GT_WOLF_DM && g_enforcemaxlives.integer &&
+                (g_maxlives.integer > 0 || g_axismaxlives.integer > 0 || g_alliedmaxlives.integer > 0);
+            if (enforceLives && !g_clientObjects[clientNum].authenticated && G_FilterMaxLivesPacket(guid)) {
+                trap_DropClient(clientNum, "Max Lives Enforcement Temp Ban. You will be able to reconnect when the next round starts.", 0);
+                return qtrue;
+            }
 			// Check for duplicate xmodguid - reject if another client already authenticated with the same GUID
 			for (int i = 0; i < level.numConnectedClients; i++) {
 				int otherNum = level.sortedClients[i];
@@ -99,6 +131,8 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 			clientObject.authenticated = true;
 			clientObject.authWarningShown = false;
 			xmod::saveClientAuthentication(clientNum);
+            if (enforceLives && ent->client && ent->client->pers.connected == CON_CONNECTED)
+                AddMaxLivesGUID(guid);
 
 			G_LogPrintf("[Auth] Client %d (%s): authenticated successfully (GUID: %.8s..., level: %d)\n",
 				clientNum, clientName, guid, connectedUsers[clientNum]->authLevel);
@@ -265,14 +299,51 @@ qboolean OnClientCommand(int clientNum, const char* cmd) {
 		return qtrue;
 	}
 
+    const bool standaloneAck = !Q_stricmp(cmd, "ncsack");
+    if (standaloneAck || (!Q_stricmp(cmd, "roundhud") && trap_Argc() == 3)) {
+        if (clientNum >= 0 && clientNum < level.maxclients) {
+            char epoch[24], sequence[24];
+            trap_Argv(1, epoch, sizeof(epoch));
+            trap_Argv(2, sequence, sizeof(sequence));
+            auto &sync = level.ncsClient[clientNum];
+            if (sync.supportsAck && sync.awaiting && atoi(epoch) == level.startTime &&
+                atoi(sequence) == sync.awaiting) {
+                sync.awaiting = 0;
+            }
+        }
+        if (standaloneAck) return qtrue;
+    }
+
 	// Handle xmod_request command - client requests NCS/XCS resend
 	// This is needed after vid_restart: the cgame module is reloaded and all
 	// NCS/XCS data is lost, but the server doesn't call ClientBegin again.
 	if (Q_stricmp(cmd, "xmod_request") == 0) {
 		if (clientNum >= 0 && clientNum < MAX_CLIENTS) {
 			// The renderer reloads cgame without a new engine ClientBegin.
-			jxac::Server::clientBegin(clientNum, true);
-			G_SendXmodCS( clientNum );
+			char value[24];
+            trap_Argv(1, value, sizeof(value));
+            const int requestId = trap_Argc() == 1 ? 0 :
+                (trap_Argc() == 2 ? XmodNcsParseRequest(value) : -1);
+            if (requestId < 0) return qtrue;
+            auto &sync = level.ncsClient[clientNum];
+            const bool fresh = XmodNcsNewRequest(requestId, sync.requestId);
+            const bool legacy = requestId == 0 && !sync.requestId &&
+                level.time >= sync.legacyRequestTime;
+            if (fresh || legacy) {
+                jxac::Server::clientBegin(clientNum, true);
+                G_SendXmodCS(clientNum);
+                sync.requestId = requestId;
+                sync.legacyRequestTime = level.time + 2000;
+                // A renderer reload may have discarded the previous ACK marker.
+                sync.markerRetries = 0;
+                sync.nextSendTime = level.time;
+                sync.requestReplyTime = 0;
+            }
+            if (requestId > 0 && requestId == sync.requestId &&
+                level.time >= sync.requestReplyTime) {
+                sync.requestReplyTime = level.time + 1000;
+                trap_SendServerCommand(clientNum, va("xmod_sync_started %d", requestId));
+            }
 		}
 		return qtrue;
 	}

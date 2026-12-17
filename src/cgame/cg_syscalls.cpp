@@ -1,7 +1,9 @@
 // cg_syscalls.c -- this file is only included when building a dll
 // cg_syscalls.asm is included instead when building a qvm
 
-#include <bgame/impl.h> 
+#include <bgame/impl.h>
+#include <bgame/automatic_commands.h>
+#include <cgame/client_command_transport.h>
 #include <cgame/jxac/jxac_antitamper.h>
 
 extern "C" LF_PUBLIC void
@@ -40,7 +42,8 @@ int		trap_Milliseconds( void ) {
 }
 
 void	trap_Cvar_Register( vmCvar_t *vmCvar, const char *varName, const char *defaultValue, int flags ) {
-	Engine::ptr( CG_CVAR_REGISTER, vmCvar, varName, defaultValue, flags );
+	// Bits 14-16 are internal to Xmod and have different meanings in ET Legacy.
+	Engine::ptr( CG_CVAR_REGISTER, vmCvar, varName, defaultValue, flags & ~(CVAR_XMODINFO | CVAR_DELAYED | CVAR_XMODCB_INIT) );
 }
 
 void	trap_Cvar_Update( vmCvar_t *vmCvar ) {
@@ -103,8 +106,33 @@ void	trap_AddCommand( const char *cmdName ) {
 	Engine::ptr( CG_ADDCOMMAND, cmdName );
 }
 
-void	trap_SendClientCommand( const char *s ) {
-	Engine::ptr( CG_SENDCLIENTCOMMAND, s );
+static XmodAutomaticCommands automaticCommands;
+static bool automaticQueueWarning = false;
+void CG_ResetAutomaticCommands() {
+    automaticCommands.reset(static_cast<unsigned>(trap_Milliseconds()));
+    automaticQueueWarning = false;
+}
+void CG_PumpAutomaticCommands() {
+    if (cg.demoPlayback) return;
+    int number, time;
+    trap_GetCurrentSnapshotNumber(&number, &time);
+    const bool acknowledged = !Q_stricmp(Info_ValueForKey(CG_ConfigString(CS_SERVERINFO), "xmod_cmdAck"), "1");
+    automaticCommands.pump(static_cast<unsigned>(trap_Milliseconds()), number, acknowledged,
+        [](const char* command) { Engine::ptr(CG_SENDCLIENTCOMMAND, command); });
+}
+bool CG_AutomaticCommandsReady() { return automaticCommands.canProduce(); }
+void CG_ConfirmAutomaticCommands(unsigned epoch, unsigned sequence) {
+    automaticCommands.confirm(epoch, sequence);
+}
+void trap_SendClientCommand(const char *s) {
+    if (XmodAutomaticCommands::automatic(s)) {
+        if (!automaticCommands.enqueue(s) && !automaticQueueWarning) {
+            automaticQueueWarning = true;
+            trap_Print("[skipnotify]Xmod: automatic command queue full; excess command discarded.\n");
+        }
+        return;
+    }
+    Engine::ptr(CG_SENDCLIENTCOMMAND, s);
 }
 
 void	trap_UpdateScreen( void ) {

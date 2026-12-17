@@ -1,0 +1,25 @@
+<refentry id="cvar.ui_ffa_timelimit">
+<refmeta>
+    <refentrytitle>ui_ffa_timelimit</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>ui_ffa_timelimit</refname>
+    <refpurpose>set the fallback time limit for hosted free-for-all Deathmatch</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>ui_ffa_timelimit</command>
+        <arg><replaceable>minutes</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>0</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>When hosting Deathmatch through Host Game, a positive number of minutes overrides the DM map script. An explicit general host time takes priority. If both values are zero, the map script sets the time.</para>
+    <para>This setting does not affect other game modes or the map console command.</para>
+</refsection>
+</refentry>

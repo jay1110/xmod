@@ -767,9 +767,26 @@ static void Menu_StyleCredits(menuDef_t *menu) {
 	}
 }
 
+// The original ET host menu uses bytes/s. ET Legacy limits UDP downloads in KiB/s.
+static bool UI_UsesLegacyDownloadRate() {
+	char rate[32];
+	DC->getCVarString("sv_dlRate", rate, sizeof(rate));
+	return rate[0] && DC->getCVarValue("//trap_GetValue") > 0;
+}
+
 void Menu_PostParse(menuDef_t *menu) {
 	if (menu == NULL) {
 		return;
+	}
+	if (menu->window.name && !Q_stricmp(menu->window.name, "hostgame_advanced") && UI_UsesLegacyDownloadRate()) {
+		for (int i = 0; i < menu->itemCount; ++i) {
+			itemDef_t *field = menu->items[i];
+			if (!field->cvar || Q_stricmp(field->cvar, "sv_dl_maxRate")) continue;
+			field->cvar = "sv_dlRate";
+			field->text = "UDP Download (KiB/s):";
+			if (field->toolTipData)
+				field->toolTipData->text = "Server UDP download limit in KiB/s (0 = unlimited).";
+		}
 	}
 	if (DC->modernStyle) Menu_StyleCredits(menu);
 	if (menu->fullScreen) {
@@ -1486,18 +1503,16 @@ void Script_ConditionalScript(itemDef_t *item, qboolean *bAbort, char **args) {
 				}
 #endif // !CGAMEDLL
 			} else if( !Q_stricmp( cvar, "ROldModeCheck" ) ) {
-				char r_oldModeStr[256];
-				int r_oldMode;
-				int r_mode = int( DC->getCVarValue( "r_mode" ) );
-
-				DC->getCVarString( "r_oldMode", r_oldModeStr, sizeof(r_oldModeStr) );
-				r_oldMode = atoi(r_oldModeStr);
-
-				if( *r_oldModeStr && r_oldMode != r_mode ) {
+				char oldMode[256], oldFullscreen[256];
+				DC->getCVarString( "r_oldMode", oldMode, sizeof(oldMode) );
+				DC->getCVarString( "r_oldFullscreen", oldFullscreen, sizeof(oldFullscreen) );
+				if( (*oldMode && atoi(oldMode) != int( DC->getCVarValue( "r_mode" ) )) ||
+				    (*oldFullscreen && atoi(oldFullscreen) != int( DC->getCVarValue( "r_fullscreen" ) )) ) {
 					Item_RunScript( item, bAbort, script1 );
 				} else {
-					if( r_oldMode == r_mode ) {
-						trap_Cvar_Set( "r_oldMode", "" );	// clear it
+					if( *oldMode || *oldFullscreen ) {
+						trap_Cvar_Set( "r_oldMode", "" );
+						trap_Cvar_Set( "r_oldFullscreen", "" );
 					}
 					Item_RunScript( item, bAbort, script2 );
 				}
@@ -1670,9 +1685,26 @@ void Script_ClearCvar(itemDef_t *item, qboolean *bAbort, char **args) {
 	}	
 }
  
+// A numeric field can be empty during editing. Reset the binding chosen at menu load.
+static bool UI_HostHasDownloadRate() {
+	const menuDef_t *menu = Menus_FindByName("hostgame_advanced");
+	if (!menu) return false;
+	for (int i = 0; i < menu->itemCount; ++i) {
+		const char *name = menu->items[i]->cvar;
+		if (name && !Q_stricmp(name, "sv_dlRate")) return true;
+	}
+	return false;
+}
+
 void Script_SetCvar(itemDef_t *item, qboolean *bAbort, char **args) {
 	const char *cvar=NULL, *val=NULL;
 	if (String_Parse(args, &cvar) && String_Parse(args, &val)) {
+		const menuDef_t *menu = item ? (const menuDef_t *)item->parent : NULL;
+		if (!Q_stricmp(cvar, "sv_dl_maxRate") && menu && menu->window.name &&
+		    !Q_stricmp(menu->window.name, "hostgame_advanced_default") && UI_HostHasDownloadRate()) {
+			DC->setCVar("sv_dlRate", "100");
+			return;
+		}
 		DC->setCVar(cvar, val);
 	}
 }
@@ -2693,13 +2725,35 @@ static bool Item_CanActivateChoice(itemDef_t *item, int key) {
 	return key == K_ENTER || Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory);
 }
 
+// Only bit 0 enables friendly fire. Other bits configure independent effects.
+static bool UI_IsFriendlyFire(const itemDef_t *item) {
+	return item->cvar && !Q_stricmp(item->cvar, "g_friendlyFire");
+}
+
+static int UI_FriendlyFireEnabled(const itemDef_t *item) {
+	if ( int(DC->getCVarValue("ui_netGameType")) == GT_WOLF_TDM ) {
+		char choice[16];
+		DC->getCVarString("ui_team_friendly", choice, sizeof(choice));
+		if ( !strcmp(choice, "0") || !strcmp(choice, "1") ) {
+			return choice[0] - '0';
+		}
+	}
+	return int(DC->getCVarValue(item->cvar)) & 1;
+}
+
 qboolean Item_CheckBox_HandleKey( itemDef_t *item, int key ) {
 	if (Item_CanActivateChoice(item, key)) {
 		if( key == K_MOUSE1 || key == K_ENTER || key == K_MOUSE2 || key == K_MOUSE3 ) {
 			// ATVI Wolfenstein Misc #462
 			// added the flag to toggle via action script only
 			if( !(item->cvarFlags & CVAR_NOTOGGLE) ) {
-				if( item->type == ITEM_TYPE_TRICHECKBOX ) {
+				if ( UI_IsFriendlyFire(item) ) {
+					if ( int(DC->getCVarValue("ui_netGameType")) == GT_WOLF_TDM ) {
+						DC->setCVar("ui_team_friendly", UI_FriendlyFireEnabled(item) ? "0" : "1");
+					} else {
+						DC->setCVar(item->cvar, va("%d", int(DC->getCVarValue(item->cvar)) ^ 1));
+					}
+				} else if( item->type == ITEM_TYPE_TRICHECKBOX ) {
 					int curvalue = int( DC->getCVarValue( item->cvar )) + 1;
 					if( curvalue > 2 )
 						curvalue = 0;
@@ -2768,6 +2822,7 @@ const char *Item_Multi_Setting(itemDef_t *item) {
 	float value = 0;
 	int i;
 	multiDef_t *multiPtr = (multiDef_t*)item->typeData;
+    if (!multiPtr) return "None Defined";
 	if (multiPtr) {
 		if (multiPtr->strDef) {
 	    DC->getCVarString(item->cvar, buff, sizeof(buff));
@@ -4115,7 +4170,8 @@ void Item_CheckBox_Paint( itemDef_t *item ) {
 	qboolean hasMultiText = qfalse;
 	multiDef_t *multiPtr = (multiDef_t*)item->typeData;
 
-	value = (item->cvar) ? DC->getCVarValue(item->cvar) : 0;
+	value = UI_IsFriendlyFire(item) ? UI_FriendlyFireEnabled(item) :
+	        (item->cvar) ? DC->getCVarValue(item->cvar) : 0;
 
 	if (item->window.flags & WINDOW_HASFOCUS && item->window.flags & WINDOW_FOCUSPULSE) {
 		lowLight[0] = 0.8 * parent->focusColor[0]; 
@@ -4219,7 +4275,6 @@ void Item_Multi_Paint(itemDef_t *item) {
 
 typedef struct {
 	char	*command;
-	int		id;
 	int		defaultbind1_right;
 	int		defaultbind2_right;
 	int		defaultbind1_left;
@@ -5625,28 +5680,33 @@ Item_ValidateTypeData
 ===============
 */
 void Item_ValidateTypeData(itemDef_t *item) {
-	if (item->typeData) {
-		return;
-	}
+    if (item->typeData) return;
 
-	if (item->type == ITEM_TYPE_LISTBOX) {
-		item->typeData = UI_Alloc(sizeof(listBoxDef_t));
-		memset(item->typeData, 0, sizeof(listBoxDef_t));
-	} else if (item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD || item->type == ITEM_TYPE_YESNO || item->type == ITEM_TYPE_BIND || item->type == ITEM_TYPE_SLIDER || item->type == ITEM_TYPE_TEXT) {
-		item->typeData = UI_Alloc(sizeof(editFieldDef_t));
-		memset(item->typeData, 0, sizeof(editFieldDef_t));
-		if (item->type == ITEM_TYPE_EDITFIELD) {
-			if (!((editFieldDef_t *) item->typeData)->maxPaintChars) {
-				((editFieldDef_t *) item->typeData)->maxPaintChars = MAX_EDITFIELD;
-			}
-		}
-	} else if ( item->type == ITEM_TYPE_MULTI || item->type == ITEM_TYPE_CHECKBOX || item->type == ITEM_TYPE_TRICHECKBOX ) {
-		item->typeData = UI_Alloc(sizeof(multiDef_t));
-	} else if (item->type == ITEM_TYPE_MODEL) {
-		item->typeData = UI_Alloc(sizeof(modelDef_t));
-	} else if (item->type == ITEM_TYPE_MENUMODEL) {
-		item->typeData = UI_Alloc(sizeof(modelDef_t));
-	}
+    size_t size = 0;
+    switch (item->type) {
+    case ITEM_TYPE_LISTBOX: size = sizeof(listBoxDef_t); break;
+    case ITEM_TYPE_EDITFIELD:
+    case ITEM_TYPE_NUMERICFIELD:
+    case ITEM_TYPE_YESNO:
+    case ITEM_TYPE_BIND:
+    case ITEM_TYPE_SLIDER:
+    case ITEM_TYPE_TEXT: size = sizeof(editFieldDef_t); break;
+    case ITEM_TYPE_MULTI:
+    case ITEM_TYPE_CHECKBOX:
+    case ITEM_TYPE_TRICHECKBOX: size = sizeof(multiDef_t); break;
+    case ITEM_TYPE_MODEL:
+    case ITEM_TYPE_MENUMODEL: size = sizeof(modelDef_t); break;
+    default: return;
+    }
+
+    void *data = UI_Alloc((int)size);
+    if (!data) return;
+    // Theme changes reuse this arena. In particular, undefinedStr and count
+    // must not retain pointers/values from the previous menu allocation.
+    memset(data, 0, size);
+    item->typeData = data;
+    if (item->type == ITEM_TYPE_EDITFIELD)
+        ((editFieldDef_t *)data)->maxPaintChars = MAX_EDITFIELD;
 }
 
 /*
@@ -6338,7 +6398,10 @@ qboolean ItemParse_cvar( itemDef_t *item, int handle ) {
 		return qfalse;
 	}
 	Q_strlwr( (char *)item->cvar );
-	if (item->typeData) {
+	if (item->typeData && (item->type == ITEM_TYPE_EDITFIELD ||
+        item->type == ITEM_TYPE_NUMERICFIELD || item->type == ITEM_TYPE_YESNO ||
+        item->type == ITEM_TYPE_BIND || item->type == ITEM_TYPE_SLIDER ||
+        item->type == ITEM_TYPE_TEXT)) {
 		editPtr = (editFieldDef_t*)item->typeData;
 		editPtr->minVal = -1;
 		editPtr->maxVal = -1;

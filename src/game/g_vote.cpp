@@ -180,7 +180,13 @@ void G_voteFlags(void)
 		if(trap_Cvar_VariableIntegerValue(voteToggles[i].pszCvar) == 0) flags |= voteToggles[i].flag;
 	}
 
-	if(flags != voteFlags.integer) trap_Cvar_Set("voteFlags", va("%d", flags));
+	if (!g_allowvote.integer) flags = VOTING_DISABLED;
+	if (flags != voteFlags.integer) {
+		trap_Cvar_Set("voteFlags", va("%d", flags));
+		trap_Cvar_Update(&voteFlags);
+	}
+	if (trap_Cvar_VariableIntegerValue("g_voteFlags") != flags)
+		trap_Cvar_Set("g_voteFlags", va("%d", flags));
 }
 
 // Prints specific callvote command help description.

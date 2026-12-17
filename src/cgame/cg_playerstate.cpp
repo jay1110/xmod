@@ -403,7 +403,7 @@ CG_CheckLocalSounds( playerState_t *ps, playerState_t *ops )
 
         ///////////////////////////////////////////////////////////////////
 
-        if ((h[HOLDABLE_HIT] & 0x000f) > (oh[HOLDABLE_HIT] & 0x000f))
+        if ((h[HOLDABLE_HIT] & 0x000f) != (oh[HOLDABLE_HIT] & 0x000f))
             trap_S_StartLocalSound( cgs.media.hitsound_head, CHAN_LOCAL_SOUND );
 
         if (cg_hitsounds.integer != 2) {
@@ -444,7 +444,8 @@ CG_CheckLocalSounds( playerState_t *ps, playerState_t *ops )
 	}
 
 	// timelimit warnings
-	if ( cgs.timelimit > 0 && cgs.gamestate == GS_PLAYING) {
+	if ( cgs.timelimit > 0 && cgs.gamestate == GS_PLAYING &&
+	     (cgs.gametype != GT_WOLF_TDM || (cgs.tdmFlags & 16)) ) {
 		int		msec;
 
 		msec = cg.time - cgs.levelStartTime;

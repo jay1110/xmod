@@ -124,7 +124,6 @@ namespace objects {
     // JXAC Feature toggles (synced to client so they don't send useless data)
     Cvar g_jxacModuleScan         ( "jxac_moduleScan",         "1",              CVAR_ARCHIVE | CVAR_XMODINFO );
     Cvar g_jxacAntiTamper         ( "jxac_antiTamper",         "1",              CVAR_ARCHIVE | CVAR_XMODINFO );
-    Cvar g_jxacCheckSpeedhack     ( "jxac_checkSpeedhack",     "0",              CVAR_ARCHIVE );
     
     // JXAC CVAR Scanner CVARs
     Cvar g_jxacCvarScan           ( "jxac_cvarScan",           "0",              CVAR_ARCHIVE );

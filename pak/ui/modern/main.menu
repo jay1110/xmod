@@ -50,7 +50,7 @@ menuDef {
 			( "clearFocus ; open vid_confirm" )
 			( "clearFocus" )
 
-		conditionalscript cl_autoupdate 1
+		conditionalscript cl_autoupdate 0
 			( "checkautoupdate" )
 			( "clearFocus" )
 	}
@@ -64,7 +64,7 @@ menuDef {
     itemDef { name "title" rect 48 120 250 25 text "MAIN" textfont UI_FONT_ARIBLK_27 textscale .45 textaligny 19 forecolor .96 .73 .27 1 visible 1 decoration }
     itemDef { name "navigation" rect 36 147 120 229 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/panel" visible 1 decoration }
     itemDef { name "icon_multiplayer" rect 57 162 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/multiplayer" forecolor .94 .75 .27 .9 visible 1 decoration }
-    MENU_LINK(157.5, "PLAY ONLINE", close main ;  uiScript UpdateFilter ; uiScript ServerSortDown 4 ; open playonline)
+    MENU_LINK(157.5, "PLAY ONLINE", close main ;  uiScript UpdateFilter ; open playonline)
     itemDef { name "icon_host" rect 57 186 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/host" forecolor .94 .75 .27 .9 visible 1 decoration }
     MENU_LINK(181.5, "HOST GAME", close main ;  uiScript loadArenas ; uiScript initHostGameFeatures ; open hostgame)
     itemDef { name "icon_folder" rect 57 210 11.25 11.25 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/icons/folder" forecolor .94 .75 .27 .9 visible 1 decoration }

@@ -73,6 +73,7 @@ void setClientNospamLastChat(int clientNum, time_t lastChat);
 // Returns true if allowed, false if rate-limited
 bool isClientNospamAllowed(int clientNum);
 bool clientIsFlooding(int clientNum);
+bool checkClientFlood(int clientNum);
 bool checkClientNospam(int clientNum);
 bool saveClientNospam(int clientNum, time_t expiry);
 

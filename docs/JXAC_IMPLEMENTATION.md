@@ -243,23 +243,6 @@ The following features have framework/placeholder code but require full implemen
 - Reports violation with JXAC_VIOLATION_AIMBOT after threshold
 - Foundation for headshot ratio tracking (requires hit zone data)
 
-#### Speedhack Detection
-**Status**: ✅ **IMPLEMENTED** - Server-side movement validation active
-**What's completed**:
-- ✅ Position delta tracking between frames
-- ✅ Speed calculation (units per second)
-- ✅ Maximum speed validation with tolerance
-- ✅ Violation reporting on impossible speeds
-- ✅ Bot filtering
-- ✅ Network jitter tolerance (10% allowance)
-
-**Current behavior**:
-- Checks every 100ms for all connected players
-- Calculates actual movement speed from position deltas
-- Compares against maximum allowed speed (base * 1.5 for sprint + 10% tolerance)
-- Reports violation with JXAC_VIOLATION_SPEEDHACK
-- Accounts for legitimate speed modifiers
-
 ### 5. Checksum Validation
 **Status**: Not implemented
 **What's needed**:
@@ -278,7 +261,6 @@ jxac_screenshotQuality  (default: 85)             - Screenshot JPG quality (1-10
 jxac_screenshotPath     (default: "jxac/screenshots/") - Screenshot storage path
 jxac_checkCvars         (default: 1)              - Enable CVAR checking
 jxac_checkWallhack      (default: 1)              - Enable wallhack detection
-jxac_checkSpeedhack     (default: 0)              - Reserved for compatibility
 jxac_autoBan            (default: 0)              - Auto-ban on detection
 jxac_autoKick           (default: 1)              - Auto-kick on detection
 jxac_logFile            (default: "jxac/jxac.log") - Violation log path relative to fs_homepath/fs_game
@@ -350,7 +332,6 @@ All CVARs are archived (saved to config) and can be modified via server.cfg or c
 7. **Cheat Detection Heuristics**
    - ⏳ Implement wallhack detection
    - ⏳ Add aimbot detection
-   - ⏳ Implement speedhack detection
 
 8. **Checksum Validation**
    - ⏳ Calculate and validate pk3 checksums

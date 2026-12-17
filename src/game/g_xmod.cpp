@@ -1457,7 +1457,10 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     Info_SetValueForKey( cs2, "csd", va("%d", cvars::bg_crouchStandDelay.ivalue) );
     Info_SetValueForKey( cs2, "scd", va("%d", cvars::bg_standCrouchDelay.ivalue) );
     Info_SetValueForKey( cs2, "C", cvars::bg_weaponsenable.svalue );
-    Info_SetValueForKey(cs2, "knife", g_knifeonly.integer ? "1" : "0");
+    // Match the spawn inventory priority used by SetWolfSpawnWeapons.
+    const bool knifeLoadout = g_knifeonly.integer && !cvars::bg_rifleGrenadeWar.ivalue &&
+        !(cvars::bg_sniperWar.ivalue && g_sniperWarOptions.integer >= 0);
+    Info_SetValueForKey(cs2, "knife", knifeLoadout ? "1" : "0");
 
     // g_noReload and g_noCharge for bgame
     Info_SetValueForKey( cs2, "D", cvars::g_noReload.svalue );
@@ -1474,7 +1477,6 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
     // Replicate the effective renderer-check gate so toggling either setting
     // also resets the client's one-report latch instead of discarding a report.
     Info_SetValueForKey( cs2, "I", (cvars::g_jxacAntiTamper.ivalue && cvars::g_jxacCheckWallhack.ivalue) ? "1" : "0" );
-    Info_SetValueForKey( cs2, "J", cvars::g_jxacCheckSpeedhack.svalue );  // Speedhack check enabled
 
 	// "K" is taken!!! (shit code -> shit fixes)
 
@@ -1528,17 +1530,28 @@ void G_SendXmodCS( int clientNum ) {
     // Mark this client for deferred XCS + NCS sends
     jxac::Server::queueForcedCvars(clientNum);
     level.xcsPendingPhase[clientNum] = 0;
-    level.ncsPendingNext[clientNum] = 0;
+    auto &sync = level.ncsClient[clientNum];
+    char info[MAX_INFO_STRING];
+    trap_GetUserinfo(clientNum, info, sizeof(info));
+    sync.supportsAck = !strcmp(Info_ValueForKey(info, "ncsproto"), "1") ? qtrue : qfalse;
+    sync.supportsBatch = sync.supportsAck && !strcmp(Info_ValueForKey(info, "ncsbatch"), "1") ? qtrue : qfalse;
+    // Keep an outstanding block across resync requests; its ACK releases the new scan.
+    if (!sync.supportsAck) sync.awaiting = 0;
+    sync.cursor = 0;
+    sync.remaining = 0;
+    for (int i = 0; i < NCS_MAX; ++i) {
+        sync.pending[i] = sync.pending[i] || level.ncs[i][0];
+        sync.remaining += sync.pending[i];
+    }
 }
 
 // XCS phases for per-frame incremental sending.
-// Phases 0-3 are fixed commands; phases 4+ are weapon scripts (one per weapon index);
+// Phases 0-2 are fixed commands; phases 3+ are weapon scripts (one per weapon index);
 // after all weapons, remaining fixed commands are sent.
 #define XCS_PHASE_CS1       0
 #define XCS_PHASE_CS2       1
 #define XCS_PHASE_SKILLS    2
-#define XCS_PHASE_WATERMARK 3
-#define XCS_PHASE_WEAPONS   4  // phases 4 through 4+WP_NUM_WEAPONS-1
+#define XCS_PHASE_WEAPONS   3  // phases 3 through 3+WP_NUM_WEAPONS-1
 #define XCS_PHASE_MAPXP_A   (XCS_PHASE_WEAPONS + WP_NUM_WEAPONS)
 #define XCS_PHASE_MAPXP_B   (XCS_PHASE_MAPXP_A + 1)
 #define XCS_PHASE_CHARGE    (XCS_PHASE_MAPXP_B + 1)
@@ -1589,15 +1602,6 @@ static int G_SendXcsPhased( int clientNum ) {
                 skillLevels[i][4], skillLevels[i][5]));
         }
         trap_SendServerCommand( clientNum, va("xcs s \"%s\"", info) );
-        sent = 1;
-        break;
-    }
-    case XCS_PHASE_WATERMARK: {
-        char wm[MAX_INFO_STRING] = { '\0' };
-        Info_SetValueForKey( wm, "wmFA", va("%i", g_watermarkFadeAfter.integer));
-        Info_SetValueForKey( wm, "wmFT", va("%i", g_watermarkFadeTime.integer));
-        Info_SetValueForKey( wm, "wmFN", g_watermark.string );
-        trap_SendServerCommand( clientNum, va("xcs m \"%s\"", wm) );
         sent = 1;
         break;
     }
@@ -1666,10 +1670,10 @@ G_ProcessPendingCommands
 ----------------
 Called every server frame from G_RunFrame.
 Processes all deferred reliable commands with per-client throttling:
-1. CS_PLAYERS dirty flags → trap_SetConfigstring (max 4 per frame total)
+1. CS_PLAYERS dirty flags: update at most two player slots per frame
 2. Per-client XCS pending → sends xcs commands when throttle allows
 3. Per-client NCS pending → sends ncs entries when throttle allows
-4. NCS dirty flags → broadcasts runtime changes to completed clients
+4. NCS dirty flags queue the latest value for each connected human client.
 
 Limited to CMDS_PER_CLIENT_PER_FRAME reliable commands per client per frame
 to prevent "CL_GetServerCommand: a reliable command was cycled out".
@@ -1699,65 +1703,102 @@ void G_ProcessPendingCommands( void ) {
         }
     }
 
+    // Mark current values per recipient, even while an earlier block awaits its ACK.
+    for (int i = 0; i < NCS_MAX; ++i) {
+        if (!level.ncsDirty[i]) continue;
+        level.ncsDirty[i] = qfalse;
+        for (int c = 0; c < level.maxclients; ++c) {
+            auto &sync = level.ncsClient[c];
+            if (level.clients[c].pers.connected == CON_CONNECTED &&
+                !(g_entities[c].r.svFlags & SVF_BOT) && !sync.pending[i]) {
+                sync.pending[i] = 1;
+                ++sync.remaining;
+            }
+        }
+    }
+
     // Part 2: Process per-client deferred sends (XCS + NCS)
     for ( int c = 0; c < level.maxclients; c++ ) {
         if ( level.clients[c].pers.connected != CON_CONNECTED ) {
             level.xcsPendingPhase[c] = -1;
-            level.ncsPendingNext[c] = -1;
+            memset(&level.ncsClient[c], 0, sizeof(level.ncsClient[c]));
             continue;
         }
 
         int budget = CMDS_PER_CLIENT_PER_FRAME;
         budget -= jxac::Server::sendPendingForcedCvar(c);
 
-        // 2a: Send XCS commands incrementally (one per call, phased)
-        // Empty phases (no weapon scripts, no data) are skipped without consuming budget.
-        // Loop is bounded by XCS_PHASE_DONE (~60 phases max).
-        while ( level.xcsPendingPhase[c] >= 0 && budget > 0 ) {
-            budget -= G_SendXcsPhased( c );
+        auto &sync = level.ncsClient[c];
+        if (budget <= 0 || (g_entities[c].r.svFlags & SVF_BOT)) continue;
+        if (sync.awaiting) {
+            // Engine flood protection can discard a client command. Repeat only
+            // the marker twice, never the resources. The normal roundhud ACK
+            // also confirms this block; a stalled client cannot grow this queue forever.
+            if (sync.markerRetries < 2 && level.time >= sync.nextSendTime) {
+                ++sync.markerRetries;
+                trap_SendServerCommand(c, va("ncsblock %d %d", level.startTime, sync.awaiting));
+                sync.nextSendTime = level.time + 2000;
+            }
+            continue;
+        }
+        if ((!sync.remaining && level.xcsPendingPhase[c] < 0) ||
+            (!sync.supportsAck && level.time < sync.nextSendTime)) continue;
+        // Bound the combined XCS/NCS window. At most four 1022-byte data
+        // commands may await acknowledgement, leaving room for snapshots and chat.
+        const int blockSize = 4;
+        while (level.xcsPendingPhase[c] >= 0 && budget > 1 && sync.blockEntries < blockSize) {
+            const int used = G_SendXcsPhased(c);
+            budget -= used;
+            sync.blockEntries += used;
+            if (used && !sync.supportsAck) break;
+        }
+        if (!sync.supportsAck && sync.blockEntries) {
+            sync.blockEntries = 0;
+            sync.nextSendTime = level.time + 100;
+            continue;
         }
 
-        // 2b: Send pending NCS entries (deferred from G_SendXmodCS)
-        if ( level.ncsPendingNext[c] >= 0 && budget > 0 ) {
-            int sent = 0;
-            int idx = level.ncsPendingNext[c];
-            while ( idx < NCS_MAX && sent < budget ) {
-                if ( level.ncs[idx][0] ) {
-                    trap_SendServerCommand( c, va("ncs %i \"%s\"", idx, level.ncs[idx]) );
-                    sent++;
+        int sent = 0;
+        while (sync.remaining && sent < budget - (sync.supportsAck ? 1 : 0) && sync.blockEntries < blockSize) {
+            int i = sync.cursor;
+            sync.cursor = (i + 1) % NCS_MAX;
+            if (!sync.pending[i]) continue;
+            char command[MAX_STRING_CHARS];
+            Com_sprintf(command, sizeof(command), "ncs %i \"%s\"", i, level.ncs[i]);
+            sync.pending[i] = 0;
+            --sync.remaining;
+            // Keep each reliable command within the original single-command limit.
+            // Older clients accept only the first index/value pair.
+            if (sync.supportsBatch) {
+                size_t used = strlen(command);
+                for (int count = 1; count < 8 && sync.remaining; ++count) {
+                    int next = sync.cursor;
+                    while (!sync.pending[next]) next = (next + 1) % NCS_MAX;
+                    const char *value = level.ncs[next];
+                    if (strpbrk(value, "\"\r\n") || used + strlen(value) + 10 >= sizeof(command)) break;
+                    Com_sprintf(command + used, sizeof(command) - used, " %i \"%s\"", next, value);
+                    used += strlen(command + used);
+                    sync.cursor = (next + 1) % NCS_MAX;
+                    sync.pending[next] = 0;
+                    --sync.remaining;
                 }
-                idx++;
             }
-            if ( idx >= NCS_MAX ) {
-                level.ncsPendingNext[c] = -1;  // done
-            } else {
-                level.ncsPendingNext[c] = idx;  // continue next frame
-            }
+            trap_SendServerCommand(c, command);
+            ++sent;
+            if (!sync.supportsAck) break;
+            ++sync.blockEntries;
         }
-    }
-
-    // Part 3: Process dirty NCS entries (runtime changes like fireteam/OID updates)
-    // These only go to clients that have COMPLETED their initial load (ncsPendingNext < 0).
-    // Clients still receiving deferred data won't get these - they'll receive the updated
-    // values when their pending scan reaches those indices (since ncs[] is already updated).
-    // Throttled to NCS_DIRTY_PER_FRAME to prevent reliable command buffer overflow when
-    // many NCS entries change at once (e.g. fireteam reshuffles, multiple OID updates).
-    {
-        int dirtyProcessed = 0;
-        for ( int i = 0; i < NCS_MAX && dirtyProcessed < NCS_DIRTY_PER_FRAME; i++ ) {
-            if ( !level.ncsDirty[i] ) {
-                continue;
-            }
-            level.ncsDirty[i] = qfalse;
-            dirtyProcessed++;
-
-            const char *cmd = va( "ncs %i \"%s\"", i, level.ncs[i] );
-            for ( int c = 0; c < level.maxclients; c++ ) {
-                if ( level.clients[c].pers.connected == CON_CONNECTED
-                     && level.ncsPendingNext[c] < 0 ) {
-                    trap_SendServerCommand( c, cmd );
-                }
-            }
+        // Reliable ordering ensures resource registration precedes the ACK.
+        if (sync.supportsAck) {
+            if ((sync.remaining || level.xcsPendingPhase[c] >= 0) && sync.blockEntries < blockSize) continue;
+            if (!sync.blockEntries) continue;
+            sync.blockEntries = 0;
+            sync.awaiting = ++level.ncsSequence;
+            sync.markerRetries = 0;
+            sync.nextSendTime = level.time + 2000;
+            trap_SendServerCommand(c, va("ncsblock %d %d", level.startTime, sync.awaiting));
+        } else {
+            sync.nextSendTime = level.time + 100;
         }
     }
 }
@@ -2440,6 +2481,7 @@ qboolean IsReflectable( int mod ) {
 }
 
 void G_TeamDamageRestriction( gentity_t *ent ) {
+	bool counted[WS_MAX] = {};
 	int friendly = 0;
 	int hits = 0;
 	int i;
@@ -2454,9 +2496,10 @@ void G_TeamDamageRestriction( gentity_t *ent ) {
 		if( !IsReflectable( i ))
 			continue;
 
-		if(( j = G_weapStatIndex_MOD( i )) == WS_MAX )
+		if(( j = G_weapStatIndex_MOD( i )) >= WS_MAX || counted[j] )
 			continue;
 
+		counted[j] = true;
 		hits += ent->client->sess.aWeaponStats[j].totalHits;
 		friendly += ent->client->sess.aWeaponStats[j].friendlyHits;
 	}

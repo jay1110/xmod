@@ -1,5 +1,6 @@
 #include <game/xp_score.h>
 #include <bgame/impl.h>
+#include <game/kill_xp.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/xmod_globals.h>
 #include <sstream>
@@ -528,6 +529,9 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
 
     const bool isHeadShot = trx.hitvol->zone == AbstractHitVolume::ZONE_HEAD &&
         BG_WeaponScriptValue(actor.gentity.s.weapon, WSF_HEADSHOT, 1) != 0;
+    const bool lethalHeadshot = isHeadShot && ((g_headshot.integer & HEADSHOT_INSTAGIB) ||
+        (cvars::bg_sniperWar.ivalue && (g_sniperWarOptions.integer & 2) &&
+         (mod == MOD_K43_SCOPE || mod == MOD_GARAND_SCOPE)));
     const bool wasAlive = gentity.health > 0;
     const hitRegion_t hr = isHeadShot ? HR_HEAD : HR_BODY;
 
@@ -606,15 +610,8 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
                 take = int( take * 0.8f );  // helmet gives us some protection
         }
 
-        // Sniper war instant kill
-        if (cvars::bg_sniperWar.ivalue && (g_sniperWarOptions.integer & 2)) {
-            if (mod == MOD_K43_SCOPE || mod == MOD_GARAND_SCOPE)
-                take = (GIB_HEALTH * -1) - 1; // Jaybird - code below prevents this from gibbing.
-        }
-
-        // Jaybird - g_headshot
-        if (g_headshot.integer & HEADSHOT_INSTAGIB)
-            take = (GIB_HEALTH * -1) - 1; // Jaybird - code below prevents this from gibbing.
+        if (lethalHeadshot)
+            take = gentity.health > -GIB_HEALTH - 1 ? gentity.health : -GIB_HEALTH - 1;
 
         gclient.ps.eFlags |= EF_HEADSHOT;
 
@@ -631,33 +628,36 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     }
 
     // Reflected friendly fire (FF_SAME_DAMAGE)
-        if( gentity.health > 0 && onSameTeam && (g_friendlyFire.integer & FF_SAME_DAMAGE) && IsReflectable( mod )) {
-                int ffDamage;
+    if( this != &actor && gentity.health > 0 && onSameTeam && (g_friendlyFire.integer & FF_SAME_DAMAGE) && IsReflectable( mod )) {
+            int ffDamage;
 
-                // Percentage based reflect
-                ffDamage = int( take * g_reflectFriendlyFire.value / 100.f );
-                if( ffDamage <= 0 ) {
-                        ffDamage = 0;
-                }
-                actor.gentity.health -= ffDamage;
+            // Percentage based reflect
+            ffDamage = int( take * g_reflectFriendlyFire.value / 100.f );
+            if( ffDamage <= 0 ) {
+                    ffDamage = 0;
+            }
+            actor.gentity.health -= ffDamage;
 
-                // Give them pain!
-                actor.gclient.damage_blood += take;
-                actor.gclient.damage_knockback += knockback;
+            // Give them pain!
+            actor.gclient.damage_blood += take;
+            actor.gclient.damage_knockback += knockback;
 
-                // Set the lasthurt stuff so hitsounds do not replay
-                gclient.lasthurt_mod = mod;
-                gclient.lasthurt_client = actor.slot;
+            // Set the lasthurt stuff so hitsounds do not replay
+            gclient.lasthurt_mod = mod;
+            gclient.lasthurt_client = actor.slot;
 
-                // Kill the player if necessary
-                if( actor.gentity.health <= 0 ) {
-                        actor.gentity.deathType = MOD_REFLECTED_FF;
-                        actor.gentity.enemy = &actor.gentity;
-                        if( actor.gentity.die ) {
-                                actor.gentity.die( &actor.gentity, &actor.gentity, &actor.gentity, ffDamage, MOD_REFLECTED_FF );
-                        }
-                }
-        }
+            // Kill the player if necessary
+            if( actor.gentity.health <= 0 ) {
+                    actor.gentity.deathType = MOD_REFLECTED_FF;
+                    actor.gentity.enemy = &actor.gentity;
+                    if( actor.gentity.die ) {
+                            actor.gentity.die( &actor.gentity, &actor.gentity, &actor.gentity, ffDamage, MOD_REFLECTED_FF );
+                    }
+            }
+    }
+
+    if (this != &actor && onSameTeam && (g_friendlyFire.integer & FF_HALF_DAMAGE))
+        take /= 2;
 
     // add to the damage inflicted on a player this frame
     // the total will be turned into screen blends and view angle kicks
@@ -690,7 +690,7 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     if (gentity.health <= GIB_HEALTH && BG_WeaponScriptValue(actor.gentity.s.weapon, WSF_GIBBING, G_WeaponIsExplosive(meansOfDeath_t(mod)) ? 1 : 0) == 0)
         gentity.health = GIB_HEALTH + 1;
 
-    if (g_damagexp.integer && !onSameTeam) {
+    if (g_damagexp.integer && !onSameTeam && G_AllowCombatXP(&gclient)) {
         // Jaybird - give them some per hit
         // They get 1 XP per 50 damage, so multiple .02 * take
         int skill = G_SkillForMOD( mod );
@@ -698,7 +698,7 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
             G_AddSkillPoints( &actor.gentity, skillType_t(skill), take * 0.02f );
     }
 
-    if (take > 190 && BG_WeaponScriptValue(actor.gentity.s.weapon, WSF_GIBBING, 1) != 0)
+    if (!lethalHeadshot && take > 190 && BG_WeaponScriptValue(actor.gentity.s.weapon, WSF_GIBBING, 1) != 0)
         gentity.health = GIB_HEALTH - 1;
 
     if (gentity.health <= 0) {
@@ -724,7 +724,7 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
             gentity.sound2to1 = mod;
             gentity.sound2to3 = 0;
 
-            if (!onSameTeam)
+            if (!onSameTeam && G_AllowCombatXP(&gclient))
                 G_AddKillSkillPoints( &actor.gentity, meansOfDeath_t(mod), hr, qfalse );
 
             if (gentity.health < -999)
@@ -766,33 +766,6 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
     // Ridah, this needs to be done last, incase the health is altered in one of the event calls
     gclient.ps.stats[STAT_HEALTH] = gentity.health;
 
-    // Reflected friendly fire (FF_SAME_DAMAGE)
-    if (gentity.health > 0 && onSameTeam && (g_friendlyFire.integer & FF_SAME_DAMAGE) && IsReflectable( mod )) {
-        int ffDamage;
-
-        // Percentage based reflect
-        ffDamage = int( take * g_reflectFriendlyFire.value / 100.f );
-        if (ffDamage <= 0)
-            ffDamage = 0;
-        actor.gentity.health -= ffDamage;
-
-        // Give them pain!
-        actor.gclient.damage_blood += take;
-        actor.gclient.damage_knockback += knockback;
-
-        // Set the lasthurt stuff so hitsounds do not replay
-        gclient.lasthurt_mod = mod;
-        gclient.lasthurt_client = actor.slot;
-
-        // Kill the player if necessary
-        if( actor.gentity.health <= 0 ) {
-            actor.gentity.deathType = MOD_REFLECTED_FF;
-            actor.gentity.enemy = &actor.gentity;
-            if( actor.gentity.die ) {
-                actor.gentity.die( &actor.gentity, &actor.gentity, &actor.gentity, ffDamage, MOD_REFLECTED_FF );
-            }
-        }
-    }
 }
 
 ///////////////////////////////////////////////////////////////////////////////

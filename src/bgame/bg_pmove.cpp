@@ -3413,7 +3413,7 @@ void PM_AdjustAimSpreadScale( void ) {
 		break;
 	}
 
-	if (wpnScale) {
+	if (wpnScale || BG_WeaponScriptHas(pm->ps->weapon, WSF_SPREAD_RATIO)) {
         if (cvars::bg_misc.ivalue & MISC_REALAIMSPREAD) {
             if (pml.ladder) {
                 wpnScale *= 1.25f;
@@ -3455,23 +3455,27 @@ void PM_AdjustAimSpreadScale( void ) {
                 wpnScale *= 0.50f;
         }
 
-		decrease = (cmdTime * AIMSPREAD_DECREASE_RATE) / wpnScale;
+		wpnScale = BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_RATIO, wpnScale);
+        // A zero spread ratio means immediate recovery, without division by zero.
+        if (wpnScale <= 0.f) wpnScale = .0001f;
+        decrease = (cmdTime * AIMSPREAD_DECREASE_RATE) / wpnScale;
 
 		viewchange = 0;
 		// take player movement into account (even if only for the scoped weapons)
 		// TODO: also check for jump/crouch and adjust accordingly
-		if(BG_IsScopedWeapon(pm->ps->weapon)) {
+		if(BG_WeaponScriptValue(pm->ps->weapon, WSF_VELOCITY_SPREAD, BG_IsScopedWeapon(pm->ps->weapon) ? 1.f : 0.f)) {
 			for(i = 0; i < 2; i++) {
 				viewchange += fabs(pm->ps->velocity[i]);
 			}
-		} else {
+		}
+        if (BG_WeaponScriptValue(pm->ps->weapon, WSF_VIEW_SPREAD, BG_IsScopedWeapon(pm->ps->weapon) ? 0.f : 1.f)) {
 			// take player view rotation into account
 			for( i = 0; i < 2; i++ ) {
 				viewchange += fabs( SHORT2ANGLE(pm->cmd.angles[i]) - SHORT2ANGLE(pm->oldcmd.angles[i]) );
 			}
 		}
 
-		viewchange = (float)viewchange / cmdTime;	// convert into this movement for a second
+		viewchange = cmdTime > 0.f ? (float)viewchange / cmdTime : 0.f;	// convert into this movement for a second
 		viewchange -= AIMSPREAD_VIEWRATE_MIN / wpnScale;
 		if (viewchange <= 0) {
 			viewchange = 0;
@@ -4138,18 +4142,22 @@ static void PM_Weapon( void ) {
 		if( deltaTime > pm->pmext->weapRecoilDuration )
 			deltaTime = pm->pmext->weapRecoilDuration;
 
+        const bool customRecoil = BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_DURATION) ||
+            BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_YAW) || BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_PITCH);
 		for( i = pm->pmext->lastRecoilDeltaTime; i < deltaTime; i += 15 ) {
+            int recoilSeed = (int)((unsigned)pm->pmext->weapRecoilTime * 1664525u + (unsigned)i);
 			if( pm->pmext->weapRecoilPitch > 0.f ) {
 				muzzlebounce[PITCH] -= 2*pm->pmext->weapRecoilPitch*cos(2.5*(i)/pm->pmext->weapRecoilDuration);
-				muzzlebounce[PITCH] -= 0.25*random()*(1.0f-(i)/pm->pmext->weapRecoilDuration);
+				muzzlebounce[PITCH] -= 0.25*(customRecoil ? Q_random(&recoilSeed) : random())*(1.0f-(i)/pm->pmext->weapRecoilDuration);
 			}
 
 			if( pm->pmext->weapRecoilYaw > 0.f ) {
 				muzzlebounce[YAW] += 0.5*pm->pmext->weapRecoilYaw*cos(1.0-(i)*3/pm->pmext->weapRecoilDuration);
-				muzzlebounce[YAW] += 0.5*crandom()*(1.0f-(i)/pm->pmext->weapRecoilDuration);
+				muzzlebounce[YAW] += 0.5*(customRecoil ? Q_crandom(&recoilSeed) : crandom())*(1.0f-(i)/pm->pmext->weapRecoilDuration);
 			}
 		}
 
+        const int nextRecoilStep = i;
 		// set the delta angle
 		for( i = 0; i < 3; i++ ) {
 			int cmdAngle;
@@ -4163,7 +4171,7 @@ static void PM_Weapon( void ) {
 			pm->pmext->weapRecoilTime = 0;
 			pm->pmext->lastRecoilDeltaTime = 0;
 		} else {
-			pm->pmext->lastRecoilDeltaTime = deltaTime;
+			pm->pmext->lastRecoilDeltaTime = customRecoil ? nextRecoilStep : deltaTime;
 		}
 	}
 
@@ -5245,6 +5253,16 @@ static void PM_Weapon( void ) {
 		break;
 	}
 
+    if (BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_DURATION) ||
+        BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_YAW) || BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_PITCH)) {
+        const double phase = cos((double)pm->cmd.serverTime);
+        pm->pmext->weapRecoilDuration = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_DURATION, pm->pmext->weapRecoilDuration);
+        pm->pmext->weapRecoilYaw = (float)(phase * BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_YAW, 0.f));
+        pm->pmext->weapRecoilPitch = (float)(fabs(phase) * BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_PITCH, 0.f));
+        pm->pmext->weapRecoilTime = pm->pmext->weapRecoilDuration > 0 ? pm->cmd.serverTime : 0;
+        pm->pmext->lastRecoilDeltaTime = 0;
+    }
+
 	if (pm->pmext->weapRecoilTime && pm->skill[SK_LIGHT_WEAPONS] >= 5 && cvars::bg_sk5_lightweap.ivalue & SK5_LWP_RECOIL)
 		pm->pmext->weapRecoilDuration = int( pm->pmext->weapRecoilDuration * SK5G_RECOIL_FACTOR );
 
@@ -5264,6 +5282,11 @@ static void PM_Weapon( void ) {
 	// add the recoil amount to the aimSpreadScale
 //	pm->ps->aimSpreadScale += 3.0*aimSpreadScaleAdd;
 //	if (pm->ps->aimSpreadScale > 255) pm->ps->aimSpreadScale = 255;
+    if (BG_WeaponScriptHas(pm->ps->weapon, WSF_SPREAD_ADD) || BG_WeaponScriptHas(pm->ps->weapon, WSF_SPREAD_ADD_RAND)) {
+        const int range = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_ADD_RAND, 0);
+        unsigned seed = (unsigned)pm->cmd.serverTime * 1664525u + (unsigned)pm->ps->weapon * 1013904223u;
+        aimSpreadScaleAdd = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_ADD, 0) + (range > 0 ? (int)(seed % range) : 0);
+    }
 	pm->ps->aimSpreadScaleFloat += 3.0*aimSpreadScaleAdd;
 	if (pm->ps->aimSpreadScaleFloat > 255)
 		pm->ps->aimSpreadScaleFloat = 255;

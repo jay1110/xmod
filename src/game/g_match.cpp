@@ -124,6 +124,7 @@ void G_delayPrint(gentity_t *dpent)
 					fFree = qfalse;
 				} else {
 					level.match_pause = PAUSE_NONE;
+					trap_Cvar_Set("g_paused", "0");
 
 #if 0 // moved to cgame for audio/visual rendering
 					G_globalSound("sound/osp/fight.wav");
@@ -179,6 +180,8 @@ static char *pszDPInfo[] = {
 
 void G_spawnPauseInfo()
 {
+	// Both team and referee pauses remain active through the resume countdown.
+	trap_Cvar_Set("g_paused", "1");
 	const int nextNotice = level.time + pauseNoticeDelay(match_timeoutlength.integer * 1000.0);
 	// A referee can end the previous timeout before its next scheduled notice.
 	gentity_t *notice = NULL;
@@ -512,7 +515,7 @@ void G_parseStats(char *pszStatsInfo)
 	const char *tmp = pszStatsInfo;
 	unsigned int i, dwWeaponMask, dwClientID = atoi(pszStatsInfo);
 
-	if(dwClientID < 0 || dwClientID > MAX_CLIENTS) return;
+	if(dwClientID >= MAX_CLIENTS) return;
 
 	cl = &level.clients[dwClientID];
 
@@ -524,6 +527,7 @@ void G_parseStats(char *pszStatsInfo)
 		if(dwWeaponMask & (1 << i)) {
 			GETVAL(cl->sess.aWeaponStats[i].hits);
 			GETVAL(cl->sess.aWeaponStats[i].atts);
+			GETVAL(cl->sess.aWeaponStats[i].subshots);
 			GETVAL(cl->sess.aWeaponStats[i].kills);
 			GETVAL(cl->sess.aWeaponStats[i].deaths);
 			GETVAL(cl->sess.aWeaponStats[i].headshots);

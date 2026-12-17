@@ -1347,7 +1347,7 @@ static int _et_GetNumPlayingClients(lua_State* L)
 // et.G_IsVotingEnabled() - Check if voting is enabled
 static int _et_G_IsVotingEnabled(lua_State* L)
 {
-    lua_pushboolean(L, voteFlags.integer != VOTING_DISABLED || customvote::anyConfigured());
+    lua_pushboolean(L, g_allowvote.integer && (voteFlags.integer != VOTING_DISABLED || customvote::anyConfigured()));
     return 1;
 }
 

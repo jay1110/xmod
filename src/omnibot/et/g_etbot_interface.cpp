@@ -5165,6 +5165,7 @@ int Bot_Interface_Init()
 {
 	if(g_OmniBotEnable.integer == 0)
 	{
+		trap_Cvar_Set("omnibot_playing", "0");
 		G_Printf("%s%s\n", S_COLOR_GREEN,
 			"Omni-bot is currently disabled with \"omnibot_enable 0\"");
 		return 1;

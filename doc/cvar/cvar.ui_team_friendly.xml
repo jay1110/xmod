@@ -1,0 +1,25 @@
+<refentry id="cvar.ui_team_friendly">
+<refmeta>
+    <refentrytitle>ui_team_friendly</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>ui_team_friendly</refname>
+    <refpurpose>choose friendly fire for hosted Team Deathmatch</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>ui_team_friendly</command>
+        <arg><replaceable>setting</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>-1</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>Use -1 to inherit g_friendlyFire, 0 to disable friendly fire or 1 to enable it. The Host Game checkbox sets the override in Team Deathmatch. Only the enable bit changes. All other g_friendlyFire flags are preserved. Starting a game saves the resulting g_friendlyFire value as usual.</para>
+    <para>On first load, profiles with a saved ui_team_fraglimit are checked for the old automatic defaults of 20 minutes and friendly fire enabled. These defaults are reset to 0 and -1 respectively. Reapply them after updating if intended. The ui_teamDefaultsMigrated flag records this check.</para>
+</refsection>
+</refentry>

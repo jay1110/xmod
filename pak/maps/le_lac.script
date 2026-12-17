@@ -1,0 +1,6904 @@
+game_manager
+{
+	spawn
+	{
+		wait 200
+		// Ship location and status
+		globalaccum 1 set 0	//Ship location on the spline
+		globalaccum 2 set 1     //Ship status (0=disabled, 1=enabled)
+		globalaccum 3 set 0     //Gun fired at Ship  (0=false, 1=92, 2=113, 3=134, 4=155)
+		globalaccum 4 set 0         // dyno
+		globalaccum 5 bitreset 0		// paradrop allies
+		globalaccum 5 bitreset 1		// paradrop allies2
+		globalaccum 5 bitreset 2
+		globalaccum 5 bitreset 3
+		globalaccum 5 bitreset 4
+		globalaccum 5 bitreset 5
+		globalaccum 6 set 0              // dyno0
+
+		// Game rules
+		wm_axis_respawntime	8
+		wm_allied_respawntime	5
+		wm_number_of_objectives 8
+		wm_set_round_timelimit	35
+		wm_setwinner 0  //axis default winner if time runs out
+// Current main objectives for each team (0=Axis, 1=Allies)
+		wm_set_main_objective 1	0
+		wm_set_main_objective 1	1
+
+// Objective overview status indicators
+//wm_objective_status <objective> <team (0=Axis, 1=Allies)> <status (0=neutral 1=complete 2=failed)>
+
+		wm_objective_status 1 1 0   // steal and escort boat
+		wm_objective_status 1 0 0   // stop boat
+		wm_objective_status 2 1 0   // explosive center island plane
+		wm_objective_status 2 0 0   //  explosive center island plane
+		wm_objective_status 3 1 0   // steal fuel
+		wm_objective_status 3 0 0   // protect fuel
+		wm_objective_status 4 1 0   // canal boat
+		wm_objective_status 4 0 0   // canal boat
+		wm_objective_status 5 1 0   // planted 4 explosives
+		wm_objective_status 5 0 0   // planted 4 explosives
+		wm_objective_status 6 1 0   // activate countdown
+		wm_objective_status 6 0 0   // activate countdown
+		wm_objective_status 7 1 0   // antiship
+		wm_objective_status 7 0 0   // antiship
+		wm_objective_status 8 1 0   // sidedoor
+		wm_objective_status 8 0 0   // sidedoor
+
+		wait 50
+		setautospawn "^6Dam_Spawn"	0		// Set Axis to Dam spawn
+		setautospawn "^6Copter_Spawn"	1		// Set Allies to Copter spawn
+
+
+
+//  ----
+// invisible stuff at start
+//  ----
+		setstate bomb_dropoff invisible        // fuel can dropoff model
+		setstate bomb_dropoff_trans invisible  // fuel can red model
+		setstate bomb_dropoff_tfm invisible    // fuel can trigger drop
+		setstate bomb_dropoff_clip invisible   // fuel can clip
+// print instruction 2
+		setstate help_print_boattrig invisible
+
+		setstate bomb0_dropoff invisible    // explosive transit port model
+		setstate bomb0_dropoff_trans invisible // explosive transit port model
+// explosives info
+		setstate missile_grate_trig invisible
+		setstate goldbars_toi invisible
+// canal boat
+		setstate alliedconstruct_boat_toi invisible
+// bunker axis spawn
+		setstate ruins_axis_wobj invisible
+// port spawn
+		setstate ruins_wobj invisible
+// beach spawn
+		setstate ruins2_wobj invisible
+
+		wait 1000
+		// *----------------------------------- vo ------------------------------------------*
+		wm_addteamvoiceannounce 0 "lac_axis_boatproctect"
+		wm_teamvoiceannounce 0 "lac_axis_boatproctect"
+
+		wm_addteamvoiceannounce 1 "lac_allies_steal_boat"
+		wm_teamvoiceannounce 1 "lac_allies_steal_boat"
+		// *---------------------------------------------------------------------------------*
+
+	}
+
+	//script sequence when main entrance is destoryed
+	trigger gate_rockets
+	{
+
+		wait 1000
+		wm_announce "^dAllies have loaded The ^3Explosives ^2onto the ^3Port Station"
+		wait 200
+		wm_announce "^dAllies ^2gain new respawn"
+
+		wm_removeteamvoiceannounce 1 "lac_allies_escort_boat"
+		wm_addteamvoiceannounce 1 "lac_allies_get_ammo"  // fuel tank
+		wm_teamvoiceannounce 1 "lac_allies_get_ammo"  // fuel tank
+		wm_addteamvoiceannounce 1 "allies_hq_compost_construct"
+		wm_teamvoiceannounce 1 "allies_hq_compost_construct"
+
+		wm_removeteamvoiceannounce 0 "lac_axis_destroy_boat"
+		wm_teamvoiceannounce 0 "lac_axis_defend_ammo"
+		wm_addteamvoiceannounce 0 "lac_axis_defend_ammo"
+
+		setstate bomb0_dropoff default
+		setstate bomb0_dropoff_trans invisible
+
+		setstate help_print_boattrig default
+		setstate help_print_boattrig0 invisible
+
+		setstate ruins_wobj default
+		alertentity ruins_spawns
+		setstate ruins_axis_wobj default
+		alertentity ruins_axis_spawns
+
+		wait 50
+// Set Axis to bunker spawn
+		setautospawn "^6BunkerSpawn"	0
+// Set Allies to port spawn
+		setautospawn "^6Port_Station"	1
+
+		wait 2000
+		trigger bombstage1clipdoor close
+
+		wm_announce "^dThe Explosives was in the Crane and on his way to the Canal Boat (waiting 30sec)"
+
+		trigger game_manager boulder_rockets
+		trigger ship script_lockout_stop
+
+	}
+
+	//script sequence when side path boulder is destoryed
+	trigger boulder_rockets
+	{
+		trigger ship script_lockout
+		wait 2000
+		trigger ship_cannon spin_start
+		wait 2000
+		trigger ship_cannon spin_stop
+
+		wait 1000
+
+		trigger ship_cannon spin_start
+		wait 1000
+		trigger ship_cannon spin_stop
+
+		wait 1000
+		alertentity rocket1
+		wait 100
+		alertentity rocket2
+		wait 1000
+		alertentity rocket1
+		wait 100
+		alertentity rocket2
+		wait 2000
+		trigger boulder kablamo
+		setstate axisspawn_wobj invisible
+		setstate axisspawn invisible
+		wait 1000
+		wm_announce "^1Axis Team ^3lost ^6Dam_Spawn."
+
+		trigger ship_cannon spin_start
+		wait 1000
+		trigger ship_cannon spin_stop
+
+		wait 1000
+
+		trigger ship_cannon spin_start
+		wait 2000
+		trigger ship_cannon spin_stop
+		wait 2000
+
+		trigger ship script_lockout_stop //end lock
+
+	}
+
+	trigger victory
+	{
+		wm_announce	"^dAllies has blown the Missile Prototype !!!!!!"
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 1 "ally-prorocket3"
+
+		// *---------------------------------------------------------------------------------*
+
+		wm_setwinner 1
+		wait 5000
+		wm_endround
+	}
+
+	trigger checkdyno
+	{
+		globalaccum 4 inc 1
+		globalaccum 4 abort_if_not_equal 4
+		wm_announce	"^6The bomb is ready to be armed!!!!"
+		wm_set_main_objective 5	1
+		wm_set_main_objective 5	0
+		wm_objective_status 5 1 1
+		wm_objective_status 5 0 2
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_removeteamvoiceannounce 1 "ally-prorocket2"
+		wm_addteamvoiceannounce 1 "axis-armbomb1"
+		wm_teamvoiceannounce 1 "axis-armbomb1"
+
+
+		wm_removeteamvoiceannounce 0 "lac_axis_ammodontsecure"
+		wm_addteamvoiceannounce 0 "lac_axis_prorocket2"
+		wm_teamvoiceannounce 0 "lac_axis_prorocket2"
+		wm_addteamvoiceannounce 0 "axis_destroy_canalboatmove2"
+		wm_teamvoiceannounce 0 "axis_destroy_canalboatmove1"
+		wm_teamvoiceannounce 0 "axis_destroy_canalboatmove2"
+		// *---------------------------------------------------------------------------------*
+
+		trigger missile_grate_toi active
+	}
+
+	trigger checkdyno0
+	{
+		globalaccum 6 inc 1
+		globalaccum 6 abort_if_not_equal 4
+		wm_announce	"^6The 4 Explosives was load onto The Ship!!!!"
+
+		wm_removeteamvoiceannounce 1 "lac_allies_get_ammo1"
+		wm_removeteamvoiceannounce 0 "lac_axis_ammodontsecure"
+
+		wm_teamvoiceannounce 0 "lac_axis_ammo_loaded"
+		wm_addteamvoiceannounce 0 "lac_axis_destroy_boat"
+		wm_teamvoiceannounce 0 "lac_axis_destroy_boat"
+
+		wm_teamvoiceannounce 1 "lac_allies_ammo_loaded"
+		wm_teamvoiceannounce 1 "lac_allies_escort_boat"
+		wm_addteamvoiceannounce 1 "lac_allies_escort_boat"
+
+		wm_announce "^dAllies have loaded ^3The Explosives ^2onto ^3The Ship"
+		wm_set_main_objective 2	1
+		wm_set_main_objective 2	0
+		wm_objective_status 2 1 1
+		wm_objective_status 2 0 2
+
+		trigger bombclip off
+		trigger ship loadAmmo  //enable boat to move again
+		setstate ammo_trigger invisible
+		setstate bomb0_dropoff_trans default
+	}
+
+// code 2 1 6 4 5 3
+// 230581
+	trigger inc
+	{
+		accum 0 inc 1
+		accum 0 abort_if_not_equal 7
+		accum 1 abort_if_equal 6
+		enablespeaker lock_sound
+		wait 500
+		accum 0 set 0
+		accum 1 set 0
+	}
+// 2
+	trigger b2
+	{
+		accum 0 abort_if_not_equal 1
+		accum 1 inc 1
+	}
+// 3
+	trigger b1
+	{
+		accum 0 abort_if_not_equal 2
+		accum 1 inc 1
+	}
+// 0
+	trigger b6
+	{
+		accum 0 abort_if_not_equal 3
+		accum 1 inc 1
+	}
+// 5
+	trigger b4
+	{
+		accum 0 abort_if_not_equal 4
+		accum 1 inc 1
+	}
+// 8
+	trigger b5
+	{
+		accum 0 abort_if_not_equal 5
+		accum 1 inc 1
+	}
+// 1
+	trigger b3
+	{
+		accum 0 abort_if_not_equal 6
+		accum 1 inc 1
+		accum 1 abort_if_not_equal 6
+		enablespeaker unlock_sound
+		wait 1000
+		alertentity door_code
+		accum 0 set 0
+		accum 1 set 0
+		wait 150
+	}
+
+
+}
+
+// ================================================
+// AXIS MG42 BEACH
+// ================================================
+axisconstruct1
+{
+	spawn
+	{
+		wait 50
+		trigger self setup
+		constructible_class 2			// Dyno+Satchel
+	}
+
+	trigger setup
+	{
+		setstate axisconstruct1_materials default	// Crate Models
+		setstate axisconstruct1_clip default	// Clip brushes
+		setstate axisconstruct1_flag default
+
+		setstate axisconstruct1_extra invisible	// Sandbags
+		setstate axisconstruct1_mg42 invisible	// MG42 entity
+		repairmg42 axisconstruct1_mg42
+	}
+
+	built final
+	{
+		setstate axisconstruct1_materials invisible	// Crate Models
+		setstate axisconstruct1_clip invisible	// Clip brushes
+		setstate axisconstruct1_flag invisible
+
+		setstate axisconstruct1_extra default	// Sandbags
+		setstate axisconstruct1_mg42 default	// MG42 entity
+
+		wm_announce "^1Axis Team ^3have built the MG42 nest beach!!"
+		wm_teamvoiceannounce 0 "hq_objective_mg_bunker_con"
+		wm_teamvoiceannounce 1 "hq_objective_mg_bunker_con"
+	}
+
+	decayed final
+	{
+		trigger self setup
+	}
+
+	death
+	{
+		trigger self setup
+		wm_announce "^dAllied Team ^3have destroyed the MG42 Nest beach!!"
+		wm_teamvoiceannounce 0 "hq_objective_mg_bunker_dest"
+		wm_teamvoiceannounce 1 "hq_objective_mg_bunker_dest"
+	}
+}
+
+// ================================================
+// AXIS MG42 SPAWN2
+// ================================================
+mg42_clip_2
+{
+	spawn
+	{
+		wait 200
+		trigger mg42_clip_2 setup
+
+		constructible_class 2
+	}
+
+	trigger setup
+	{
+		setstate mg42_2 invisible
+
+		setstate mg42_materials_2 default
+		setstate mg42_materials_clip_2 default
+		setstate mg42_flag_2 default
+	}
+
+	buildstart final
+	{
+		setstate mg42_2 underconstruction
+
+		setstate mg42_materials_2 default
+		setstate mg42_materials_clip_2 default
+		setstate mg42_flag_2 default
+	}
+
+	built final
+	{
+		setstate mg42_2 default
+
+		setstate mg42_materials_2 invisible
+		setstate mg42_materials_clip_2 invisible
+		setstate mg42_flag_2 invisible
+
+		wm_announce "The Axis Bunker MG has been constructed."
+	}
+
+	decayed final
+	{
+		setstate mg42_2 invisible
+
+		setstate mg42_materials_2 default
+		setstate mg42_materials_clip_2 default
+		setstate mg42_flag_2 default
+	}
+
+	death
+	{
+		setstate mg42_2 invisible
+		repairmg42 mg42_2
+		setstate mg42_materials_2 default
+		setstate mg42_materials_clip_2 default
+		setstate mg42_flag_2 default
+
+		wm_announce "The Axis Bunker MG has been destroyed."
+	}
+}
+
+// ================================================
+// ALLIED MG42 (1)
+// ================================================
+// info supplementaire ...
+// default est visible.
+// invisible est invisible.
+
+alliedconstruct1                                            // scriptname trigger et clip sac de sable
+{
+	spawn                                                 //  trigger action du depart du jeu
+	{
+
+		wait 50
+		trigger self setup                              // auto trigger setup
+		constructible_class 2			            // Dyno+Satchel.      class 3 pour Dyno seulement
+	}
+
+	trigger setup                                         // trigger appeller lors de l action du spawn ,decayed death
+	{
+		setstate alliedconstruct1_materials default	// targetname de la caisse a contruire
+		setstate alliedconstruct1_clip default	      // targetname script_mover Clip de la caisse a contruire
+		setstate alliedconstruct1_flag default          // targetname misc_gamemodel drapeau de la caisse a contruire
+
+		setstate alliedconstruct1_extra invisible	      // targetname misc_gamemodel sac de sable
+		setstate alliedconstruct1_mg42 invisible	      // targetname misc_mg42 MG42
+		repairmg42 alliedconstruct1_mg42                // aucune idee ... desole
+	}
+
+	built final                                           // trigger action lorsque contruit
+	{
+		setstate alliedconstruct1_materials invisible
+		setstate alliedconstruct1_clip invisible
+		setstate alliedconstruct1_flag invisible
+
+		setstate alliedconstruct1_extra default
+		setstate alliedconstruct1_mg42 default
+
+		wm_announce "^dAllied Team ^2have built Islands MG42!!"        // ce qu il sera ecrit lorsque qu le mg sera construit
+	}
+
+	decayed final
+	{
+		trigger self setup                                 // trigger setup default
+	}
+
+	death                                                    // trigger action lorsque detruit
+	{
+		trigger self setup
+		wm_announce "^1Axis have ^2destroyed the Islands MG42!!"         // ce qu il sera ecrit lorsque qu le mg sera detruit
+	}
+}
+
+
+// ================================================
+// PORTE DOUBLE BUTTON
+// ================================================
+
+
+prisond1_s
+{
+    spawn
+    {
+		wait 50
+    }
+   trigger used
+   {
+		wait 50
+		alertentity prisond1
+            setstate prisond1_s invisible
+		wait 20000
+            setstate prisond1_s default
+   }
+}
+
+prisond2_s
+{
+    spawn
+    {
+		wait 50
+    }
+
+   trigger used
+   {
+		wait 50
+		alertentity prisond2
+            setstate prisond2_s invisible
+		wait 20000
+            setstate prisond2_s default
+  }
+}
+
+prisond3_s
+{
+    spawn
+    {
+		wait 50
+    }
+
+   trigger used
+   {
+		wait 50
+		alertentity prisond3
+            setstate prisond3_s invisible
+		wait 20000
+            setstate prisond3_s default
+   }
+}
+
+prisond4_s
+{
+    spawn
+    {
+		wait 50
+    }
+
+   trigger used
+   {
+		wait 50
+		alertentity prisond4
+            setstate prisond4_s invisible
+		wait 20000
+            setstate prisond4_s default
+  }
+}
+
+prisond5_s
+{
+    spawn
+    {
+		wait 50
+    }
+
+   trigger used
+   {
+		wait 50
+		alertentity prisond5
+            setstate prisond5_s invisible
+		wait 20000
+            setstate prisond5_s default
+  }
+}
+prisond9_s
+{
+    spawn
+    {
+		wait 50
+    }
+
+   trigger used
+   {
+		wait 50
+		alertentity prisond9
+            setstate prisond9_s invisible
+		wait 20000
+            setstate prisond9_s default
+  }
+}
+prisond10_s
+{
+    spawn
+    {
+		wait 50
+    }
+
+   trigger used
+   {
+		wait 50
+		alertentity prisond10
+            setstate prisond10_s invisible
+		wait 20000
+            setstate prisond10_s default
+  }
+}
+
+//=============================================================================
+//=== teleports
+//=============================================================================
+drwho_check_players_script
+{
+	trigger timeout
+	{
+		trigger red_check_axis timeout
+		trigger blue_check_allies timeout
+	}
+}
+
+red_check_axis
+{
+	spawn
+	{
+		wait 50
+		accum 0 set 0
+	}
+	activate
+	{
+		accum 0 set 2
+		globalaccum 5 bitset 2
+	}
+
+	trigger timeout
+	{
+		accum 0 abort_if_equal 0
+		accum 0 inc -1
+		accum 0 abort_if_greater_than 0
+		globalaccum 5 bitreset 2
+	}
+}
+
+//func_invisible_user
+tele_trigger_axis
+{
+	spawn
+	{
+		wait 50
+	}
+	activate
+	{
+		trigger tele_door_axis open
+	}
+
+	trigger show
+	{
+		setstate tele_trigger_axis default
+	}
+	trigger hide
+	{
+		setstate tele_trigger_axis invisible
+	}
+}
+
+tele_door_axis
+{
+	spawn
+	{
+		wait 50
+		accum 0 set 0
+	}
+
+	trigger open
+	{
+		accum 0 abort_if_not_equal 0
+		accum 0 set 2
+		enablespeaker ring_axis_sound
+		trigger tele_trigger_axis hide
+		faceangles 0 90 0 1000 deccel
+		accum 0 set 1
+
+		wait 3000
+		trigger tele_trigger_axis show
+		trigger self continue
+	}
+
+	trigger close
+	{
+		accum 0 abort_if_not_equal 1
+		accum 0 set 2
+		wait 3000
+		faceangles 0 0 0 1000 deccel
+		accum 0 set 0
+
+	}
+
+	trigger continue
+	{
+//		globalaccum 5 abort_if_not_bitset 2
+//		globalaccum 5 abort_if_bitset 3
+		resetscript
+		trigger teleport_axis drwho
+		trigger self close
+	}
+}
+
+teleport_axis
+{
+	spawn
+	{
+		wait 50
+		trigger self hide
+	}
+
+	trigger show
+	{
+		setstate teleport_axis default
+	}
+	trigger hide
+	{
+		setstate teleport_axis invisible
+	}
+
+	trigger drwho
+	{
+		wait 1000
+		enablespeaker axis_teleport_doorsound
+		trigger self teleport
+		trigger para_axis drop
+
+		wait 800
+		trigger self hide
+		trigger tele_trigger_axis show
+	}
+
+	trigger teleport
+	{
+		globalaccum 5 abort_if_not_bitset 1
+		trigger self show
+	}
+}
+
+para_axis
+{
+	spawn
+	{
+		wait 100
+		accum 0 set 0
+		setstate teleport_para_axis invisible
+		trigger self hide
+	}
+
+	trigger show
+	{
+		setstate para_axis default
+		trigger para_axis_model show
+	}
+	trigger hide
+	{
+		setstate para_axis invisible
+		trigger para_axis_model hide
+	}
+
+	trigger drop
+	{
+		globalaccum 5 abort_if_bitset 1
+		globalaccum 5 bitset 1
+		trigger self show
+		wait 50
+		setposition paradrop_axis_air
+		setstate teleport_para_axis default
+		wait 50
+		setstate teleport_para_axis invisible
+		gotomarker paradrop_axis_ground 130 wait
+		trigger self hide
+		globalaccum 5 bitreset 1
+	}
+
+	trigger reset
+	{
+		resetscript
+		halt
+		setposition paradrop_axis_air
+		wait 50
+		trigger self hide
+		globalaccum 5 bitreset 1
+	}
+	trigger cleartimeout
+	{
+		accum 0 set 2
+	}
+	trigger timeout
+	{
+		accum 0 abort_if_equal 0
+		accum 0 inc -1
+		accum 0 abort_if_greater_than 0
+		trigger self reset
+	}
+}
+
+para_axis_model
+{
+	spawn
+	{
+		wait 150
+		attachtotag para_axis tag_origin
+		faceangles 0 90 0 1
+	}
+
+	trigger show
+	{
+		setstate para_axis_model default
+	}
+	trigger hide
+	{
+		setstate para_axis_model invisible
+	}
+}
+
+para_axis_occupied
+{
+	spawn
+	{
+		wait 150
+		attachtotag para_axis tag_origin
+	}
+	activate
+	{
+		trigger para_axis cleartimeout
+	}
+}
+
+para_axis_occupied_script
+{
+	trigger timeout
+	{
+		trigger para_axis timeout
+	}
+}
+
+blue_check_allies
+{
+	spawn
+	{
+		wait 50
+		accum 0 set 0
+	}
+	activate
+	{
+		accum 0 set 2
+		globalaccum 5 bitset 5
+	}
+
+	trigger timeout
+	{
+		accum 0 abort_if_equal 0
+		accum 0 inc -1
+		accum 0 abort_if_greater_than 0
+		globalaccum 5 bitreset 5
+	}
+}
+
+tele_trigger_allies
+{
+	spawn
+	{
+		wait 50
+	}
+	activate
+	{
+		trigger tele_door_allies open
+	}
+
+	trigger show
+	{
+		setstate tele_trigger_allies default
+	}
+	trigger hide
+	{
+		setstate tele_trigger_allies invisible
+	}
+}
+
+tele_door_allies
+{
+	spawn
+	{
+		wait 50
+		accum 0 set 0
+	}
+
+	trigger open
+	{
+		accum 0 abort_if_not_equal 0
+		accum 0 set 2
+		trigger tele_trigger_allies hide
+		enablespeaker ring_allies_sound
+		faceangles 0 90 0 1000 deccel
+		accum 0 set 1
+
+		wait 3000
+		trigger tele_trigger_allies show
+		trigger self continue
+	}
+
+	trigger close
+	{
+		accum 0 abort_if_not_equal 1
+		accum 0 set 2
+		wait 3000
+		faceangles 0 0 0 1000 deccel
+		accum 0 set 0
+
+	}
+
+	trigger continue
+	{
+//		globalaccum 5 abort_if_bitset 4
+//		globalaccum 5 abort_if_not_bitset 5
+		resetscript
+		trigger teleport_allies drwho
+		trigger self close
+	}
+}
+
+teleport_allies
+{
+	spawn
+	{
+		wait 50
+		trigger self hide
+	}
+
+	trigger show
+	{
+		setstate teleport_allies default
+	}
+	trigger hide
+	{
+		setstate teleport_allies invisible
+	}
+
+	trigger drwho
+	{
+		wait 1000
+		enablespeaker allies_teleport_doorsound
+		trigger self teleport
+		trigger para_allies drop
+
+		wait 800
+		trigger self hide
+		trigger tele_trigger_allies show
+	}
+
+	trigger teleport
+	{
+		globalaccum 5 abort_if_not_bitset 0
+		trigger self show
+	}
+}
+
+para_allies
+{
+	spawn
+	{
+		wait 100
+		accum 0 set 0
+		setstate teleport_para_allies invisible
+		trigger self hide
+	}
+
+	trigger show
+	{
+		setstate para_allies default
+		trigger para_allies_model show
+	}
+	trigger hide
+	{
+		playsound sound/movers/switches/switch.wav volume 196
+		setstate para_allies invisible
+		trigger para_allies_model hide
+	}
+
+	trigger drop
+	{
+		globalaccum 5 abort_if_bitset 0
+		globalaccum 5 bitset 0
+		trigger self show
+		wait 50
+		setposition paradrop_allies_air
+		setstate teleport_para_allies default
+		wait 50
+		setstate teleport_para_allies invisible
+		playsound sound/world/wind_city.wav looping
+		gotomarker paradrop_allies_ground 130 wait
+		stopsound
+		playsound sound/movers/switches/switch.wav volume 196
+		trigger self hide
+		globalaccum 5 bitreset 0
+	}
+
+	trigger reset
+	{
+		resetscript
+		halt
+		setposition paradrop_allies_air
+		wait 50
+		trigger self hide
+		globalaccum 5 bitreset 0
+	}
+	trigger cleartimeout
+	{
+		accum 0 set 2
+	}
+	trigger timeout
+	{
+		accum 0 abort_if_equal 0
+		accum 0 inc -1
+		accum 0 abort_if_greater_than 0
+		trigger self reset
+	}
+}
+
+para_allies_model
+{
+	spawn
+	{
+		wait 150
+		attachtotag para_allies tag_origin
+		faceangles 0 0 0 1
+	}
+
+	trigger show
+	{
+		setstate para_allies_model default
+	}
+	trigger hide
+	{
+		setstate para_allies_model invisible
+	}
+}
+
+para_allies_occupied
+{
+	spawn
+	{
+		wait 150
+		attachtotag para_allies tag_origin
+	}
+	activate
+	{
+		trigger para_allies cleartimeout
+	}
+}
+
+para_allies_occupied_script
+{
+	trigger timeout
+	{
+		trigger para_allies timeout
+	}
+}
+
+//*********************************************************************
+//*************************SECRET AMMO STUFF***************************
+//*********************************************************************
+
+ammopanzer
+{
+	spawn
+	{
+		wait 25
+	}
+
+	trigger activate
+	{
+		alertentity ammopanzer_ammo
+		setstate ammopanzer_trigger invisible
+		wait 30000
+		setstate ammopanzer_trigger default
+	}
+}
+
+
+ammosniper
+{
+	spawn
+	{
+		wait 25
+	}
+
+	trigger activate
+	{
+		alertentity ammosniper_ammo
+		setstate ammosniper_trigger invisible
+		wait 30000
+		setstate ammosniper_trigger default
+	}
+}
+
+//==============================================
+//======         Missile Grate           =======
+//==============================================
+missile_grate
+{
+	spawn
+		{
+		wait 40
+
+		constructible_class 3
+		}
+
+	death
+		{
+		trigger missile_grate_toi inactive
+		trigger game_manager victory
+		}
+
+}
+
+missile_grate_toi
+{
+	spawn
+		{
+		}
+
+	trigger active
+		{
+		wait 500
+		setstate placeholder_trig invisible
+		setstate missile_grate_trig default
+		setstate goldbars_toi invisible
+		setstate goldbars_cm_marker invisible
+		}
+
+	trigger inactive
+		{
+		setstate missile_grate_toi invisible
+		setstate missile_mdl invisible
+		setstate dyno2 invisible
+		setstate dyno1 invisible
+		setstate dyno3 invisible
+		setstate dyno4 invisible
+		setstate dyno5 invisible
+
+		}
+
+}
+
+
+
+//==============================================
+//======          Sewer Grate            =======
+//==============================================
+sewer_grate
+{
+	spawn
+		{
+		wait 40
+
+		constructible_class 2
+		}
+
+	death
+		{
+		wm_announce "^3The Sewer Grate has been destroyed!"
+		trigger sewer_grate_toi inactive
+		trigger sewer_grate_mdl desactivate
+		trigger sewer_grate_mdlafter activate
+		}
+
+}
+
+sewer_grate_mdl
+{
+	spawn
+		{
+		wait 40
+		}
+
+	trigger desactivate
+		{
+		setstate sewer_grate_mdl invisible
+		}
+
+}
+
+sewer_grate_mdlafter
+{
+	spawn
+		{
+		wait 40
+		setstate sewer_grate_mdlafter invisible
+		}
+
+	trigger activate
+		{
+		setstate sewer_grate_mdlafter default
+		}
+
+}
+
+sewer_grate_toi
+{
+	spawn
+		{
+		}
+
+	trigger inactive
+		{
+		setstate sewer_grate_toi invisible
+		}
+
+}
+
+//==============================================
+//======          Wall Grate             =======
+//==============================================
+wall_grate
+{
+	spawn
+		{
+		wait 40
+
+		constructible_class 2
+		}
+
+	death
+		{
+		trigger wall_grate_toi inactive
+		}
+
+}
+
+wall_grate_toi
+{
+	spawn
+		{
+		}
+
+	trigger inactive
+		{
+		setstate wall_grate_toi invisible
+		}
+
+}
+
+// ================================================
+// PORTE-ESCALIER AXIS(1)
+// ================================================
+
+backdoor
+{
+     spawn
+     {
+            wait 100
+            constructible_class 3
+     }
+
+     death
+     {
+	     setstate t1179 default
+           trigger backdoor_after blast
+           trigger axisteamdoor5 kill
+     }
+}
+
+backdoor_after
+{
+	spawn
+	{
+		wait 100
+		setstate backdoor_after invisible
+	}
+	trigger blast
+	{
+		setstate backdoor_after default
+//		setstate t1179 default
+		wm_announce "^dAllies have destroyed ^3The BackDoor"
+// ********	make the barricade materials visible after back door is blown
+		trigger barricade setup
+	}
+}
+
+axisteamdoor5
+{
+     trigger kill
+     {
+          remove
+     }
+}
+// *********************************************
+// *********** end of New backdoor objective ***
+// *********************************************
+
+barricade
+{
+	spawn
+	{
+		wait 100
+// ******** make barricade materials invisible until back door is blown
+		setstate barricade_materials invisible
+		setstate barricade_materials_clip invisible
+		setstate barricade_flag invisible
+		setstate barricade invisible
+		setstate t1179 invisible
+ 		constructible_class 2
+	}
+
+	trigger setup
+	{
+		setstate barricade_materials default
+		setstate barricade_materials_clip default
+		setstate barricade_flag default
+		setstate barricade invisible
+	}
+
+	buildstart final
+	{
+		setstate barricade_materials default
+		setstate barricade_materials_clip default
+		setstate barricade_flag default
+		setstate barricade underconstruction
+	}
+
+	built final
+	{
+		setstate barricade_materials invisible
+		setstate barricade_materials_clip invisible
+		setstate barricade_flag invisible
+		setstate barricade default
+		wm_announce "^1Axis have built ^3The BackDoor Barricade"
+
+	}
+
+	decayed final
+	{
+		trigger self setup
+	}
+
+	death
+	{
+		trigger self setup
+		wm_announce "Allies have destroyed the BackDoor Barricade"
+	}
+}
+
+
+// ================================================
+// PORTE-garage port SIDEDOOR(1)
+// ================================================
+
+backdoor2
+{
+     spawn
+     {
+            wait 100
+            constructible_class 3
+     }
+
+     death
+     {
+	     setstate t10000402 default
+           trigger backdoor_after2 blast
+	     trigger axisteamdoor52_spark on
+	     trigger barricadeclip off
+           trigger axisteamdoor52 kill
+           trigger axisteamdoor52_tst kill
+           wm_objective_status 3 0 2
+           wm_objective_status 3 1 1
+     }
+}
+
+backdoor_after2
+{
+	spawn
+	{
+		wait 100
+		setstate backdoor_after2 invisible
+	}
+	trigger blast
+	{
+		setstate backdoor_after2 default
+		setstate t10000400 default
+		wm_announce "^dAllies have destroyed ^3The SideDoor"
+		trigger barricade2 setup
+	}
+}
+
+axisteamdoor52_spark
+{
+	spawn
+	{
+		setstate axisteamdoor52_spark invisible
+	}
+
+	trigger on
+	{
+		setstate axisteamdoor52_spark default
+	}
+}
+
+axisteamdoor52_tst
+{
+    spawn
+    {
+    }
+	trigger activate
+	{
+		setstate axisteamdoor52_trig invisible
+		trigger axisteamdoor52 up
+	}
+     trigger kill
+     {
+		setstate axisteamdoor52_trig invisible
+          remove
+     }
+}
+
+axisteamdoor52
+{
+	spawn
+	{
+	}
+
+	trigger down
+	{
+		stopsound
+		playsound sound/movers/doors/door6_open.wav volume 196
+
+		playsound sound/movers/doors/door6_loopo.wav looping
+
+		gotomarker axisteamdoor52_down 30 wait
+
+		stopsound
+		playsound sound/movers/doors/door6_locked.wav volume 196
+
+		setstate axisteamdoor52_trig default
+	}
+
+	trigger up
+	{
+		stopsound
+		playsound sound/movers/doors/door6_open.wav volume 196
+
+		playsound sound/movers/doors/door6_loopo.wav looping
+
+		gotomarker axisteamdoor52_up 40 wait
+
+		stopsound
+		playsound sound/movers/doors/door6_endc.wav volume 196
+
+		wait 5000
+
+		trigger self down
+
+	}
+
+     trigger kill
+     {
+          remove
+     }
+
+}
+
+// *********************************************
+// *********** end of New backdoor objective ***
+// *********************************************
+barricadeclip
+{
+	spawn
+	{
+	}
+
+	trigger off
+	{
+		setstate barricadeclip invisible
+	}
+}
+
+barricade2
+{
+	spawn
+	{
+		wait 100
+		setstate barricade_materials2 invisible
+		setstate barricade_materials_clip2 invisible
+		setstate barricade_flag2 invisible
+		setstate t10000402 invisible
+		setstate barricade2 invisible
+		constructible_class 2
+	}
+
+	trigger setup
+	{
+		setstate barricade_materials2 default
+		setstate barricade_materials_clip2 default
+		setstate barricade_flag2 default
+		setstate barricade2 invisible
+	}
+
+	buildstart final
+	{
+		setstate barricade_materials2 default
+		setstate barricade_materials_clip2 default
+		setstate barricade_flag2 default
+		setstate barricade2 underconstruction
+	}
+
+	built final
+	{
+		setstate barricade_materials2 invisible
+		setstate barricade_materials_clip2 invisible
+		setstate barricade_flag2 invisible
+		setstate barricade2 default
+		wm_announce "^1Axis have built the ^3SideDoor Barricade"
+           wm_objective_status 8 0 1
+           wm_objective_status 8 1 0
+
+	}
+
+	decayed final
+	{
+		trigger self setup
+	}
+
+	death
+	{
+		trigger self setup
+		wm_announce "^dAllies have destroyed ^3The SideDoor Barricade"
+           wm_objective_status 8 0 2
+           wm_objective_status 8 1 1
+	}
+}
+
+
+// ================================================
+// ============ NEUTRAL COMMAND POST ==============
+// ================================================
+
+// ============================================================================
+// Command Post Spawns ========================================================
+// ============================================================================
+cp_allied_spawns_wobj
+{
+	spawn
+	{
+		wait 100
+		setstate cp_allied_spawns_wobj invisible
+	}
+}
+
+cp_axis_spawns_wobj
+{
+	spawn
+	{
+		wait 100
+		setstate cp_axis_spawns_wobj invisible
+	}
+}
+
+allied_compost_built
+{
+	spawn
+	{
+		wait 400
+		trigger allied_compost_built setup
+
+		constructible_class 2
+	}
+
+	trigger setup
+	{
+		setchargetimefactor 1 soldier 1
+		setchargetimefactor 1 lieutenant 1
+		setchargetimefactor 1 medic 1
+		setchargetimefactor 1 engineer 1
+		setchargetimefactor 1 covertops 1
+		sethqstatus 1 0
+	}
+
+	buildstart final
+	{
+		setstate allied_compost_built_model underconstruction
+		setstate neutral_compost_closed_clip invisible
+		setstate neutral_compost_closed_model invisible
+	}
+
+	built final
+	{
+		setstate allied_compost_built_model default
+		setstate neutral_compost_closed_clip invisible
+		setstate neutral_compost_closed_model invisible
+
+		trigger allied_compost_built_model enable_allied_features
+		enablespeaker allies_compost_sound
+
+		setstate cp_allied_spawns_wobj default
+		alertentity cp_allied_spawns
+//		setautospawn "^6C_P_Spawn_allied" 1
+	}
+
+	decayed final
+	{
+		setstate allied_compost_built_model invisible
+		setstate neutral_compost_closed_clip default
+		setstate neutral_compost_closed_model default
+	}
+
+	death
+	{
+		setstate allied_compost_built_model invisible
+		setstate neutral_compost_closed_clip default
+		setstate neutral_compost_closed_model default
+
+		trigger allied_compost_built_model disable_allied_features
+		disablespeaker allies_compost_sound
+
+		alertentity cp_allied_spawns
+		setstate cp_allied_spawns_wobj default
+//		setautospawn "^6Port_Station" 1
+	}
+
+	trigger wall_notify
+	{
+	}
+
+}
+
+allied_compost_built_model
+{
+	spawn
+	{
+		wait 400
+		setstate allied_compost_built_model invisible
+	}
+
+	trigger enable_allied_features
+	{
+		setchargetimefactor 1 soldier 0.75
+		setchargetimefactor 1 lieutenant 0.75
+		setchargetimefactor 1 medic 0.75
+		setchargetimefactor 1 engineer 0.75
+		setchargetimefactor 1 covertops 0.75
+		sethqstatus 1 1
+
+		wm_announce	"Allied Command Post constructed. Charge speed increased!"
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 0 "axis_hq_compost_constructed_allies"
+
+		wm_teamvoiceannounce 1 "allies_hq_compost_constructed"
+
+		wm_removeteamvoiceannounce 1 "allies_hq_compost_construct"
+		// *---------------------------------------------------------------------------------*
+
+
+	}
+
+	trigger disable_allied_features
+	{
+		setchargetimefactor 1 soldier 1
+		setchargetimefactor 1 lieutenant 1
+		setchargetimefactor 1 medic 1
+		setchargetimefactor 1 engineer 1
+		setchargetimefactor 1 covertops 1
+		sethqstatus 1 0
+
+		wm_announce	"Axis team has destroyed the Allied Command Post!"
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_addteamvoiceannounce 0 "axis_hq_compost_construct"
+
+		wm_addteamvoiceannounce 1 "allies_hq_compost_construct"
+
+		wm_teamvoiceannounce 0 "axis_hq_compost_construct"
+
+		wm_teamvoiceannounce 1 "allies_hq_compost_damaged"
+		// *---------------------------------------------------------------------------------*
+
+
+	}
+}
+
+axis_compost_built
+{
+	spawn
+	{
+		wait 400
+		trigger axis_compost_built setup
+		constructible_class 2
+	}
+
+	trigger setup
+	{
+		setchargetimefactor 0 soldier 1
+		setchargetimefactor 0 lieutenant 1
+		setchargetimefactor 0 medic 1
+		setchargetimefactor 0 engineer 1
+		setchargetimefactor 0 covertops 1
+		sethqstatus 0 0
+	}
+
+	buildstart final
+	{
+		setstate axis_compost_built_model underconstruction
+		setstate neutral_compost_closed_clip invisible
+		setstate neutral_compost_closed_model invisible
+	}
+
+	built final
+	{
+		setstate axis_compost_built_model default
+		setstate neutral_compost_closed_clip invisible
+		setstate neutral_compost_closed_model invisible
+
+		trigger axis_compost_built_model enable_axis_features
+		enablespeaker axis_compost_sound
+
+            trigger tactical_axis_symbolblack activate
+            trigger tactical_axis2_symbolblack activate
+
+		setstate cp_axis_spawns_wobj default
+		alertentity cp_axis_spawns
+//		setautospawn "^6C_P_Spawn_axis" 0
+	}
+
+	decayed final
+	{
+		setstate axis_compost_built_model invisible
+		setstate neutral_compost_closed_clip default
+		setstate neutral_compost_closed_model default
+	}
+
+	death
+	{
+		setstate axis_compost_built_model invisible
+		setstate neutral_compost_closed_clip default
+		setstate neutral_compost_closed_model default
+
+		trigger axis_compost_built_model disable_axis_features
+		disablespeaker axis_compost_sound
+
+            trigger tactical_axis_symbolblack desactivate
+            trigger tactical_axis2_symbolblack desactivate
+
+		setstate cp_axis_spawns_wobj invisible
+		alertentity cp_axis_spawns
+//		setautospawn "^6BunkerSpawn" 0
+	}
+
+	trigger wall_notify
+	{
+//		accum 0 set 1
+	}
+}
+
+axis_compost_built_model
+{
+	spawn
+	{
+		wait 400
+		setstate axis_compost_built_model invisible
+	}
+
+	trigger enable_axis_features
+	{
+		setchargetimefactor 0 soldier 0.75
+		setchargetimefactor 0 lieutenant 0.75
+		setchargetimefactor 0 medic 0.75
+		setchargetimefactor 0 engineer 0.75
+		setchargetimefactor 0 covertops 0.75
+		sethqstatus 0 1
+
+		wm_announce	"Axis Command Post constructed. Charge speed and defense increased!"
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 0 "axis_hq_compost_constructed"
+
+		wm_teamvoiceannounce 1 "allies_hq_compost_constructed_axis"
+
+		wm_removeteamvoiceannounce 0 "axis_hq_compost_construct"
+		// *---------------------------------------------------------------------------------*
+	}
+
+	trigger disable_axis_features
+	{
+		setchargetimefactor 0 soldier 1
+		setchargetimefactor 0 lieutenant 1
+		setchargetimefactor 0 medic 1
+		setchargetimefactor 0 engineer 1
+		setchargetimefactor 0 covertops 1
+		sethqstatus 0 0
+
+		wm_announce	"Allied team has destroyed the Axis Command Post!"
+
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_addteamvoiceannounce 0 "axis_hq_compost_construct"
+
+		wm_addteamvoiceannounce 1 "allies_hq_compost_construct"
+
+		wm_teamvoiceannounce 0 "axis_hq_compost_damaged"
+
+		wm_teamvoiceannounce 1 "allies_hq_compost_construct"
+		// *---------------------------------------------------------------------------------*
+
+
+	}
+
+}
+
+//*********************************************************************
+//****************************   ROTATE   *****************************
+//*********************************************************************
+copter_elice
+{
+	spawn
+	{
+		wait 100
+		setrotation	0 555 0
+	}
+}
+radar_bunker
+{
+	spawn
+	{
+		wait 100
+		setrotation	0 5 0
+	}
+}
+lighthouse_light
+{
+	spawn
+	{
+		wait 100
+		setrotation	0 30 0
+	}
+}
+biglighthouse_light
+{
+	spawn
+	{
+		wait 100
+		setrotation	0 30 0
+	}
+}
+
+//*********************************************************************
+//*****************************HATCH DOOR******************************
+//*********************************************************************
+hatch_controller
+{
+	activate
+	{
+		trigger hatch use
+	}
+}
+hatch
+{
+	trigger use
+	{
+		trigger hatch open
+		trigger hatch close
+	}
+
+	trigger open
+	{
+		accum 1 abort_if_equal 1
+		accum 0 abort_if_equal 1
+		accum 1 set 1
+		accum 0 set 1
+
+		wait 50
+		playsound sound/movers/doors/door5_open.wav
+		faceangles 0 0 270 1500
+
+		accum 0 set 0
+	}
+
+	trigger close
+	{
+		accum 1 abort_if_equal 0
+		accum 0 abort_if_equal 1
+		accum 1 set 0
+		accum 0 set 1
+
+		wait 50
+		playsound sound/movers/doors/door5_close.wav
+		faceangles 0 0 0 1500
+		playsound sound/movers/doors/door5_endc.wav
+
+		accum 0 set 0
+	}
+}
+
+hatch_controller2
+{
+	activate
+	{
+		trigger hatch2 use
+	}
+}
+hatch2
+{
+	trigger use
+	{
+		trigger hatch2 open
+		trigger hatch2 close
+	}
+
+	trigger open
+	{
+		accum 3 abort_if_equal 1
+		accum 2 abort_if_equal 1
+		accum 3 set 1
+		accum 2 set 1
+
+		wait 50
+		playsound sound/movers/doors/door5_open.wav
+		faceangles -90 0 0 1500
+
+		accum 2 set 0
+	}
+
+	trigger close
+	{
+		accum 3 abort_if_equal 0
+		accum 2 abort_if_equal 1
+		accum 3 set 0
+		accum 2 set 1
+
+		wait 50
+		playsound sound/movers/doors/door5_close.wav
+		faceangles 0 0 0 1500
+		playsound sound/movers/doors/door5_endc.wav
+
+		accum 2 set 0
+	}
+}
+
+//======================================================
+//  TACTICAL OPERATIONS - Axis
+//======================================================
+tactical_axis_symbolblack
+{
+	spawn
+	{
+		wait 500
+		accum 0 set 0
+		setstate tactical_axis_symbolblack invisible
+	}
+
+	trigger activate
+	{
+		accum 0 set 1
+	}
+
+	trigger desactivate
+	{
+		accum 0 set 0
+		setstate tactical_axis_symbolblack invisible
+
+	}
+
+	trigger alarm
+	{
+		accum 0 abort_if_not_equal 1
+		wm_announce "^3Alert AxisTeam: ^2intruder ^3detected On the ^62nd Floor ^3Missile Basement!"
+	}
+
+}
+
+
+tactical_axis2_symbolblack
+{
+	spawn
+	{
+		wait 500
+		accum 0 set 0
+		setstate tactical_axis2_symbolblack invisible
+	}
+
+	trigger activate
+	{
+		accum 0 set 1
+	}
+
+	trigger desactivate
+	{
+		accum 0 set 0
+		setstate tactical_axis2_symbolblack invisible
+
+	}
+
+	trigger alarm
+	{
+		accum 0 abort_if_not_equal 1
+		wm_announce "^3Alert AxisTeam: ^dintruder ^3detected On the ^61st Floor ^3Missile Basement!"
+	}
+
+}
+
+// ================================================
+// elevator
+// ================================================
+// accum 0 : 0=currently up  1=currently down
+//===============================
+elevator_move
+{
+	trigger main
+	{
+		setstate trigger_calldown_but invisible
+		setstate trigger_up_trig invisible
+		accum 0 trigger_if_equal 0 elevator_move down
+		accum 0 trigger_if_equal 1 elevator_move up
+	}
+
+	trigger down
+	{
+		accum 0 set 1
+		setstate level1_button_on default
+		setstate level1_button_off invisible
+		trigger elevatordoor_up close
+		trigger elevatordoor_down close
+		wait 2000
+		trigger elevator elevator_down
+		trigger elevator_door elevator_down
+		wait 2000
+		trigger elevatordoor_down open
+	}
+
+	trigger up
+	{
+		accum 0 set 0
+		setstate level2_button_on default
+		setstate level2_button_off invisible
+		trigger elevatordoor_up close
+		trigger elevatordoor_down close
+		wait 2000
+		trigger elevator elevator_up
+		trigger elevator_door elevator_up
+		wait 2000
+		trigger elevatordoor_up open
+	}
+}
+
+
+elevator
+{
+	spawn
+	{
+		wait 50
+		setstate level1_button_on invisible
+		setstate level2_button_on invisible
+	}
+
+	trigger elevator_down
+	{
+		stopsound
+		playsound sound/movers/misc/garage_door_start_01.wav volume 196
+		playsound sound/movers/misc/garage_door_loop_01.wav looping
+
+		gotomarker elevator_down 350 wait
+
+		stopsound
+		playsound sound/movers/misc/garage_door_end_01.wav volume 196
+
+		wait 2700
+		setstate trigger_calldown_but default
+		setstate trigger_up_trig default
+
+		setstate level1_button_on invisible
+		setstate level1_button_off default
+
+	}
+	trigger elevator_up
+	{
+		stopsound
+		playsound sound/movers/misc/garage_door_start_01.wav volume 196
+		playsound sound/movers/misc/garage_door_loop_01.wav looping
+
+		gotomarker elevator_up 350 wait
+
+		stopsound
+		playsound sound/movers/misc/garage_door_end_01.wav volume 196
+
+		wait 2700
+		setstate trigger_calldown_but default
+		setstate trigger_up_trig default
+
+		setstate level2_button_on invisible
+		setstate level2_button_off default
+
+	}
+}
+
+elevator_door
+{
+	spawn
+	{
+		wait 50
+		setstate elevator_door invisible
+	}
+
+	trigger elevator_down
+	{
+		trigger self show
+		gotomarker elevator_down 350 wait
+		trigger self notshow
+	}
+
+	trigger elevator_up
+	{
+		trigger self show
+		gotomarker elevator_up 350 wait
+		trigger self notshow
+	}
+
+	trigger show
+	{
+		setstate elevator_door default
+	}
+
+	trigger notshow
+	{
+		setstate elevator_door invisible
+	}
+
+}
+
+elevatordoor_down
+{
+	spawn
+	{
+		wait 50
+		trigger self close
+	}
+
+	trigger close
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 196
+
+		playsound sound/movers/motors/motor_loop_02.wav looping
+
+		gotomarker elevatordoor_close 50 wait
+
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 196
+
+	}
+	trigger open
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 196
+
+		playsound sound/movers/motors/motor_loop_02.wav looping
+
+		gotomarker elevatordoor_open 50 wait
+
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 196
+	}
+}
+
+elevatordoor_up
+{
+	spawn
+	{
+		wait 50
+		trigger self close
+	}
+
+	trigger close
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 196
+		playsound sound/movers/motors/motor_loop_02.wav looping
+
+		gotomarker elevatordoor2_close 50 wait
+
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 196
+	}
+
+	trigger open
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 196
+		playsound sound/movers/motors/motor_loop_02.wav looping
+
+		gotomarker elevatordoor2_open 50 wait
+
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 196
+	}
+}
+//*********************************************************************
+//*****************************FUEL  TANK******************************
+//*********************************************************************
+bombclip
+{
+	spawn
+	{
+	}
+
+	trigger off
+	{
+		setstate bombclip invisible
+	}
+}
+
+
+// gaz tank
+bomb_pickup
+{
+	trigger stolen
+	{
+		setstate bomb_toi invisible
+	}
+
+	trigger dropped
+	{
+
+	}
+
+	trigger returned
+	{
+		setstate bomb_toi default
+	}
+
+
+	trigger captured
+	{
+		setstate bomb_dropoff_toi invisible
+		setstate bomb_dropoff_mcm invisible
+		setstate bomb_dropoff_tfm invisible
+
+		setstate help_print_boattrig invisible
+		setstate alliedconstruct_boat_toi default
+		setstate bomb_dropoff default
+		setstate bomb_dropoff_clip default
+		setstate bomb_dropoff_trans invisible
+		globalaccum 0 bitset 1
+
+
+		wm_removeteamvoiceannounce 0 "lac_axis_defend_ammo"
+		wm_removeteamvoiceannounce 1 "lac_allies_get_ammo"
+
+		wm_addteamvoiceannounce 0 "axis_canalboat_info"
+		wm_teamvoiceannounce 0 "axis_canalboat_info"
+		wm_addteamvoiceannounce 1 "allies_canalboat_info"
+		wm_teamvoiceannounce 1 "allies_canalboat_info"
+
+		wm_set_main_objective 3	1
+		wm_set_main_objective 3	0
+		wm_objective_status 3 1 1
+		wm_objective_status 3 0 2
+
+
+	}
+}
+
+//*********************************************************************
+//*****************************EXPLOSIVES******************************
+//*********************************************************************
+goldbar_holder
+{
+	spawn
+	{
+		wait 70
+		setstate goldbar_holder invisible
+	}
+	death
+	{
+
+		trigger gold secured
+	}
+}
+
+gold
+{
+	spawn
+	{
+		wait 200
+		accum 0 set 0 // gold counter
+		accum 1 set 0 // secured counter
+		setstate placeholder default
+		setstate goldbars_cm_marker invisible
+		setstate dyno1 invisible
+		setstate dyno2 invisible
+		setstate dyno3 invisible
+		setstate dyno4 invisible
+	}
+
+	trigger stolen
+	{
+		accum 0 inc 1
+		accum 0 trigger_if_equal 1 gold stolen1
+		accum 0 trigger_if_equal 2 gold stolen2
+		accum 0 trigger_if_equal 3 gold stolen3
+		accum 0 trigger_if_equal 4 gold stolen4
+	}
+
+	trigger secured
+	{
+		wm_teamvoiceannounce 0 "axis_hq_objective_captured"
+		wm_teamvoiceannounce 1 "allies_hq_objective_captured"
+		accum 1 inc 1
+		accum 1 trigger_if_equal 1 gold secured1
+		accum 1 trigger_if_equal 2 gold secured2
+		accum 1 trigger_if_equal 3 gold secured3
+		accum 1 trigger_if_equal 4 gold secured4
+	}
+
+	trigger returned
+	{
+
+		accum 0 inc -1
+		accum 0 trigger_if_equal 0 gold returned1
+		accum 0 trigger_if_equal 1 gold returned2
+		accum 0 trigger_if_equal 2 gold returned3
+		accum 0 trigger_if_equal 3 gold returned4
+
+	}
+
+	trigger stolen1
+	{
+		wm_announce	"^6Allies are in way whit the 1st Explosive charge!!!!"
+
+	}
+
+	trigger stolen2
+	{
+		wm_announce	"^6Allies are in way whit the Second Explosive charge!!!!"
+	}
+
+	trigger stolen3
+	{
+		wm_announce	"^6Allies are in way whit the 3rd Explosive charge!!!!"
+	}
+
+	trigger stolen4
+	{
+		wm_announce	"^6Allies are in way whit the 4th Explosive charge!!!!"
+	}
+
+	trigger secured1
+	{
+		wm_announce	"^6The first Explosive charge has been placed!!!!"
+		wm_teamvoiceannounce 0 "axis_dynplanted2"
+
+		setstate dyno1 default
+		setstate idyno1 invisible
+		trigger game_manager checkdyno
+	}
+
+	trigger secured2
+	{
+		wm_announce	"^6The second Explosive charge has been placed!!!!"
+		setstate dyno2 default
+		setstate idyno2 invisible
+		trigger game_manager checkdyno
+		wm_teamvoiceannounce 0 "axis_dynplanted"
+	}
+
+	trigger secured3
+	{
+		wm_announce	"^6The 3rd Explosive charge has been placed!!!!"
+		setstate dyno3 default
+		setstate idyno3 invisible
+		trigger game_manager checkdyno
+		wm_teamvoiceannounce 0 "axis_dynplanted2"
+	}
+
+	trigger secured4
+	{
+		wm_announce	"^6The 4th Explosive charge has been placed!!!!"
+		setstate dyno4 default
+		setstate idyno4 invisible
+		setstate goldbars_cm_marker invisible
+		trigger game_manager checkdyno
+		wm_teamvoiceannounce 0 "axis_dynplanted"
+	}
+
+	trigger returned1
+	{
+		wm_announce	"^6The First Explosive charge has been returned!!!!"
+	}
+
+	trigger returned2
+	{
+		wm_announce	"^6The Second Explosive charge has been returned!!!!"
+	}
+
+	trigger returned3
+	{
+		wm_announce	"^6The 3rd Explosive charge has been returned!!!!"
+	}
+
+	trigger returned4
+	{
+		wm_announce	"^6The 4th Explosive charge has been returned!!!!"
+	}
+
+
+	trigger captured
+	{
+
+
+	}
+}
+//*********************************************************************
+//*****************************CANAL BOAT******************************
+//*********************************************************************
+// =================================================
+// Allied Construct: boat
+// =================================================
+alliedconstruct_boat
+{
+	spawn
+	{
+		wait 50
+		trigger self setup
+		constructible_class		1
+		constructible_chargebarreq	1.3
+		constructible_constructxpbonus	5	// 5 7.5 10
+		constructible_destructxpbonus		5	// 5 7.5 10
+	}
+
+	trigger setup
+	{
+		setstate boat_sm invisible
+		setstate boat_tm invisible
+		setstate alliedconstruct_boat_materials invisible	// Crate Models
+		setstate alliedconstruct_boat_clip invisible		// Clip brushes
+		setstate alliedconstruct_boat_flag default
+
+	}
+
+	buildstart final
+	{
+		trigger boat_sm respot
+		setstate boat_sm underconstruction
+		setstate bomb_dropoff underconstruction
+		setstate bombstage3clipdoor underconstruction
+		setstate alliedconstruct_boat_clip underconstruction
+	}
+
+	built final
+	{
+		setstate alliedconstruct_boat_materials invisible	// Crate Models
+		setstate alliedconstruct_boat_flag invisible
+
+		setstate alliedconstruct_boat_clip default	// Clip brushes
+		setstate bombstage3clipdoor default
+		setstate boat_sm default
+		setstate boat_tm default
+		setstate bomb_dropoff default
+
+		alertentity boat_sm
+		wm_announce "^dAllies have built The 3Canal Boat!"
+
+		wm_removeteamvoiceannounce 0 "axis_canalboat_info"
+		wm_removeteamvoiceannounce 1 "allies_canalboat_info"
+
+		wm_teamvoiceannounce 1 "allies_canalboat_con"
+		wm_teamvoiceannounce 1 "allies_canalboat_complete"
+		wm_addteamvoiceannounce 1 "lac_allies_escort_boat"
+		wm_teamvoiceannounce 1 "lac_allies_escort_boat"
+
+		wm_teamvoiceannounce 0 "axis_canalboat_con"
+		wm_addteamvoiceannounce 0 "axis_canalboat_con"
+		wm_addteamvoiceannounce 0 "axis_destroy_canalboatmove1"
+		wm_addteamvoiceannounce 0 "axis_destroy_canalboatmove2"
+
+
+	}
+
+	decayed final
+	{
+		trigger self setup
+		setstate boat_sm invisible
+	}
+
+	death
+	{
+	}
+}
+// =================================================
+// boat Trigger
+// =================================================
+boat_tst
+{
+	trigger run
+	{
+		globalaccum 0 abort_if_not_bitset 1
+
+		setstate boat_tm invisible
+		trigger boat_sm fly
+	}
+}
+// =================================================
+// boat Sound
+// =================================================
+boat_sound
+{
+	trigger start
+	{
+		trigger boat_sm sound_start
+	}
+
+	trigger run
+	{
+		trigger boat_sm sound_move
+	}
+
+	trigger stop
+	{
+		trigger boat_sm sound_stop
+	}
+}
+// =================================================
+// boat
+// =================================================
+boat_sm
+{
+	spawn
+	{
+		wait 100
+	}
+
+	death
+	{
+		trigger self deathcheck
+
+		wm_announce "^3The Canal Boat ^2has been destroyed!"
+		wm_teamvoiceannounce 1 "allies_canalboat_dest"
+		wm_teamvoiceannounce 0 "axis_canalboat_dest"
+		globalaccum 0 bitset 0
+
+		trigger self crash
+	}
+
+	pain
+	{
+		setstate boat_puff default
+	}
+
+	rebirth
+	{
+		accum 0 bitreset 0
+	}
+
+	trigger crash
+	{
+		trigger self crash_check
+
+		accum 1 abort_if_less_than 14
+		accum 1 abort_if_not_equal 14
+		wm_announce "^3... But reach enought to land on the beach!"
+
+	}
+
+	trigger crash_check
+	{
+		accum 1 abort_if_greater_than 13
+
+		resetscript
+		accum 0 bitset 0
+		abortmove
+
+		accum 1 trigger_if_equal 0 boat_sm restart
+		accum 1 trigger_if_equal 1 boat_sm crash1
+		accum 1 trigger_if_equal 2 boat_sm crash2
+		accum 1 trigger_if_equal 3 boat_sm crash3
+		accum 1 trigger_if_equal 4 boat_sm crash4
+		accum 1 trigger_if_equal 5 boat_sm crash5
+		accum 1 trigger_if_equal 6 boat_sm crash6
+		accum 1 trigger_if_equal 7 boat_sm crash7
+		accum 1 trigger_if_equal 8 boat_sm crash8
+		accum 1 trigger_if_equal 9 boat_sm crash9
+		accum 1 trigger_if_equal 10 boat_sm crash10
+		accum 1 trigger_if_equal 11 boat_sm crash11
+		accum 1 trigger_if_equal 12 boat_sm crash12
+		accum 1 trigger_if_equal 13 boat_sm crash13
+	}
+
+	trigger crash1
+	{
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash2
+	{
+		gotomarker crash_path2 100
+		faceangles -10 5 -5 5000
+		gotomarker crash_path2 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash3
+	{
+		gotomarker crash_path3 100
+		faceangles -5 0 -25 4000
+		gotomarker crash_path3 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash4
+	{
+		gotomarker crash_path4 100
+		faceangles -30 15 -30 3000
+		gotomarker crash_path4 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash5
+	{
+		gotomarker crash_path5 100
+		faceangles 15 -15 -30 3000
+		gotomarker crash_path5 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash6
+	{
+		gotomarker crash_path6 100
+		faceangles 0 0 -15 5000
+		gotomarker crash_path6 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash7
+	{
+		gotomarker crash_path7 100
+		faceangles 30 -15 -30 3000
+		gotomarker crash_path7 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash8
+	{
+		gotomarker crash_path8 100
+		faceangles 20 -90 -30 5000
+		gotomarker crash_path8 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash9
+	{
+		gotomarker crash_path9 100
+		faceangles -0 -90 -30 5000
+		gotomarker crash_path9 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash10
+	{
+		gotomarker crash_path10 100
+		faceangles 0 -95 -15 5000
+		gotomarker crash_path10 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash11
+	{
+		gotomarker crash_path10 100
+		faceangles 15 -95 -20 3000
+		gotomarker crash_path10 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash12
+	{
+		gotomarker crash_path10 100
+		faceangles 15 -95 -20 3000
+		gotomarker crash_path10 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+	trigger crash13
+	{
+		gotomarker crash_path10 100
+		faceangles 15 -95 -20 3000
+		gotomarker crash_path10 100 wait
+
+		trigger self explode
+		trigger self restart
+	}
+
+
+	trigger dispatch
+	{
+		accum 1 inc 1
+
+		accum 1 trigger_if_equal 1 boat_sm fly1
+		accum 1 trigger_if_equal 2 boat_sm fly2
+		accum 1 trigger_if_equal 3 boat_sm fly3
+		accum 1 trigger_if_equal 4 boat_sm fly4
+		accum 1 trigger_if_equal 5 boat_sm fly5
+		accum 1 trigger_if_equal 6 boat_sm fly6
+		accum 1 trigger_if_equal 7 boat_sm fly7
+		accum 1 trigger_if_equal 8 boat_sm fly8
+		accum 1 trigger_if_equal 9 boat_sm fly9
+		accum 1 trigger_if_equal 10 boat_sm fly10
+		accum 1 trigger_if_equal 11 boat_sm fly11
+		accum 1 trigger_if_equal 12 boat_sm fly12
+		accum 1 trigger_if_equal 13 boat_sm fly13
+		accum 1 trigger_if_equal 14 boat_sm fly14
+		accum 1 trigger_if_equal 15 boat_sm fly15
+
+	}
+
+	trigger explode
+	{
+		trigger boat_explosion explode
+		setstate boat_puff invisible
+	}
+
+	trigger fly
+	{
+		stopsound
+		trigger boat_sound start
+		trigger boat_sound run
+		followspline 0 boat_p0 100 wait length 64
+		accum 0 bitset 1
+		accum 1 set 0
+		trigger self dispatch
+	}
+
+	trigger fly1
+	{
+//		setstate boat_smoke default
+		followspline 0 boat_p1 100 wait length 64
+
+		accum 0 abort_if_bitset 0
+
+		trigger self keep_flying
+	}
+
+	trigger fly2
+	{
+		followspline 0 boat_p2 60 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly3
+	{
+		followspline 0 boat_p3 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly4
+	{
+		followspline 0 boat_p4 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly5
+	{
+		followspline 0 boat_p5 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly6
+	{
+		followspline 0 boat_p6 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly7
+	{
+		followspline 0 boat_p7 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly8
+	{
+		followspline 0 boat_p8 90 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly9
+	{
+		followspline 0 boat_p9 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly10
+	{
+		followspline 0 boat_p10 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly11
+	{
+		followspline 0 boat_p11 80 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly12
+	{
+		followspline 0 boat_p12 70 wait length 64
+		trigger self keep_flying
+	}
+
+	trigger fly13
+	{
+		followspline 0 boat_p13 50 wait length 64
+		setstate boat_smoke invisible
+		trigger boat_sound stop
+
+		trigger self keep_flying
+	}
+
+	trigger fly14
+	{
+		followspline 0 boat_p14 40 wait length 64
+		playsound sound/world/water_03.wav volume 212
+
+		trigger self keep_flying
+	}
+
+	trigger fly15
+	{
+		followspline 0 boat_p15 40 wait length 64
+		playsound sound/world/water_03.wav volume 212
+
+		accum 0 bitreset 1
+		wait 2000
+		setstate ruins2_wobj default
+		alertentity ruins2_spawns
+
+		wait 50
+		setautospawn "^6Beach_Spawn"	1
+
+		alertentity gold
+		setstate goldbars_toi default
+		setstate goldbars_cm_marker default
+		setstate goldbar_holder default
+		wait 100
+		setstate alliedconstruct_boat_toi invisible
+		trigger self die
+
+		wm_removeteamvoiceannounce 1 "allies_hq_compost_construct"
+		wm_removeteamvoiceannounce 1 "lac_allies_escort_boat"
+		wm_removeteamvoiceannounce 0 "axis_destroy_canalboatmove1"
+		wm_removeteamvoiceannounce 0 "axis_destroy_canalboatmove2"
+		wm_removeteamvoiceannounce 0 "axis_canalboat_con"
+
+		wm_addteamvoiceannounce 1 "ally-prorocket2"
+		wm_teamvoiceannounce 1 "ally-prorocket2"
+		wm_addteamvoiceannounce 0 "lac_axis_ammodontsecure"
+		wm_teamvoiceannounce 0 "lac_axis_ammodontsecure"
+
+
+
+		wm_announce "^dAllies have escorted ^3The Canal Boat ^2and secured ^3The Explosives ^2onto ^3The Beach ^2carefully!"
+		wait 2000
+		wm_announce "^dAllies ^2gain new respawn"
+		wm_set_main_objective 4	1
+		wm_set_main_objective 4	0
+		wm_objective_status 4 1 1
+		wm_objective_status 4 0 2
+
+	}
+
+	trigger keep_flying
+	{
+		accum 0 abort_if_bitset 0
+		trigger self dispatch
+	}
+
+	trigger respot
+	{
+		wait 50
+		followspline 1 boat_p0 50 length 32 wait
+	}
+
+	trigger restart
+	{
+		stopsound
+
+		setstate boat_smoke invisible
+		accum 1 set 0
+
+		kill alliedconstruct_boat
+		trigger alliedconstruct_boat setup
+		wm_removeteamvoiceannounce 1 "lac_allies_escort_boat"
+		wm_removeteamvoiceannounce 0 "axis_destroy_canalboatmove1"
+		wm_removeteamvoiceannounce 0 "axis_destroy_canalboatmove2"
+		wm_removeteamvoiceannounce 0 "axis_canalboat_con"
+		wm_addteamvoiceannounce 1 "allies_canalboat_info"
+		wm_teamvoiceannounce 1 "allies_canalboat_info"
+		wm_addteamvoiceannounce 0 "axis_canalboat_info"
+		wm_teamvoiceannounce 0 "axis_canalboat_info"
+	}
+
+	trigger die
+	{
+		setstate boat_sm invisible
+	}
+
+	trigger sound_start
+	{
+		stopsound
+		playsound sound/lac/boat_start.wav volume 96
+	}
+
+	trigger sound_move
+	{
+		playsound sound/lac/boat_run.wav looping
+	}
+
+	trigger sound_stop
+	{
+		stopsound
+		playsound sound/lac/boat_stop.wav volume 96
+	}
+
+
+}
+
+// =================================================
+// Explosions from boat crashes
+// =================================================
+boat_explosion
+{
+	trigger explode
+	{
+		setposition boat_sm
+		alertentity boat_explosion
+		wait 200
+		wm_teamvoiceannounce 1 "allies_canalboat_fail"
+	}
+}
+
+// =================================================
+// boat launch smoke
+// =================================================
+boat_puff
+{
+	spawn
+	{
+		wait 300
+		setstate boat_puff invisible
+	}
+	trigger follow
+	{
+		setposition boat_sm
+	}
+}
+
+// =================================================
+// boat damaged smoke
+// =================================================
+boat_smoke
+{
+	spawn
+	{
+		wait 300
+		setstate boat_smoke invisible
+	}
+
+	trigger follow
+	{
+		setposition boat_sm
+	}
+}
+
+// =================================================
+smoke_generator
+{
+	trigger run
+	{
+		trigger boat_smoke follow
+	}
+}
+
+
+// ============================================================================
+// Gun stuff starts here
+// ============================================================================
+gunlightoff
+{
+	spawn
+	{
+		wait 100
+		setstate gunlightoff invisible
+	}
+}
+
+gunlighton
+{
+	spawn
+	{
+		wait 100
+		setstate gunlighton default
+	}
+}
+
+fire_gun_trigger
+{
+	trigger on
+	{
+		wait 100
+		setstate fire_gun_trigger default
+	}
+	trigger off
+	{
+		wait 100
+		setstate fire_gun_trigger invisible
+	}
+}
+
+gun_sound
+{
+	trigger move
+	{
+		trigger at_gun sound_move
+	}
+
+	trigger stop
+	{
+		trigger at_gun sound_stop
+	}
+
+	trigger fire
+	{
+		trigger at_gun sound_fire
+	}
+
+}
+
+at_gunbarrel
+{
+	spawn
+	{
+		wait 50
+		gotomarker gun_axis 50000
+		faceangles 0 0 0 5
+	}
+
+	trigger move1
+	{
+		faceangles 0 340 0 500
+	}
+
+	trigger move2
+	{
+		faceangles 0 350 0 500
+	}
+
+	trigger move3
+	{
+		faceangles 0 20 0 500
+	}
+
+	trigger move4
+	{
+		faceangles 0 30 0 500
+	}
+}
+
+at_gun
+{
+	spawn
+	{
+		wait 50
+		gotomarker gun_axis 50000
+		faceangles 0 0 0 5
+	}
+
+	// ========================================
+	// sound stuff
+
+	trigger sound_move
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 196
+		stopsound
+		playsound sound/movers/motors/motor_loop_02.wav looping volume 312
+	}
+
+	trigger sound_stop
+	{
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 196
+	}
+
+	trigger sound_fire
+	{
+		togglespeaker gunfire_sound
+	}
+
+// movement
+
+	trigger move
+	{
+		trigger self dispatch
+	}
+
+	trigger dispatch
+	{
+		globalaccum 1 trigger_if_equal 0 at_gun run_0
+		globalaccum 1 trigger_if_equal 1 at_gun run_1
+		globalaccum 1 trigger_if_equal 2 at_gun run_1
+		globalaccum 1 trigger_if_equal 3 at_gun run_1
+		globalaccum 1 trigger_if_equal 4 at_gun run_1
+		globalaccum 1 trigger_if_equal 5 at_gun run_1
+		globalaccum 1 trigger_if_equal 6 at_gun run_1
+		globalaccum 1 trigger_if_equal 7 at_gun run_1
+		globalaccum 1 trigger_if_equal 8 at_gun run_1
+		globalaccum 1 trigger_if_equal 9 at_gun run_1
+		globalaccum 1 trigger_if_equal 10 at_gun run_1
+		globalaccum 1 trigger_if_equal 11 at_gun run_1
+		globalaccum 1 trigger_if_equal 12 at_gun run_1
+		globalaccum 1 trigger_if_equal 13 at_gun run_1
+		globalaccum 1 trigger_if_equal 14 at_gun run_1
+		globalaccum 1 trigger_if_equal 15 at_gun run_1
+		globalaccum 1 trigger_if_equal 16 at_gun run_1
+		globalaccum 1 trigger_if_equal 17 at_gun run_1
+		globalaccum 1 trigger_if_equal 18 at_gun run_1
+		globalaccum 1 trigger_if_equal 19 at_gun run_1
+		globalaccum 1 trigger_if_equal 20 at_gun run_2
+		globalaccum 1 trigger_if_equal 21 at_gun run_2
+		globalaccum 1 trigger_if_equal 22 at_gun run_2
+		globalaccum 1 trigger_if_equal 23 at_gun run_2
+		globalaccum 1 trigger_if_equal 24 at_gun run_2
+		globalaccum 1 trigger_if_equal 25 at_gun run_2
+		globalaccum 1 trigger_if_equal 26 at_gun run_2
+		globalaccum 1 trigger_if_equal 27 at_gun run_2
+		globalaccum 1 trigger_if_equal 28 at_gun run_2
+		globalaccum 1 trigger_if_equal 29 at_gun run_2
+		globalaccum 1 trigger_if_equal 30 at_gun run_2
+		globalaccum 1 trigger_if_equal 31 at_gun run_2
+		globalaccum 1 trigger_if_equal 32 at_gun run_2
+		globalaccum 1 trigger_if_equal 33 at_gun run_2
+		globalaccum 1 trigger_if_equal 34 at_gun run_2
+		globalaccum 1 trigger_if_equal 35 at_gun run_2
+		globalaccum 1 trigger_if_equal 36 at_gun run_2
+		globalaccum 1 trigger_if_equal 37 at_gun run_2
+		globalaccum 1 trigger_if_equal 38 at_gun run_2
+		globalaccum 1 trigger_if_equal 39 at_gun run_2
+		globalaccum 1 trigger_if_equal 40 at_gun run_2
+		globalaccum 1 trigger_if_equal 41 at_gun run_3
+		globalaccum 1 trigger_if_equal 42 at_gun run_3
+		globalaccum 1 trigger_if_equal 43 at_gun run_3
+		globalaccum 1 trigger_if_equal 44 at_gun run_3
+		globalaccum 1 trigger_if_equal 45 at_gun run_3
+		globalaccum 1 trigger_if_equal 46 at_gun run_3
+		globalaccum 1 trigger_if_equal 47 at_gun run_3
+		globalaccum 1 trigger_if_equal 48 at_gun run_3
+		globalaccum 1 trigger_if_equal 49 at_gun run_3
+		globalaccum 1 trigger_if_equal 50 at_gun run_3
+		globalaccum 1 trigger_if_equal 51 at_gun run_3
+		globalaccum 1 trigger_if_equal 52 at_gun run_3
+		globalaccum 1 trigger_if_equal 53 at_gun run_3
+		globalaccum 1 trigger_if_equal 54 at_gun run_3
+		globalaccum 1 trigger_if_equal 55 at_gun run_3
+		globalaccum 1 trigger_if_equal 56 at_gun run_3
+		globalaccum 1 trigger_if_equal 57 at_gun run_3
+		globalaccum 1 trigger_if_equal 58 at_gun run_3
+		globalaccum 1 trigger_if_equal 59 at_gun run_3
+		globalaccum 1 trigger_if_equal 60 at_gun run_3
+		globalaccum 1 trigger_if_equal 61 at_gun run_4
+		globalaccum 1 trigger_if_equal 62 at_gun run_4
+		globalaccum 1 trigger_if_equal 63 at_gun run_4
+		globalaccum 1 trigger_if_equal 64 at_gun run_4
+		globalaccum 1 trigger_if_equal 65 at_gun run_4
+		globalaccum 1 trigger_if_equal 66 at_gun run_4
+		globalaccum 1 trigger_if_equal 67 at_gun run_4
+		globalaccum 1 trigger_if_equal 68 at_gun run_4
+		globalaccum 1 trigger_if_equal 69 at_gun run_4
+		globalaccum 1 trigger_if_equal 70 at_gun run_4
+		globalaccum 1 trigger_if_equal 71 at_gun run_4
+		globalaccum 1 trigger_if_equal 72 at_gun run_4
+		globalaccum 1 trigger_if_equal 73 at_gun run_4
+		globalaccum 1 trigger_if_equal 74 at_gun run_4
+		globalaccum 1 trigger_if_equal 75 at_gun run_4
+		globalaccum 1 trigger_if_equal 76 at_gun run_4
+		globalaccum 1 trigger_if_equal 77 at_gun run_4
+		globalaccum 1 trigger_if_equal 78 at_gun run_4
+		globalaccum 1 trigger_if_equal 79 at_gun run_4
+		globalaccum 1 trigger_if_equal 80 at_gun run_4
+	}
+
+	trigger run_0
+	{
+		trigger self fire_2
+	}
+
+	trigger run_4
+	{
+		trigger self move_1
+		trigger self fire_1
+	}
+
+	trigger run_3
+	{
+		trigger self move_2
+		trigger self fire_2
+	}
+
+	trigger run_2
+	{
+		trigger self move_3
+		trigger self fire_3
+	}
+
+	trigger run_1
+	{
+		trigger self move_4
+		trigger self fire_4
+	}
+
+	trigger move_1
+	{
+		accum 2 abort_if_greater_than 1
+		accum 1 abort_if_bitset 2
+
+		accum 1 bitset 2
+		accum 2 set 2
+
+		trigger gun_sound move
+		trigger at_gunbarrel move1
+		faceangles 0 340 0 500
+		trigger gun_sound stop
+
+		accum 1 bitreset 2
+		trigger self fire_1
+	}
+
+	trigger move_2
+	{
+		accum 2 abort_if_greater_than 2
+		accum 1 abort_if_bitset 2
+
+		accum 1 bitset 2
+		accum 2 set 3
+
+		trigger gun_sound move
+		trigger at_gunbarrel move2
+		faceangles 0 350 0 500
+		trigger gun_sound stop
+
+		accum 1 bitreset 2
+		trigger self fire_2
+	}
+
+	trigger move_3
+	{
+		accum 2 abort_if_greater_than 3
+		accum 1 abort_if_bitset 2
+
+		accum 1 bitset 2
+		accum 2 set 4
+
+		trigger gun_sound move
+		trigger at_gunbarrel move3
+		faceangles 0 20 0 500
+		trigger gun_sound stop
+
+		accum 1 bitreset 2
+		trigger self fire_3
+	}
+
+	trigger move_4
+	{
+		accum 2 abort_if_greater_than 4
+		accum 1 abort_if_bitset 2
+
+		accum 1 bitset 2
+		accum 2 set 5
+
+		trigger gun_sound move
+		trigger at_gunbarrel move4
+		faceangles 0 30 0 500
+		trigger gun_sound stop
+
+		accum 1 bitreset 2
+		trigger self fire_4
+	}
+
+	trigger fire_1
+	{
+		accum 1 abort_if_bitset 6
+
+		globalaccum 3 set 1
+		accum 1 bitset 6
+		trigger self flash_1
+	}
+
+	trigger fire_2
+	{
+		accum 1 abort_if_bitset 6
+
+		globalaccum 3 set 2
+		accum 1 bitset 6
+		trigger self flash_2
+
+	}
+
+
+	trigger fire_3
+	{
+		accum 1 abort_if_bitset 6
+
+		globalaccum 3 set 3
+		accum 1 bitset 6
+		trigger self flash_3
+	}
+
+
+	trigger fire_4
+	{
+		accum 1 abort_if_bitset 6
+
+		globalaccum 3 set 4
+		accum 1 bitset 6
+		trigger self flash_4
+	}
+
+	trigger flash_1
+	{
+		trigger gun_sound fire
+		setstate gun_flash1 default
+		wait 100
+		setstate gun_flash1 invisible
+
+		wait 750
+		trigger self dispatch_explosion
+	}
+
+	trigger flash_2
+	{
+		trigger gun_sound fire
+		setstate gun_flash2 default
+		wait 100
+		setstate gun_flash2 invisible
+
+		wait 750
+		trigger self dispatch_explosion
+	}
+
+	trigger flash_3
+	{
+		trigger gun_sound fire
+		setstate gun_flash3 default
+		wait 100
+		setstate gun_flash3 invisible
+
+		wait 750
+		trigger self dispatch_explosion
+	}
+
+	trigger flash_4
+	{
+		trigger gun_sound fire
+		setstate gun_flash4 default
+		wait 100
+		setstate gun_flash4 invisible
+
+		wait 300
+		trigger self dispatch_explosion
+	}
+
+	trigger dispatch_explosion
+	{
+		globalaccum 1 trigger_if_equal 0 at_gun explosion00
+		globalaccum 1 trigger_if_equal 1 at_gun explosion00
+		globalaccum 1 trigger_if_equal 2 at_gun explosion00
+		globalaccum 1 trigger_if_equal 3 at_gun explosion00
+		globalaccum 1 trigger_if_equal 4 at_gun explosion00
+		globalaccum 1 trigger_if_equal 5 at_gun explosion00
+		globalaccum 1 trigger_if_equal 6 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 7 at_gun explosion0
+		globalaccum 1 trigger_if_equal 8 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 9 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 10 at_gun explosion1
+		globalaccum 1 trigger_if_equal 11 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 12 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 13 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 14 at_gun explosion2
+		globalaccum 1 trigger_if_equal 15 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 16 at_gun explosion2
+		globalaccum 1 trigger_if_equal 17 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 18 at_gun explosion2
+		globalaccum 1 trigger_if_equal 19 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 20 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 21 at_gun explosion22
+		globalaccum 1 trigger_if_equal 22 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 23 at_gun explosion22
+		globalaccum 1 trigger_if_equal 24 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 25 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 26 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 27 at_gun explosion22
+		globalaccum 1 trigger_if_equal 28 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 28 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 29 at_gun explosion3
+		globalaccum 1 trigger_if_equal 30 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 31 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 32 at_gun explosion3
+		globalaccum 1 trigger_if_equal 33 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 34 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 35 at_gun explosion3
+		globalaccum 1 trigger_if_equal 36 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 37 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 38 at_gun explosion33
+		globalaccum 1 trigger_if_equal 39 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 40 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 41 at_gun explosion33
+		globalaccum 1 trigger_if_equal 42 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 43 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 44 at_gun explosion33
+		globalaccum 1 trigger_if_equal 45 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 46 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 47 at_gun explosion4
+		globalaccum 1 trigger_if_equal 48 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 49 at_gun explosion4
+		globalaccum 1 trigger_if_equal 50 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 51 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 52 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 53 at_gun explosion5
+		globalaccum 1 trigger_if_equal 54 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 55 at_gun explosion5
+		globalaccum 1 trigger_if_equal 56 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 57 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 58 at_gun explosion5
+		globalaccum 1 trigger_if_equal 59 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 60 at_gun explosion6
+		globalaccum 1 trigger_if_equal 61 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 62 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 63 at_gun explosion6
+		globalaccum 1 trigger_if_equal 64 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 65 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 66 at_gun explosion6
+		globalaccum 1 trigger_if_equal 67 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 68 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 69 at_gun explosion7
+		globalaccum 1 trigger_if_equal 70 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 71 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 72 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 73 at_gun explosion7
+		globalaccum 1 trigger_if_equal 74 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 75 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 76 at_gun explosion7
+		globalaccum 1 trigger_if_equal 77 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 78 at_gun shipexplosion
+		globalaccum 1 trigger_if_equal 79 at_gun explosion8
+		globalaccum 1 trigger_if_equal 80 at_gun shipexplosion
+	}
+
+	trigger explosion00
+	{
+		togglespeaker gunfire_explosion_sound00
+		wait 300
+		alertentity gunfire_explosion00
+		wm_announce "^3Anti Ship Gun ^2fired but cant reach ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion0
+	{
+		togglespeaker gunfire_explosion_sound0
+		wait 300
+		alertentity gunfire_explosion0
+		wm_announce "^3Anti Ship Gun ^2fired but cant reach ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion1
+	{
+		togglespeaker gunfire_explosion_sound1
+		wait 300
+		alertentity gunfire_explosion1
+		wm_announce "^3Anti Ship Gun ^2fired but missed ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion2
+	{
+		togglespeaker gunfire_explosion_sound2
+		wait 300
+		alertentity gunfire_explosion2
+		wm_announce "^3Anti Ship Gun ^2fired but missed ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion22
+	{
+		togglespeaker gunfire_explosion_sound22
+		wait 300
+		alertentity gunfire_explosion22
+		wm_announce "^3Anti Ship Gun ^2fired but missed again."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion3
+	{
+		togglespeaker gunfire_explosion_sound3
+		wait 300
+		alertentity gunfire_explosion3
+		wm_announce "^3Anti Ship Gun ^2fired and missed ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion33
+	{
+		togglespeaker gunfire_explosion_sound33
+		wait 300
+		// Xmod: gunfire_explosion33 is absent from the released BSP; keep the miss sequence running.
+		wm_announce "^3Anti Ship Gun ^2fired but missed ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion4
+	{
+		togglespeaker gunfire_explosion_sound4
+		wait 300
+		alertentity gunfire_explosion4
+		wm_announce "^3Anti Ship Gun ^2fired and missed!"
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion5
+	{
+		togglespeaker gunfire_explosion_sound5
+		wait 300
+		// Xmod: gunfire_explosion5 is absent from the released BSP; keep the miss sequence running.
+		wm_announce "^3Anti Ship Gun ^2fired but missed ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion6
+	{
+		togglespeaker gunfire_explosion_sound6
+		wait 300
+		alertentity gunfire_explosion6
+		wm_announce "^3Anti Ship Gun ^2fired and missed!"
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion7
+	{
+		togglespeaker gunfire_explosion_sound7
+		wait 300
+		alertentity gunfire_explosion7
+		wm_announce "^3Anti Ship Gun ^2fired and missed again ^3The Ship."
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger explosion8
+	{
+		togglespeaker gunfire_explosion_sound8
+		wait 300
+		alertentity gunfire_explosion8
+		wm_announce "^3Anti Ship Gun ^2fired and missed"
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+	trigger shipexplosion
+	{
+		trigger ship_explosion explosion
+		wait 300
+		alertentity ship_explosion
+		wm_announce "^3Anti Ship Gun ^2fired and Hit ^3The Ship!"
+		globalaccum 3 set 0
+		accum 1 bitreset 6
+		resetscript
+	}
+
+
+
+
+// script lockouts
+
+	trigger script_lockout
+	{
+		accum 5 inc 1
+	}
+
+	trigger script_lockout_stop
+	{
+		accum 5 inc -1
+	}
+
+// enable/disable
+
+	trigger gun_enable
+	{
+		accum 1 abort_if_bitset 1
+		accum 1 abort_if_bitset 2
+		accum 1 abort_if_bitset 6
+		accum 5 abort_if_not_equal 0
+
+		setstate gunlightoff default
+		setstate gunlighton invisible
+		trigger fire_gun_trigger off
+
+		trigger self move
+	}
+
+	trigger gun_disable
+	{
+		trigger self deathcheck
+	}
+
+// death / rebirth
+
+	rebirth
+	{
+		accum 1 bitreset 3	// we're visibly alive
+		accum 1 bitreset 1	// we're alive again
+
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 0 "lac_axis_gun_repaired"
+		wm_teamvoiceannounce 1 "lac_allies_gun_repaired"
+		// *---------------------------------------------------------------------------------*
+		wm_announce "^3The Anti-Ship Gun ^2has been repaired!"
+		wm_objective_status 7 1 0
+		wm_objective_status 7 0 1
+
+		changemodel models/lac_md3/pak75_c1.md3
+
+		setstate at_gunbarrel default
+		setstate gun_smoke invisible
+
+		setstate gunlighton default
+		setstate gunlightoff invisible
+		trigger fire_gun_trigger on
+
+	}
+
+	death
+	{
+		accum 1 bitset 1
+	}
+
+	trigger deathcheck
+	{
+		accum 1 abort_if_not_bitset 1
+		accum 1 abort_if_bitset 3
+		accum 1 abort_if_bitset 2
+		accum 5 abort_if_not_equal 0
+
+		accum 1 bitset 3
+		globalaccum 2 set 0
+
+		wm_announce "^3The Anti-Ship Gun ^2has been damaged!"
+		wm_objective_status 7 1 0
+		wm_objective_status 7 0 1
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 0 "lac_axis_gun_damaged"
+		wm_teamvoiceannounce 1 "lac_allies_gun_damaged"
+		// *---------------------------------------------------------------------------------*
+
+		accum 1 bitset 4
+
+		changemodel models/lac_md3/pak75_broken_c1.md3
+
+		setstate at_gunbarrel invisible
+		setstate gun_smoke default
+
+		setstate gunlighton invisible
+		setstate gunlightoff default
+		trigger fire_gun_trigger off
+
+		kill gun_construct
+
+		resetscript
+	}
+}
+
+gun_build
+{
+	spawn
+	{
+		wait 500
+		gotomarker gun_axis 50000 wait
+	}
+}
+
+gun_construct
+{
+	spawn
+	{
+		wait 500
+
+		constructible_class 2
+		constructible_health 900
+		constructible_constructxpbonus 12
+		constructible_destructxpbonus 12
+	}
+
+	built final
+	{
+		alertentity at_gun
+	}
+}
+
+gun_disabler
+{
+	trigger run
+	{
+		trigger at_gun gun_disable
+		trigger at_gun tank_timer
+	}
+}
+
+gun_enabler
+{
+	trigger run
+	{
+		globalaccum 1 abort_if_greater_than 80
+		trigger at_gun gun_enable
+	}
+}
+
+gun_light_enabler
+{
+	trigger run
+	{
+		globalaccum 1 abort_if_greater_than 80
+		wait 10000
+		setstate gunlighton default
+		setstate gunlightoff invisible
+		trigger fire_gun_trigger on
+	}
+}
+
+gun_smoke
+{
+	spawn
+	{
+		wait 300
+		setstate gun_smoke invisible
+	}
+}
+
+gun_flash1
+{
+	spawn
+	{
+		wait 100
+		setstate gun_flash1 invisible
+	}
+}
+
+gun_flash2
+{
+	spawn
+	{
+		wait 100
+		setstate gun_flash2 invisible
+	}
+}
+
+gun_flash3
+{
+	spawn
+	{
+		wait 100
+		setstate gun_flash3 invisible
+	}
+}
+
+gun_flash4
+{
+	spawn
+	{
+		wait 100
+		setstate gun_flash4 invisible
+	}
+}
+
+boulder
+{
+	spawn
+	{
+	}
+
+	trigger kablamo
+	{
+		setstate boulder invisible
+//		setstate boulder_toi invisible
+		alertentity boulderTNT
+		alertentity t10000753
+		trigger boulderHurt masacreEveryone
+	}
+}
+
+boulderHurt
+{
+	spawn
+	{
+		wait 200
+		setstate boulderHurt invisible
+	}
+
+	trigger masacreEveryone
+	{
+		setstate boulderHurt default
+		wait 100
+		remove
+	}
+}
+//*********************************************************************
+//*****************************SHIP STUFF******************************
+//*********************************************************************
+ship_disabler
+{
+	trigger run
+	{
+		trigger ship ship_disable
+	}
+}
+
+ship_repair
+{
+     spawn
+     {
+          wait 100
+          attachtotag ship tag_ship //FIXME
+     }
+}
+
+ship_enabler
+{
+	trigger run
+	{
+		trigger ship ship_enable
+	}
+}
+
+ship_trigger
+{
+	spawn
+	{
+		wait 100
+		attachtotag ship tag_ship  //FIXME
+	}
+}
+
+ship_construct
+{
+	spawn
+	{
+		wait 400
+
+		constructible_class 2
+		constructible_health 2000
+	}
+
+	built final
+	{
+		alertentity ship
+	}
+
+	trigger final_pos
+	{
+		constructible_constructxpbonus 0
+		constructible_destructxpbonus 0
+	}
+}
+
+//**********************************SMOKE*************************
+ship_smoke1
+{
+	spawn
+	{
+		wait 300
+		attachtotag ship tag_smoke1
+		setstate ship_smoke1 invisible
+	}
+}
+
+ship_smoke2
+{
+	spawn
+	{
+		wait 300
+		attachtotag ship tag_smoke2
+		setstate ship_smoke2 invisible
+	}
+}
+
+ship_smoke3
+{
+	spawn
+	{
+		wait 300
+		attachtotag ship tag_smoke3
+		setstate ship_smoke3 invisible
+	}
+}
+
+//****************************SHIP EXTRAS*****************************************
+ship_explosion
+{
+	spawn
+	{
+		wait 200
+		attachtotag ship tag_smoke1
+	}
+
+	// Use the existing ship effect as the sound emitter; the original
+	// ship_explosion_sound script has no matching BSP entity.
+	trigger explosion
+	{
+		playsound sound/weapons/mortar/mortar_expl2.wav volume 196
+	}
+}
+
+
+ship_explosion_sound
+{
+	spawn
+	{
+		wait 300
+		attachtotag ship tag_smoke1
+	}
+
+	trigger explosion
+	{
+		playsound sound/weapons/mortar/mortar_expl2.wav volume 196
+	}
+}
+
+
+ship_flag
+{
+	spawn
+	{
+		wait 300
+		attachtotag ship tag_flag
+		startanimation 0 44 15 nolerp norandom
+	}
+}
+
+
+ship_radar
+{
+	spawn
+	{
+		wait 300
+		attachtotag ship tag_radar
+		faceangles 0 180 0 50
+
+		followspline 0 spln0 10000 wait length -64
+		followspline 1 spln0 10000 wait length -64
+		startanimation 0 15 10 nolerp norandom
+	}
+
+	trigger start
+	{
+		startanimation 0 15 10 nolerp norandom
+	}
+
+	trigger stop
+	{
+		startanimation 0 0 0 nolerp norandom
+	}
+}
+
+
+ship_cannon
+{
+	spawn
+	{
+		wait 300
+		faceangles 0 90 0 50
+		followspline 0 spln0 10000 wait length -64
+		followspline 1 spln0 10000 wait length -64
+
+	}
+
+
+	trigger spin_start
+	{
+		stopsound
+		playsound sound/vehicles/tank/turret_spin.wav looping volume 260
+	}
+
+	trigger spin_stop
+	{
+		stopsound
+		playsound sound/vehicles/tank/turret_end.wav volume 100
+	}
+
+	trigger anim_forth
+	{
+		playanim 0 41 looping 2000 rate 20
+	}
+
+	trigger anim_down
+	{
+		playanim 39 60 looping 1000 rate 20
+	}
+
+	trigger anim_up
+	{
+		playanim 59 80 looping 1000 rate 20
+	}
+
+	trigger anim_back
+	{
+		playanim 79 120 looping 2000 rate 20
+	}
+
+	//============moving stages==============
+
+	trigger run_0
+	{
+		followspline 0 spln0 50 wait length -64
+	}
+
+
+	trigger run_1
+	{
+		followspline 0 spln1 50 wait length -74
+	}
+
+	trigger run_2
+	{
+		followspline 0 spln2 50 wait length -84
+	}
+
+
+	trigger run_3
+	{
+		followspline 0 spln3 50 wait length -94
+	}
+
+	trigger run_4
+	{
+		followspline 0 spln4 50 wait length -64
+	}
+
+
+	trigger run_5
+	{
+		followspline 0 spln5 50 wait length -64
+	}
+
+	trigger run_6
+	{
+		followspline 0 spln6 60 wait length -64
+	}
+
+	trigger run_7
+	{
+		followspline 0 spln7 60 wait length -114
+	}
+
+	trigger run_8
+	{
+		followspline 0 spln8 60 wait length -64
+	}
+
+
+	trigger run_9
+	{
+		followspline 0 spln9 60 wait length -64
+	}
+
+	trigger run_10
+	{
+		followspline 0 spln10 60 wait length -64
+	}
+
+
+	trigger run_11
+	{
+		followspline 0 spln11 70 wait length -64
+	}
+
+
+	trigger run_12
+	{
+		followspline 0 spln12 70 wait length -64
+	}
+
+
+	trigger run_13
+	{
+		followspline 0 spln13 70 wait length -64
+	}
+
+	trigger run_14
+	{
+		followspline 0 spln14 70 wait length -64
+	}
+
+	trigger run_15
+	{
+		followspline 0 spln15 70 wait length -64
+	}
+
+	trigger run_16
+	{
+		followspline 0 spln16 80 wait length -64
+	}
+
+	trigger run_17
+	{
+		followspline 0 spln17 80 wait length -64
+	}
+
+	trigger run_18
+	{
+		followspline 0 spln18 80 wait length -64
+	}
+
+	trigger run_19
+	{
+		followspline 0 spln19 80 wait length -64
+	}
+
+	trigger run_20
+	{
+		followspline 0 spln20 80 wait length -64
+	}
+
+	trigger run_21
+	{
+		followspline 0 spln21 90 wait length -64
+	}
+
+	trigger run_22
+	{
+		followspline 0 spln22 90 wait length -64
+	}
+
+	trigger run_23
+	{
+		followspline 0 spln23 90 wait length -64
+	}
+
+	trigger run_24
+	{
+		followspline 0 spln24 90 wait length -64
+	}
+
+	trigger run_25
+	{
+		followspline 0 spln25 90 wait length -64
+	}
+
+	trigger run_26
+	{
+		followspline 0 spln26 100 wait length -64
+	}
+
+	trigger run_27
+	{
+		followspline 0 spln27 100 wait length -64
+	}
+
+	trigger run_27
+	{
+		followspline 0 spln27 100 wait length -64
+	}
+
+	trigger run_28
+	{
+		followspline 0 spln28 100 wait length -64
+	}
+
+	trigger run_29
+	{
+		followspline 0 spln29 100 wait length -64
+	}
+
+	trigger run_30
+	{
+		followspline 0 spln30 100 wait length -64
+	}
+
+	trigger run_31
+	{
+		followspline 0 spln31 100 wait length -64
+	}
+
+	trigger run_32
+	{
+		followspline 0 spln32 100 wait length -64
+	}
+
+	trigger run_33
+	{
+		followspline 0 spln33 100 wait length -64
+	}
+
+	trigger run_34
+	{
+		followspline 0 spln34 100 wait length -64
+	}
+
+	trigger run_35
+	{
+		followspline 0 spln35 100 wait length -64
+	}
+
+	trigger run_36
+	{
+		followspline 0 spln36 100 wait length -64
+	}
+
+	trigger run_37
+	{
+		followspline 0 spln37 100 wait length -64
+	}
+
+	trigger run_38
+	{
+		followspline 0 spln38 100 wait length -64
+	}
+
+	trigger run_39
+	{
+		followspline 0 spln39 100 wait length -64
+	}
+
+	trigger run_40
+	{
+		followspline 0 spln40 100 wait length -64
+	}
+
+	trigger run_41
+	{
+		followspline 0 spln41 100 wait length -64
+	}
+
+	trigger run_42
+	{
+		followspline 0 spln42 100 wait length -64
+	}
+
+	trigger run_43
+	{
+		followspline 0 spln43 100 wait length -64
+	}
+
+	trigger run_44
+	{
+		followspline 0 spln44 100 wait length -64
+	}
+
+	trigger run_45
+	{
+		followspline 0 spln45 100 wait length -64
+	}
+
+	trigger run_46
+	{
+		followspline 0 spln46 100 wait length -64
+	}
+
+	trigger run_47
+	{
+		followspline 0 spln47 100 wait length -64
+	}
+
+	trigger run_48
+	{
+		followspline 0 spln48 100 wait length -64
+	}
+
+	trigger run_49
+	{
+		followspline 0 spln49 100 wait length -64
+	}
+
+	trigger run_50
+	{
+		followspline 0 spln50 100 wait length -64
+	}
+
+	trigger run_51
+	{
+		followspline 0 spln51 100 wait length -64
+	}
+
+	trigger run_52
+	{
+		followspline 0 spln52 100 wait length -64
+	}
+
+	trigger run_53
+	{
+		followspline 0 spln53 100 wait length -64
+	}
+
+	trigger run_54
+	{
+		followspline 0 spln54 100 wait length -64
+	}
+
+	trigger run_55
+	{
+		followspline 0 spln55 100 wait length -64
+	}
+
+	trigger run_56
+	{
+		followspline 0 spln56 100 wait length -64
+	}
+
+	trigger run_57
+	{
+		followspline 0 spln57 100 wait length -64
+	}
+
+	trigger run_58
+	{
+		followspline 0 spln58 100 wait length -64
+	}
+
+	trigger run_59
+	{
+		followspline 0 spln59 100 wait length -64
+	}
+
+	trigger run_60
+	{
+		followspline 0 spln60 100 wait length -64
+	}
+
+	trigger run_61
+	{
+		followspline 0 spln61 100 wait length -64
+	}
+
+	trigger run_62
+	{
+		followspline 0 spln62 100 wait length -64
+	}
+
+	trigger run_63
+	{
+		followspline 0 spln63 100 wait length -64
+	}
+
+	trigger run_64
+	{
+		followspline 0 spln64 100 wait length -64
+	}
+
+	trigger run_65
+	{
+		followspline 0 spln65 100 wait length -64
+	}
+
+	trigger run_66
+	{
+		followspline 0 spln66 100 wait length -64
+	}
+
+	trigger run_67
+	{
+		followspline 0 spln67 100 wait length -64
+	}
+
+	trigger run_68
+	{
+		followspline 0 spln68 100 wait length -64
+	}
+
+	trigger run_69
+	{
+		followspline 0 spln69 100 wait length -64
+	}
+
+	trigger run_70
+	{
+		followspline 0 spln70 100 wait length -64
+	}
+
+	trigger run_71
+	{
+		followspline 0 spln71 100 wait length -64
+	}
+
+	trigger run_72
+	{
+		followspline 0 spln72 100 wait length -64
+	}
+
+	trigger run_73
+	{
+		followspline 0 spln73 100 wait length -64
+	}
+
+	trigger run_74
+	{
+		followspline 0 spln74 100 wait length -64
+	}
+
+	trigger run_75
+	{
+		followspline 0 spln75 100 wait length -64
+	}
+
+	trigger run_76
+	{
+		followspline 0 spln76 100 wait length -64
+	}
+
+	trigger run_77
+	{
+		followspline 0 spln77 100 wait length -64
+	}
+
+	trigger run_78
+	{
+		followspline 0 spln78 100 wait length -64
+	}
+
+	trigger run_79
+	{
+		followspline 0 spln79 100 wait length -64
+	}
+
+	trigger run_80
+	{
+		followspline 0 spln80 100 wait length -64
+	}
+}
+
+ship_sound
+{
+
+
+	trigger start
+	{
+		trigger ship sound_start
+		wait 1800
+		trigger ship sound_move
+	}
+
+	trigger stop
+	{
+		trigger ship sound_stop
+		wait 1400
+		trigger ship sound_idle
+	}
+
+	trigger rebirth
+	{
+		trigger ship sound_rebirth
+		wait 1400
+		trigger ship sound_idle
+	}
+}
+
+
+
+
+//******************************************************
+ship
+{
+// accum 0: flags
+//  - bit 0: check mobility		( 0 = stopped,	1 = can move )
+//  - bit 1: check for player present	( 0 = player near, 1 = no player	)
+//  - bit 2: following spline 	( 0 = no, 	1 = yes	) if ship is already moving
+//  - bit 3: damaged 	      ( 0 = no, 	1 = yes		)
+//  - bit 4: ammo_loaded       (0 = no, 1 = yes)
+//  - bit 5: track state		( 0 = stopped,		1 = forward		)
+//  - bit 6: temp register 		(XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX)
+//  - bit 7:
+//  - bit 8:
+//  - bit 9: visible state		( 0 = alive, 		1 = dead		)
+// accum 1: movement counter        (continues movement after player has exited the trigger
+//						             brush to the next spline point)
+// accum 2, blank
+// accum 3, current movement loop position
+// accum 4, stop counter
+// accum 5, lockout ref counter
+// accum 6, blank
+// accum 7, blank
+
+	spawn
+	{
+		wait 500
+		startanimation 15 15 10 nolerp norandom
+		trigger self sound_idle
+		accum 5 set 0
+		accum 3 set 0
+
+		faceangles 0 180 0 50
+
+		followspline 0 spln0 10000 wait length -64
+		followspline 1 spln0 10000 wait length -64
+	}
+
+	trigger sound_idle
+	{
+		stopsound
+		playsound sound/lac/world/sp_boatidle.wav looping volume 412
+	}
+
+	trigger sound_start
+	{
+		stopsound
+		playsound sound/lac/world/sp_boatstart.wav volume 196
+	}
+
+	trigger sound_move
+	{
+		stopsound
+		playsound sound/lac/world/sp_boatmove.wav looping volume 412
+	}
+
+	trigger sound_stop
+	{
+		stopsound
+		playsound sound/lac/world/sp_boatstop.wav volume 196
+	}
+
+	trigger sound_death
+	{
+		stopsound
+		playsound sound/lac/world/sp_boatstop.wav volume 256
+	}
+
+	trigger sound_rebirth
+	{
+		stopsound
+		playsound sound/lac/world/sp_boatstart.wav.wav volume 196
+	}
+
+
+//****************************ENABLER/DISABLER************************************
+//
+	trigger ship_enable
+	{
+
+		trigger self mobility_check      //conditions that must be met for the ship to move
+		accum 0 abort_if_not_bitset 0 	 //abort if there are conditions that prevent the ship from moving
+							             //i.e. needs ammo, has reached the end, etc.
+
+
+		accum 1 set 1				 // reset movement counter
+		accum 0 bitreset 1			 // reset player check
+
+		accum 0 abort_if_bitset 2 	 // already following spline
+									 //(prevents startup stuff from starting if ship is already moving)
+		accum 5 abort_if_not_equal 0	// are we not in a script lockout?
+
+		accum 0 abort_if_bitset 3 	 // damaged check
+
+		//** Any just started moving stuff goes here
+
+		trigger self script_lockout //get the lock
+
+		trigger ship_sound start	//play the sounds
+		startanimation 0 15 15 nolerp norandom //start the propellers
+		wait 500
+		trigger self script_lockout_stop //release lock
+		trigger self move
+	}
+
+
+	trigger ship_disable
+	{
+		accum 1 inc 1				// up the movement counter
+		accum 1 abort_if_less_than 4
+		accum 0 bitset 1			// set stop check
+		trigger self deathcheck
+	}
+
+//********************************************************************************
+
+
+//***********************MOBILITY CHECKS********************************************
+	trigger mobility_check
+	{
+		accum 0 bitset 0       //set mobility flag
+		trigger self ammo_check     //check for if ammo is loaded
+		trigger self finished_check //check if it reached the end of the path
+		trigger self lockout_check  //check for script lock
+	}
+
+
+    trigger finished_check
+	{
+		accum 3 abort_if_less_than 79   //final spline number(adjust as necessary)
+		accum 0 bitreset 0
+	}
+
+
+	trigger ammo_check
+	{
+		accum 3 abort_if_not_equal 1    //spline number for ammo stop(adjust)
+
+		accum 0 abort_if_bitset 4        //ammo loaded flag
+
+		accum 0 bitreset 0
+	}
+
+
+	trigger lockout_check
+	{
+		accum 5 abort_if_equal 0
+		accum 0 bitreset 0
+	}
+
+//***********************************************************************
+
+
+//********************SCRIPT LOCKS***************************************
+
+	trigger script_lockout
+	{
+		accum 5 inc 1
+	}
+
+	trigger script_lockout_stop
+	{
+		accum 5 inc -1
+	}
+
+
+//************************************************************************
+
+
+//***********************MOVEMENT*****************************************
+
+	trigger move
+	{
+		trigger self move_check
+		wait 500
+		trigger self move
+	}
+
+	trigger move_check
+	{
+		trigger self mobility_check
+		accum 0 abort_if_not_bitset 0
+		trigger self dispatch
+	}
+
+	trigger dispatch
+	{
+		accum 3 trigger_if_equal 0 ship run_0
+		accum 3 trigger_if_equal 1 ship run_1
+		accum 3 trigger_if_equal 2 ship run_2
+		accum 3 trigger_if_equal 3 ship run_3
+		accum 3 trigger_if_equal 4 ship run_4
+		accum 3 trigger_if_equal 5 ship run_5
+		accum 3 trigger_if_equal 6 ship run_6
+		accum 3 trigger_if_equal 7 ship run_7
+		accum 3 trigger_if_equal 8 ship run_8
+		accum 3 trigger_if_equal 9 ship run_9
+		accum 3 trigger_if_equal 10 ship run_10
+		accum 3 trigger_if_equal 11 ship run_11
+		accum 3 trigger_if_equal 12 ship run_12
+		accum 3 trigger_if_equal 13 ship run_13
+		accum 3 trigger_if_equal 14 ship run_14
+		accum 3 trigger_if_equal 15 ship run_15
+		accum 3 trigger_if_equal 16 ship run_16
+		accum 3 trigger_if_equal 17 ship run_17
+		accum 3 trigger_if_equal 18 ship run_18
+		accum 3 trigger_if_equal 19 ship run_19
+		accum 3 trigger_if_equal 20 ship run_20
+		accum 3 trigger_if_equal 21 ship run_21
+		accum 3 trigger_if_equal 22 ship run_22
+		accum 3 trigger_if_equal 23 ship run_23
+		accum 3 trigger_if_equal 24 ship run_24
+		accum 3 trigger_if_equal 25 ship run_25
+		accum 3 trigger_if_equal 26 ship run_26
+		accum 3 trigger_if_equal 27 ship run_27
+		accum 3 trigger_if_equal 28 ship run_28
+		accum 3 trigger_if_equal 29 ship run_29
+		accum 3 trigger_if_equal 30 ship run_30
+		accum 3 trigger_if_equal 31 ship run_31
+		accum 3 trigger_if_equal 32 ship run_32
+		accum 3 trigger_if_equal 33 ship run_33
+		accum 3 trigger_if_equal 34 ship run_34
+		accum 3 trigger_if_equal 35 ship run_35
+		accum 3 trigger_if_equal 36 ship run_36
+		accum 3 trigger_if_equal 37 ship run_37
+		accum 3 trigger_if_equal 38 ship run_38
+		accum 3 trigger_if_equal 39 ship run_39
+		accum 3 trigger_if_equal 40 ship run_40
+		accum 3 trigger_if_equal 41 ship run_41
+		accum 3 trigger_if_equal 42 ship run_42
+		accum 3 trigger_if_equal 43 ship run_43
+		accum 3 trigger_if_equal 44 ship run_44
+		accum 3 trigger_if_equal 45 ship run_45
+		accum 3 trigger_if_equal 46 ship run_46
+		accum 3 trigger_if_equal 47 ship run_47
+		accum 3 trigger_if_equal 48 ship run_48
+		accum 3 trigger_if_equal 49 ship run_49
+        accum 3 trigger_if_equal 50 ship run_50
+		accum 3 trigger_if_equal 51 ship run_51
+		accum 3 trigger_if_equal 52 ship run_52
+		accum 3 trigger_if_equal 53 ship run_53
+		accum 3 trigger_if_equal 54 ship run_54
+		accum 3 trigger_if_equal 55 ship run_55
+		accum 3 trigger_if_equal 56 ship run_56
+		accum 3 trigger_if_equal 57 ship run_57
+		accum 3 trigger_if_equal 58 ship run_58
+		accum 3 trigger_if_equal 59 ship run_59
+		accum 3 trigger_if_equal 60 ship run_60
+		accum 3 trigger_if_equal 61 ship run_61
+		accum 3 trigger_if_equal 62 ship run_62
+		accum 3 trigger_if_equal 63 ship run_63
+		accum 3 trigger_if_equal 64 ship run_64
+		accum 3 trigger_if_equal 65 ship run_65
+		accum 3 trigger_if_equal 66 ship run_66
+		accum 3 trigger_if_equal 67 ship run_67
+		accum 3 trigger_if_equal 68 ship run_68
+		accum 3 trigger_if_equal 69 ship run_69
+		accum 3 trigger_if_equal 70 ship run_70
+		accum 3 trigger_if_equal 71 ship run_71
+		accum 3 trigger_if_equal 72 ship run_72
+		accum 3 trigger_if_equal 73 ship run_73
+		accum 3 trigger_if_equal 74 ship run_74
+		accum 3 trigger_if_equal 75 ship run_75
+		accum 3 trigger_if_equal 76 ship run_76
+		accum 3 trigger_if_equal 77 ship run_77
+		accum 3 trigger_if_equal 78 ship run_78
+		accum 3 trigger_if_equal 79 ship run_79
+		accum 3 trigger_if_equal 80 ship run_80
+	}
+
+
+	trigger run_incpos
+	{
+		accum 3 inc 1
+		globalaccum 1 inc 1
+	}
+
+	trigger run_continue
+	{
+		trigger self run_incpos
+		trigger self deathcheck
+		trigger self stopcheck
+		trigger self move
+	}
+
+//***********************************************************************
+
+
+//***************************STOP/DEATH CHECKS**********************************
+
+	trigger stopcheck_setup
+	{
+		accum 0 bitset 6			    // temp variable used to return status
+
+		accum 0 abort_if_bitset 1		// no one in the trigger, abort
+
+		trigger self mobility_check  	// call the mobility_check function
+		accum 0 abort_if_not_bitset 0	// we're stuck so break out
+
+		accum 0 bitreset 6			    // we're free to move
+	}
+
+
+	trigger stopcheck
+	{
+		trigger self stopcheck_setup
+		accum 0 abort_if_not_bitset 6
+
+		trigger self script_lockout     //get the lock
+
+		// Any just stopped moving stuff goes here
+		trigger ship_sound 	stop
+		startanimation 15 15 10 nolerp norandom
+		wait 666
+		trigger self script_lockout_stop  //release lock
+		resetscript
+	}
+
+
+
+	trigger deathcheck
+	{
+		accum 0 abort_if_not_bitset 3	// are we dead?
+		accum 0 abort_if_bitset 9		// are we not already visibly dead?
+		accum 0 abort_if_bitset 2		// are we not following a spline?
+		accum 5 abort_if_not_equal 0	// are we not in a script lockout?
+
+		accum 0 bitset 9				// we're now visibly dead
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 0 "lac_axis_boat_damaged"
+
+		wm_teamvoiceannounce 1 "lac_allies_boat_damaged"
+		// *---------------------------------------------------------------------------------*
+
+		wm_announce "^3The Ship ^2has been damaged"
+
+
+		//start up the smoke
+		setstate ship_smoke1 default
+	    setstate ship_smoke2 default
+	    setstate ship_smoke3 default
+
+		kill ship_construct
+
+		trigger self sound_death
+		trigger self script_lockout
+		startanimation 15 15 10 nolerp norandom
+		trigger ship_radar stop         //radar stops rotating
+		wait 500
+		trigger self script_lockout_stop
+
+		resetscript
+	}
+//**************************************************************************
+
+
+
+//************************DEATH/REBIRTH**********************************
+
+	rebirth
+	{
+		accum 0 bitreset 9 // we're visibly alive
+		accum 0 bitreset 3 // we're alive again
+		globalaccum 2 set 1	//tell gun we're alive
+
+		trigger self script_lockout         //get the lock
+
+		// *----------------------------------- vo ------------------------------------------*
+		wm_teamvoiceannounce 0 "lac_axis_boat_repaired"
+
+		wm_teamvoiceannounce 1 "lac_allies_boat_repaired"
+		// *---------------------------------------------------------------------------------*
+		wm_announce "^3The Ship ^2has been repaired"
+
+
+		setstate ship_smoke1 invisible
+		setstate ship_smoke2 invisible
+		setstate ship_smoke3 invisible
+		trigger ship_radar start         //radar rotates again
+		wait 300
+		trigger ship_sound rebirth
+		wait 500
+		trigger self script_lockout_stop   //release lock
+	}
+
+	death
+	{
+		accum 0 bitset 3
+	}
+
+//**************************************************************************
+
+
+//**********************AMMO****************************************
+	trigger loadAmmo
+	{
+		accum 0 bitset 4  //set the ammo flag
+	}
+
+//*********************************************************************
+
+
+//**********************RUN************************************
+	trigger run_0
+	{
+
+		accum 0 bitset 2
+		trigger ship_cannon run_0
+		followspline 0 spln0 50 wait length -64
+
+		trigger airdrop1 activate
+		//**************LOAD AMMO***************************
+		//ADJUST as neccessary at correct spline
+		setstate ammo_trigger default
+		// *----------------------------------- vo ------------------------------------------*
+
+		wm_set_main_objective 1	1
+		wm_set_main_objective 1	0
+		wm_objective_status 1 1 1
+		wm_objective_status 1 0 2
+		// *---------------------------------------------------------------------------------*
+		wm_removeteamvoiceannounce 0 "lac_axis_boatproctect"
+		wm_removeteamvoiceannounce 1 "lac_allies_steal_boat"
+
+// plane in route
+		wm_addteamvoiceannounce 1 "allied_plane_inroute"
+		wm_teamvoiceannounce 1 "allied_plane_inroute"
+		//**************************************************
+		wm_announce "^6Plane was on his way whit ^3The Explosives"
+
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_1
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_1
+		followspline 0 spln1 50 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_2
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_2
+		followspline 0 spln2 50 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_3
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_3
+		followspline 0 spln3 50 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_4
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_4
+		followspline 0 spln4 50 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_5
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_5
+		followspline 0 spln5 50 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_6
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_6
+		followspline 0 spln6 60 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_7
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_7
+		followspline 0 spln7 60 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_8
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_8
+		followspline 0 spln8 60 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_9
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_9
+		followspline 0 spln9 60 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_10
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_10
+		followspline 0 spln10 60 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_11
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_11
+		followspline 0 spln11 70 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_12
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_12
+		followspline 0 spln12 70 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_13
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_13
+		followspline 0 spln13 70 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_14
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_14
+		followspline 0 spln14 70 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_15
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_15
+		followspline 0 spln15 70 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_16
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_16
+		followspline 0 spln16 80 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_17
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_17
+		followspline 0 spln17 80 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_18
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_18
+		followspline 0 spln18 80 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_19
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_19
+		followspline 0 spln19 80 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_20
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_20
+		followspline 0 spln20 80 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_21
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_21
+		followspline 0 spln21 90 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_22
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_22
+		followspline 0 spln22 90 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_23
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_23
+		followspline 0 spln23 90 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_24
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_24
+		followspline 0 spln24 90 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_25
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_25
+		followspline 0 spln25 90 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_26
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_26
+		followspline 0 spln26 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_27
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_27
+		followspline 0 spln27 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+
+	trigger run_28
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_28
+		followspline 0 spln28 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_29
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_29
+		followspline 0 spln29 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_30
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_30
+		followspline 0 spln30 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_31
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_31
+		followspline 0 spln31 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_32
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_32
+		followspline 0 spln32 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_33
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_33
+		followspline 0 spln33 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_34
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_34
+		followspline 0 spln34 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_35
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_35
+		followspline 0 spln35 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_36
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_36
+		followspline 0 spln36 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_37
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_37
+		followspline 0 spln37 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_38
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_38
+		followspline 0 spln38 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_39
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_39
+		followspline 0 spln39 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_40
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_40
+		followspline 0 spln40 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_41
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_41
+		followspline 0 spln41 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_42
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_42
+		followspline 0 spln42 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_43
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_43
+		followspline 0 spln43 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_44
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_44
+		followspline 0 spln44 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_45
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_45
+		followspline 0 spln45 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_46
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_46
+		followspline 0 spln46 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_47
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_47
+		followspline 0 spln47 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_48
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_48
+		followspline 0 spln48 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_49
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_49
+		followspline 0 spln49 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_50
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_50
+		followspline 0 spln50 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_51
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_51
+		followspline 0 spln51 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_52
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_52
+		followspline 0 spln52 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_53
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_53
+		followspline 0 spln53 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_54
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_54
+		followspline 0 spln54 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_55
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_55
+		followspline 0 spln55 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_56
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_56
+		followspline 0 spln56 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_57
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_57
+		followspline 0 spln57 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_58
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_58
+		followspline 0 spln58 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_59
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_59
+		followspline 0 spln59 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_60
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_60
+		followspline 0 spln60 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_61
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_61
+		followspline 0 spln61 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_62
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_62
+		followspline 0 spln62 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_63
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_63
+		followspline 0 spln63 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_64
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_64
+		followspline 0 spln64 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_65
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_65
+		followspline 0 spln65 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_66
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_66
+		followspline 0 spln66 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_67
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_67
+		followspline 0 spln67 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_68
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_68
+		followspline 0 spln68 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_69
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_69
+		followspline 0 spln69 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_70
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_70
+		followspline 0 spln70 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_71
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_71
+		followspline 0 spln71 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_72
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_72
+		followspline 0 spln72 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_73
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_73
+		followspline 0 spln73 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_74
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_74
+		followspline 0 spln74 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_75
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_75
+		followspline 0 spln75 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_76
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_76
+		followspline 0 spln76 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_77
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_77
+		followspline 0 spln77 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_78
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_78
+		followspline 0 spln78 100 wait length -64
+		accum 0 bitreset 2
+		trigger self script_lockout //no more moving
+		trigger ship_construct final_pos //no more xp for dmg/repair
+		trigger ship_sound stop        //go idle
+		wait 666
+		trigger game_manager gate_rockets //blow up entrance
+		trigger self run_incpos
+	}
+
+	trigger run_79
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_79
+		followspline 0 spln79 100 wait length -64
+		accum 0 bitreset 2
+		trigger self run_continue
+	}
+
+	trigger run_80
+	{
+		accum 0 bitset 2
+		trigger ship_cannon run_80
+		followspline 0 spln80 100 wait length -64
+		accum 0 bitreset 2
+		trigger self script_lockout //no more moving
+		trigger ship_construct final_pos //no more xp for dmg/repair
+		trigger ship_sound stop        //go idle
+//		startanimation 15 15 10 nolerp norandom //stop moving animations
+		wait 666
+//		trigger game_manager gate_rockets //blow up entrance
+		trigger self run_incpos
+	}
+}
+
+//*********************************************************************
+//*****************************PLANE AND DYNO**************************
+//*********************************************************************
+
+box_obj1
+{
+	spawn
+	{
+		wait 100
+		setstate box_obj1 invisible
+	}
+
+	trigger drop
+	{
+		trigger self start_sound
+		wm_announce	"^6The Plane has dropped ^3The Explosives ^6to the Center Island!!!!"
+		gotomarker landing1 200
+	}
+
+	trigger start_sound
+	{
+		stopsound
+		playsound sound/world/flap.wav looping 1256
+	}
+
+	trigger stop_sound
+	{
+		stopsound
+	}
+}
+
+chute1
+{
+	spawn
+	{
+		wait 50
+		attachtotag box_obj1 tag_chute
+		startanimation 0 1 15
+		setstate chute1 invisible
+
+	}
+
+	trigger chute_control
+	{
+		startanimation 0 50 15 norandom noloop 	// chute deploys
+		wait 1600
+		startanimation 30 20 20 norandom noloop	// chute cycles in open animation (does nothing)
+
+		wait 6650	// have to test how long the drop wait is before we collapse the chute
+		startanimation 60 50 15 norandom noloop	// collapse chute ( frames 60-95 ) frames 95 to 120 are in full collapsed mode.
+		wait 3250
+		trigger box_obj1 stop_sound
+		remove chute1
+		//******trigger explosives secure at boat on*******
+		setstate ammo_trigger default
+		setstate box_obj1 invisible
+		alertentity box_obj2
+		// *----------------------------------- vo ------------------------------------------*
+		wm_removeteamvoiceannounce 1 "allied_plane_inroute"
+		wm_addteamvoiceannounce 1 "lac_allies_get_ammo1"
+		wm_teamvoiceannounce 1 "lac_allies_get_ammo1"
+		wm_addteamvoiceannounce 0 "lac_axis_ammodontsecure"
+		wm_teamvoiceannounce 0 "lac_axis_ammodontsecure"
+
+		wm_announce	"^3The Explosives ^6landed safely on the Center Island !!!!"
+
+	}
+
+
+}
+
+airdrop1
+{
+	spawn
+	{
+		wait 100
+	}
+
+	trigger activate
+	{
+		trigger airplane1 start_fly
+	}
+
+	trigger drop_obj
+	{
+		setstate box_obj1 default
+		setstate chute1 default
+		trigger box_obj1 drop
+		trigger chute1 chute_control
+	}
+
+}
+
+airplane1
+{
+	spawn
+	{
+		wait 400
+//		faceangles 0 180 0 50
+            setstate airplane1 invisible
+
+	}
+
+
+	trigger start_fly
+	{
+		followspline 0 plane1_setup 50000 length 32 wait
+		followspline 0 pspline_start 800 wait length 32
+		followspline 0 airplane_2 800 wait length 32
+		followspline 0 airplane_3 700 wait length 32
+		followspline 0 airplane_4 600 wait length 32
+		followspline 0 pspline_drop 700 wait length 32
+		followspline 0 pspline_2 800 wait length 32
+		trigger plane_sound plane_start	// if there was an airplane sound..
+		trigger self drop_obj
+
+	}
+
+	trigger drop_obj
+	{
+		trigger airdrop1 drop_obj
+		enablespeaker speaker_plane
+		followspline 0 pspline_3 800 wait length 32
+		followspline 0 pspline_4 800 wait length 32
+		followspline 0 pspline_5 1200 wait length 32
+		trigger plane_sound plane_stop
+		trigger self kill
+	}
+
+	trigger kill
+	{
+		wait 4000
+		remove	// no need for a plane after this... so we get rid of it
+	}
+
+	trigger plane_start	// no sound, but if there was one, it can be used here.
+	{				// just omit the sound stuff if not needed.
+		stopsound
+		playsound sound/lac/flyloop.wav looping volume 1012
+	}
+
+	trigger plane_stop
+	{
+		stopsound
+	}
+
+}
+
+// ship trigger
+ammo_trigger
+{
+	spawn
+	{
+		wait 70
+		setstate ammo_trigger invisible
+	}
+	death
+	{
+
+		trigger box_obj2 secured
+	}
+}
+
+
+
+box_obj2	// this is the obj box to pick up once the chute completely clears
+{
+	spawn
+	{
+		wait 200
+		accum 0 set 0 // box_obj2 counter
+		accum 1 set 0 // secured counter
+	}
+
+	trigger stolen
+	{
+		accum 0 inc 1
+		accum 0 trigger_if_equal 1 box_obj2 stolen1
+		accum 0 trigger_if_equal 2 box_obj2 stolen2
+		accum 0 trigger_if_equal 3 box_obj2 stolen3
+		accum 0 trigger_if_equal 4 box_obj2 stolen4
+	}
+
+	trigger secured
+	{
+		wm_teamvoiceannounce 0 "axis_hq_objective_captured"
+		wm_teamvoiceannounce 1 "allies_hq_objective_captured"
+		accum 1 inc 1
+		accum 1 trigger_if_equal 1 box_obj2 secured1
+		accum 1 trigger_if_equal 2 box_obj2 secured2
+		accum 1 trigger_if_equal 3 box_obj2 secured3
+		accum 1 trigger_if_equal 4 box_obj2 secured4
+	}
+
+	trigger returned
+	{
+
+		accum 0 inc -1
+		accum 0 trigger_if_equal 0 box_obj2 returned1
+		accum 0 trigger_if_equal 1 box_obj2 returned2
+		accum 0 trigger_if_equal 2 box_obj2 returned3
+		accum 0 trigger_if_equal 3 box_obj2 returned4
+
+	}
+
+	trigger stolen1
+	{
+		wm_announce	"^6Allies are in way whit the 1st Explosive!!"
+
+	}
+
+	trigger stolen2
+	{
+		wm_announce	"^6Allies are in way whit the Second Explosive!!"
+	}
+
+	trigger stolen3
+	{
+		wm_announce	"^6Allies are in way whit the 3rd Explosive!!"
+	}
+
+	trigger stolen4
+	{
+		wm_announce	"^6Allies are in way whit the 4th Explosive!!"
+	}
+
+	trigger secured1
+	{
+		wm_announce	"^6The first Explosive has been secured in The Ship!!"
+
+		trigger game_manager checkdyno0
+	}
+
+	trigger secured2
+	{
+		wm_announce	"^6The second Explosive has been secured in The Ship!!"
+		trigger game_manager checkdyno0
+	}
+
+	trigger secured3
+	{
+		wm_announce	"^6The 3rd Explosive has been secured in The Ship!!"
+		trigger game_manager checkdyno0
+	}
+
+	trigger secured4
+	{
+		setstate goldbars_cm_marker invisible
+		trigger game_manager checkdyno0
+	}
+
+	trigger returned1
+	{
+		wm_announce	"^6The First Explosive has been returned!!!!"
+	}
+
+	trigger returned2
+	{
+		wm_announce	"^6The Second Explosive has been returned!!!!"
+	}
+
+	trigger returned3
+	{
+		wm_announce	"^6The 3rd Explosive has been returned!!!!"
+	}
+
+	trigger returned4
+	{
+		wm_announce	"^6The 4th Explosive has been returned!!!!"
+	}
+
+
+	trigger captured
+	{
+
+
+	}
+}
+
+// ================================================
+// ROCKET BUTTON
+// ================================================
+
+
+rockettarget3_tst
+{
+    spawn
+    {
+		wait 50
+            setstate rocket3_button_on invisible
+   }
+   trigger activate
+   {
+		wait 50
+            setstate rockettarget3_trig invisible
+            setstate rocket3_button_on default
+            setstate rocket3_button_off invisible
+		alertentity rocket3
+		wait 100
+		alertentity rocket3
+		wait 500
+		alertentity rocket3
+
+		wait 17000
+            setstate rockettarget3_trig default
+            setstate rocket3_button_on invisible
+            setstate rocket3_button_off default
+  }
+}
+
+rockettarget4_tst
+{
+    spawn
+    {
+		wait 50
+            setstate rocket4_button_on invisible
+   }
+   trigger activate
+   {
+		wait 50
+            setstate rockettarget4_trig invisible
+            setstate rocket4_button_on default
+            setstate rocket4_button_off invisible
+		alertentity rocket4
+		wait 100
+		alertentity rocket4
+		wait 500
+		alertentity rocket4
+		wait 17000
+            setstate rockettarget4_trig default
+            setstate rocket4_button_on invisible
+            setstate rocket4_button_off default
+  }
+}
+
+//*********************************************************************
+//*****************************BOMB STAGE1*****************************
+//*********************************************************************
+bombstage1clip_sm
+{
+	spawn
+	{
+		wait 20
+	}
+
+	trigger activate
+	{
+		wait 2000
+		trigger crane_sound crane_start
+		gotomarker crank_02 100 wait
+		trigger crane_sound crane_stop
+		trigger self kill
+	}
+	trigger kill
+	{
+		wait 200
+		setstate bombstage1clip_sm invisible
+		trigger bombstage11clip_sm kill
+		trigger crane kill
+		trigger bombstage2clip_sm activate
+		trigger bombstage22clip_sm activate
+
+	}
+	trigger crane_start
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 96
+	}
+
+	trigger crane_loop
+	{
+		playsound sound/movers/motors/motor_loop_02.wav looping
+	}
+
+	trigger crane_stop
+	{
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 96
+	}
+
+}
+
+
+//*********************************************************************
+//*****************************BOMB STAGE2*****************************
+//*********************************************************************
+bombstage2clip_sm
+{
+	spawn
+	{
+		wait 20
+		setstate bombstage2clip_sm invisible
+	}
+	trigger activate
+	{
+		setstate bombstage2clip_sm default
+		wait 2000
+		trigger crane_sound3 crane_start
+		gotomarker crank_06 100 wait
+		trigger crane_sound3 crane_stop
+		trigger self rotate
+	}
+	trigger rotate
+	{
+		wait 200
+		trigger crane_sound3 cranerotate_start
+		faceangles 0 90 0 5000
+		trigger crane_sound3 cranerotate_stop
+		trigger self kill
+	}
+	trigger kill
+	{
+		wait 200
+		setstate bombstage2clip_sm invisible
+		trigger crane2 activate
+		trigger bombstage3clip_sm activate
+		trigger bombstage33clip_sm activate
+
+	}
+	trigger crane_start
+	{
+		stopsound
+		playsound sound/movers/misc/big_gate1.wav volume 96
+	}
+
+	trigger crane_loop
+	{
+		playsound sound/movers/misc/big_gate2.wav looping
+	}
+
+	trigger crane_stop
+	{
+		stopsound
+		playsound sound/movers/misc/big_gate3.wav volume 96
+	}
+	trigger cranerotate_start
+	{
+		stopsound
+		playsound sound/movers/misc/garage_door_start_01.wav volume 96
+	}
+
+	trigger cranerotate_loop
+	{
+		playsound sound/movers/misc/garage_door_loop_01.wav looping
+	}
+
+	trigger cranerotate_stop
+	{
+		stopsound
+		playsound sound/movers/misc/garage_door_end_01.wav volume 96
+	}
+
+}
+
+//*********************************************************************
+//*****************************BOMB STAGE3*****************************
+//*********************************************************************
+bombstage3clip_sm
+{
+	spawn
+	{
+		wait 200
+		setstate bombstage3clip_sm invisible
+	}
+
+	trigger activate
+	{
+		setstate bombstage3clip_sm default
+		wait 2000
+		trigger crane_sound2 crane_start
+		gotomarker crank_011 100 wait
+		trigger crane_sound2 crane_stop
+		wait 2000
+		trigger self kill
+	}
+	trigger kill
+	{
+		wait 200
+		trigger crane2 kill
+		trigger crane3 activate
+		trigger bombstage3craneup activate
+		trigger bombstage3clipdoor activate
+	      wm_announce "^3The Explosives ready to load in to the canal boat!!"
+		remove
+	}
+	trigger crane_start
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 96
+	}
+
+	trigger crane_loop
+	{
+		playsound sound/movers/motors/motor_loop_02.wav looping
+	}
+
+	trigger crane_stop
+	{
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 96
+	}
+}
+
+//*********************************************************************
+//****************************BOMB STAGE11*****************************
+//*********************************************************************
+
+bombstage11clip_sm
+{
+	spawn
+	{
+		wait 50
+		setstate bombstage11clip_sm default
+	}
+	trigger kill
+	{
+		setstate bombstage11clip_sm invisible
+	}
+}
+
+//*********************************************************************
+//****************************BOMB STAGE22*****************************
+//*********************************************************************
+bombstage22clip_sm
+{
+	spawn
+	{
+		wait 50
+		setstate bombstage2clip_sm default
+	}
+	trigger activate
+	{
+		wait 2000
+		gotomarker crank_04 100 wait
+	}
+}
+
+//*********************************************************************
+//****************************BOMB STAGE33*****************************
+//*********************************************************************
+bombstage33clip_sm
+{
+	spawn
+	{
+		wait 50
+		setstate bombstage33clip_sm invisible
+	}
+	trigger activate
+	{
+		setstate bombstage33clip_sm default
+	}
+}
+
+
+//*********************************************************************
+//**************************** cane stuff *****************************
+//*********************************************************************
+plane_sound
+{
+
+
+	trigger plane_start
+	{
+		trigger airplane1 plane_start
+	}
+
+	trigger plane_stop
+	{
+		trigger airplane1 plane_stop
+	}
+}
+
+crane_sound
+{
+	trigger crane_start
+	{
+		trigger bombstage1clip_sm crane_start
+		wait 250
+		trigger bombstage1clip_sm crane_loop
+	}
+
+	trigger crane_stop
+	{
+		trigger bombstage1clip_sm crane_stop
+	}
+
+}
+
+crane_sound2
+{
+	trigger crane_start
+	{
+		trigger bombstage3clip_sm crane_start
+		wait 250
+		trigger bombstage3clip_sm crane_loop
+	}
+
+	trigger crane_stop
+	{
+		trigger bombstage3clip_sm crane_stop
+	}
+
+	trigger crane2_start
+	{
+		trigger bombstage3craneup crane_start
+		wait 250
+		trigger bombstage3craneup crane_loop
+	}
+
+	trigger crane2_stop
+	{
+		trigger bombstage3craneup crane_stop
+	}
+
+}
+
+crane_sound3
+{
+	trigger crane_start
+	{
+		trigger bombstage2clip_sm crane_start
+		wait 250
+		trigger bombstage2clip_sm crane_loop
+	}
+
+	trigger crane_stop
+	{
+		trigger bombstage2clip_sm crane_stop
+	}
+
+	trigger cranerotate_start
+	{
+		trigger bombstage2clip_sm crane_start
+		wait 250
+		trigger bombstage2clip_sm crane_loop
+	}
+
+	trigger cranerotate_stop
+	{
+		trigger bombstage2clip_sm crane_stop
+	}
+
+}
+
+crane
+{
+	spawn
+	{
+		wait 50
+		setstate crane default
+		setstate crane_corde default
+	}
+	trigger kill
+	{
+		setstate crane invisible
+		setstate crane_corde invisible
+	}
+}
+crane2
+{
+	spawn
+	{
+		wait 50
+		setstate crane2 invisible
+		setstate crane_corde2 invisible
+	}
+	trigger activate
+	{
+		setstate crane2 default
+		setstate crane_corde2 default
+	}
+	trigger kill
+	{
+		setstate crane2 invisible
+		setstate crane_corde2 invisible
+	}
+}
+crane3
+{
+	spawn
+	{
+		wait 50
+		setstate crane3 invisible
+		setstate crane_corde3 invisible
+	}
+	trigger activate
+	{
+		setstate crane3 default
+		setstate crane_corde3 default
+	}
+	trigger kill
+	{
+		setstate crane3 invisible
+		setstate crane_corde3 invisible
+	}
+}
+
+
+bombstage3craneup   //re up crane3 only
+{
+	spawn
+	{
+		wait 50
+		setstate bombstage3craneup invisible
+		setstate crane_corde3 invisible
+	}
+	trigger activate
+	{
+		setstate bombstage3craneup default
+		setstate crane_corde3 default
+		wait 2000
+		trigger crane_sound2 crane2_start
+		gotomarker crank_022 60 wait
+		trigger crane_sound2 crane2_stop
+		wait 2000
+
+	}
+
+	trigger crane_start
+	{
+		stopsound
+		playsound sound/movers/motors/motor_start_02.wav volume 96
+	}
+
+	trigger crane_loop
+	{
+		playsound sound/movers/motors/motor_loop_02.wav looping
+	}
+
+	trigger crane_stop
+	{
+		stopsound
+		playsound sound/movers/motors/motor_end_02.wav volume 96
+	}
+
+}
+
+bombstage1clip  //clip fix down
+{
+	spawn
+	{
+		wait 50
+//		setstate bombstage1clip default
+	}
+	trigger kill
+	{
+		setstate bombstage1clip invisible
+	}
+}
+
+bombstage1clipdoor  //door crane3
+{
+	spawn
+	{
+		wait 50
+	}
+	trigger close
+	{
+
+		wait 50
+		playsound sound/movers/doors/door5_close.wav volume 96
+		faceangles 0 0 -90 1500
+		trigger crane_controller startcrane
+		wait 4200
+		trigger bombstage1clip kill
+		setstate bomb0_dropoff invisible
+
+		trigger self kill
+	}
+
+	trigger kill
+	{
+		remove
+	}
+}
+
+
+bombstage3clipdoor  //door crane3
+{
+	spawn
+	{
+		wait 50
+		setstate bombstage3clipdoor invisible
+	}
+	trigger activate
+	{
+		setstate alliedconstruct_boat_materials default	// Crate Models
+		setstate alliedconstruct_boat_clip default		// Clip brushes
+		setstate bombstage3clipdoor default
+		wait 5000
+		trigger self open
+	}
+	trigger open
+	{
+
+		wait 50
+		playsound sound/movers/doors/door5_open.wav volume 96
+		faceangles 90 0 0 1500
+		setstate bomb_dropoff_tfm default
+		setstate bomb_dropoff_trans default
+
+	}
+
+	trigger kill
+	{
+		remove
+	}
+}
+
+
+
+crane_controller
+{
+	spawn
+	{
+		accum 1 set 0
+	}
+
+	trigger startcrane
+	{
+		wait 2000
+		accum 1 abort_if_not_equal 0
+
+		trigger bombstage1clip_sm activate
+
+		accum 1 set 1
+	}
+}
+
+
+//==============================================
+//======       BOUTON PRISON CODE        =======
+//==============================================
+// code 2 1 6 4 5 3
+
+button
+{
+	trigger b1_activate
+	{
+		enablespeaker button_sound
+		trigger game_manager inc
+		wait 50
+		trigger game_manager b1
+	}
+
+	trigger b2_activate
+	{
+		enablespeaker button_sound
+		trigger game_manager inc
+		wait 50
+		trigger game_manager b2
+	}
+
+	trigger b3_activate
+	{
+		enablespeaker button_sound
+		trigger game_manager inc
+		wait 50
+		trigger game_manager b3
+	}
+
+	trigger b4_activate
+	{
+		enablespeaker button_sound
+		trigger game_manager inc
+		wait 50
+		trigger game_manager b4
+	}
+
+	trigger b5_activate
+	{
+		enablespeaker button_sound
+		trigger game_manager inc
+		wait 50
+		trigger game_manager b5
+	}
+
+	trigger b6_activate
+	{
+		enablespeaker button_sound
+		trigger game_manager inc
+		wait 50
+		trigger game_manager b6
+	}
+}
+
+//==============================================
+//======       BOUTON PRISON MAIN        =======
+//==============================================
+
+prisondoorscript
+{
+    spawn
+    {
+		wait 50
+            setstate prisondoor_light_on invisible
+            setstate prisondoor_light_off default  // put red light invisible at spawn
+    }
+
+   trigger used
+   {
+            setstate prisondoor_switchtrig invisible
+            setstate prisondoor_light_off invisible
+            setstate prisondoor_light_on default
+
+		enablespeaker prisondoor_sound
+		alertentity prisondoor1
+
+            wait 34000             // time to wait before can be use again
+		trigger self door2   // trigger self green after waiting time
+   }
+	trigger door2
+	{
+ //		enablespeaker button_elevatording_sound2 // ding sound work whit .sps file
+		wait 1000
+		alertentity prisondoor2
+            wait 34000
+            setstate prisondoor_switchtrig default
+            setstate prisondoor_light_on invisible
+            setstate prisondoor_light_off default
+	}
+}
+
+
+prisondoor2script
+{
+    spawn
+    {
+		wait 50
+            setstate prisondoor2_light_on invisible
+            setstate prisondoor2_light_off default  // put red light invisible at spawn
+
+    }
+
+   trigger used
+   {
+		enablespeaker prisondoor2_sound
+            setstate prisondoor_switchtrig2 invisible
+            setstate prisondoor2_light_off invisible
+            setstate prisondoor2_light_on default
+		alertentity prisondoor_l
+            wait 45000             // time to wait before can be use again
+            setstate prisondoor_switchtrig2 default
+            setstate prisondoor2_light_on invisible
+            setstate prisondoor2_light_off default
+
+   }
+}
+
+
+prisondoor3script
+{
+    spawn
+    {
+		wait 50
+            setstate prisondoor3_light_on invisible
+            setstate prisondoor3_light_off default  // put red light invisible at spawn
+
+    }
+
+   trigger used
+   {
+		enablespeaker prisondoor3_sound
+            setstate prisondoor_switchtrig3 invisible
+            setstate prisondoor3_light_off invisible
+            setstate prisondoor3_light_on default
+		alertentity prisondoor_r
+            wait 45000             // time to wait before can be use again
+            setstate prisondoor_switchtrig3 default
+            setstate prisondoor3_light_on invisible
+            setstate prisondoor3_light_off default
+
+   }
+}
+
+//*********************************************************************
+//***********************SECRET TARGET SHOOTER*************************
+//*********************************************************************
+
+moveforward_rangetarget1
+{
+   spawn
+   {
+   }
+   trigger movecloser
+   {
+   trigger rangetarget1 moveclose
+   trigger rangetarget1_buttoncloser buttonpress
+   }
+}
+
+movebackward_rangetarget1
+{
+   spawn
+   {
+   }
+
+   trigger movefarther
+   {
+   trigger rangetarget1 movefar
+   trigger rangetarget1_buttonfarther buttonpress
+   }
+
+}
+
+rangetarget1
+{
+    trigger moveclose
+    {
+    togglespeaker target1_noise
+    gotomarker rangetarget1_near 70
+    }
+
+    trigger movefar
+    {
+    togglespeaker target1_noise
+    gotomarker rangetarget1_far 70
+    }
+}
+
+rangetarget1_buttoncloser
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton1_noise
+    gotomarker rangetarget1_buttoncloserpressed 50
+    wait 200
+    gotomarker rangetarget1_buttoncloseroriginal 50
+    }
+}
+
+rangetarget1_buttonfarther
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton1_noise
+    gotomarker rangetarget1_buttonfartherpressed 50
+    wait 200
+    gotomarker rangetarget1_buttonfartheroriginal 50
+    }
+}
+
+
+moveforward_rangetarget2
+{
+   spawn
+   {
+   }
+   trigger movecloser
+   {
+   trigger rangetarget2 moveclose
+   trigger rangetarget2_buttoncloser buttonpress
+   }
+}
+
+movebackward_rangetarget2
+{
+   spawn
+   {
+   }
+
+   trigger movefarther
+   {
+   trigger rangetarget2 movefar
+   trigger rangetarget2_buttonfarther buttonpress
+   }
+
+}
+
+rangetarget2
+{
+    trigger moveclose
+    {
+    togglespeaker target2_noise
+    gotomarker rangetarget2_near 70
+    }
+
+    trigger movefar
+    {
+    togglespeaker target2_noise
+    gotomarker rangetarget2_far 70
+    }
+}
+
+rangetarget2_buttoncloser
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton2_noise
+    gotomarker rangetarget2_buttoncloserpressed 50
+    wait 200
+    gotomarker rangetarget2_buttoncloseroriginal 50
+    }
+}
+
+rangetarget2_buttonfarther
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton2_noise
+    gotomarker rangetarget2_buttonfartherpressed 50
+    wait 200
+    gotomarker rangetarget2_buttonfartheroriginal 50
+    }
+}
+
+moveforward_rangetarget3
+{
+   spawn
+   {
+   }
+   trigger movecloser
+   {
+   trigger rangetarget3 moveclose
+   trigger rangetarget3_buttoncloser buttonpress
+   }
+}
+
+movebackward_rangetarget3
+{
+   spawn
+   {
+   }
+
+   trigger movefarther
+   {
+   trigger rangetarget3 movefar
+   trigger rangetarget3_buttonfarther buttonpress
+   }
+
+}
+
+rangetarget3
+{
+    trigger moveclose
+    {
+    togglespeaker target3_noise
+    gotomarker rangetarget3_near 70
+    }
+
+    trigger movefar
+    {
+    togglespeaker target3_noise
+    gotomarker rangetarget3_far 70
+    }
+}
+
+rangetarget3_buttoncloser
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton3_noise
+    gotomarker rangetarget3_buttoncloserpressed 50
+    wait 200
+    gotomarker rangetarget3_buttoncloseroriginal 50
+    }
+}
+
+rangetarget3_buttonfarther
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton3_noise
+    gotomarker rangetarget3_buttonfartherpressed 50
+    wait 200
+    gotomarker rangetarget3_buttonfartheroriginal 50
+    }
+}
+
+
+moveforward_rangetarget4
+{
+   spawn
+   {
+   }
+   trigger movecloser
+   {
+   trigger rangetarget4 moveclose
+   trigger rangetarget4_buttoncloser buttonpress
+   }
+}
+
+movebackward_rangetarget4
+{
+   spawn
+   {
+   }
+
+   trigger movefarther
+   {
+   trigger rangetarget4 movefar
+   trigger rangetarget4_buttonfarther buttonpress
+   }
+
+}
+
+rangetarget4
+{
+    trigger moveclose
+    {
+    togglespeaker target4_noise
+    gotomarker rangetarget4_near 70
+    }
+
+    trigger movefar
+    {
+    togglespeaker target4_noise
+    gotomarker rangetarget4_far 70
+    }
+}
+
+rangetarget4_buttoncloser
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton4_noise
+    gotomarker rangetarget4_buttoncloserpressed 50
+    wait 200
+    gotomarker rangetarget4_buttoncloseroriginal 50
+    }
+}
+
+rangetarget4_buttonfarther
+{
+    trigger buttonpress
+    {
+    togglespeaker rangebutton4_noise
+    gotomarker rangetarget4_buttonfartherpressed 50
+    wait 200
+    gotomarker rangetarget4_buttonfartheroriginal 50
+    }
+}

@@ -83,7 +83,8 @@ void	trap_SendConsoleCommand( int exec_when, const char *text ) {
 }
 
 void	trap_Cvar_Register( vmCvar_t *cvar, const char *var_name, const char *value, int flags ) {
-	Engine::ptr( G_CVAR_REGISTER, cvar, var_name, value, flags );
+	// Bits 14-16 are internal to Xmod and have different meanings in ET Legacy.
+	Engine::ptr( G_CVAR_REGISTER, cvar, var_name, value, flags & ~(CVAR_XMODINFO | CVAR_DELAYED | CVAR_XMODCB_INIT) );
 }
 
 void	trap_Cvar_Update( vmCvar_t *cvar ) {
@@ -112,7 +113,7 @@ void trap_LocateGameData( gentity_t *gEnts, int numGEntities, int sizeofGEntity_
 }
 
 void trap_DropClient( int clientNum, const char *reason, int length ) {
-	Engine::ptr( G_DROP_CLIENT, clientNum, reason, length );
+    SEngine::dropClientWithReason(clientNum, reason, length);
 }
 
 void trap_SendServerCommand( int clientNum, const char *text ) {

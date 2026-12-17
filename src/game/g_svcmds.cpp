@@ -47,7 +47,7 @@ still, you should rely on PB for banning instead
 
 typedef struct ipGUID_s
 {
-	char		compare[33];
+	char		compare[41];
 } ipGUID_t;
 
 #define	MAX_IPFILTERS	1024
@@ -275,11 +275,14 @@ that prevents them from quitting and reconnecting
 */
 void AddMaxLivesGUID( const char *str )
 {
+    // Retain full Xmod SHA-1 identities; never turn a long GUID into a prefix.
+    if (!str || (strlen(str) != 32 && strlen(str) != 40) || G_FilterMaxLivesPacket(str)) return;
 	if( numMaxLivesFilters == MAX_IPFILTERS ) {
 		G_Printf( "MaxLives GUID filter list is full\n" );
 		return;
 	}
-	Q_strncpyz( guidMaxLivesFilters[numMaxLivesFilters].compare, str, 33 );
+	Q_strncpyz( guidMaxLivesFilters[numMaxLivesFilters].compare, str,
+        sizeof(guidMaxLivesFilters[numMaxLivesFilters].compare));
 	numMaxLivesFilters++;
 }
 

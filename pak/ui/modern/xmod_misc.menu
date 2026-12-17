@@ -39,7 +39,7 @@ menuDef {
 	MULTI(  LEFT_X+2, 99, (SUBWINDOW_WIDTH)-4, 12, "^7Atmospheric Effects:",  .21, 10, "cg_atmosphericEffects", cvarFloatList { "Off" 0 "On" 1 }, "Shows Or Hides Rain/Snow Effects" )
 	MULTI(  LEFT_X+2, 114, (SUBWINDOW_WIDTH)-4, 12, "^7Map Overbright Bits:",  .21, 10, "r_mapoverbrightbits",   cvarFloatList { "Default" 2 "Enable" 3 }, "Brightness (requires vid_restart)" )
 	SLIDER( LEFT_X+2, 129, (SUBWINDOW_WIDTH)-4, 12, "^7Intensity:",           .21, 10, "r_intensity" 1.0 1.0 1.5, "Texture Intensity (requires vid_restart)" )
-	MULTI(  LEFT_X+2, 143, (SUBWINDOW_WIDTH)-4, 12, "^7Depthbits:",           .21, 10, "r_depthbits",           cvarFloatList { "Default" 0 "24" 24 "32" 32 }, "Depth-Buffer Precision (Bits Per Pixel)" )
+	MULTI(  LEFT_X+2, 143, (SUBWINDOW_WIDTH)-4, 12, "^7Depthbits:",           .21, 10, "r_depthbits",           cvarFloatList { "Default" 0 "16" 16 "24" 24 }, "Depth buffer precision (requires vid_restart)" )
 	MULTI(  LEFT_X+2, 158, (SUBWINDOW_WIDTH)-4, 12, "^7Connection Icon:",     .21, 10, "cg_drawDisconnectIcon", cvarFloatList { "Off" 0 "On" 1 }, "Show disconnect icon over lagging players" )
 
 	// Movement
@@ -65,8 +65,8 @@ menuDef {
 	// Memory (Needs Save & Restart)
 	SUBWINDOW( RIGHT_X, 119, (SUBWINDOW_WIDTH), 63, "MEMORY ^9(Needs SAVE & Restart)" )
 	MULTI( RIGHT_X+2, 138, (SUBWINDOW_WIDTH)-4, 12, "^7Hunkmegs:",  .21, 10, "com_hunkmegs",  cvarFloatList { "128MB" 128 "256MB" 256 "512MB" 512 }, "Memory For General Game Data" )
-	MULTI( RIGHT_X+2, 153, (SUBWINDOW_WIDTH)-4, 12, "^7Soundmegs:", .21, 10, "com_soundmegs", cvarFloatList { "128MB" 128 "140MB" 140 "160" 160 }, "Memory For Sounds" )
-	MULTI( RIGHT_X+2, 168, (SUBWINDOW_WIDTH)-4, 12, "^7Zonemegs:", .21, 10, "com_zonemegs", cvarFloatList { "128MB" 128 "140MB" 140 "160" 160 }, "Memory For Sounds" )
+	MULTI( RIGHT_X+2, 153, (SUBWINDOW_WIDTH)-4, 12, "^7Soundmegs:", .21, 10, "com_soundmegs", cvarFloatList { "128MB" 128 "140MB" 140 "160MB" 160 }, "Sound memory (apply with snd_restart)" )
+	MULTI( RIGHT_X+2, 168, (SUBWINDOW_WIDTH)-4, 12, "^7Zonemegs:", .21, 10, "com_zonemegs", cvarFloatList { "128MB" 128 "140MB" 140 "160MB" 160 }, "Zone memory (restart the game)" )
 
 	// Private Messages
 	SUBWINDOW( RIGHT_X, 187, (SUBWINDOW_WIDTH), 49, "PRIVATE MESSAGES" )

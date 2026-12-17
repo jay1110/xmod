@@ -1,0 +1,26 @@
+<refentry id="cvar.g_botsFile">
+<refmeta>
+    <refentrytitle>g_botsFile</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>g_botsFile</refname>
+    <refpurpose>load optional bot definitions in the client UI</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>g_botsFile</command>
+        <arg><replaceable>path</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>""</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>Start the client with <literal>+set g_botsFile scripts/bots.txt</literal> to load a list of bot definitions. Leave it empty to skip this step. The path must point to a .txt or .bot file under scripts/. Each file must be smaller than 65536 bytes.</para>
+    <para>Use a block such as <literal>{ name Alpha }</literal> for each entry. Separate blocks and braces with whitespace. The UI also reads additional .bot files in scripts/. Selecting one of these files as the main file loads it once. Up to 1024 entries can be loaded.</para>
+    <para>Use ui_report to check the count and ui_load to reload files. Restart the client to change the path. This list is UI metadata only. Omni-Bot manages server players independently.</para>
+</refsection>
+</refentry>

@@ -102,27 +102,23 @@ static char *ls_messages[] = {
 };
 
 static void CG_KillingSpree(int level, int client, int kills) {
-	if (!cg_killspreesounds.integer)
-		return;
-
 	// Check bounds on level
 	if (level < 0 || level >= 6)
 		return;
 
 	CG_KillSpreeMessages(cgs.clientinfo[client].name, kills, ks_messages[level]);
-	trap_S_StartSoundExVControl(NULL, cg.snap->ps.clientNum, CHAN_VOICE_BG, cgs.media.killingSpree[level], SND_CUTOFF_ALL, 255);
+	if (cg_killspreesounds.integer)
+		trap_S_StartSoundExVControl(NULL, cg.snap->ps.clientNum, CHAN_VOICE_BG, cgs.media.killingSpree[level], SND_CUTOFF_ALL, 255);
 }
 
 static void CG_LosingSpree(int level, int client, int kills) {
-	if (!cg_killspreesounds.integer)
-		return;
-
 	// Check bounds on level
 	if (level < 0 || level >= 6)
 		return;
 
 	CG_KillSpreeMessages(cgs.clientinfo[client].name, -kills, ls_messages[level]);
-	trap_S_StartSoundExVControl(NULL, cg.snap->ps.clientNum, CHAN_VOICE_BG, cgs.media.losingSpree[level], SND_CUTOFF_ALL, 255);
+	if (cg_killspreesounds.integer)
+		trap_S_StartSoundExVControl(NULL, cg.snap->ps.clientNum, CHAN_VOICE_BG, cgs.media.losingSpree[level], SND_CUTOFF_ALL, 255);
 }
 
 /*
@@ -722,10 +718,8 @@ static void CG_ItemPickup( int itemNum ) {
 		// 2 - switch to weap if it's not already in the player's inventory (Wolf default)
 		// 4 - both 2 and 3
 
-					// FIXME:	this works fine for predicted pickups (when you walk over the weapon), but not for 
-					//			manual pickups (activate item)
 					if (cg_autoswitch.integer == 2 || cg_autoswitch.integer == 4) {
-						if(!COM_BitCheck( cg.snap->ps.weapons, itemid )) {
+						if(!COM_BitCheck( cg.previousWeapons, itemid )) {
 							cg.weaponSelectTime	= cg.time;
 							cg.weaponSelect		= itemid;
 						}
@@ -3007,6 +3001,11 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_POPUPMESSAGE:
 		{
+			if (cent->currentState.effect1Time == PM_DYNAMITE) {
+				CG_AddDynamitePopup(cent->currentState.effect3Time, cent->currentState.effect2Time);
+				CG_PlayPMItemSound(cent);
+				break;
+			}
 			const char* str = CG_GetPMItemText( cent );
 			qhandle_t shader = CG_GetPMItemIcon( cent );
 			if( str ) {

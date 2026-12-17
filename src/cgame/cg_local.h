@@ -803,6 +803,7 @@ typedef struct {
 	snapshot_t	*snap;				// cg.snap->serverTime <= cg.time
 	snapshot_t	*nextSnap;			// cg.nextSnap->serverTime > cg.time, or NULL
 	snapshot_t	activeSnapshots[2];
+	int previousWeapons[sizeof(playerState_t::weapons) / sizeof(int)];
 
 	float		frameInterpolation;	// (float)( cg.time - cg.frame->serverTime ) / (cg.nextFrame->serverTime - cg.frame->serverTime)
 
@@ -1769,10 +1770,6 @@ typedef struct {
     sfxHandle_t molotovBonk;
     sfxHandle_t molotovScream[5];
 
-	// Jaybird - Watermark
-	qhandle_t	watermark;
-	int			watermarkFadeAfter;
-	int			watermarkFadeTime;
 
 	qhandle_t	ccStamps[2];
 	qhandle_t	ccFilterPics[10];
@@ -1835,6 +1832,7 @@ typedef struct {
 	// Gordon: new limbo stuff
 	fontInfo_t		scoreboardFont;
 	fontInfo_t		hudAmmoFont;
+	fontInfo_t        roundStatsFont;
 	fontInfo_t		limboFont1;
 	fontInfo_t		limboFont1_lo;
 	fontInfo_t		limboFont2;	
@@ -2255,6 +2253,9 @@ typedef struct {
 	int					dbPlayerListOffset;
 	int					dbWeaponListOffset;
 	cg_weaponstats_t	dbWeaponStats[WS_MAX];
+    int ncsAckEpoch, ncsAckSequence;
+    int ncsAckTime, ncsAckRetries;
+    int syncRequestId, syncRequestTime;
     int hudStatsSubject, hudStatsRequestedAt, hudStatsReceivedAt;
     int hudStatsKills, hudStatsDeaths, hudStatsSpree, hudStatsHead, hudStatsOther;
 	int					dbChatMode;
@@ -2295,7 +2296,6 @@ typedef struct {
 	char				rpcsXmodinfo[MAX_INFO_STRING];
 	char				rpcsXmodinfo2[MAX_INFO_STRING];
 	char				rpcsSkillLevels[MAX_INFO_STRING];
-	char				rpcsWatermark[MAX_INFO_STRING];
 	char				rpcsAxisMapsXP[MAX_STRING_CHARS];
 	char				rpcsAlliedMapsXP[MAX_STRING_CHARS];
 	// NCS (NitMod ConfigStrings): private storage for models/sounds/shaders/skins/characters
@@ -2380,6 +2380,7 @@ extern	vmCvar_t		cg_autoswitch;
 extern	vmCvar_t		cg_ignore;
 extern	vmCvar_t		cg_fov;
 extern	vmCvar_t		cg_zoomFov;
+extern vmCvar_t	cg_scopedSensitivityScaler;
 extern	vmCvar_t		cg_zoomDefaultBinoc;
 extern	vmCvar_t		cg_zoomDefaultSniper;
 extern	vmCvar_t		cg_zoomDefaultFG;
@@ -2534,7 +2535,6 @@ extern	vmCvar_t		cg_killspreesounds;
 extern	vmCvar_t		cg_pmsounds;
 extern	vmCvar_t		cg_obituaryLocation;
 extern	vmCvar_t		cg_obituaryFilter;
-extern	vmCvar_t		cg_watermarkOpacity;
 extern vmCvar_t cg_uiStyle;
 extern vmCvar_t cg_limboLayout;
 extern	vmCvar_t		cg_althud;
@@ -3725,6 +3725,9 @@ void CG_LimboPanelRenderText_SkillsText( panel_button_t* button );
 void CG_LimboPanel_NameEditFinish( panel_button_t* button );
 
 void CG_LimboPanel_Setup(bool opening = false);
+void CG_LimboPanel_UpdateUI(bool visible);
+const char *CG_DisabledVoteMask(const char *info);
+void CG_UpdateUIRules(bool clear);
 void CG_LimboPanel_Init( void );
 
 void				CG_LimboPanel_GetWeaponCardIconData	( weapon_t weap, qhandle_t* shader, float* w, float* h, float* s0, float* t0, float* s1, float* t1 );
@@ -3798,6 +3801,7 @@ void CG_DrawPlayerHead( rectDef_t *rect, bg_character_t* character, bg_character
 void CG_InitPM( void );
 void CG_InitPMGraphics( void );
 void CG_UpdatePMLists( void );
+void CG_AddDynamitePopup(int objective, int action);
 void CG_AddPMItem(popupMessageType_t type, const char *message, qhandle_t shader, int flags,
                   const char *first = NULL, const char *second = NULL);
 void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t shader );

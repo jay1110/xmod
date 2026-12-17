@@ -1,0 +1,25 @@
+<refentry id="cvar.ui_team_fraglimit">
+<refmeta>
+    <refentrytitle>ui_team_fraglimit</refentrytitle>
+    <manvolnum>cvar</manvolnum>
+</refmeta>
+<refnamediv>
+    <refname>ui_team_fraglimit</refname>
+    <refpurpose>set a target for kill-based Team Deathmatch when hosting</refpurpose>
+</refnamediv>
+<refsynopsisdiv>
+    <cmdsynopsis>
+        <command>ui_team_fraglimit</command>
+        <arg><replaceable>points</replaceable></arg>
+    </cmdsynopsis>
+</refsynopsisdiv>
+<refsection>
+    <title>Default</title>
+    <para><literal>0</literal></para>
+</refsection>
+<refsection>
+    <title>Description</title>
+    <para>When starting Team Deathmatch from Host Game with bit 1 of g_TDMOptions enabled, a positive integer sets g_TDMScore. For example, set ui_team_fraglimit to 50 for a target of 50 team points. Objective bonuses still count toward the target.</para>
+    <para>Zero leaves the current g_TDMScore unchanged, including a target saved by an earlier game. Other modes and servers launched directly with the map command keep their own rules.</para>
+</refsection>
+</refentry>

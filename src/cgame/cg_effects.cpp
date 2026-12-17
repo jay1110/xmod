@@ -674,7 +674,8 @@ void CG_GibPlayer( centity_t *cent, vec3_t playerOrigin, vec3_t gdir )
 				AxisToAngles( axis, angles );
 
 				// Jaybird - Gibs
-				CG_LaunchGib( cent, origin, angles, velocity, cgs.media.gibModels[gibIndex], 1.0, 0 );
+				if (cg_gibs.integer)
+					CG_LaunchGib( cent, origin, angles, velocity, cgs.media.gibModels[gibIndex], 1.0, 0 );
 
 				for( junction = 0; junction < MAXJUNCTIONS; junction++ ) {
 					if( !Q_stricmp (gibTags[gibIndex], JunctiongibTags[junction]) ) {

@@ -2113,7 +2113,7 @@ qboolean Cmd_CallVote_f( gentity_t *ent, unsigned int dwCommand, qboolean fRefCo
 			if (cmd::entityHasPermission(ent, priv::base::noVote)) {
                 G_printFull("Your account may not call votes.", ent);
                 return qfalse;
-            } else if( voteFlags.integer == VOTING_DISABLED && !customvote::exists(arg1) ) {
+            } else if( !g_allowvote.integer || (voteFlags.integer == VOTING_DISABLED && !customvote::exists(arg1)) ) {
 				G_printFull("Voting not enabled on this server.", ent);
 				return qfalse;
 			} else if( vote_limit.integer > 0 && ent->client->pers.voteCount >= vote_limit.integer &&
@@ -2222,6 +2222,10 @@ qboolean G_FindFreeComplainIP( gclient_t* cl, ipFilter_t* ip ) {
 	return qfalse;
 }
 
+static bool G_AcceptedPrompt(const char *answer) {
+	return !Q_stricmp(answer, "yes") || !Q_stricmp(answer, "y") || !strcmp(answer, "1");
+}
+
 /*
 ==================
 Cmd_Vote_f
@@ -2253,7 +2257,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			// Increase their complaint counter
 			cl->pers.complaints++;
 
@@ -2306,7 +2310,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			trap_SendServerCommand( ent-g_entities, "application -4" );
 			trap_SendServerCommand( ent->client->pers.applicationClient, "application -3" );
 
@@ -2336,7 +2340,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			trap_SendServerCommand( ent-g_entities, "invitation -4" );
 			trap_SendServerCommand( ent->client->pers.invitationClient, "invitation -3" );
 
@@ -2364,7 +2368,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			trap_SendServerCommand( ent-g_entities, "proposition -4" );
 			trap_SendServerCommand( ent->client->pers.propositionClient2, "proposition -3" );
 
@@ -2386,7 +2390,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			trap_SendServerCommand( ent-g_entities, "aft -2" );
 
 			if( G_IsFireteamLeader( ent-g_entities, &ft ) ) {
@@ -2404,7 +2408,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 	if( ent->client->pers.autofireteamCreateEndTime > level.time ) {
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			trap_SendServerCommand( ent-g_entities, "aftc -2" );
 
 			G_RegisterFireteam( ent-g_entities );
@@ -2420,7 +2424,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 	if( ent->client->pers.autofireteamJoinEndTime > level.time ) {
 		trap_Argv( 1, msg, sizeof( msg ) );
 
-		if ( msg[0] == 'y' || msg[1] == 'Y' || msg[1] == '1' ) {
+		if ( G_AcceptedPrompt(msg) ) {
 			fireteamData_t* ft;
 
 			trap_SendServerCommand( ent-g_entities, "aftj -2" );
@@ -3635,6 +3639,15 @@ void ClientCommand( int clientNum ) {
 	trap_Argv( 0, cmd, sizeof( cmd ) );
 	
 	// Authentication/admin/security handlers log meaningful events themselves.
+    if (!Q_stricmp(cmd, "xmod_dropack")) {
+        char token[32];
+        if (trap_Argc() == 2) {
+            trap_Argv(1, token, sizeof(token));
+            SEngine::acknowledgeClientDrop(clientNum, token);
+        }
+        return;
+    }
+    if (SEngine::clientDropPending(clientNum)) return;
 	// Per-chunk JXAC logging here can stall a synchronous game log under load.
 
 	// XMOD: Handle commands that can come BEFORE client is fully connected
@@ -3647,6 +3660,11 @@ void ClientCommand( int clientNum ) {
 	if ( !ent->client ) {
 		return;		// not fully in game yet
 	}
+
+    // Message paths consume the same budget in checkClientNospam. These public
+    // actions need admission here before Lua or intermission handlers run.
+    if ((!Q_stricmp(cmd, "callvote") || !Q_stricmp(cmd, "fireteam")) &&
+        !xmod::checkClientFlood(clientNum)) return;
 
 	if (G_MailCommand(ent, cmd)) return;
 

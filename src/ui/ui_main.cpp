@@ -7,6 +7,8 @@ USER INTERFACE MAIN
 */
 
 #include <bgame/impl.h>
+#include <bgame/sound_status.h>
+#include <climits>
 
 // NERVE - SMF
 #define AXIS_TEAM		0
@@ -355,6 +357,23 @@ void _UI_DrawRect( float x, float y, float width, float height, float size, cons
 
 
 // NERVE - SMF
+vmCvar_t ui_smallFont, ui_bigFont;
+
+static fontInfo_t *Text_FontForScale(float scale) {
+	const int active = uiInfo.activeFont >= 0 && uiInfo.activeFont < 6 ? uiInfo.activeFont : UI_FONT_ARIBLK_16;
+	fontInfo_t *fonts = uiInfo.uiDC.Assets.fonts;
+	const float small = ui_smallFont.value, big = ui_bigFont.value;
+	// Respect authored sizes by default, including custom fonts outside the two pairs.
+	if ((small == 0.25f && big == 0.4f) || active > UI_FONT_COURBD_30)
+		return &fonts[active];
+
+	const int first = active <= UI_FONT_ARIBLK_27 ? UI_FONT_ARIBLK_16 : UI_FONT_COURBD_21;
+	int selected = active;
+	if (small > 0 && scale <= small) selected = first;
+	else if (big > 0 && scale >= big) selected = first + 1;
+	return fonts[selected].glyphScale ? &fonts[selected] : &fonts[active];
+}
+
 void Text_SetActiveFont( int font ) {
 	uiInfo.activeFont = font;
 }
@@ -387,7 +406,7 @@ int Text_Width_Ext( const char *text, float scale, int limit, fontInfo_t* font )
 }
 
 int Text_Width( const char *text, float scale, int limit ) {
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 	return Text_Width_Ext( text, scale, limit, font );
 }
 
@@ -397,7 +416,7 @@ int Multiline_Text_Width( const char *text, float scale, int limit ) {
 	float width, widest = 0;
 	glyphInfo_t *glyph;
 	const char* s = text;
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 
 	if( text ) {
 		len = strlen(text);
@@ -468,7 +487,7 @@ int Text_Height_Ext( const char *text, float scale, int limit, fontInfo_t* font 
 }
 
 int Text_Height( const char *text, float scale, int limit ) {
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 
 	return Text_Height_Ext( text, scale, limit, font );
 }
@@ -479,7 +498,7 @@ int Multiline_Text_Height( const char *text, float scale, int limit ) {
 	float totalheight = 0;
 	glyphInfo_t *glyph;
 	const char *s = text;
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 
 	max = 0;
 	if( text ) {
@@ -599,7 +618,7 @@ void Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t color,
 }
 
 void Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style) {
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 
 	Text_Paint_Ext( x, y, scale, scale, color, text, adjust, limit, style, font );
 }
@@ -616,7 +635,7 @@ char* Text_AutoWrap_Paint_Chunk(float x, float y, int width, float scale, vec4_t
 	vec4_t newColor;
 	glyphInfo_t *glyph;
 	float useScale;
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 	int index;
 	char *wrap_point = NULL;
 	
@@ -760,7 +779,7 @@ void Text_PaintWithCursor(float x, float y, float scale, vec4_t color, const cha
 	glyphInfo_t *glyph, *glyph2;
 	float yadj;
 	float useScale;
-	fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+	fontInfo_t *font = Text_FontForScale(scale);
 
 	useScale = scale * font->glyphScale;
 
@@ -860,7 +879,7 @@ static void Text_Paint_Limit(float *maxX, float x, float y, float scale, vec4_t 
 		const char *s = text;
 		float max = *maxX;
 		float useScale;
-		fontInfo_t *font = &uiInfo.uiDC.Assets.fonts[uiInfo.activeFont];
+		fontInfo_t *font = Text_FontForScale(scale);
 
 		useScale = scale * font->glyphScale;
 
@@ -942,6 +961,7 @@ void _UI_Refresh( int realtime )
 	//	return;
 	//}
 
+	UpdateMuteStatus();
 	uiInfo.uiDC.frameTime = realtime - uiInfo.uiDC.realTime;
 	uiInfo.uiDC.realTime = realtime;
 
@@ -1171,6 +1191,9 @@ qboolean Asset_Parse(int handle) {
 
 void UI_Report() {
 	String_Report();
+	if ( *ui_botsFile.string ) {
+		Com_Printf("UI bot definitions: %d\n", UI_GetNumBots());
+	}
 }
 
 void QDECL Com_DPrintf( const char *fmt, ...);
@@ -1224,9 +1247,9 @@ qboolean UI_ParseMenu( const char *menuFile ) {
 
 qboolean Load_Menu( int handle ) {
 	pc_token_t token;
-#ifdef LOCALIZATION_SUPPORT
-	int cl_language;	// NERVE - SMF
-#endif // LOCALIZATION_SUPPORT
+	static const char *const languages[] = { "", "french/", "german/", "italian/", "spanish/" };
+	const char *choice = UI_Cvar_VariableString( "cl_language" );
+	const int language = (choice[0] >= '1' && choice[0] <= '4' && !choice[1]) ? choice[0] - '0' : 0;
 
 	if (!trap_PC_ReadToken(handle, &token))
 		return qfalse;
@@ -1247,34 +1270,20 @@ qboolean Load_Menu( int handle ) {
 			return qtrue;
 		}
 
-#ifdef LOCALIZATION_SUPPORT
-		// NERVE - SMF - localization crap
-		cl_language = atoi( UI_Cvar_VariableString( "cl_language" ) );
-
-		if ( cl_language ) {
-			const char *s = NULL; // TTimo: init
-			const char *filename;
-			char out[256];
-//			char filename[256];
-
-			COM_StripFilename( token.string, out );
-
-			filename = COM_SkipPath( token.string );
-
-			if ( cl_language == 1 )
-				s = va( "%s%s", out, "french/" );
-			else if ( cl_language == 2 )
-				s = va( "%s%s", out, "german/" );
-			else if ( cl_language == 3 )
-				s = va( "%s%s", out, "italian/" );
-			else if ( cl_language == 4 )
-				s = va( "%s%s", out, "spanish/" );
-
-			if( UI_ParseMenu( va( "%s%s", s, filename ) ) )
-				continue;
+		// Resolve optional menu translations inside the selected theme.
+		if ( language ) {
+			const char *filename = COM_SkipPath( token.string );
+			const int prefix = static_cast<int>( filename - token.string );
+			char localized[MAX_QPATH];
+			if ( *filename && strlen( token.string ) + strlen( languages[language] ) < sizeof( localized ) ) {
+				memcpy( localized, token.string, prefix );
+				Q_strncpyz( localized + prefix, languages[language], sizeof( localized ) - prefix );
+				Q_strcat( localized, sizeof( localized ), filename );
+				if ( UI_ParseMenu( localized ) ) {
+					continue;
+				}
+			}
 		}
-		// -NERVE
-#endif // LOCALIZATION_SUPPORT
 
 		UI_ParseMenu(token.string); 
 	}
@@ -1357,6 +1366,7 @@ void UI_Load() {
     UI_LoadArenas();
     UI_LoadCampaigns();
     UI_LoadMenus(*menuSet ? menuSet : "ui/menus.txt", qtrue);
+    UI_LoadBots();
     Menus_CloseAll();
 
     if (!menuOpen) return;
@@ -1382,6 +1392,17 @@ static void UI_DrawClanName(rectDef_t *rect, float scale, vec4_t color, int text
   Text_Paint(rect->x, rect->y, scale, color, UI_Cvar_VariableString("ui_teamName"), 0, 0, textStyle);
 }
 
+
+// Zero or an invalid menu value leaves the server's own limit in place.
+static void UI_ApplyHostLimit( const char *limit, const char *target ) {
+	if ( !*limit || limit[strspn(limit, "0123456789")] ) {
+		return;
+	}
+	const unsigned long value = strtoul(limit, NULL, 10);
+	if ( value > 0 && value <= INT_MAX ) {
+		trap_Cvar_Set(target, va("%d", static_cast<int>(value)));
+	}
+}
 
 static void UI_SetCapFragLimits(qboolean uiVars) {
 }
@@ -3223,6 +3244,25 @@ static void UI_OwnerDraw(float x, float y, float w, float h, float text_x, float
 	}
 }
 
+static const campaignInfo_t *UI_SelectedPlayableCampaign() {
+	const int index = ui_currentCampaign.integer;
+	if (index < 0 || index >= uiInfo.campaignCount) {
+		return nullptr;
+	}
+	const campaignInfo_t &campaign = uiInfo.campaignList[index];
+	return campaign.unlocked && campaign.mapCount > 0 && campaign.mapCount <= MAX_MAPS_PER_CAMPAIGN
+		? &campaign : nullptr;
+}
+
+static const mapInfo *UI_PlayableCampaignMap() {
+	const campaignInfo_t *campaign = UI_SelectedPlayableCampaign();
+	const int map = int(trap_Cvar_VariableValue("ui_campaignmap"));
+	if (!campaign || map < 0 || map >= campaign->mapCount || map > campaign->progress) {
+		return nullptr;
+	}
+	return campaign->mapInfos[map];
+}
+
 qboolean UI_OwnerDrawVisible(int flags) {
 	qboolean vis = qtrue;
 
@@ -3344,20 +3384,12 @@ qboolean UI_OwnerDrawVisible(int flags) {
 			}
 			flags &= ~UI_SHOW_CAMPAIGNMAP6EXISTS;
 		}
-		if( flags & UI_SHOW_SELECTEDCAMPAIGNMAPPLAYABLE ) {
-			int map = int( trap_Cvar_VariableValue( "ui_campaignmap" ));
-
-			if( map > uiInfo.campaignList[ui_currentCampaign.integer].progress ) {
-				vis = qfalse;
-			}
+		if (flags & UI_SHOW_SELECTEDCAMPAIGNMAPPLAYABLE) {
+			if (!UI_PlayableCampaignMap()) vis = qfalse;
 			flags &= ~UI_SHOW_SELECTEDCAMPAIGNMAPPLAYABLE;
 		}
-		if( flags & UI_SHOW_SELECTEDCAMPAIGNMAPNOTPLAYABLE ) {
-			int map = int( trap_Cvar_VariableValue( "ui_campaignmap" ));
-
-			if( map <= uiInfo.campaignList[ui_currentCampaign.integer].progress ) {
-				vis = qfalse;
-			}
+		if (flags & UI_SHOW_SELECTEDCAMPAIGNMAPNOTPLAYABLE) {
+			if (UI_PlayableCampaignMap()) vis = qfalse;
 			flags &= ~UI_SHOW_SELECTEDCAMPAIGNMAPNOTPLAYABLE;
 		}
 
@@ -3873,7 +3905,12 @@ static int QDECL UI_ServersQsortCompare( const void *arg1, const void *arg2 ) {
 UI_ServersSort
 =================
 */
+static int UI_BrowserColumn(int column) {
+	return column >= SORT_HOST && column <= SORT_PING ? column : SORT_PING;
+}
+
 void UI_ServersSort(int column, qboolean force) {
+	column = UI_BrowserColumn(column);
 
 	if( !force ) {
 		if ( uiInfo.serverStatus.sortKey == column ) {
@@ -3882,6 +3919,7 @@ void UI_ServersSort(int column, qboolean force) {
 	}
 
 	uiInfo.serverStatus.sortKey = column;
+	trap_Cvar_Set("ui_browserSortKey", va("%d", column));
 	qsort( &uiInfo.serverStatus.displayServers[0], uiInfo.serverStatus.numDisplayServers, sizeof(int), UI_ServersQsortCompare );
 }
 
@@ -4362,6 +4400,11 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set("ui_singlePlayerActive", "0");
 			trap_Cvar_SetValue( "dedicated", Com_Clamp( 0, 2, ui_dedicated.integer ) );
 			trap_Cvar_SetValue( "g_gametype", Com_Clamp( 0, 8, ui_netGameType.integer ) );
+			if ( ui_netGameType.integer == GT_WOLF_DM ) {
+				UI_ApplyHostLimit( ui_ffa_fraglimit.string, "g_DMFragLimit" );
+			} else if ( ui_netGameType.integer == GT_WOLF_TDM && (int(trap_Cvar_VariableValue("g_TDMOptions")) & 1) ) {
+				UI_ApplyHostLimit( ui_team_fraglimit.string, "g_TDMScore" );
+			}
 
 			if( ui_netGameType.integer == GT_WOLF_CAMPAIGN )
 				trap_Cmd_ExecuteText( EXEC_APPEND, va( "wait ; wait ; map %s\n", uiInfo.campaignList[ui_currentNetMap.integer].mapInfos[0]->mapLoadName ) );
@@ -4373,10 +4416,24 @@ void UI_RunMenuScript(char **args) {
 			// set timelimit
 			val = int( trap_Cvar_VariableValue( "ui_userTimelimit" ));
 
-			if ( val && val != uiInfo.mapList[ui_mapIndex.integer].Timelimit )
+			// DM scripts can specify a different time from the objective arena.
+			if ( val && (ui_netGameType.integer == GT_WOLF_DM || val != uiInfo.mapList[ui_mapIndex.integer].Timelimit) )
 				trap_Cvar_Set("g_userTimelimit", va( "%i", val ) );
 			else
 				trap_Cvar_Set("g_userTimelimit", "0" );
+
+			if ( ui_netGameType.integer == GT_WOLF_DM && !val ) {
+				UI_ApplyHostLimit( ui_ffa_timelimit.string, "g_userTimelimit" );
+			} else if ( ui_netGameType.integer == GT_WOLF_TDM ) {
+				if ( !val && (int(trap_Cvar_VariableValue("g_TDMOptions")) & 16) ) {
+					UI_ApplyHostLimit( ui_team_timelimit.string, "g_userTimelimit" );
+				}
+				trap_Cvar_Update(&ui_team_friendly);
+				if ( !strcmp(ui_team_friendly.string, "0") || !strcmp(ui_team_friendly.string, "1") ) {
+					const int flags = int(trap_Cvar_VariableValue("g_friendlyFire"));
+					trap_Cvar_Set("g_friendlyFire", va("%d", (flags & ~1) | ui_team_friendly.integer));
+				}
+			}
 
 			// set axis respawn time
 			val = int( trap_Cvar_VariableValue( "ui_userAxisRespawnTime" ));
@@ -5044,13 +5101,17 @@ void UI_RunMenuScript(char **args) {
 		} else if( Q_stricmp( name, "loadCachedServers" ) == 0 ) {
 			trap_LAN_LoadCachedServers();	// load servercache.dat
 		} else if( Q_stricmp( name, "setupCampaign" ) == 0 ) {
-			trap_Cvar_Set( "ui_campaignmap", va( "%i", uiInfo.campaignList[ui_currentCampaign.integer].progress ) );
+			const campaignInfo_t *campaign = UI_SelectedPlayableCampaign();
+			// Progress counts completed maps. A completed campaign can replay its last map.
+			int map = 0;
+			if (campaign && campaign->progress > 0) {
+				map = campaign->progress < campaign->mapCount ? campaign->progress : campaign->mapCount - 1;
+			}
+			trap_Cvar_Set("ui_campaignmap", va("%i", map));
 		} else if( Q_stricmp( name, "playCampaign" ) == 0 ) {
-			int map = int( trap_Cvar_VariableValue( "ui_campaignmap" ));
-			
-			if( map <= uiInfo.campaignList[ui_currentCampaign.integer].progress ) {
-				//trap_Cmd_ExecuteText( EXEC_APPEND, va("spmap \"%s\"\n", uiInfo.campaignList[ui_currentCampaign.integer].mapInfos[uiInfo.campaignList[ui_currentCampaign.integer].progress]->mapLoadName));
-				trap_Cmd_ExecuteText( EXEC_APPEND, va("spmap \"%s\"\n", uiInfo.campaignList[ui_currentCampaign.integer].mapInfos[map]->mapLoadName));
+			const mapInfo *map = UI_PlayableCampaignMap();
+			if (map && map->mapLoadName && map->mapLoadName[0]) {
+				trap_Cmd_ExecuteText(EXEC_APPEND, va("spmap \"%s\"\n", map->mapLoadName));
 			}
 		} else if( Q_stricmp( name, "loadProfiles" ) == 0 ) {
 			UI_LoadProfiles();
@@ -5273,34 +5334,23 @@ void UI_RunMenuScript(char **args) {
 		
 		// ydnar
 		
-		else if( Q_stricmp( name, "vidSave" ) == 0 )
-		{
-			int		mode;
-			
-			// get mode
-			mode = int( trap_Cvar_VariableValue( "r_mode" ));
-			
-			// save mode to old mode
-			trap_Cvar_SetValue( "r_oldMode", mode );
+		else if( Q_stricmp( name, "vidSave" ) == 0 ) {
+			trap_Cvar_SetValue( "r_oldMode", trap_Cvar_VariableValue( "r_mode" ) );
+			trap_Cvar_SetValue( "r_oldFullscreen", trap_Cvar_VariableValue( "r_fullscreen" ) );
 		}
-		
-		else if( Q_stricmp( name, "vidReset" ) == 0 )
-		{
-			int		oldMode;
-			
-			// get old mode
-			oldMode = int( trap_Cvar_VariableValue( "r_oldMode" ));
-			if( oldMode == 0 )
-				oldMode = 3;
-			
-			// reset mode to old mode
-			trap_Cvar_SetValue( "r_mode", oldMode );
+		else if( !Q_stricmp( name, "vidReset" ) || !Q_stricmp( name, "vidConfirm" ) ) {
+			if( !Q_stricmp( name, "vidReset" ) ) {
+				// An empty backup means no pending change. Zero is a valid mode.
+				char saved[MAX_CVAR_VALUE_STRING];
+				trap_Cvar_VariableStringBuffer( "r_oldMode", saved, sizeof(saved) );
+				if( saved[0] )
+					trap_Cvar_SetValue( "r_mode", atoi(saved) );
+				trap_Cvar_VariableStringBuffer( "r_oldFullscreen", saved, sizeof(saved) );
+				if( saved[0] )
+					trap_Cvar_SetValue( "r_fullscreen", atoi(saved) );
+			}
 			trap_Cvar_Set( "r_oldMode", "" );
-		}
-		
-		else if( Q_stricmp( name, "vidConfirm" ) == 0 )
-		{
-			trap_Cvar_Set( "r_oldMode", "" );
+			trap_Cvar_Set( "r_oldFullscreen", "" );
 		}
 
 		else if( Q_stricmp( name, "systemCvarsGet" ) == 0 ) {
@@ -6755,17 +6805,23 @@ void UI_FeederSelection(float feederID, int index) {
 		int actual, campaign, campaignCount;
 		campaign = (feederID == FEEDER_ALLCAMPAIGNS) ? ui_currentNetCampaign.integer : ui_currentCampaign.integer;
 		campaignCount = UI_CampaignCount( feederID == FEEDER_CAMPAIGNS ? qtrue : qfalse );
-		if( uiInfo.campaignList[campaign].campaignCinematic >= 0 ) {
+		if (campaign >= 0 && campaign < uiInfo.campaignCount && uiInfo.campaignList[campaign].campaignCinematic >= 0) {
 			trap_CIN_StopCinematic(uiInfo.campaignList[campaign].campaignCinematic);
 			uiInfo.campaignList[campaign].campaignCinematic = -1;
 		}
-		trap_Cvar_Set("ui_campaignIndex", va("%d", index));
-		ui_campaignIndex.integer = index;
-
+		if (campaignCount <= 0) {
+			if (feederID == FEEDER_CAMPAIGNS) {
+				ui_currentCampaignCompleted.integer = 0;
+				trap_Cvar_Set("ui_currentCampaignCompleted", "0");
+			}
+			return;
+		}
 		if (index < 0)
 			index = 0;
-		else if( index >= campaignCount )
+		else if (index >= campaignCount)
 			index = campaignCount - 1;
+		trap_Cvar_Set("ui_campaignIndex", va("%d", index));
+		ui_campaignIndex.integer = index;
 		UI_SelectedCampaign( index, &actual );
 
 		if ( feederID == FEEDER_ALLCAMPAIGNS ) {
@@ -6785,8 +6841,9 @@ void UI_FeederSelection(float feederID, int index) {
 				uiInfo.campaignList[ui_currentCampaign.integer].campaignCinematic = -2;
 			}*/
 
-			ui_currentCampaignCompleted.integer = (uiInfo.campaignList[ui_currentCampaign.integer].progress == uiInfo.campaignList[campaignCount-1].mapCount);
-			trap_Cvar_Set( "ui_currentCampaignCompleted", va("%i", ( uiInfo.campaignList[ui_currentCampaign.integer].progress == uiInfo.campaignList[campaignCount-1].mapCount)) );
+			const campaignInfo_t *selected = UI_SelectedPlayableCampaign();
+			ui_currentCampaignCompleted.integer = selected && selected->progress == selected->mapCount;
+			trap_Cvar_Set("ui_currentCampaignCompleted", va("%i", ui_currentCampaignCompleted.integer));
 		} else {
 			ui_currentNetCampaign.integer = actual;
 			trap_Cvar_Set("ui_currentNetCampaign", va("%d", actual));
@@ -7434,6 +7491,100 @@ static void UI_BuildQ3Model_List( void )
 }
 */
 
+// globalservers 0 uses the engine default. ET Legacy supports sv_master1..5.
+static void UI_SyncBrowserMaster(int master) {
+	if (master < 0 || master > 5)
+		master = 0;
+	if (ui_master.integer != master) {
+		trap_Cvar_Set("ui_master", va("%d", master));
+		trap_Cvar_Update(&ui_master);
+	}
+	if (ui_browserMaster.integer != master) {
+		trap_Cvar_Set("ui_browserMaster", va("%d", master));
+		trap_Cvar_Update(&ui_browserMaster);
+	}
+}
+
+// The legacy browser filter uses 0 for all game types. The menu uses -1.
+static void UI_SyncBrowserGameType(bool legacy) {
+	int type = legacy ? ui_browserGameType.integer : ui_joinGameType.integer;
+	if (type < 2 || type > 8)
+		type = -1;
+	if (ui_joinGameType.integer != type) {
+		trap_Cvar_Set("ui_joinGameType", va("%d", type));
+		trap_Cvar_Update(&ui_joinGameType);
+	}
+	const int browser = type == -1 ? 0 : type;
+	if (ui_browserGameType.integer != browser) {
+		trap_Cvar_Set("ui_browserGameType", va("%d", browser));
+		trap_Cvar_Update(&ui_browserGameType);
+	}
+}
+
+// Import only on request so removing a favorite survives the next UI load.
+void UI_ImportFavorites() {
+	int added = 0, duplicates = 0, skipped = 0;
+	for (int slot = 1; slot <= 16; ++slot) {
+		char address[MAX_STRING_CHARS];
+		trap_Cvar_VariableStringBuffer(va("server%d", slot), address, sizeof(address));
+		if (!address[0])
+			continue;
+		if (strspn(address, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._:[]%") != strlen(address)) {
+			++skipped;
+			continue;
+		}
+		const int result = trap_LAN_AddServer(AS_FAVORITES, address, address);
+		if (result > 0)
+			++added;
+		else if (result == 0)
+			++duplicates;
+		else
+			++skipped;
+	}
+	if (added) {
+		trap_LAN_SaveCachedServers();
+		if (ui_netSource.integer == AS_FAVORITES)
+			UI_BuildServerDisplayList(qtrue);
+	}
+	Com_Printf("Favorites: %d added, %d already listed, %d skipped.\n", added, duplicates, skipped);
+}
+
+// Older ET profiles may provide only 24 MiB. The six stock maps use nearly
+// 63 MiB in ET Legacy. Recover before loading the map, never restart
+// sound synchronously while the engine is inside this UI module.
+static void UI_CheckSoundPool(qboolean inGameLoad)
+{
+#if defined(_WIN32)
+    if (trap_Cvar_VariableValue("//trap_GetValue") <= 0 ||
+        !trap_Cvar_VariableValue("s_initsound"))
+        return;
+
+    int current = (int)trap_Cvar_VariableValue("com_soundMegs");
+    if (current <= 0)
+        return;
+
+    char next[32] = {};
+    trap_Cvar_LatchedVariableStringBuffer("com_soundMegs", next, sizeof(next));
+    int pending = atoi(next);
+    bool restarting = trap_Cvar_VariableValue("ui_xmodSoundRestart") != 0;
+    if (current >= 64) {
+        // A late +set may have queued the obsolete value again.
+        if (pending > 0 && pending < 64)
+            trap_Cvar_SetValue("com_soundMegs", current);
+        if (restarting)
+            trap_Cvar_Set("ui_xmodSoundRestart", "0");
+        return;
+    }
+    if (inGameLoad || restarting)
+        return;
+    if (pending < 64)
+        trap_Cvar_Set("com_soundMegs", "128");
+    trap_Print("Xmod: restarting sound before map load to replace an undersized sound pool.\n");
+    trap_Cvar_Set("ui_xmodSoundRestart", "1");
+    trap_Cmd_ExecuteText(EXEC_INSERT, "snd_restart\n");
+#endif
+}
+
 /*
 =================
 UI_Init
@@ -7442,9 +7593,16 @@ UI_Init
 void _UI_Init( qboolean inGameLoad ) {
 	int x;
 
+	UI_CheckSoundPool(inGameLoad);
+
 	//uiInfo.inGameLoad = inGameLoad;
 
 	UI_RegisterCvars();
+	InitMuteStatus();
+	uiInfo.serverStatus.sortKey = UI_BrowserColumn(ui_browserSortKey.integer);
+	uiInfo.serverStatus.sortDir = 0;
+	UI_SyncBrowserGameType(ui_joinGameType.integer == -1);
+	UI_SyncBrowserMaster(ui_browserMaster.integer ? ui_browserMaster.integer : ui_master.integer);
 
 	UI_InitMemory();
 
@@ -7584,6 +7742,7 @@ void _UI_Init( qboolean inGameLoad ) {
 	UI_ParseGameInfo("gameinfo.txt");
 
 	UI_LoadMenus("ui/menus.txt", qfalse);
+	UI_LoadBots();
 	
 	Menus_CloseAll();
 
@@ -7619,6 +7778,7 @@ void _UI_Init( qboolean inGameLoad ) {
 	Q_strncpyz( translated_no, DC->translateString("NO"), sizeof(translated_no) );
 
 	trap_AddCommand( "campaign" );
+	trap_AddCommand( "ui_importFavorites" );
 	trap_AddCommand( "listcampaigns" );
 }
 
@@ -8370,19 +8530,21 @@ vmCvar_t	ui_autoredirect;
 cvarTable_t		cvarTable[] = {
 
 	{ &ui_glCustom, "ui_glCustom", "4", CVAR_ARCHIVE }, // JPW NERVE missing from q3ta
-	{ &ui_ffa_fraglimit, "ui_ffa_fraglimit", "20", CVAR_ARCHIVE },
+	{ &ui_ffa_fraglimit, "ui_ffa_fraglimit", "0", CVAR_ARCHIVE },
+	{ NULL, "ui_ffaLimitMigrated", "0", CVAR_ARCHIVE },
 	{ &ui_ffa_timelimit, "ui_ffa_timelimit", "0", CVAR_ARCHIVE },
 
 	{ &ui_team_fraglimit, "ui_team_fraglimit", "0", CVAR_ARCHIVE },
-	{ &ui_team_timelimit, "ui_team_timelimit", "20", CVAR_ARCHIVE },
-	{ &ui_team_friendly, "ui_team_friendly",  "1", CVAR_ARCHIVE },
+	{ &ui_team_timelimit, "ui_team_timelimit", "0", CVAR_ARCHIVE },
+	{ &ui_team_friendly, "ui_team_friendly", "-1", CVAR_ARCHIVE },
+	{ NULL, "ui_teamDefaultsMigrated", "0", CVAR_ARCHIVE },
 
 	{ &ui_ctf_capturelimit, "ui_ctf_capturelimit", "8", CVAR_ARCHIVE },
 	{ &ui_ctf_timelimit, "ui_ctf_timelimit", "30", CVAR_ARCHIVE },
 	{ &ui_ctf_friendly, "ui_ctf_friendly",  "0", CVAR_ARCHIVE },
 
 	{ &ui_arenasFile, "g_arenasFile", "", CVAR_INIT },
-	{ &ui_botsFile, "g_botsFile", "", CVAR_INIT|CVAR_ROM },
+	{ &ui_botsFile, "g_botsFile", "", CVAR_INIT },
 	{ &ui_spScores1, "g_spScores1", "", CVAR_ARCHIVE },
 	{ &ui_spScores2, "g_spScores2", "", CVAR_ARCHIVE },
 	{ &ui_spScores3, "g_spScores3", "", CVAR_ARCHIVE },
@@ -8479,6 +8641,8 @@ cvarTable_t		cvarTable[] = {
 	{ &ui_prevClass, "ui_prevClass", "-1", 0 },
 	{ &ui_prevWeapon, "ui_prevWeapon", "-1", 0 },
 
+	{ &ui_smallFont, "ui_smallFont", "0.25", CVAR_ARCHIVE },
+	{ &ui_bigFont, "ui_bigFont", "0.4", CVAR_ARCHIVE },
 	{ &ui_limboMode, "ui_limboMode", "0", 0 },
 	{ &ui_objective, "ui_objective", "", 0 },
 
@@ -8551,6 +8715,7 @@ cvarTable_t		cvarTable[] = {
 
 	// OSP
 	// cgame mappings
+	{ NULL, "cl_language", "0", CVAR_ARCHIVE },
 	{ &ui_style, "cg_uiStyle", "1", CVAR_ARCHIVE },
 	{ &ui_blackout, "ui_blackout", "0", CVAR_ROM },
 	{ &cg_crosshairAlpha, "cg_crosshairAlpha", "1.0", CVAR_ARCHIVE },
@@ -8643,14 +8808,39 @@ UI_RegisterCvars
 =================
 */
 void UI_RegisterCvars( void ) {
+	Cvar::init();
 	int			i;
 	cvarTable_t	*cv;
 
+	// Older profiles archived both unused FFA defaults. Detect the companion
+	// before registration so a fresh profile can request 20 from the command line.
+	const bool hadTeamSettings = UI_Cvar_VariableString("ui_team_fraglimit")[0] != '\0';
+	const bool hadFfaSettings = UI_Cvar_VariableString("ui_ffa_timelimit")[0] != '\0';
 	for ( i = 0, cv = cvarTable ; i < cvarTableSize ; i++, cv++ ) {
 		trap_Cvar_Register( cv->vmCvar, cv->cvarName, cv->defaultString, cv->cvarFlags );
 		if(cv->vmCvar != NULL) {
 			cv->modificationCount = cv->vmCvar->modificationCount;
 		}
+	}
+
+	// The old archived TDM defaults must not override explicit host settings.
+	if ( !trap_Cvar_VariableValue("ui_teamDefaultsMigrated") ) {
+		if ( hadTeamSettings && !strcmp(ui_team_timelimit.string, "20") ) {
+			trap_Cvar_Set("ui_team_timelimit", "0");
+			trap_Cvar_Update(&ui_team_timelimit);
+		}
+		if ( hadTeamSettings && !strcmp(ui_team_friendly.string, "1") ) {
+			trap_Cvar_Set("ui_team_friendly", "-1");
+			trap_Cvar_Update(&ui_team_friendly);
+		}
+		trap_Cvar_Set("ui_teamDefaultsMigrated", "1");
+	}
+	if ( !trap_Cvar_VariableValue("ui_ffaLimitMigrated") ) {
+		if ( hadFfaSettings && !strcmp(ui_ffa_fraglimit.string, "20") ) {
+			trap_Cvar_Set("ui_ffa_fraglimit", "0");
+			trap_Cvar_Update(&ui_ffa_fraglimit);
+		}
+		trap_Cvar_Set("ui_ffaLimitMigrated", "1");
 	}
 
 	// OSP - Always force this to 0 on init
@@ -8665,6 +8855,10 @@ UI_UpdateCvars
 =================
 */
 void UI_UpdateCvars( void ) {
+	Cvar::update();
+	bool joinChanged = false, browserChanged = false;
+	bool masterChanged = false, browserMasterChanged = false;
+	bool fontChanged = false;
 	int			i;
 	cvarTable_t	*cv;
 
@@ -8673,6 +8867,18 @@ void UI_UpdateCvars( void ) {
 			trap_Cvar_Update( cv->vmCvar );
 			if(cv->modificationCount != cv->vmCvar->modificationCount) {
 				cv->modificationCount = cv->vmCvar->modificationCount;
+				if (cv->vmCvar == &ui_smallFont || cv->vmCvar == &ui_bigFont)
+					fontChanged = true;
+				if (cv->vmCvar == &ui_master)
+					masterChanged = true;
+				if (cv->vmCvar == &ui_browserMaster)
+					browserMasterChanged = true;
+				if (cv->vmCvar == &ui_browserSortKey)
+					UI_ServersSort(ui_browserSortKey.integer, qfalse);
+				if (cv->vmCvar == &ui_joinGameType)
+					joinChanged = true;
+				if (cv->vmCvar == &ui_browserGameType)
+					browserChanged = true;
 
 				// OSP
 				if(cv->vmCvar == &cg_crosshairColor || cv->vmCvar == &cg_crosshairAlpha) {
@@ -8684,6 +8890,22 @@ void UI_UpdateCvars( void ) {
 				}
 			}
 		}
+	}
+	if (fontChanged) {
+		for (int m = 0; m < Menu_Count(); ++m) {
+			menuDef_t *menu = Menu_Get(m);
+			for (int j = 0; j < menu->itemCount; ++j) {
+				itemDef_t *item = menu->items[j];
+				item->textRect.w = 0;
+				if (item->toolTipData) item->toolTipData->textRect.w = 0;
+			}
+		}
+	}
+	if (masterChanged || browserMasterChanged)
+		UI_SyncBrowserMaster(browserMasterChanged ? ui_browserMaster.integer : ui_master.integer);
+	if (joinChanged || browserChanged) {
+		UI_SyncBrowserGameType(!joinChanged);
+		UI_BuildServerDisplayList(qtrue);
 	}
 }
 
@@ -8798,10 +9020,10 @@ static void UI_StartServerRefresh( qboolean full )
 	if( ui_netSource.integer == AS_GLOBAL ) {
 		ptr = UI_Cvar_VariableString( "debug_protocol" );
 		if( *ptr ) {
-			trap_Cmd_ExecuteText( EXEC_APPEND, va( "globalservers %d %s\n", 0, ptr));
+			trap_Cmd_ExecuteText( EXEC_APPEND, va( "globalservers %d %s\n", ui_browserMaster.integer, ptr));
 		}
 		else {
-			trap_Cmd_ExecuteText( EXEC_APPEND, va( "globalservers %d %d\n", 0, (int)trap_Cvar_VariableValue( "protocol" ) ) );
+			trap_Cmd_ExecuteText( EXEC_APPEND, va( "globalservers %d %d\n", ui_browserMaster.integer, (int)trap_Cvar_VariableValue( "protocol" ) ) );
 		}
 	}
 }

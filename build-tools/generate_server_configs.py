@@ -9,9 +9,10 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 STRING = r'"(?:[^"\\]|\\.)*"'
-INTERNAL = {
+LEGACY_SETTINGS = {"fraglimit": "g_DMFragLimit", "bot_enable": "omnibot_enable"}
+INTERNAL = set(LEGACY_SETTINGS) | {
     "dedicated", "developer", "sv_cheats", "P", "g_currentRound",
-    "g_nextTimeLimit", "z_serverflags", "cg_letterbox", "bot_enable",
+    "g_nextTimeLimit", "z_serverflags", "cg_letterbox",
     "nextmap", "nextcampaign", "g_test", "server_autoconfig",
 }
 HOST_CVARS = {"sv_maxclients", "sv_fps", "sv_maxrate", "url"} | {
@@ -29,6 +30,7 @@ STARTER_OVERRIDES = {
     "g_teamForceBalance": "1", "omnibot_enable": "0",
 }
 NOTES = {
+    "g_damageweapons": "Damageable items: 1 grenades, 2 satchels, 4 airstrike markers, 8 smoke,\n16 bombs, 32 tripmines, 64 poison gas, 128 Panzerfaust (if g_missileHealth < 0).",
     "g_friendlyFire": "Add the desired bits: 1 enables team damage, 2 halves damage to teammates, 4 reflects eligible damage to the attacker, 8 allows explosive damage to friendly vehicles, 16 enables knockback on friendly hits, 64 allows landmine damage to teammates. Bits 8 and 64 also work with bit 1 off. Example: 66 allows half landmine damage while friendly bullets cause no damage.",
     "g_reflectFriendlyFire": "Percentage of eligible team damage reflected to the attacker with g_friendlyFire bit 4. Reflection is calculated before bit 2 halves damage to the teammate. Example: with mask 7 and 50 percent, 20 incoming damage costs each player 10 HP.",
     **dict.fromkeys(("g_maxLevelBattleSense", "g_maxLevelEngineer", "g_maxLevelMedic",
@@ -231,7 +233,7 @@ def generate():
         for cvar in filter(matches, owned_cvars):
             note = description(cvar.name, sources)
             if note:
-                lines.append("// " + note)
+                lines.extend("// " + line for line in note.splitlines())
             if "CVAR_LATCH" in cvar.flags:
                 lines.append("// Latched: takes effect after restart / Wirksam nach Neustart.")
             value = STARTER_OVERRIDES.get(cvar.name, cvar.default)
@@ -259,14 +261,16 @@ def generate():
     lines.extend([
         "",
         "// " + "=" * 74,
-        "// Read-only, engine/session state and development cvars (reference only)",
-        "// Nur lesbar, Engine-/Matchstatus und Entwicklung (nur Referenz)",
+        "// Legacy, read-only, engine/session state and development cvars (reference only)",
+        "// Veraltet, nur lesbar, Engine-/Matchstatus und Entwicklung (nur Referenz)",
         "// Do not enable these lines in a production configuration.",
         "// Diese Zeilen in einer Produktionskonfiguration nicht aktivieren.",
         "// " + "=" * 74,
     ])
     for cvar in (c for c in cvars if not c.writable):
         reason = "read-only" if "CVAR_ROM" in cvar.flags else "cheat/development" if "CVAR_CHEAT" in cvar.flags else "engine/session state"
+        if cvar.name in LEGACY_SETTINGS:
+            reason = f"legacy, use / verwende {LEGACY_SETTINGS[cvar.name]}"
         lines.append(f"// {cvar.name} {quote(cvar.default)} ({reason})")
     lines.append("")
     return "\n".join(lines), cvars
@@ -325,7 +329,7 @@ def main():
         target.write_text(content, encoding="utf-8", newline="\n")
     counts = validate_templates()
     print(f"Verified {len(cvars)} unique registered cvars: {sum(c.writable for c in cvars)} configurable, "
-          f"{sum(not c.writable for c in cvars)} documented as read-only/state/development; plus 3 Lua extension cvars.")
+          f"{sum(not c.writable for c in cvars)} documented as legacy/read-only/state/development; plus 3 Lua extension cvars.")
     print("No active duplicates; settings by file: " + ", ".join(f"{name}={count}" for name, count in counts.items()))
 
 

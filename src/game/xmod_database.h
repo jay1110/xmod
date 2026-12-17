@@ -104,6 +104,7 @@ public:
     bool addHwid(int id, const std::string& hwid);
     bool setXpSkills(int id, const std::string& xpSkills);
     bool setMuted(int id, bool muted);
+    bool addWarning(int userId, time_t now, int increment, int decaySeconds, int& points);
     bool setNospamExpiry(int userId, time_t expiry);
     bool setNospamLastChat(int userId, time_t lastChat);
     bool setMuteData(int userId, bool muted, time_t muteTime, time_t muteExpiry, 

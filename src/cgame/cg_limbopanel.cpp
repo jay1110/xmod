@@ -1818,7 +1818,10 @@ qboolean CG_LimboPanel_Filter_KeyDown( panel_button_t* button, int key ) {
 	if( key == K_MOUSE1 ) {
 		SOUND_FILTER;
 
+		// Mirror the actual map filter masks for UI scripts, including repeated toggles.
+		trap_Cvar_Set("ui_limboPrevOptions", va("%d", cgs.ccFilter));
 		cgs.ccFilter ^= (1 << button->data[0]);
+		trap_Cvar_Set("ui_limboOptions", va("%d", cgs.ccFilter));
 		return qtrue;
 	}
 
@@ -2182,6 +2185,7 @@ int CG_LimboPanel_RenderCounter_ValueForButton( panel_button_t* button ) {
 				return 0;
 			}
 			count = int( (( cgs.timelimit * 60 * 1000 ) - ( cg.time - cgs.levelStartTime )) / 1000 );
+			if (count < 0) return 0;
 			switch( button->data[1] ) {
 				case 0: // secs
 					return count % 60;
@@ -2958,6 +2962,41 @@ static void drawClassicDeployment()
 	}
 }
 
+// Both layouts expose the pending selection rather than the last spawn.
+void CG_LimboPanel_UpdateUI(bool visible) {
+	static int lastTeam = -1, lastClass = -1, lastWeapon = -1, lastPage = -1;
+	if (!visible) {
+		lastTeam = lastClass = lastWeapon = lastPage = -1;
+		trap_Cvar_Set("ui_limboMode", "0");
+		trap_Cvar_Set("ui_team", "");
+		trap_Cvar_Set("ui_class", "");
+		trap_Cvar_Set("ui_weapon", "");
+		trap_Cvar_Set("ui_objective", "");
+		trap_Cvar_Set("ui_limboObjective", "0");
+		return;
+	}
+
+	const team_t team = CG_LimboPanel_GetTeam();
+	const bool spectator = team == TEAM_SPECTATOR;
+	const int cls = spectator ? -1 : CG_LimboPanel_GetClass();
+	const weapon_t weapon = spectator ? WP_NONE : CG_LimboPanel_GetSelectedWeaponForSlot(cgs.ccSelectedWeaponNumber);
+	const int page = spectator || cg_gameType.integer == GT_WOLF_LMS ? 0 :
+		(cgs.ccSelectedObjective == CG_LimboPanel_GetMaxObjectives() ? 1 : cgs.ccSelectedObjective + 2);
+	if (team == lastTeam && cls == lastClass && weapon == lastWeapon && page == lastPage) return;
+
+	const weaponType_t *type = weapon == WP_NONE ? NULL : WM_FindWeaponTypeForWeapon(weapon);
+	trap_Cvar_Set("ui_team", spectator ? "Spectator" : team == TEAM_AXIS ? "Axis" : "Allies");
+	trap_Cvar_Set("ui_class", spectator ? "" : BG_ClassnameForNumber(cls));
+	trap_Cvar_Set("ui_weapon", type ? type->desc : "");
+	trap_Cvar_Set("ui_objective", page ? va("%d", page) : "");
+	trap_Cvar_Set("ui_limboObjective", va("%d", page));
+	trap_Cvar_Set("ui_limboMode", "1");
+	lastTeam = team;
+	lastClass = cls;
+	lastWeapon = weapon;
+	lastPage = page;
+}
+
 qboolean CG_LimboPanel_Draw( void ) {
 	const int style = cg_uiStyle.integer != 0;
 	if (renderedStyle != style) {
@@ -2977,6 +3016,7 @@ qboolean CG_LimboPanel_Draw( void ) {
 	}
 	if (style) drawDeploymentPage();
 	else drawClassicDeployment();
+	CG_LimboPanel_UpdateUI(true);
 
 	trap_R_SetColor( NULL );
 	CG_DrawPic( cgDC.cursorx, cgDC.cursory, 32, 32, cgs.media.cursorIcon );

@@ -198,6 +198,7 @@ bool roundSeen = false;
 bool startAnnounced = false;
 bool endAnnounced = false;
 int roundStart = 0;
+int roundDuration = -1;
 long long nextCountdown = 0;
 int countdownPeriod = 0;
 int countdownDuration = 0;
@@ -207,6 +208,7 @@ bool playing() {
     return cvars::gameState.ivalue == GS_PLAYING && !level.intermissionQueued && !level.intermissiontime;
 }
 int duration() {
+    if (roundDuration >= 0) return roundDuration;
     // Parse the original cvar text before arithmetic: native release builds use
     // fast-math, which can optimize away floating-point isfinite checks.
     double minutes;
@@ -223,6 +225,8 @@ void clockRound() {
         startAnnounced = endAnnounced = false;
         nextCountdown = 0;
     }
+    if (roundSeen && playing() && roundDuration < 0 && static_cast<long long>(now()) - roundStart >= 1000)
+        roundDuration = duration();
 }
 bool alive(const gentity_t* ent) {
     return ent && ent->inuse && ent->client && ent->client->pers.connected == CON_CONNECTED &&
@@ -358,7 +362,8 @@ void init() {
     for (int slot = 0; slot < MAX_CLIENTS; ++slot) clientReset(slot);
     load();
     roundSeen = playing();
-    roundStart = level.startTime;
+    roundStart = now();
+    roundDuration = -1;
     startAnnounced = endAnnounced = false;
     nextCountdown = 0;
     countdownPeriod = 0;
@@ -383,7 +388,11 @@ int remainingMs() {
     const long long remaining = static_cast<long long>(roundStart) + duration() - now();
     return remaining <= 0 ? 0 : remaining >= INT_MAX ? INT_MAX : static_cast<int>(remaining);
 }
-bool active() { return enabled() && playing() && remainingMs() > 0; }
+bool active() {
+    if (!enabled() || !playing() || state.settings.protectFraction <= 0) return false;
+    const int remaining = remainingMs();
+    return roundDuration < 0 || remaining > 0;
+}
 bool held(int slot) {
     if (slot < 0 || slot >= MAX_CLIENTS || !carriers[slot].pending) return false;
     const gentity_t* player = &g_entities[slot];
@@ -429,10 +438,11 @@ void frame() {
     if (!enabled() || !playing()) { restoreObjectives(); return; }
     const std::string names = objectiveNames();
     const int remaining = remainingMs();
-    if (remaining > 0) {
+    if (active()) {
         endAnnounced = false;
         protectObjectives();
         drainCharge();
+        if (roundDuration < 0) return;
         if (!startAnnounced && static_cast<long long>(now()) - roundStart >= state.settings.startMessageDelayMs) {
             if (!names.empty()) announce("START", {{"duration", durationText(duration())}, {"objectives", names}});
             startAnnounced = true;

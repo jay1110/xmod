@@ -22,7 +22,7 @@
 <title>Default</title>
     <cmdsynopsis>
         <command>sv_floodProtect</command>
-        <arg choice="plain"><literal>1</literal></arg>
+        <arg choice="plain"><literal>0</literal></arg>
     </cmdsynopsis>
 </refsection>
 
@@ -30,9 +30,9 @@
 <title>Description</title>
 <para>
     <command>sv_floodProtect</command>
-    enables or disables client commands flood protection.
-    Malicious users may try using too many string commands to lag other players.
-    When enabled, this feature causes flooders to lag themselves but not other players.
+    is forced to read-only 0 by Xmod. Use g_floodProtect, g_floodThreshold
+    and g_floodWait to protect player messages without dropping resource
+    acknowledgements or anticheat replies in the engine before the mod sees them.
 </para>
 </refsection>
 

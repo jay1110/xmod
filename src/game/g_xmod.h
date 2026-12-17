@@ -78,9 +78,6 @@ extern vmCvar_t g_censorPenalty;
 extern vmCvar_t g_censorNames, g_censorMuteTime, g_rulesFile, g_bannerFile;
 
 extern vmCvar_t g_moverScale;
-extern vmCvar_t g_watermark;
-extern vmCvar_t g_watermarkFadeAfter;
-extern vmCvar_t g_watermarkFadeTime;
 extern vmCvar_t g_goomba;
 extern vmCvar_t	g_shortcuts;
 extern vmCvar_t g_truePing;

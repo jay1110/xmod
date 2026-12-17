@@ -1,3 +1,4 @@
+#include <climits>
 #include <bgame/impl.h>
 #include <game/g_antirush.h>
 #include <game/g_mapvote.h>
@@ -1041,7 +1042,7 @@ void G_AddClassSpecificTools(gclient_t *client)
 			break;
 		case PC_FIELDOPS:
 			add_binocs = qtrue;
-			if ( client->sess.skill[SK_SIGNALS] < 1 && (cvars::bg_weapons.ivalue & SBW_FOPS))
+			if ( client->sess.skill[SK_BATTLE_SENSE] < 1 && (cvars::bg_weapons.ivalue & SBW_FOPS))
 				add_binocs = qfalse;
 
 			AddWeaponToPlayer(client, WP_AMMO, 0, 1, qfalse);
@@ -1880,6 +1881,8 @@ static void ClientCleanName( const char *in, char *out, int outSize )
 void G_StartPlayerAppropriateSound(gentity_t *ent, char *soundType) {
 }
 
+static const char namePenaltyReason[] = "Please choose a name without prohibited words.";
+
 /*
 ===========
 ClientUserInfoChanged
@@ -1994,11 +1997,8 @@ void ClientUserinfoChanged( int clientNum ) {
 //unlagged - client options
     // see if the player has opted out
     s = Info_ValueForKey( userinfo, "cg_delag" );
-    if ( !atoi( s ) ) {
-        client->pers.antilag = 0;
-    } else {
-        client->pers.antilag = atoi( s );
-    }
+    // Older clients without the key keep the server's default behaviour.
+    client->pers.antilag = !*s || atoi(s) != 0;
 //unlagged - client options
 
     // OSP - extra client info settings
@@ -2046,6 +2046,15 @@ void ClientUserinfoChanged( int clientNum ) {
     if (*g_censorNames.string) {
         string filtered = client->pers.netname;
         if (CensorDB::filterName(filtered, g_censorNames.string)) {
+            if ((g_censorPenalty.integer & CNSRPNLTY_KICK) &&
+                client->pers.connected == CON_CONNECTED && !(ent->r.svFlags & SVF_BOT)) {
+                Q_strncpyz(client->pers.netname, oldname, sizeof(client->pers.netname));
+                // The engine uses its userinfo name in the public disconnect notice.
+                Info_SetValueForKey(userinfo, "name", oldname);
+                trap_SetUserinfo(clientNum, userinfo);
+                trap_DropClient(clientNum, namePenaltyReason, 0);
+                return;
+            }
             Q_strncpyz(client->pers.netname, filtered.c_str(), sizeof(client->pers.netname));
             Info_SetValueForKey(userinfo, "name", client->pers.netname);
             trap_SetUserinfo(clientNum, userinfo);
@@ -2202,12 +2211,15 @@ void ClientUserinfoChanged( int clientNum ) {
             connectedUsers[clientNum]->namex = client->pers.netname;
             connectedUsers[clientNum]->name = user.name;  // Already cleaned by line 1773
             
-            // Update MAC if changed
-            if (!mac.empty() && connectedUsers[clientNum]->mac != mac) {
-                connectedUsers[clientNum]->mac = mac;
-                if (::xmod::g_sessions[clientNum]->isInitialized()) {
-                    ::xmod::g_sessions[clientNum]->setMac(mac);
-                }
+            // CGame can publish cl_mac after authentication. user.mac was
+            // already updated above, so compare against the session instead.
+            auto& session = ::xmod::g_sessions[clientNum];
+            if (!mac.empty() && session->isInitialized() && session->getMac() != mac &&
+                !(ent->r.svFlags & SVF_BOT) && xmod::g_database && xmod::g_database->isOpened()) {
+                if (xmod::g_database->saveConnectionAddress(session->getUserId(), session->getIp(), mac))
+                    session->setMac(mac);
+                else
+                    G_Printf("Could not save connection address for account %d\n", session->getUserId());
             }
         }
     }
@@ -2256,6 +2268,8 @@ restarts.
 */
 bool
 ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot ) {
+    SEngine::clearClientDrop(clientNum);
+    string deferredRejection;
     antirush::clientReset(clientNum);
     outmsg.clear();
     vpnblocker::clientDisconnect(clientNum);
@@ -2298,9 +2312,25 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 		outmsg = "Your client is providing invalidate user information.";
 		return true;
 	}
+    // Reject before creating a session. Dropping during ClientConnect would
+    // let the rest of the connection setup run on a disconnected slot.
+    if (!isBot && (g_censorPenalty.integer & CNSRPNLTY_KICK) && *g_censorNames.string) {
+        char cleaned[MAX_NETNAME];
+        ClientCleanName(Info_ValueForKey(userinfo, "name"), cleaned, sizeof(cleaned));
+        string name = cleaned;
+        if (CensorDB::filterName(name, g_censorNames.string)) {
+            outmsg = namePenaltyReason;
+            return true;
+        }
+    }
+
 	// A bot summoned by a map belongs to that instance of the map. The next
 	// script (including a warmup restart) issues its own spawn requests.
 	const bool mapScriptBot = isBot && !Q_stricmp(Info_ValueForKey(userinfo, "xmodMapBot"), "1");
+	if (isBot && !firstTime && !g_OmniBotEnable.integer) {
+		outmsg = "Omni-bot disabled";
+		return true;
+	}
 	if (mapScriptBot && !firstTime) {
 		outmsg = "Map script bot finished";
 		return true;
@@ -2442,7 +2472,9 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 		if( (cvars::bg_misc.ivalue & MISC_ADMINSONLY) && clientObject.authenticated ) {
 			if (cmd::levelForEntity( ent ) == 0) {
 				outmsg = "Only administrators can connect to this server at the moment.\n";
-				return true;
+                if (firstTime || isBot) return true;
+                deferredRejection = outmsg;
+                outmsg.clear();
 			}
 		}
 
@@ -2459,21 +2491,18 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 	}
 
 	// Max lives check
-	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
+	if(!isBot && g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
 		if( g_enforcemaxlives.integer && (g_maxlives.integer > 0 || g_axismaxlives.integer > 0 || g_alliedmaxlives.integer > 0) ) {
 
 			// Check by GUID
-			if (guid.length() && G_FilterMaxLivesPacket( guid.c_str() )) {
+			if (!fakeguid && guid.length() == 40 && G_FilterMaxLivesPacket( guid.c_str() )) {
 				outmsg = "Max Lives Enforcement Temp Ban. You will be able to reconnect when the next round starts. This ban is enforced to ensure you don't reconnect to get additional lives.";
-				return true;
+                if (firstTime) return true;
+                deferredRejection = outmsg;
+                outmsg.clear();
 			}
-
-			// Check by IP
-			value = Info_ValueForKey ( userinfo, "ip" );
-			if (G_FilterMaxLivesIPPacket( value.c_str() )) {
-				outmsg = "Max Lives Enforcement Temp Ban. You will be able to reconnect when the next round starts. This ban is enforced to ensure you don't reconnect to get additional lives.";
-				return true;
-			}
+            // Fresh Xmod identities are checked after authenticate. An IP is
+            // shared by NAT peers and is not a substitute for that identity.
 		}
 	}
 
@@ -2715,6 +2744,10 @@ ClientConnect( string& outmsg, int clientNum, qboolean firstTime, qboolean isBot
 		}
 	}
 
+    if (!deferredRejection.empty()) {
+        SEngine::queueClientDrop(clientNum, deferredRejection, 0);
+        return false;
+    }
 	jxac::Server::clientConnect(clientNum);
 	vpnblocker::clientConnect(clientNum, userinfo, isBot != qfalse);
 	return false;
@@ -2771,6 +2804,16 @@ void ClientBegin( int clientNum )
 
 	client->pers.connected = CON_CONNECTED;
 	client->pers.teamState.state = TEAM_BEGIN;
+    if (SEngine::clientDropPending(clientNum)) {
+        // A map-restart rejection must deliver the notice through the new
+        // gamestate, without ever putting the rejected client into play.
+        memset(&client->ps, 0, sizeof(client->ps));
+        client->ps.clientNum = clientNum;
+        client->sess.sessionTeam = TEAM_SPECTATOR;
+        client->ps.persistant[PERS_TEAM] = TEAM_SPECTATOR;
+        client->ps.pm_type = PM_SPECTATOR;
+        return;
+    }
 	jxac::Server::clientBegin(clientNum);
 
 	// save eflags around this, because changing teams will
@@ -2907,20 +2950,12 @@ void ClientBegin( int clientNum )
 
 	// Xian - Check for maxlives enforcement
 	if( g_gametype.integer != GT_WOLF_LMS && g_gametype.integer != GT_WOLF_DM ) {
-		if ( g_enforcemaxlives.integer == 1 && (g_maxlives.integer > 0 || g_axismaxlives.integer > 0 || g_alliedmaxlives.integer > 0)) {
-			char *value;
-			char userinfo[MAX_INFO_STRING];
-			trap_GetUserinfo( clientNum, userinfo, sizeof( userinfo ) );
-			// Use authenticated xmod GUID (40 chars) instead of cl_guid (32 chars)
-			const char* guidForMaxLives = g_clientObjects[clientNum].authGuid.empty() 
-				? Info_ValueForKey ( userinfo, "cl_guid" )
-				: g_clientObjects[clientNum].authGuid.c_str();
+		if (!(ent->r.svFlags & SVF_BOT) && g_clientObjects[clientNum].authenticated &&
+            g_enforcemaxlives.integer == 1 && (g_maxlives.integer > 0 || g_axismaxlives.integer > 0 || g_alliedmaxlives.integer > 0)) {
+			const char* guidForMaxLives = g_clientObjects[clientNum].authGuid.c_str();
 			G_LogPrintf( "EnforceMaxLives-GUID: %s\n", guidForMaxLives );
 			AddMaxLivesGUID( guidForMaxLives );
 
-			value = Info_ValueForKey (userinfo, "ip");
-			G_LogPrintf( "EnforceMaxLives-IP: %s\n", value );
-			AddMaxLivesBan( value );
 		}
 	}
 	// End Xian
@@ -3249,11 +3284,11 @@ void ClientSpawn( gentity_t *ent, qboolean revived, qboolean fromClientBegin )
 	// TTimo keep it isolated from spectator to be safe still
 	if( client->sess.sessionTeam != TEAM_SPECTATOR ) {
 		// Xian - Moved the invul. stuff out of SetWolfSpawnWeapons and put it here for clarity
-		if ( g_fastres.integer == 1 && revived )
-			client->ps.powerups[PW_INVULNERABLE] = level.time + 1000; 
-		// Jaybird - g_spawnInvul
-		else if(revived) 
- 			client->ps.powerups[PW_INVULNERABLE] = level.time + 3000; 
+		if (revived) {
+			const int duration = g_fastres.integer == 1 ? g_fastResMsec.integer : 3000;
+			client->ps.powerups[PW_INVULNERABLE] = duration <= 0 ? 0 :
+				(level.time > INT_MAX - duration ? INT_MAX : level.time + duration);
+		}
 		else
 			client->ps.powerups[PW_INVULNERABLE] = level.time + (g_spawnInvul.integer * 1000);
 
@@ -3429,6 +3464,7 @@ server system housekeeping.
 ============
 */
 void ClientDisconnect( int clientNum ) {
+    SEngine::clearClientDrop(clientNum);
     G_SurrenderRemoveClient(clientNum);
     mapvote::disconnect(clientNum);
     antirush::clientReset(clientNum);

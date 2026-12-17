@@ -2,6 +2,8 @@
 // for a 3D rendering
 
 #include <bgame/impl.h>
+#include <cgame/client_command_transport.h>
+#include <bgame/ncs_transport.h>
 #include <cgame/jxac/jxac_client.h>
 #include <cgame/xm_client_auth.h>
 
@@ -208,13 +210,16 @@ void CG_Letterbox( float xsize, float ysize, qboolean center ) {
 	}
 }
 
+extern vmCvar_t cg_viewsize;
+
 static void CG_CalcVrect (void) {
 	if (cg.showGameView) {
 		CG_LimboPanel_SetCameraViewport(cg.refdef);
 		return;
 	}
 
-	CG_Letterbox( 100, 100, qtrue );
+	const float size = Com_Clamp(30, 100, cg_viewsize.integer);
+	CG_Letterbox(size, size, qtrue);
 }
 
 //==============================================================================
@@ -226,7 +231,20 @@ CG_OffsetThirdPersonView
 ===============
 */
 #define	FOCUS_DISTANCE	400	//800	//512
+static float CG_OrbitAngle() {
+	if (!cg_thirdPerson.integer || !cg_cameraOrbit.value || cg.showGameView) {
+		cg.nextOrbitTime = 0;
+		return cg_thirdPersonAngle.value;
+	}
+	const int delay = cg_cameraOrbitDelay.integer > 0 ? cg_cameraOrbitDelay.integer : 1;
+	if (!cg.nextOrbitTime || cg.time < cg.nextOrbitTime)
+		cg.nextOrbitTime = cg.time;
+	const int steps = (cg.time - cg.nextOrbitTime) / delay;
+	return cg_thirdPersonAngle.value + fmod(double(steps) * cg_cameraOrbit.value, 360.0);
+}
+
 void CG_OffsetThirdPersonView( void ) {
+	const float cameraAngle = CG_OrbitAngle();
 	vec3_t		forward, right, up;
 	vec3_t		view;
 	vec3_t		focusAngles;
@@ -268,8 +286,8 @@ void CG_OffsetThirdPersonView( void ) {
 
 	AngleVectors( cg.refdefViewAngles, forward, right, up );
 
-	forwardScale = cos( cg_thirdPersonAngle.value / 180 * M_PI );
-	sideScale = sin( cg_thirdPersonAngle.value / 180 * M_PI );
+	forwardScale = cos( cameraAngle / 180 * M_PI );
+	sideScale = sin( cameraAngle / 180 * M_PI );
 	VectorMA( view, -cg_thirdPersonRange.value * forwardScale, forward, view );
 	VectorMA( view, -cg_thirdPersonRange.value * sideScale, right, view );
 
@@ -298,7 +316,7 @@ void CG_OffsetThirdPersonView( void ) {
 		focusDist = 1;	// should never happen
 	}
 	cg.refdefViewAngles[PITCH] = -180 / M_PI * atan2( focusPoint[2], focusDist );
-	cg.refdefViewAngles[YAW] -= cg_thirdPersonAngle.value;
+	cg.refdefViewAngles[YAW] -= cameraAngle;
 }
 
 
@@ -655,16 +673,15 @@ static void CG_OffsetFirstPersonView( void ) {
 		delta = -delta;
 	angles[ROLL] += delta;
 
-	/*if (cg.predictedPlayerState.eFlags & EF_PRONE) {
-		delta = useLastValidBob ? cg.lastvalidBobfracsin * cg_bobyaw.value * speed * 15 : cg.bobfracsin * cg_bobyaw.value * speed * 15;
-		if( useLastValidBob ) {
-			if( cg.lastvalidBobcycle & 1 )
-				delta = -delta;
-		} else if (cg.bobcycle & 1)
-			delta = -delta;
-
-		angles[YAW] += delta;
-	}*/
+	if (cg.predictedPlayerState.eFlags & EF_PRONE) {
+		const float phase = useLastValidBob ? cg.lastvalidBobfracsin : cg.bobfracsin;
+		const int cycle = useLastValidBob ? cg.lastvalidBobcycle : cg.bobcycle;
+		// A long frame can carry the fading bob past zero.
+		if (phase > 0) {
+			delta = phase * cg_bobyaw.value * speed;
+			angles[YAW] += (cycle & 1) ? -delta : delta;
+		}
+	}
 
 //===================================
 
@@ -772,30 +789,44 @@ void CG_AdjustZoomVal(float val, int type)
 		cg.zoomval = zoomTable[type][ZOOM_IN];
 }
 
+float CG_BinocularFov()
+{
+	const float fov = cg_zoomDefaultBinoc.value > 0 ? cg_zoomDefaultBinoc.value : cg_zoomFov.value;
+	return Com_Clamp(zoomTable[ZOOM_BINOC][ZOOM_IN], zoomTable[ZOOM_BINOC][ZOOM_OUT], fov);
+}
+
+float CG_FGScopeFov()
+{
+	// Old profiles store 55 even though ET used the shared scope setting.
+	const float requested = cg_zoomDefaultFG.value;
+	const float fov = requested > 0 && requested != 55 ? requested : cg_zoomDefaultSniper.value;
+	return Com_Clamp(zoomTable[ZOOM_SNIPER][ZOOM_IN], zoomTable[ZOOM_SNIPER][ZOOM_OUT], fov);
+}
+
+static void CG_StepZoom(float direction)
+{
+	if (!cg.snap)
+		return;
+	if (cg.zoomedBinoc) {
+		CG_AdjustZoomVal(direction * cg_zoomStepBinoc.value, ZOOM_BINOC);
+		return;
+	}
+	const int weapon = cg_entities[cg.snap->ps.clientNum].currentState.weapon;
+	if (weapon == WP_FG42SCOPE && cg_zoomStepFG.value > 0)
+		CG_AdjustZoomVal(direction * cg_zoomStepFG.value, ZOOM_SNIPER);
+	else if (weapon == WP_GARAND_SCOPE || weapon == WP_K43_SCOPE)
+		CG_AdjustZoomVal(direction * cg_zoomStepSniper.value, ZOOM_SNIPER);
+}
+
 void CG_ZoomIn_f( void )
 {
-	// Gordon: fixed being able to "latch" your zoom by weaponcheck + quick zoomin
-	// OSP - change for zoom view in demos
-	if( cg_entities[cg.snap->ps.clientNum].currentState.weapon == WP_GARAND_SCOPE ) {
-		CG_AdjustZoomVal(-(cg_zoomStepSniper.value), ZOOM_SNIPER);
-	} else if( cg_entities[cg.snap->ps.clientNum].currentState.weapon == WP_K43_SCOPE) {
-		CG_AdjustZoomVal(-(cg_zoomStepSniper.value), ZOOM_SNIPER);
-	} else if(cg.zoomedBinoc) {
-		CG_AdjustZoomVal(-(cg_zoomStepSniper.value), ZOOM_SNIPER); // JPW NERVE per atvi request all use same vals to match menu (was zoomStepBinoc, ZOOM_BINOC);
-	}
+	CG_StepZoom(-1);
 }
 
 void CG_ZoomOut_f( void )
 {
-	if( cg_entities[cg.snap->ps.clientNum].currentState.weapon == WP_GARAND_SCOPE ) {
-		CG_AdjustZoomVal(cg_zoomStepSniper.value, ZOOM_SNIPER);
-	} else if( cg_entities[cg.snap->ps.clientNum].currentState.weapon == WP_K43_SCOPE ) {
-		CG_AdjustZoomVal(cg_zoomStepSniper.value, ZOOM_SNIPER);
-	} else if(cg.zoomedBinoc) {
-		CG_AdjustZoomVal(cg_zoomStepSniper.value, ZOOM_SNIPER); // JPW NERVE per atvi request BINOC);
-	}
+	CG_StepZoom(1);
 }
-
 
 /*
 ==============
@@ -812,7 +843,7 @@ void CG_Zoom( void )
 		// check for scope wepon in use, and switch to if necessary
 		// OSP - spec/demo scaling allowances
 		if(cg.predictedPlayerState.weapon == WP_FG42SCOPE)
-			cg.zoomval = (cg.zoomval == 0) ? cg_zoomDefaultSniper.value : cg.zoomval; // JPW NERVE was DefaultFG, changed per atvi req
+			cg.zoomval = (cg.zoomval == 0) ? CG_FGScopeFov() : cg.zoomval;
 		else if( cg.predictedPlayerState.weapon == WP_GARAND_SCOPE )
 			cg.zoomval = (cg.zoomval == 0) ? cg_zoomDefaultSniper.value : cg.zoomval;
 		else if( cg.predictedPlayerState.weapon == WP_K43_SCOPE )
@@ -825,7 +856,7 @@ void CG_Zoom( void )
 			return;
 		cg.zoomedBinoc	= qtrue;
 		cg.zoomTime	= cg.time;
-		cg.zoomval = cg_zoomDefaultSniper.value; // JPW NERVE was DefaultBinoc, changed per atvi req
+		cg.zoomval = CG_BinocularFov();
 	}
 	else {
 		if (cg.zoomedBinoc) {
@@ -834,7 +865,7 @@ void CG_Zoom( void )
 
 			// check for scope weapon in use, and switch to if necessary
 			if( cg.weaponSelect == WP_FG42SCOPE ) {
-				cg.zoomval = cg_zoomDefaultSniper.value; // JPW NERVE was DefaultFG, changed per atvi req
+				cg.zoomval = CG_FGScopeFov();
 			} else if( cg.weaponSelect == WP_GARAND_SCOPE ) {
 				cg.zoomval = cg_zoomDefaultSniper.value;
 			} else if( cg.weaponSelect == WP_K43_SCOPE ) {
@@ -999,7 +1030,7 @@ static int CG_CalcFov( void ) {
 	} else if ( !cg.zoomedBinoc ) {
 		// NERVE - SMF - fix for zoomed in/out movement bug
 		if ( cg.zoomval ) {
-			cg.zoomSensitivity = 0.6 * ( cg.zoomval / 90.f );	// NERVE - SMF - changed to get less sensitive as you zoom in
+			cg.zoomSensitivity = cg_scopedSensitivityScaler.value * ( cg.zoomval / 90.f );	// NERVE - SMF - changed to get less sensitive as you zoom in
 //				cg.zoomSensitivity = 0.1;
 		} else {
 			cg.zoomSensitivity = 1;
@@ -1699,6 +1730,33 @@ extern int snapshotDelayTime;
 #endif // FAKELAG
 #endif // _DEBUG
 
+static void CG_FadeTimescale() {
+	static int lastFrame = -1;
+	static float current;
+	const float speed = cg_timescaleFadeSpeed.value;
+	const float target = cg_timescaleFadeEnd.value;
+	if (speed <= 0 || target <= 0 || cg.frametime >= cg.time ||
+	    (!cg.demoPlayback && !(cgs.localServer && atoi(Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO), "sv_cheats"))))) {
+		lastFrame = -1;
+		return;
+	}
+
+	// Systeminfo snapshots can echo older values. Advance from our last frame
+	// while fading, but start from the live value after a pause or time jump.
+	trap_Cvar_Update(&cg_timescale);
+	if (lastFrame < 0 || lastFrame != cg.time - cg.frametime)
+		current = cg_timescale.value;
+	lastFrame = cg.time;
+	if (cg.frametime <= 0)
+		return;
+	const float step = speed * cg.frametime / 1000.0f;
+	current += Com_Clamp(-step, step, target - current);
+	if (cg_timescale.value != current) {
+		trap_Cvar_Set("timescale", va("%.9g", current));
+		trap_Cvar_Update(&cg_timescale);
+	}
+}
+
 /*
 =================
 CG_DrawActiveFrame
@@ -1726,6 +1784,21 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	cg.time = serverTime;
 	cgDC.realTime = cg.time;
 	cg.demoPlayback = demoPlayback;
+    CG_PumpAutomaticCommands();
+    // ACK recovery must also work for spectators and with the round HUD disabled.
+    if (!demoPlayback && cgs.ncsAckSequence && cgs.ncsAckRetries < 3) {
+        const int now = trap_Milliseconds();
+        if (XmodNcsRetryAck(now, cgs.ncsAckTime, cgs.ncsAckRetries)) {
+            trap_SendClientCommand(va("ncsack %d %d", cgs.ncsAckEpoch, cgs.ncsAckSequence));
+        }
+    }
+    if (!demoPlayback && cgs.syncRequestId) {
+        int now = trap_Milliseconds();
+        if ((unsigned)now - (unsigned)cgs.syncRequestTime >= 2500u) {
+            cgs.syncRequestTime = now;
+            trap_SendClientCommand(va("xmod_request %d", cgs.syncRequestId));
+        }
+    }
 
 #ifdef FAKELAG
 	cg.time -= snapshotDelayTime;
@@ -1837,6 +1910,8 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		DEBUGTIME
 
 		// decide on third person view
+		if (!cg_thirdPerson.integer || !cg_cameraOrbit.value || cg.showGameView)
+			cg.nextOrbitTime = 0;
 		cg.renderingThirdPerson = (cg_thirdPerson.integer || (cg.snap->ps.stats[STAT_HEALTH] <= 0) || cg.showGameView) ? qtrue : qfalse;
 
 		// build cg.refdef
@@ -1950,6 +2025,7 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 				cg.frametime = 0;
 			}
 			cg.oldTime = cg.time;
+			CG_FadeTimescale();
 			CG_AddLagometerFrameInfo();
 		}
 

@@ -50,7 +50,7 @@ int UI_ParseInfos( char *buf, int max, char *infos[], int totalmax ) {
 			token = COM_ParseExt( &buf, qtrue );
 			if ( !token[0] ) {
 				Com_Printf( "Unexpected end of info file\n" );
-				break;
+				return count;
 			}
 			if ( !strcmp( token, "}" ) ) {
 				break;
@@ -842,7 +842,7 @@ void UI_LoadCampaigns( void ) {
 UI_LoadBotsFromFile
 ===============
 */
-static void UI_LoadBotsFromFile( char *filename ) {
+static void UI_LoadBotsFromFile( const char *filename ) {
 	int				len;
 	fileHandle_t	f;
 	char			buf[MAX_BOTS_TEXT];
@@ -852,8 +852,8 @@ static void UI_LoadBotsFromFile( char *filename ) {
 		trap_Print( va( S_COLOR_RED "file not found: %s\n", filename ) );
 		return;
 	}
-	if ( len >= MAX_BOTS_TEXT ) {
-		trap_Print( va( S_COLOR_RED "file too large: %s is %i, max allowed is %i", filename, len, MAX_BOTS_TEXT ) );
+	if ( len < 0 || len >= MAX_BOTS_TEXT ) {
+		trap_Print( va( S_COLOR_RED "Invalid bot file size for %s: %i bytes (maximum %i)\n", filename, len, MAX_BOTS_TEXT - 1 ) );
 		trap_FS_FCloseFile( f );
 		return;
 	}
@@ -873,34 +873,35 @@ UI_LoadBots
 ===============
 */
 void UI_LoadBots( void ) {
-	vmCvar_t	botsFile;
-	int			numdirs;
-	char		filename[128];
-	char		dirlist[1024];
-	char*		dirptr;
-	int			i;
-	int			dirlen;
-
 	ui_numBots = 0;
+	// Optional UI metadata only. Omni-Bot manages its own server roster.
+	const char *file = ui_botsFile.string;
+	if ( !*file ) {
+		return;
+	}
+	const size_t len = strlen(file);
+	if ( len <= 12 || len >= MAX_QPATH || Q_stricmpn(file, "scripts/", 8) || strstr(file, "..") ||
+	     strchr(file, '\\') || (Q_stricmp(file + len - 4, ".txt") && Q_stricmp(file + len - 4, ".bot")) ) {
+		trap_Print("g_botsFile requires a .txt or .bot file under scripts/\n");
+		return;
+	}
+	UI_LoadBotsFromFile(file);
 
-	trap_Cvar_Register( &botsFile, "g_botsFile", "", CVAR_INIT|CVAR_ROM );
-	if( *botsFile.string ) {
-		UI_LoadBotsFromFile(botsFile.string);
+	char dirlist[1024] = {};
+	const int count = trap_FS_GetFileList("scripts", ".bot", dirlist, sizeof(dirlist));
+	const char *entry = dirlist;
+	for ( int i = 0; i < count && ui_numBots < MAX_BOTS; ++i ) {
+		char path[MAX_QPATH];
+		const size_t size = strlen(entry);
+		if ( size && size + 8 < sizeof(path) && !strpbrk(entry, "/\\") && !strstr(entry, "..") ) {
+			Com_sprintf(path, sizeof(path), "scripts/%s", entry);
+			if ( Q_stricmp(file, path) ) {
+				UI_LoadBotsFromFile(path);
+			}
+		}
+		entry += size + 1;
 	}
-	else {
-		UI_LoadBotsFromFile("scripts/bots.txt");
-	}
-
-	// get all bots from .bot files
-	numdirs = trap_FS_GetFileList("scripts", ".bot", dirlist, sizeof( dirlist ));
-	dirptr  = dirlist;
-	for (i = 0; i < numdirs; i++, dirptr += dirlen+1) {
-		dirlen = strlen(dirptr);
-		strcpy(filename, "scripts/");
-		strcat(filename, dirptr);
-		UI_LoadBotsFromFile(filename);
-	}
-	trap_Print( va( "%i bots parsed\n", ui_numBots ) );
+	trap_Print(va("%i bots parsed\n", ui_numBots));
 }
 
 

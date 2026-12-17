@@ -1,0 +1,15 @@
+weaponDef
+{
+
+		both {
+		// Available parameters.
+		KillMessage "^dwas killed by^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		KillMessage2 "^d's smoketrail.weap^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		selfKillMessage "killed himself^7"		// Selfkill message
+		}
+	// This basically fills out weaponInfo_t
+	client {
+		missileTrailFunc	"PyroSmokeTrail"					// supports "GrenadeTrail", "RocketTrail", "PyroSmokeTrail" and "DynamiteTrail" (we REALLY want a particle system for this)
+		missileDlight		200
+	}
+}

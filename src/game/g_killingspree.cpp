@@ -340,7 +340,8 @@ void G_ProcessKillAssistance( gentity_t *victim, gentity_t *killer, int meansOfD
 		}
 
 		// Award XP (use battle sense skill)
-		G_AddSkillPoints(assistant, SK_BATTLE_SENSE, xpAward);
+		xpAward = G_AddSkillPoints(assistant, SK_BATTLE_SENSE, xpAward);
+		if (xpAward == 0) continue;
 
 		// Send notification to the assistant (using xassist command for top notification area)
 		if (xpAward > 0) {

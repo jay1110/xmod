@@ -1,0 +1,119 @@
+weaponDef
+{
+//Custom stuff start here.
+	both {
+		// Available parameters.
+		name "^d-M97 Shotgun-"					// Name of the weapon
+		//damage 20					// Damage inflicted (see lower for headshots)
+		//spread 250					// Bullets spread (higher = less accuracy)
+		//coolRate 0						// Speed at which weapon cools after overheating
+		//defaultStartingAmmo 30			// Ammount of ammo you spanw with
+		//defaultStartingClip 20			// Ammout of ammo in the 1st clip you spawn with
+		//fireDelayTime 100				// Delay before firing first round
+		//maxammo 90					// Max ammo you can carry for this weapon
+		//maxclip 20						// Max ammount of ammo in clip for this weapon
+		//maxHeat 0					// Time it takes for this weapon to overheat
+		//nextShotTime 110				// Delay between rounds
+		//SpreadScaleAdd 15				// Ammout of spread to add
+		//SpreadScaleAddRand 10			// Random ammout of spread to add to SpreadScaleAdd
+		//recoilDuration 0					// Recoil duration
+		//recoilYaw 0.0					// Distance left or right to move view from weapon firing
+		//recoilPitch 0.0					// Distance up or down to move view from weapon firing
+		//limboKill 						// Add this parameter to enable : Players killed by this weapon are not reviveable
+		KillMessage "^dwas perforated by^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		KillMessage2 "^d's Shotgun^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		selfKillMessage "^dkilled himself^7"		// Selfkill message
+		//HeadshotWeapon yes				// yes/no : Allow headshots from this weapon
+		//GibbingWeapon no				// yes/no : Allow this weapon to gib dead bodies
+		//movementSpeedScale 0			// Speed reduction when player is holding this weapon
+		//noMidclipReload					// Add this parameter to disable mid-clip reload
+		//DistanceFalloff no				// yes/no : Damage of this weapon is reduced by distance
+		//HeadshotRatio 2.0				// Multiplier of damage by headshots inflicted with this weapon
+		//minHeadshotDamage 50			// Minimum damage inflicted by headshots with this weapon
+		//spreadRatio 0.6					// Ratio at which the spread is increased by moving/turning
+		velocity2spread no				// yes/no : Moving around will cause this weapon to increase its spread
+		viewchange2spread	no			// yes/no : Turning around will cause this weapon to increase its spread
+		}
+//End of custom stuff
+
+
+
+
+
+	client {
+		scaleFirstPerson .85
+		standModel		"models/weapons2/m97/m97_3rd.md3"
+		pickupModel		"models/weapons2/m97/m97_pickup.md3"
+		
+		weaponConfig		"models/weapons2/m97/weapon.cfg"
+		handsModel		"models/weapons2/m97/v_m97_hand.md3"
+		
+		flashDlightColor	1.0 0.6 0.23
+		flashSound			"sound/weapons/m97/shotgun_fire.wav"
+		flashEchoSound		"sound/weapons/m97/shotgun_far.wav"
+		lastShotSound		"sound/weapons/m97/shotgun_fire_last.wav"
+		
+		reloadSound			"sound/weapons/m97/shotgun_reload.wav"
+		reloadFastSound		"sound/weapons/m97/shotgun_reloadpump.wav"	// reload shell and pump
+		
+		weaponSelectedIcon	"models/weapons2/m97/icon.tga"
+		
+		ejectBrassFunc		"MachineGunEjectBrass"
+	
+		firstPerson {
+			model		"models/weapons2/m97/v_m97.md3"
+			flashModel	"models/weapons2/mp40/v_mp40_flash.mdc"
+
+			weaponLink
+			{				
+				part 0
+				{
+					tag		"tag_slide"
+					model		"models/weapons2/m97/v_m97_slide.md3"					
+				}
+				part 1
+				{
+					tag		"tag_carrier"
+					model		"models/weapons2/m97/v_m97_carrier.md3"
+				}
+				part 2
+				{
+					tag		"tag_shell"
+					model		"models/weapons2/m97/v_m97_shell.md3"
+				}
+				part 3
+				{
+					tag		"tag_bolt"
+					model		"models/weapons2/m97/v_m97_bolt.md3"
+				}
+				part 4
+				{
+					tag		"tag_hammer"
+					model		"models/weapons2/m97/v_m97_hammer.md3"
+				}
+				part 5
+				{
+					tag		"tag_sleeve"
+					model		"models/weapons2/m97/v_m97_sleeve.md3"
+				}
+				part 6
+				{
+					tag		"tag_shell2"
+					model		"models/weapons2/m97/v_m97_shell2.md3"
+				}
+				part 7
+				{
+					tag		"tag_arm"
+					model		"models/weapons2/m97/v_m97_larm.md3"
+					axisskin	"models/weapons2/m97/m97_axis.skin"
+					alliedskin	"models/weapons2/m97/m97_allied.skin"
+				}
+			}
+		}
+		
+		thirdPerson {
+			model		"models/weapons2/m97/m97_3rd.md3"
+			flashmodel	"models/weapons2/mp40/v_mp40_flash.mdc"
+		}
+	}
+}

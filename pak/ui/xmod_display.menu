@@ -51,8 +51,7 @@ menuDef {
 	MULTI(  LEFT_X+2, 226, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Background Color:", .2, 8, "cg_hudBackgroundColor",  cvarStrList { "Default"; ".16 .2 .17 .8"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Background Color" )
 	MULTI(  LEFT_X+2, 238, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Border Color:",     .2, 8, "cg_hudBorderColor",      cvarStrList { "Default"; ".5 .5 .5 .5"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Border Color" )
 	SLIDER( LEFT_X+2, 250, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Alpha:",            .2, 8, "cg_hudAlpha" .8 0 1, "Transparency of HUD" )
-	SLIDER( LEFT_X+2, 262, (SUBWINDOW_WIDTH)-4, 10, "^7Watermark Opacity:",    .2, 8, "cg_watermarkOpacity" 1 0 1, "Set the transparency level for the server's watermark." )
-	SLIDER( LEFT_X+2, 274, (SUBWINDOW_WIDTH)-4, 10, "^7Compass Zoom:",         .2, 8, "cg_mapZoom" 1.2 1 7.43, "Set the amount of zoom for the compass." )
+	SLIDER( LEFT_X+2, 262, (SUBWINDOW_WIDTH)-4, 10, "^7Compass Zoom:",         .2, 8, "cg_mapZoom" 1.2 1 7.43, "Set the amount of zoom for the compass." )
 
 	// Crosshair & Names
 	SUBWINDOW( LEFT_X, 294, (SUBWINDOW_WIDTH), 80, "^oCROSSHAIR & NAMES" )

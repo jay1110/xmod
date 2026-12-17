@@ -11,6 +11,9 @@ vec3_t	ejectBrassCasingOrigin;
 
 //----(SA)	
 // forward decs
+extern vmCvar_t cg_weapaltReloads;
+extern vmCvar_t cg_weapaltSwitches;
+float CG_FGScopeFov();
 static int getAltWeapon( int weapnum );
 int getEquivWeapon( int weapnum );
 int	CG_WeaponIndex( int weapnum, int *bank, int *cycle);
@@ -3367,7 +3370,7 @@ void CG_SetSniperZoom(int lastweap, int newweap) {
 			return;	// no sniper zoom, get out.
 
 		case WP_FG42SCOPE:
-			cg.zoomval = cg_zoomDefaultSniper.value; // JPW NERVE changed from defaultFG per atvi req
+			cg.zoomval = CG_FGScopeFov();
 			cg.zoomedScope	= 1;	// TODO: add to zoomTable
 			zoomindex = ZOOM_SNIPER; // JPW NERVE was FG42SCOPE
 			break;
@@ -3477,25 +3480,25 @@ void CG_FinishWeaponChange(int lastweap, int newweap) {
 		}
 		break;
 	case WP_CARBINE:
-		if((cg.pmext.silencedSideArm & 2) && lastweap != WP_M7) {
+		if((cg.pmext.silencedSideArm & 2) && lastweap != WP_M7 && CG_WeaponSelectable(WP_M7)) {
 			newweap = WP_M7;
 			cg.weaponSelect = newweap;
 		}
 		break;
 	case WP_M7:
-		if(!(cg.pmext.silencedSideArm & 2) && lastweap != WP_CARBINE) {
+		if(!(cg.pmext.silencedSideArm & 2) && lastweap != WP_CARBINE && CG_WeaponSelectable(WP_CARBINE)) {
 			newweap = WP_CARBINE;
 			cg.weaponSelect = newweap;
 		}
 		break;
 	case WP_KAR98:
-		if((cg.pmext.silencedSideArm & 2) && lastweap != WP_GPG40) {
+		if((cg.pmext.silencedSideArm & 2) && lastweap != WP_GPG40 && CG_WeaponSelectable(WP_GPG40)) {
 			newweap = WP_GPG40;
 			cg.weaponSelect = newweap;
 		}
 		break;
 	case WP_GPG40:
-		if(!(cg.pmext.silencedSideArm & 2) && lastweap != WP_KAR98) {
+		if(!(cg.pmext.silencedSideArm & 2) && lastweap != WP_KAR98 && CG_WeaponSelectable(WP_KAR98)) {
 			newweap = WP_KAR98;
 			cg.weaponSelect = newweap;
 		}
@@ -3652,6 +3655,13 @@ void CG_AltWeapon_f(void)
 		}
 	}
 
+	if (original == num && original != WP_BINOCULARS && cg_weapaltReloads.integer &&
+	    original > WP_NONE && original < WP_NUM_WEAPONS &&
+	    !BG_PlayerMounted(cg.predictedPlayerState.eFlags) && GetAmmoTableData(original)->reloadTime > 0) {
+		trap_SendConsoleCommand("+reload\n-reload\n");
+		return;
+	}
+
 	// Arnout: don't allow another weapon switch when we're still swapping the gpg40, to prevent animation breaking
 	if( ( cg.snap->ps.weaponstate == WEAPON_RAISING || cg.snap->ps.weaponstate == WEAPON_DROPPING ) &&
 		( (original == WP_GPG40 || num == WP_GPG40 || original == WP_M7 || num == WP_M7) ||
@@ -3763,8 +3773,9 @@ void CG_NextWeap(qboolean switchBanks) {
 			if(cg_cycleAllWeaps.integer)
 				num = getNextBankWeap(bank+i, cycle, qfalse);	// cycling all weaps always starts the next bank at the bottom
 			else {
-				if(cg.lastWeapSelInBank[bank+i+1])
-					num = cg.lastWeapSelInBank[bank+i+1];
+				const int nextBank = (bank + i + 1) % MAX_WEAP_BANKS_MP;
+				if (cg.lastWeapSelInBank[nextBank])
+					num = cg.lastWeapSelInBank[nextBank];
 				else
 					num = getNextBankWeap(bank+i, cycle, qtrue);
 			}
@@ -4305,9 +4316,15 @@ void CG_WeaponBank_f(void) {
 	for(i = 0; i < MAX_WEAPS_IN_BANK_MP; i++) {
 		num = getNextWeapInBank(bank, cycle+i);
 
+		if (!cg_weapaltSwitches.integer && bank == curbank && num != curweap &&
+		    (getAltWeapon(curweap) == num || getAltWeapon(num) == curweap))
+			continue;
+
 		if(CG_WeaponSelectable(num)) {
 			break;
 		} else {
+			if (!cg_weapaltSwitches.integer)
+				continue;
 			qboolean found = qfalse;
 			switch( num ) {
 				case WP_CARBINE:
@@ -4790,6 +4807,9 @@ void CG_WeaponFireRecoil( int weapon ) {
 	default:
 		return;
 	}
+    // Custom recoil is applied by shared movement prediction, including explicit zero.
+    if (BG_WeaponScriptHas(weapon, WSF_RECOIL_DURATION) || BG_WeaponScriptHas(weapon, WSF_RECOIL_YAW) ||
+        BG_WeaponScriptHas(weapon, WSF_RECOIL_PITCH)) return;
 	// calc the recoil
 	recoil[YAW] = crandom()*yawRandom;
 	recoil[ROLL] = -recoil[YAW];	// why not
@@ -6208,12 +6228,13 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 			}
 
 			const int shooter = otherEntNum2 >= 0 && otherEntNum2 != ENTITYNUM_NONE ? otherEntNum2 : sourceEntityNum;
-			if (cg_tracers.integer == 1 || (cg_tracers.integer == 2 && shooter != cg.snap->ps.clientNum)) {
-				if (!flesh) {
-					CG_SpawnTracer(shooter, start, end);
-				} else if (random() < cg_tracerChance.value) {
+			const bool visible = cg_tracers.integer == 1 ||
+				(cg_tracers.integer == 2 && shooter != cg.snap->ps.clientNum);
+			if (visible && (cg_tracerChance.value >= 1.0f || random() < cg_tracerChance.value)) {
+				if (flesh)
 					CG_Tracer(start, end, 0);
-				}
+				else
+					CG_SpawnTracer(shooter, start, end);
 			}
 		}
 	}

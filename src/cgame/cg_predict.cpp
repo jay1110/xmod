@@ -75,35 +75,30 @@ void CG_BuildSolidList( void ) {
 		}
 
 		if ( cent->nextState.solid) {
-/*			if(cg_fastSolids.integer) { // Gordon: "optimization" (disabling until i fix it)
-				vec3_t vec;
-				float len;
-
-				cg_solidFTEntities[cg_numSolidFTEntities] = cent;
-				cg_numSolidFTEntities++;
-
-				// FIXME: use range to bbox, not to origin
-				if ( cent->nextState.solid == SOLID_BMODEL ) {
-					VectorAdd( cgs.inlineModelMidpoints[ cent->currentState.modelindex ], cent->lerpOrigin, vec );
-					VectorSubtract( vec, cg.predictedPlayerEntity.lerpOrigin, vec );
-				} else {
-					VectorSubtract( cent->lerpOrigin, cg.predictedPlayerEntity.lerpOrigin, vec );
-				}
-				if((len = DotProduct( vec, vec )) < (512 * 512)) {
-					cg_solidEntities[cg_numSolidEntities] = cent;
-					cg_numSolidEntities++;
-					continue;
-				}
-			} else*/ {
-				cg_solidEntities[cg_numSolidEntities] = cent;
-				cg_numSolidEntities++;
-
-				cg_solidFTEntities[cg_numSolidFTEntities] = cent;
-				cg_numSolidFTEntities++;
-				continue;
-			}
+			cg_solidEntities[cg_numSolidEntities++] = cent;
+			cg_solidFTEntities[cg_numSolidFTEntities++] = cent;
 		}
 	}
+}
+
+// Reject only boxes outside the whole swept volume, including both endpoints.
+// Keep a margin for collision tolerances. Brush models still use the full trace.
+static bool CG_MissesBox(const vec3_t start, const vec3_t end, const vec3_t mins, const vec3_t maxs,
+                         const vec3_t origin, const vec3_t bmins, const vec3_t bmaxs, int capsule) {
+	if (!mins || !maxs) {
+		if (mins || maxs) return false;
+		mins = maxs = vec3_origin;
+	}
+	// The engine derives capsule radius from X. Avoid culling asymmetric hulls.
+	if (capsule && (mins[0] != mins[1] || maxs[0] != maxs[1])) return false;
+	for (int axis = 0; axis < 3; ++axis) {
+		if (bmins[axis] > bmaxs[axis] || mins[axis] > maxs[axis]) continue;
+		float low = origin[axis] + bmins[axis] - maxs[axis] - 2.0f;
+		float high = origin[axis] + bmaxs[axis] - mins[axis] + 2.0f;
+		if ((start[axis] < low && end[axis] < low) ||
+		    (start[axis] > high && end[axis] > high)) return true;
+	}
+	return false;
 }
 
 /*
@@ -155,7 +150,8 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 				bmaxs[2] = zu;
 			}
 
-			//cmodel = trap_CM_TempCapsuleModel( bmins, bmaxs );
+			if (cg_fastSolids.integer && CG_MissesBox(start, end, mins, maxs, cent->lerpOrigin, bmins, bmaxs, capsule))
+				continue;
 			cmodel = trap_CM_TempBoxModel( bmins, bmaxs );
 
 			VectorCopy( vec3_origin, angles );
@@ -1345,6 +1341,11 @@ void CG_PredictPlayerState( void ) {
     cg.numPredicted += numPredicted;
     if (numPredicted == 1) {
         cg.numSinglePredicted ++;
+    }
+
+    if (cg_debugDelag.integer & DEBUGDELAG_ANTILAG) {
+        CG_Printf("Anti-lag: server %d, client %d, snapshot age %d ms, ping %d ms\n",
+            cgs.antilag, cg_delag.integer, cg.time - cg.snap->serverTime, cg.snap->ping);
     }
 
     if( cg_debugDelag.integer & DEBUGDELAG_PREDICTION ) {

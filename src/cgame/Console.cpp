@@ -19,7 +19,7 @@ Console::~Console()
 void
 Console::draw()
 {
-    deque<string>::size_type max = cg_console.integer;
+    int max = cg_console.integer;
 
     // Enforce valid range.
     if (max < 0) {
@@ -27,9 +27,9 @@ Console::draw()
         trap_Cvar_Set( "cg_console", "0" );
         trap_Cvar_Update( &cg_console );
     }
-    else if (cg_console.integer > 60) {
+    else if (max > 60) {
         max = 60;
-        trap_Cvar_Set( "cg_console", "250" );
+        trap_Cvar_Set( "cg_console", "60" );
         trap_Cvar_Update( &cg_console );
     }
 
@@ -38,12 +38,12 @@ Console::draw()
         return;
     }
 
-    while (max < _lines.size())
+    while (_lines.size() > static_cast<size_t>(max))
         _lines.pop_front();
 
     Font& f = cg_consoleShadowed.integer ? fontShadowed : font;
 
-    const int nlast = _lines.size() < max ? _lines.size() : max;
+    const int nlast = static_cast<int>(_lines.size());
     int y = nlast * f.charHeight;
 
     deque<string>::reverse_iterator it = _lines.rbegin();

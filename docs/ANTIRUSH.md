@@ -2,7 +2,7 @@
 
 ## English
 
-The AutoAdmin 4.4.5 rules from the supplied `antirush_v2.tgz` are implemented in C++ in Xmod 2.0.5. Lua is not required. The package includes all 30 original map configurations (36 objective points).
+The AutoAdmin 4.4.5 rules from the supplied `antirush_v2.tgz` are implemented in C++ in Xmod 2.1.0. Lua is not required. The package includes all 30 original map configurations (36 objective points).
 
 ### Enable
 
@@ -88,7 +88,7 @@ Edits are saved under `<fs_homepath>/<fs_game>/antirush/`. GUID permissions are 
 
 ## Deutsch
 
-Die AutoAdmin-4.4.5-Regeln aus der gelieferten `antirush_v2.tgz` sind in Xmod 2.0.5 fest in C++ eingebaut. Lua wird nicht benötigt. Alle 30 ursprünglichen Map-Konfigurationen mit 36 Objective-Punkten sind enthalten.
+Die AutoAdmin-4.4.5-Regeln aus der gelieferten `antirush_v2.tgz` sind in Xmod 2.1.0 fest in C++ eingebaut. Lua wird nicht benötigt. Alle 30 ursprünglichen Map-Konfigurationen mit 36 Objective-Punkten sind enthalten.
 
 ### Aktivieren
 

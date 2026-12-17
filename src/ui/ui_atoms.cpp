@@ -158,6 +158,11 @@ qboolean UI_ConsoleCommand( int realTime ) {
 		UI_ShowPostGame(qtrue);
 	}
 
+	if (!Q_stricmp(cmd, "ui_importFavorites")) {
+		UI_ImportFavorites();
+		return qtrue;
+	}
+
 	if ( Q_stricmp (cmd, "ui_report") == 0 ) {
 		UI_Report();
 		return qtrue;

@@ -1,18 +1,3 @@
-// shader name
-watermark/xmod
-{
-	nocompress
-	nomipmaps
-	nopicmip
-	{
-		// image filename
-		map watermark/xmod.tga
-		blendFunc blend
-		rgbGen vertex
-		alphaGen vertex
-	}
-}
-
 sprites/net
 {
 	nocompress

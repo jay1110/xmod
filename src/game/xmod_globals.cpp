@@ -178,6 +178,13 @@ void saveClientAuthentication(int clientNum) {
         return;
     }
 
+    // ETL restores sv_maxclients before shutting down a server demo.
+    // The old session array may still contain viewers above the new limit.
+    if (clientNum >= trap_Cvar_VariableIntegerValue("sv_maxclients")) {
+        trap_Cvar_Set(cvarName, "");
+        return;
+    }
+
     char userinfo[MAX_INFO_STRING];
     trap_GetUserinfo(clientNum, userinfo, sizeof(userinfo));
     const std::string ip = Info_ValueForKey(userinfo, "ip");
@@ -373,7 +380,7 @@ bool isClientNospamAllowed(int clientNum) {
     return true;
 }
 
-static const unsigned int CHAT_WINDOW_MS = 30000;
+static const unsigned int CHAT_WINDOW_MS = 1000;
 
 bool clientIsFlooding(int clientNum) {
     if (!g_floodProtect.integer || clientNum < 0 || clientNum >= level.maxclients ||
@@ -388,22 +395,42 @@ bool clientIsFlooding(int clientNum) {
             now - state.chatWindowStart < CHAT_WINDOW_MS);
 }
 
-bool checkClientNospam(int clientNum) {
-    if (clientIsFlooding(clientNum)) {
+static bool rejectClientFlood(int clientNum) {
+    if (!clientIsFlooding(clientNum)) return false;
+    auto& state = g_entities[clientNum].client->pers;
+    const unsigned int now = static_cast<unsigned int>(level.time);
+    // Rejected input must not create one reliable reply per spammed command.
+    if (!state.floodNoticeSent || now - state.floodNoticeTime >= 1000u) {
+        state.floodNoticeSent = qtrue;
+        state.floodNoticeTime = now;
         trap_SendServerCommand(clientNum, "print \"^3Flood protection: Please wait before sending another message.\n\"");
-        return false;
     }
+    return true;
+}
+
+static void recordClientFlood(int clientNum) {
+    if (!g_floodProtect.integer || clientNum < 0 || clientNum >= level.maxclients ||
+        !g_entities[clientNum].client) return;
+    auto& state = g_entities[clientNum].client->pers;
+    const unsigned int now = static_cast<unsigned int>(level.time);
+    if (!state.chatWindowCount || now - state.chatWindowStart >= CHAT_WINDOW_MS) {
+        state.chatWindowStart = now;
+        state.chatWindowCount = 0;
+    }
+    ++state.chatWindowCount;
+    state.lastChatTime = now;
+}
+
+bool checkClientFlood(int clientNum) {
+    if (rejectClientFlood(clientNum)) return false;
+    recordClientFlood(clientNum);
+    return true;
+}
+
+bool checkClientNospam(int clientNum) {
+    if (rejectClientFlood(clientNum)) return false;
     if (isClientNospamAllowed(clientNum)) {
-        if (g_floodProtect.integer && g_entities[clientNum].client) {
-            clientPersistant_t& state = g_entities[clientNum].client->pers;
-            const unsigned int now = static_cast<unsigned int>(level.time);
-            if (!state.chatWindowCount || now - state.chatWindowStart >= CHAT_WINDOW_MS) {
-                state.chatWindowStart = now;
-                state.chatWindowCount = 0;
-            }
-            ++state.chatWindowCount;
-            state.lastChatTime = now;
-        }
+        recordClientFlood(clientNum);
         return true;
     }
     if (clientNum >= 0 && clientNum < MAX_CLIENTS &&

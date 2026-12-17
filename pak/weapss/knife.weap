@@ -1,0 +1,100 @@
+weaponDef
+{
+//Custom stuff start here.
+	both {
+		// Available parameters.
+		name "^d-Knife-"					// Name of the weapon
+		damage 20					// Damage inflicted (see lower for headshots)
+		//spread 250					// Bullets spread (higher = less accuracy)
+		//coolRate 0						// Speed at which weapon cools after overheating
+		//defaultStartingAmmo 30			// Ammount of ammo you spanw with
+		defaultStartingClip 20			// Ammout of ammo in the 1st clip you spawn with
+		//fireDelayTime 100				// Delay before firing first round
+		//maxammo 90					// Max ammo you can carry for this weapon
+		maxclip 20						// Max ammount of ammo in clip for this weapon
+		//maxHeat 0					// Time it takes for this weapon to overheat
+		//nextShotTime 110				// Delay between rounds
+		//SpreadScaleAdd 15				// Ammout of spread to add
+		//SpreadScaleAddRand 10			// Random ammout of spread to add to SpreadScaleAdd
+		//recoilDuration 0					// Recoil duration
+		//recoilYaw 0.0					// Distance left or right to move view from weapon firing
+		//recoilPitch 0.0					// Distance up or down to move view from weapon firing
+//		limboKill 						// Add this parameter to enable : Players killed by this weapon are not reviveable
+		KillMessage "^dwas killed by^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		KillMessage2 "^d's Knife^7"			// "<TARGET_NAME> <KillMessage> <ATTACKER_NAME> <KillMessage2>"
+		selfKillMessage "^dkilled himself^7"		// Selfkill message
+		//HeadshotWeapon yes				// yes/no : Allow headshots from this weapon
+		GibbingWeapon no				// yes/no : Allow this weapon to gib dead bodies
+		movementSpeedScale 0			// Speed reduction when player is holding this weapon
+//		noMidclipReload					// Add this parameter to disable mid-clip reload
+		DistanceFalloff no				// yes/no : Damage of this weapon is reduced by distance
+		//HeadshotRatio 2.0				// Multiplier of damage by headshots inflicted with this weapon
+		//minHeadshotDamage 50			// Minimum damage inflicted by headshots with this weapon
+		//spreadRatio 0.6					// Ratio at which the spread is increased by moving/turning
+		velocity2spread no				// yes/no : Moving around will cause this weapon to increase its spread
+		viewchange2spread	no			// yes/no : Turning around will cause this weapon to increase its spread
+		}
+//End of custom stuff
+
+	// This basically fills out weaponInfo_t
+	client {
+		//standModel		""									// weapon pickup 'stand'
+		pickupModel			"models/multiplayer/knife/knife.md3"
+		//pickupSound		"sound/misc/w_pkup.wav"
+		
+		weaponConfig		"models/multiplayer/knife/weapon.cfg"
+		handsModel			"models/multiplayer/knife/v_knife_hand.md3"
+		
+		//flashDlightColor	0 0 0
+		flashSound			"sound/weapons/knife/knife_slash1.wav"	// supports up to 4 flash sounds
+		flashSound			"sound/weapons/knife/knife_slash2.wav"	// supports up to 4 flash sounds
+		flashSound			"sound/weapons/knife/knife_slash3.wav"	// supports up to 4 flash sounds
+		//flashEchoSound	""										// supports up to 4 flash echo sounds
+		//lastShotSound		""									// supports up to 4 last shot sounds
+		
+		//readySound		""
+		//firingSound		""									// no weapons seem to use this, basically it's a replacement hum for readysound, but then when firing
+		//overheatSound		""
+		//reloadSound		""
+		//reloadFastSound	""									// some weapons have fast reloads due to the skill system
+		//spinupSound		""									// sound started when fire button goes down, and stepped on when the first fire event happens
+		//spindownSound		""									// sound called if the above is running but player doesn't follow through and fire
+		//switchSound		""									// allow overriding of weaponswitch sound
+		
+		//weaponIcon			"icons/iconw_knife_1"
+		weaponSelectedIcon	"icons/iconw_knife_1_select"
+		
+		missileModel		"models/multiplayer/knife/knife.md3"
+		//missileSound		""
+		missileTrailFunc	"GrenadeTrail"									// supports "GrenadeTrail", "RocketTrail", "PyroSmokeTrail" and "DynamiteTrail" (we REALLY want a particle system for this)
+		//missileDlight		0
+		//missileDlightColor	0 0 0							// do we still use this?
+		
+		//ejectBrassFunc	""									// supports "MachineGunEjectBrass" and "PanzerFaustEjectBrass"
+		
+		//modModel 1		""
+		
+		firstPerson {
+			model		"models/multiplayer/knife/v_knife.md3"
+			axisskin	"models/multiplayer/knife/knife_axis.skin"
+			alliedskin	"models/multiplayer/knife/knife_allied.skin"
+			//flashModel	""
+
+			// weapon building
+			// the parts are numbered because there are some hardcoded references for some weapons to certain parts
+			weaponLink
+			{
+				part 0
+				{
+					tag		"tag_barrel"
+					model	"models/multiplayer/knife/v_knife_barrel.md3"
+				}
+			}
+		}
+		
+		thirdPerson {
+			model		"models/multiplayer/knife/knife.md3"
+			//flashmodel	""
+		}
+	}
+}

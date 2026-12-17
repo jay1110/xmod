@@ -262,6 +262,9 @@ bool Database::createTables() {
         "CREATE INDEX IF NOT EXISTS idx_names_user_id ON names(user_id);";
 
     bool result = executeSQL(sql_users) &&
+           executeSQL("CREATE TABLE IF NOT EXISTS warning_levels ("
+                      "user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,"
+                      "points INTEGER NOT NULL, updated INTEGER NOT NULL);") &&
            executeSQL(sql_bans) &&
            executeSQL(sql_levels) &&
            executeSQL(sql_maps) &&
@@ -796,6 +799,43 @@ bool Database::getUserByGuid(const std::string& guid, UserData& data) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+// Apply elapsed decay on access. Keep partial intervals when warnings overlap.
+bool Database::addWarning(int userId, time_t now, int increment, int decaySeconds, int& points) {
+    if (!isOpen || !db || userId <= 0 || increment <= 0 || now <= 0 || !executeSQL("BEGIN IMMEDIATE;"))
+        return false;
+    sqlite3_stmt* stmt = nullptr;
+    bool ok = sqlite3_prepare_v2(db,
+        "SELECT COALESCE(w.points,0),COALESCE(w.updated,0) FROM users u "
+        "LEFT JOIN warning_levels w ON w.user_id=u.id WHERE u.id=?1",
+        -1, &stmt, nullptr) == SQLITE_OK &&
+        sqlite3_bind_int(stmt, 1, userId) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_ROW;
+    sqlite3_int64 updated = now;
+    if (ok) {
+        const int old = sqlite3_column_int(stmt, 0);
+        const sqlite3_int64 last = sqlite3_column_int64(stmt, 1);
+        sqlite3_int64 remaining = old > 0 ? old : 0;
+        if (decaySeconds > 0 && last > 0 && last <= updated) {
+            const sqlite3_int64 elapsed = (updated - last) / decaySeconds;
+            remaining = remaining > elapsed ? remaining - elapsed : 0;
+            if (remaining > 0) updated = last + elapsed * decaySeconds;
+        }
+        points = remaining > INT_MAX - increment ? INT_MAX : static_cast<int>(remaining) + increment;
+    }
+    sqlite3_finalize(stmt);
+    stmt = nullptr;
+    if (ok) {
+        ok = sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO warning_levels(user_id,points,updated) "
+            "VALUES(?1,?2,?3)", -1, &stmt, nullptr) == SQLITE_OK &&
+            sqlite3_bind_int(stmt, 1, userId) == SQLITE_OK &&
+            sqlite3_bind_int(stmt, 2, points) == SQLITE_OK &&
+            sqlite3_bind_int64(stmt, 3, updated) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_DONE;
+    }
+    sqlite3_finalize(stmt);
+    if (ok && executeSQL("COMMIT;")) return true;
+    executeSQL("ROLLBACK;");
+    return false;
+}
+
 bool Database::banUser(const std::string& guid, const std::string& hwid, const std::string& ip,
                        const std::string& name, const std::string& banned_by, 
                        const std::string& reason, time_t expires) {
@@ -1251,10 +1291,17 @@ int Database::getBanCount() {
 
 bool Database::saveConnectionAddress(int id, const std::string& ip, const std::string& mac) {
     if (!isOpen || !db) return false;
+    // Retain the authenticated host without its ephemeral UDP port.
+    std::string host = ip;
+    const size_t colon = host.find(':');
+    if (!host.empty() && host[0] == '[' && host.find(']') != std::string::npos)
+        host = host.substr(1, host.find(']') - 1);
+    else if (colon != std::string::npos && colon == host.rfind(':'))
+        host.resize(colon);
     sqlite3_stmt* stmt = nullptr;
     const char* sql = "UPDATE users SET last_ip=NULLIF(?1,''), last_mac=NULLIF(?2,'') WHERE id=?3;";
     const bool ok = sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) == SQLITE_OK &&
-        sqlite3_bind_text(stmt, 1, ip.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
+        sqlite3_bind_text(stmt, 1, host.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
         sqlite3_bind_text(stmt, 2, mac.c_str(), -1, SQLITE_TRANSIENT) == SQLITE_OK &&
         sqlite3_bind_int(stmt, 3, id) == SQLITE_OK && sqlite3_step(stmt) == SQLITE_DONE;
     sqlite3_finalize(stmt);

@@ -570,7 +570,7 @@ AbstractHitModel::tracePlayerBegin( TraceContext& trx )
             << "\n" << colA( "level.time" )  << colB( level.time );
     }
 
-    if (cvars::g_hitmodeAntilag.ivalue && trx.time < level.time) {
+    if (g_antilag.integer && cvars::g_hitmodeAntilag.ivalue && trx.time < level.time) {
         AbstractHitModel* hmUpper = _contextHitModel;
         AbstractHitModel* hmLower = _contextHitModel;
 
@@ -588,6 +588,8 @@ AbstractHitModel::tracePlayerBegin( TraceContext& trx )
             }
 
             hmLower = &hm;
+            if (trx.time == hm._time)
+                hmUpper = hmLower;
             break;
         }
 

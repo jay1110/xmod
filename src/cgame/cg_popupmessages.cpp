@@ -111,7 +111,36 @@ void CG_InitPMGraphics( void ) {
 	cgs.media.hintKey =						trap_R_RegisterShaderNoMip( "gfx/hud/keyboardkey_old" );
 }
 
+struct PendingDynamitePopup {
+	int objective;
+	bool defused;
+	int time;
+};
+
+static PendingDynamitePopup pendingDynamite[NUM_PM_STACK_ITEMS];
+static int pendingDynamiteCount;
+
+static bool CG_ShowDynamitePopup(const PendingDynamitePopup& popup, bool allowUnnamed) {
+	const char* name = CG_ConfigString(CS_OID_TRIGGERS + popup.objective);
+	if (!*name && !allowUnnamed) return false;
+
+	const char* message = *name
+		? va(popup.defused ? "Defused at %s." : "Planted at %s.", name)
+		: (popup.defused ? "Dynamite defused." : "Dynamite planted.");
+	CG_AddPMItem(PM_DYNAMITE, message, cgs.media.pmImages[PM_DYNAMITE], 0);
+	return true;
+}
+
+void CG_AddDynamitePopup(int objective, int action) {
+	if (objective < 0 || objective >= MAX_OID_TRIGGERS || (action != 0 && action != 1)) return;
+	PendingDynamitePopup popup = { objective, action == 1, cg.time };
+	if (!CG_ShowDynamitePopup(popup, pendingDynamiteCount == NUM_PM_STACK_ITEMS)) {
+		pendingDynamite[pendingDynamiteCount++] = popup;
+	}
+}
+
 void CG_InitPM( void ) {
+	pendingDynamiteCount = 0;
 	memset( &cg_pmStack,	0, sizeof( cg_pmStack ) );
 	memset( &cg_pmStackBig, 0, sizeof( cg_pmStackBig ) );
 
@@ -189,6 +218,14 @@ void CG_AddToListFront( pmListItem_t** list, pmListItem_t* item ) {
 }
 
 void CG_UpdatePMLists( void ) {
+	int waiting = 0;
+	for (int i = 0; i < pendingDynamiteCount; ++i) {
+		const PendingDynamitePopup& popup = pendingDynamite[i];
+		if (!CG_ShowDynamitePopup(popup, cg.time - popup.time >= 30000)) {
+			pendingDynamite[waiting++] = popup;
+		}
+	}
+	pendingDynamiteCount = waiting;
 	pmListItem_t* listItem;
 	pmListItem_t* lastItem;
 	pmListItemBig_t* listItem2;
@@ -492,14 +529,6 @@ void CG_DrawPMItemsBig( void ) {
 
 const char* CG_GetPMItemText( centity_t* cent ) {
 	switch( cent->currentState.effect1Time ) {
-		case PM_DYNAMITE:
-			switch( cent->currentState.effect2Time ) {
-				case 0:
-					return va( "Planted at %s.", CG_ConfigString( CS_OID_TRIGGERS + cent->currentState.effect3Time ) );
-				case 1:
-					return va( "Defused at %s.", CG_ConfigString( CS_OID_TRIGGERS + cent->currentState.effect3Time ) );
-			}
-			break;
 		case PM_CONSTRUCTION:
 			switch( cent->currentState.effect2Time ) {
 				case -1:

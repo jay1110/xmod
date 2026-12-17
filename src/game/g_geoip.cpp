@@ -24,7 +24,7 @@ const char *country_name[MAX_COUNTRY_NUM] = {
     "Anguilla",                               // 7
     "Albania",                                // 8
     "Armenia",                                // 9
-    "Netherlands Antilles",                   // 10
+    "Curacao",                                // 10
     "Angola",                                 // 11
     "Antarctica",                             // 12
     "Argentina",                              // 13
@@ -65,209 +65,209 @@ const char *country_name[MAX_COUNTRY_NUM] = {
     "China",                                  // 48
     "Colombia",                               // 49
     "Costa Rica",                             // 50
-    "Serbia and Montenegro",                  // 51
-    "Cuba",                                   // 52
-    "Cape Verde",                             // 53
-    "Christmas Island",                       // 54
-    "Cyprus",                                 // 55
-    "Czech Republic",                         // 56
-    "Germany",                                // 57
-    "Djibouti",                               // 58
-    "Denmark",                                // 59
-    "Dominica",                               // 60
-    "Dominican Republic",                     // 61
-    "Algeria",                                // 62
-    "Ecuador",                                // 63
-    "Estonia",                                // 64
-    "Egypt",                                  // 65
-    "Western Sahara",                         // 66
-    "Eritrea",                                // 67
-    "Spain",                                  // 68
-    "Ethiopia",                               // 69
-    "Finland",                                // 70
-    "Fiji",                                   // 71
-    "Falkland Islands (Malvinas)",            // 72
-    "Micronesia, Federated States of",        // 73
-    "Faroe Islands",                          // 74
-    "France",                                 // 75
-    "France, Metropolitan",                   // 76
-    "Gabon",                                  // 77
-    "United Kingdom",                         // 78
-    "Grenada",                                // 79
-    "Georgia",                                // 80
-    "French Guiana",                          // 81
-    "Ghana",                                  // 82
-    "Gibraltar",                              // 83
-    "Greenland",                              // 84
-    "Gambia",                                 // 85
-    "Guinea",                                 // 86
-    "Guadeloupe",                             // 87
-    "Equatorial Guinea",                      // 88
-    "Greece",                                 // 89
-    "South Georgia and the South Sandwich Islands", // 90
-    "Guatemala",                              // 91
-    "Guam",                                   // 92
-    "Guinea-Bissau",                          // 93
-    "Guyana",                                 // 94
-    "Hong Kong",                              // 95
-    "Heard Island and McDonald Islands",      // 96
-    "Honduras",                               // 97
-    "Croatia",                                // 98
-    "Haiti",                                  // 99
-    "Hungary",                                // 100
-    "Indonesia",                              // 101
-    "Ireland",                                // 102
-    "Israel",                                 // 103
-    "India",                                  // 104
-    "British Indian Ocean Territory",         // 105
-    "Iraq",                                   // 106
-    "Iran, Islamic Republic of",              // 107
-    "Iceland",                                // 108
-    "Italy",                                  // 109
-    "Jamaica",                                // 110
-    "Jordan",                                 // 111
-    "Japan",                                  // 112
-    "Kenya",                                  // 113
-    "Kyrgyzstan",                             // 114
-    "Cambodia",                               // 115
-    "Kiribati",                               // 116
-    "Comoros",                                // 117
-    "Saint Kitts and Nevis",                  // 118
-    "Korea, Democratic People's Republic of", // 119
-    "Korea, Republic of",                     // 120
-    "Kuwait",                                 // 121
-    "Cayman Islands",                         // 122
-    "Kazakhstan",                             // 123
-    "Lao People's Democratic Republic",       // 124
-    "Lebanon",                                // 125
-    "Saint Lucia",                            // 126
-    "Liechtenstein",                          // 127
-    "Sri Lanka",                              // 128
-    "Liberia",                                // 129
-    "Lesotho",                                // 130
-    "Lithuania",                              // 131
-    "Luxembourg",                             // 132
-    "Latvia",                                 // 133
-    "Libyan Arab Jamahiriya",                 // 134
-    "Morocco",                                // 135
-    "Monaco",                                 // 136
-    "Moldova, Republic of",                   // 137
-    "Madagascar",                             // 138
-    "Marshall Islands",                       // 139
-    "Macedonia",                              // 140
-    "Mali",                                   // 141
-    "Myanmar",                                // 142
-    "Mongolia",                               // 143
-    "Macau",                                  // 144
-    "Northern Mariana Islands",               // 145
-    "Martinique",                             // 146
-    "Mauritania",                             // 147
-    "Montserrat",                             // 148
-    "Malta",                                  // 149
-    "Mauritius",                              // 150
-    "Maldives",                               // 151
-    "Malawi",                                 // 152
-    "Mexico",                                 // 153
-    "Malaysia",                               // 154
-    "Mozambique",                             // 155
-    "Namibia",                                // 156
-    "New Caledonia",                          // 157
-    "Niger",                                  // 158
-    "Norfolk Island",                         // 159
-    "Nigeria",                                // 160
-    "Nicaragua",                              // 161
-    "Netherlands",                            // 162
-    "Norway",                                 // 163
-    "Nepal",                                  // 164
-    "Nauru",                                  // 165
-    "Niue",                                   // 166
-    "New Zealand",                            // 167
-    "Oman",                                   // 168
-    "Panama",                                 // 169
-    "Peru",                                   // 170
-    "French Polynesia",                       // 171
-    "Papua New Guinea",                       // 172
-    "Philippines",                            // 173
-    "Pakistan",                               // 174
-    "Poland",                                 // 175
-    "Saint Pierre and Miquelon",              // 176
-    "Pitcairn Islands",                       // 177
-    "Puerto Rico",                            // 178
-    "Palestinian Territory",                  // 179
-    "Portugal",                               // 180
-    "Palau",                                  // 181
-    "Paraguay",                               // 182
-    "Qatar",                                  // 183
-    "Reunion",                                // 184
-    "Romania",                                // 185
-    "Russian Federation",                     // 186
-    "Rwanda",                                 // 187
-    "Saudi Arabia",                           // 188
-    "Solomon Islands",                        // 189
-    "Seychelles",                             // 190
-    "Sudan",                                  // 191
-    "Sweden",                                 // 192
-    "Singapore",                              // 193
-    "Saint Helena",                           // 194
-    "Slovenia",                               // 195
-    "Svalbard and Jan Mayen",                 // 196
-    "Slovakia",                               // 197
-    "Sierra Leone",                           // 198
-    "San Marino",                             // 199
-    "Senegal",                                // 200
-    "Somalia",                                // 201
-    "Suriname",                               // 202
-    "Sao Tome and Principe",                  // 203
-    "El Salvador",                            // 204
-    "Syrian Arab Republic",                   // 205
-    "Swaziland",                              // 206
-    "Turks and Caicos Islands",               // 207
-    "Chad",                                   // 208
-    "French Southern Territories",            // 209
-    "Togo",                                   // 210
-    "Thailand",                               // 211
-    "Tajikistan",                             // 212
-    "Tokelau",                                // 213
-    "Turkmenistan",                           // 214
-    "Tunisia",                                // 215
-    "Tonga",                                  // 216
-    "Timor-Leste",                            // 217
-    "Turkey",                                 // 218
-    "Trinidad and Tobago",                    // 219
-    "Tuvalu",                                 // 220
-    "Taiwan",                                 // 221
-    "Tanzania, United Republic of",           // 222
-    "Ukraine",                                // 223
-    "Uganda",                                 // 224
-    "United States Minor Outlying Islands",   // 225
-    "United States",                          // 226
-    "Uruguay",                                // 227
-    "Uzbekistan",                             // 228
-    "Holy See (Vatican City State)",          // 229
-    "Saint Vincent and the Grenadines",       // 230
-    "Venezuela",                              // 231
-    "Virgin Islands, British",                // 232
-    "Virgin Islands, U.S.",                   // 233
-    "Vietnam",                                // 234
-    "Vanuatu",                                // 235
-    "Wallis and Futuna",                      // 236
-    "Samoa",                                  // 237
-    "Yemen",                                  // 238
-    "Mayotte",                                // 239
-    "Serbia",                                 // 240
-    "South Africa",                           // 241
-    "Zambia",                                 // 242
-    "Montenegro",                             // 243
-    "Zimbabwe",                               // 244
-    "Anonymous Proxy",                        // 245
-    "Satellite Provider",                     // 246
-    "Other",                                  // 247
-    "Aland Islands",                          // 248
-    "Guernsey",                               // 249
-    "Isle of Man",                            // 250
-    "Jersey",                                 // 251
-    "Saint Barthelemy",                       // 252
-    "Saint Martin",                           // 253
+    "Cuba",                                   // 51
+    "Cape Verde",                             // 52
+    "Christmas Island",                       // 53
+    "Cyprus",                                 // 54
+    "Czech Republic",                         // 55
+    "Germany",                                // 56
+    "Djibouti",                               // 57
+    "Denmark",                                // 58
+    "Dominica",                               // 59
+    "Dominican Republic",                     // 60
+    "Algeria",                                // 61
+    "Ecuador",                                // 62
+    "Estonia",                                // 63
+    "Egypt",                                  // 64
+    "Western Sahara",                         // 65
+    "Eritrea",                                // 66
+    "Spain",                                  // 67
+    "Ethiopia",                               // 68
+    "Finland",                                // 69
+    "Fiji",                                   // 70
+    "Falkland Islands (Malvinas)",            // 71
+    "Micronesia, Federated States of",        // 72
+    "Faroe Islands",                          // 73
+    "France",                                 // 74
+    "Sint Maarten (Dutch part)",              // 75
+    "Gabon",                                  // 76
+    "United Kingdom",                         // 77
+    "Grenada",                                // 78
+    "Georgia",                                // 79
+    "French Guiana",                          // 80
+    "Ghana",                                  // 81
+    "Gibraltar",                              // 82
+    "Greenland",                              // 83
+    "Gambia",                                 // 84
+    "Guinea",                                 // 85
+    "Guadeloupe",                             // 86
+    "Equatorial Guinea",                      // 87
+    "Greece",                                 // 88
+    "South Georgia and the South Sandwich Islands",// 89
+    "Guatemala",                              // 90
+    "Guam",                                   // 91
+    "Guinea-Bissau",                          // 92
+    "Guyana",                                 // 93
+    "Hong Kong",                              // 94
+    "Heard Island and McDonald Islands",      // 95
+    "Honduras",                               // 96
+    "Croatia",                                // 97
+    "Haiti",                                  // 98
+    "Hungary",                                // 99
+    "Indonesia",                              // 100
+    "Ireland",                                // 101
+    "Israel",                                 // 102
+    "India",                                  // 103
+    "British Indian Ocean Territory",         // 104
+    "Iraq",                                   // 105
+    "Iran, Islamic Republic of",              // 106
+    "Iceland",                                // 107
+    "Italy",                                  // 108
+    "Jamaica",                                // 109
+    "Jordan",                                 // 110
+    "Japan",                                  // 111
+    "Kenya",                                  // 112
+    "Kyrgyzstan",                             // 113
+    "Cambodia",                               // 114
+    "Kiribati",                               // 115
+    "Comoros",                                // 116
+    "Saint Kitts and Nevis",                  // 117
+    "Korea, Democratic People's Republic of", // 118
+    "Korea, Republic of",                     // 119
+    "Kuwait",                                 // 120
+    "Cayman Islands",                         // 121
+    "Kazakhstan",                             // 122
+    "Lao People's Democratic Republic",       // 123
+    "Lebanon",                                // 124
+    "Saint Lucia",                            // 125
+    "Liechtenstein",                          // 126
+    "Sri Lanka",                              // 127
+    "Liberia",                                // 128
+    "Lesotho",                                // 129
+    "Lithuania",                              // 130
+    "Luxembourg",                             // 131
+    "Latvia",                                 // 132
+    "Libyan Arab Jamahiriya",                 // 133
+    "Morocco",                                // 134
+    "Monaco",                                 // 135
+    "Moldova, Republic of",                   // 136
+    "Madagascar",                             // 137
+    "Marshall Islands",                       // 138
+    "Macedonia",                              // 139
+    "Mali",                                   // 140
+    "Myanmar",                                // 141
+    "Mongolia",                               // 142
+    "Macau",                                  // 143
+    "Northern Mariana Islands",               // 144
+    "Martinique",                             // 145
+    "Mauritania",                             // 146
+    "Montserrat",                             // 147
+    "Malta",                                  // 148
+    "Mauritius",                              // 149
+    "Maldives",                               // 150
+    "Malawi",                                 // 151
+    "Mexico",                                 // 152
+    "Malaysia",                               // 153
+    "Mozambique",                             // 154
+    "Namibia",                                // 155
+    "New Caledonia",                          // 156
+    "Niger",                                  // 157
+    "Norfolk Island",                         // 158
+    "Nigeria",                                // 159
+    "Nicaragua",                              // 160
+    "Netherlands",                            // 161
+    "Norway",                                 // 162
+    "Nepal",                                  // 163
+    "Nauru",                                  // 164
+    "Niue",                                   // 165
+    "New Zealand",                            // 166
+    "Oman",                                   // 167
+    "Panama",                                 // 168
+    "Peru",                                   // 169
+    "French Polynesia",                       // 170
+    "Papua New Guinea",                       // 171
+    "Philippines",                            // 172
+    "Pakistan",                               // 173
+    "Poland",                                 // 174
+    "Saint Pierre and Miquelon",              // 175
+    "Pitcairn Islands",                       // 176
+    "Puerto Rico",                            // 177
+    "Palestinian Territory",                  // 178
+    "Portugal",                               // 179
+    "Palau",                                  // 180
+    "Paraguay",                               // 181
+    "Qatar",                                  // 182
+    "Reunion",                                // 183
+    "Romania",                                // 184
+    "Russian Federation",                     // 185
+    "Rwanda",                                 // 186
+    "Saudi Arabia",                           // 187
+    "Solomon Islands",                        // 188
+    "Seychelles",                             // 189
+    "Sudan",                                  // 190
+    "Sweden",                                 // 191
+    "Singapore",                              // 192
+    "Saint Helena",                           // 193
+    "Slovenia",                               // 194
+    "Svalbard and Jan Mayen",                 // 195
+    "Slovakia",                               // 196
+    "Sierra Leone",                           // 197
+    "San Marino",                             // 198
+    "Senegal",                                // 199
+    "Somalia",                                // 200
+    "Suriname",                               // 201
+    "Sao Tome and Principe",                  // 202
+    "El Salvador",                            // 203
+    "Syrian Arab Republic",                   // 204
+    "Swaziland",                              // 205
+    "Turks and Caicos Islands",               // 206
+    "Chad",                                   // 207
+    "French Southern Territories",            // 208
+    "Togo",                                   // 209
+    "Thailand",                               // 210
+    "Tajikistan",                             // 211
+    "Tokelau",                                // 212
+    "Turkmenistan",                           // 213
+    "Tunisia",                                // 214
+    "Tonga",                                  // 215
+    "Timor-Leste",                            // 216
+    "Turkey",                                 // 217
+    "Trinidad and Tobago",                    // 218
+    "Tuvalu",                                 // 219
+    "Taiwan",                                 // 220
+    "Tanzania, United Republic of",           // 221
+    "Ukraine",                                // 222
+    "Uganda",                                 // 223
+    "United States Minor Outlying Islands",   // 224
+    "United States",                          // 225
+    "Uruguay",                                // 226
+    "Uzbekistan",                             // 227
+    "Holy See (Vatican City State)",          // 228
+    "Saint Vincent and the Grenadines",       // 229
+    "Venezuela",                              // 230
+    "Virgin Islands, British",                // 231
+    "Virgin Islands, U.S.",                   // 232
+    "Vietnam",                                // 233
+    "Vanuatu",                                // 234
+    "Wallis and Futuna",                      // 235
+    "Samoa",                                  // 236
+    "Yemen",                                  // 237
+    "Mayotte",                                // 238
+    "Serbia",                                 // 239
+    "South Africa",                           // 240
+    "Zambia",                                 // 241
+    "Montenegro",                             // 242
+    "Zimbabwe",                               // 243
+    "Anonymous Proxy",                        // 244
+    "Satellite Provider",                     // 245
+    "Other",                                  // 246
+    "Aland Islands",                          // 247
+    "Guernsey",                               // 248
+    "Isle of Man",                            // 249
+    "Jersey",                                 // 250
+    "Saint Barthelemy",                       // 251
+    "Saint Martin",                           // 252
+    "Bonaire, Sint Eustatius and Saba",       // 253
     "Localhost",                              // 254
     "Unknown"                                 // 255
 };
