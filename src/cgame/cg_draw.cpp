@@ -216,6 +216,72 @@ void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t col
 	}
 }
 
+// HUD body text uses the UI style, independently of the HUD arrangement.
+static fontInfo_t *CG_HudBodyFont() {
+    return cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
+}
+
+static float CG_HudTextScaleX(float scale) {
+    const float pixels = cgs.screenXScale * (Ccg_Is43Screen() ? 1.f : cgs.r43da);
+    return pixels > 0.f ? scale * cgs.screenYScale / pixels : scale;
+}
+
+static float CG_HudTextWidth(const char *text, float scale, int limit = 0) {
+    return CG_Text_Width_Ext(text, CG_HudTextScaleX(scale), limit, CG_HudBodyFont());
+}
+
+static void CG_DrawHudText(float x, float top, const char *text, float scale, vec4_t color,
+                          qboolean forceColor = qfalse, bool centered = false, int limit = 0,
+                          float maxWidth = 0.f, qboolean shadow = qtrue) {
+    char plain[MAX_STRING_CHARS];
+    if (forceColor) {
+        int n = 0;
+        for (const char *c = text; *c && n < int(sizeof(plain))-1;) {
+            if (Q_IsColorString(c)) c += 2;
+            else plain[n++] = *c++;
+        }
+        plain[n] = 0;
+        text = plain;
+    }
+    fontInfo_t *font = CG_HudBodyFont();
+    float sx = CG_HudTextScaleX(scale);
+    float width = CG_Text_Width_Ext(text, sx, limit, font);
+    if (maxWidth > 0.f && width > maxWidth) {
+        const float fit = maxWidth / width;
+        sx *= fit;
+        scale *= fit;
+        width = maxWidth;
+    }
+    if (centered) x -= width * .5f;
+    const float baseline = top + CG_Text_Height_Ext("Hg", scale, 0, font);
+    CG_Text_Paint_Ext(x, baseline, sx, scale, color, text, 0, limit,
+                      shadow ? ITEM_TEXTSTYLE_SHADOWED : ITEM_TEXTSTYLE_NORMAL, font);
+}
+
+static void CG_DrawCrosshairLabel(const char *text, vec4_t color, qboolean forceColor = qfalse) {
+    CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 170, text, .18f, color,
+                   forceColor, true, 0, min(320.f, Ccg_WideX(SCREEN_WIDTH)-16));
+}
+
+static void CG_DrawCrosshairMeter(float fraction, vec4_t color, vec4_t background) {
+    const float x = Ccg_WideX(SCREEN_WIDTH)*.5f - 45.f;
+    const float y = 184.f;
+    fraction = Com_Clamp(0.f, 1.f, fraction);
+    if (!cg_uiStyle.integer) {
+        CG_FilledBar(x, y, 90, 6, color, NULL, background, fraction, 16);
+    } else {
+        vec4_t track, border;
+        CG_GetHudBackgroundColor(track); CG_GetHudBorderColor(border);
+        track[3] *= color[3]; border[3] *= color[3];
+        vec4_t fill = { .18f + .65f*(1.f-fraction), .28f + .48f*fraction, .28f, color[3] };
+        vec4_t shade = { fill[0]*.65f, fill[1]*.65f, fill[2]*.65f, fill[3] };
+        CG_FillRect(x-1, y-1, 92, 8, border);
+        CG_FillRect(x, y, 90, 6, track);
+        if (fraction > 0.f) CG_FillRectGradient(x, y, 90*fraction, 6, fill, shade, 0);
+    }
+    trap_R_SetColor(NULL);
+}
+
 void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style) {
 	fontInfo_t *font = &cgDC.Assets.fonts[activeFont];
 
@@ -1185,6 +1251,11 @@ static void CG_DrawNotify( void ) {
 		const int slot = i % NOTIFY_HEIGHT;
 		const float remaining = 1.f - (cg.time - cgs.notifyMsgTimes[slot]) / duration;
 		vec4_t color = { 1.f, 1.f, 1.f, Com_Clamp(0.f, 1.f, remaining * 2.f) };
+        if (cg_uiStyle.integer)
+            CG_DrawHudText(NOTIFYLOC_X+TINYCHAR_WIDTH, NOTIFYLOC_Y-(cgs.notifyPos-i)*TINYCHAR_HEIGHT,
+                           cgs.notifyMsgs[slot], .18f, color, qfalse, false,
+                           maxCharsBeforeOverlay > 0 ? maxCharsBeforeOverlay : 80, 0, qfalse);
+        else
 		CG_DrawStringExt(NOTIFYLOC_X + TINYCHAR_WIDTH, NOTIFYLOC_Y - (cgs.notifyPos - i) * TINYCHAR_HEIGHT,
 		                 cgs.notifyMsgs[slot], color, qfalse, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT,
 		                 maxCharsBeforeOverlay > 0 ? maxCharsBeforeOverlay : 80);
@@ -1308,7 +1379,10 @@ static void CG_DrawDisconnect( void ) {
 	// also add text in center of screen
 	s = CG_TranslateString( "Connection Interrupted" ); // bk 010215 - FIXME
 	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
-	CG_DrawBigString( (Ccg_WideX(SCREEN_WIDTH) / 2) - w/2, 100, s, 1.0F);
+    if (cg_uiStyle.integer)
+        CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 100, s, .28f, colorWhite, qfalse, true);
+    else
+        CG_DrawBigString((Ccg_WideX(SCREEN_WIDTH)/2)-w/2, 100, s, 1.f);
 
 	// blink the icon
 	if ( ( cg.time >> 9 ) & 1 ) {
@@ -1557,8 +1631,13 @@ void CG_DrawKillSpreeMessages( void ) {
 	y -= 2;
 
 	color[0] = color[1] = color[2] = 1;
-	CG_DrawStringExt( x, y, cg.ksMessage, color, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
-	CG_DrawStringExt( x, y + TINYCHAR_HEIGHT, cg.ksPlayer, color, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+    if (cg_uiStyle.integer) {
+        CG_DrawHudText(x, y, cg.ksMessage, .18f, color);
+        CG_DrawHudText(x, y+TINYCHAR_HEIGHT, cg.ksPlayer, .18f, color);
+    } else {
+        CG_DrawStringExt(x, y, cg.ksMessage, color, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0);
+        CG_DrawStringExt(x, y+TINYCHAR_HEIGHT, cg.ksPlayer, color, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0);
+    }
 }
 
 void CG_KillSpreeMessages( const char *client, int kills, const char *message ) {
@@ -1865,7 +1944,11 @@ static void CG_DrawBCenterString( void ) {
 
 		x = ( Ccg_WideX(SCREEN_WIDTH) - w ) / 2;
 
-		CG_DrawStringExt( x, y, linebuffer, color, qfalse, qtrue, cg.bPrintCharWidth, (int)(cg.centerPrintCharWidth * 1.5), 0 );
+		if (cg_uiStyle.integer)
+            CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, y, linebuffer,
+                           Com_Clamp(.18f, .32f, cg.bPrintCharWidth*.025f), color, qfalse, true);
+        else
+            CG_DrawStringExt( x, y, linebuffer, color, qfalse, qtrue, cg.bPrintCharWidth, (int)(cg.centerPrintCharWidth * 1.5), 0 );
 
 		y += int(cg.bPrintCharWidth * 1.5);
 
@@ -2024,7 +2107,11 @@ static void CG_DrawCenterString( void ) {
 
 		x = ( Ccg_WideX(SCREEN_WIDTH) - w ) / 2;
 
-		CG_DrawStringExt( x, y, linebuffer, color, qfalse, qtrue, cg.centerPrintCharWidth, (int)(cg.centerPrintCharWidth * 1.5), 0 );
+		if (cg_uiStyle.integer)
+            CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, y, linebuffer,
+                           Com_Clamp(.18f, .32f, cg.centerPrintCharWidth*.025f), color, qfalse, true);
+        else
+            CG_DrawStringExt( x, y, linebuffer, color, qfalse, qtrue, cg.centerPrintCharWidth, (int)(cg.centerPrintCharWidth * 1.5), 0 );
 
 		y += int(cg.centerPrintCharWidth * 1.5);
 
@@ -2072,7 +2159,10 @@ static void CG_DrawArtilleryHint( void ) {
 	w = CG_DrawStrlen( text ) * TINYCHAR_WIDTH;
 	x = ( Ccg_WideX(SCREEN_WIDTH) - w ) / 2;
 	y += iconSize + 2;
-	CG_DrawStringExt( x, y, text, hintColor, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0 );
+    if (cg_uiStyle.integer)
+        CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, y, text, .18f, hintColor, qfalse, true);
+    else
+        CG_DrawStringExt(x, y, text, hintColor, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0);
 
 	trap_R_SetColor( NULL );
 }
@@ -2906,7 +2996,6 @@ CG_DrawCrosshairNames
 static void CG_DrawCrosshairNames( void ) {
 	float		*color;
 	char		*name;
-	float		w;
 	const char	*s, *playerClass;
 	int			playerHealth = 0;
 	vec4_t		c;
@@ -2945,10 +3034,10 @@ static void CG_DrawCrosshairNames( void ) {
 
                 // Construct name string
 		        s = va( "[%s] %s %s^7", CG_TranslateString( playerClass ), playerRank, name );
-		        w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
+
 
 		        // Draw the name and class (force red for color)
-                CG_DrawSmallStringColor( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, colorRed);
+                CG_DrawCrosshairLabel(s, colorRed, qtrue);
 
 		        // Set the health
 		        // rain - #480 - make sure it's the health for the right entity;
@@ -2975,7 +3064,7 @@ static void CG_DrawCrosshairNames( void ) {
 	            Vector4Set( bgcolor, 1.f, 1.f, 1.f, 0.25f );
 
                 // Draw the bar
-	            CG_FilledBar( (Ccg_WideX(SCREEN_WIDTH) / 2) - 110/*w*/ / 2, 190, 110, 10, c, NULL, bgcolor, barFrac, 16 );
+	            CG_DrawCrosshairMeter(barFrac, c, bgcolor);
 
                 // Reset color
 	            trap_R_SetColor( NULL );
@@ -3013,8 +3102,7 @@ static void CG_DrawCrosshairNames( void ) {
 					break;
 			}
 
-			w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
-			CG_DrawSmallString( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color[3] );
+			CG_DrawCrosshairLabel(s, color);
 			cg.crosshairMine = -1;
 			return;
 		}
@@ -3035,8 +3123,8 @@ static void CG_DrawCrosshairNames( void ) {
 			// Show owner name for teammates and spectators
 			if ( isTeammate || isSpectator ) {
 				s = va("%s^7's dynamite", cgs.clientinfo[ownerClientNum].name);
-				w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
-				CG_DrawSmallString( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color[3] );
+
+				CG_DrawCrosshairLabel(s, color);
 			}
 
 			// Draw timer bar for everyone
@@ -3052,7 +3140,7 @@ static void CG_DrawCrosshairNames( void ) {
 			timerColor[3] = (0.25f + timerFrac * 0.5f) * color[3];
 			Vector4Set( timerBgColor, 1.f, 1.f, 1.f, 0.25f * color[3] );
 
-			CG_FilledBar( (Ccg_WideX(SCREEN_WIDTH) / 2) - 110 / 2, 190, 110, 10, timerColor, NULL, timerBgColor, timerFrac, 16 );
+			CG_DrawCrosshairMeter(timerFrac, timerColor, timerBgColor);
 			trap_R_SetColor( NULL );
 
 			cg.crosshairDynamiteEntity = NULL;
@@ -3084,8 +3172,8 @@ static void CG_DrawCrosshairNames( void ) {
             // Get the name of the constructible, or bail out
 			s = Info_ValueForKey( CG_ConfigString( CS_CONSTRUCTION_NAMES ), va( "%i", cg.crosshairClientNum ) );
 			if( *s ) {
-				w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
-				CG_DrawSmallStringColor( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color );
+
+				CG_DrawCrosshairLabel(s, color, qtrue);
 			}
 
             // No health is needed for these, so we're done
@@ -3106,8 +3194,7 @@ static void CG_DrawCrosshairNames( void ) {
 			return;
 		}
 
-		w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
-		CG_DrawSmallStringColor( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color );
+		CG_DrawCrosshairLabel(s, color, qtrue);
 
     // Handle players
     } else {
@@ -3123,8 +3210,8 @@ static void CG_DrawCrosshairNames( void ) {
 				    (cgs.clientinfo[cg.snap->ps.clientNum].cls == PC_FIELDOPS ||
 				    cvars::bg_skills.ivalue & SBS_FOPS)) {
 				    s = CG_TranslateString( "Disguised Enemy!" );
-				    w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
-				    CG_DrawSmallStringColor( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color );
+
+				    CG_DrawCrosshairLabel(s, color, qtrue);
 				    return;
                 }
 
@@ -3145,10 +3232,10 @@ static void CG_DrawCrosshairNames( void ) {
 
                 // Construct name string
 				s = va( "[%s] %s %s^7", CG_TranslateString( playerClass ), playerRank, name );
-				w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
+
 
 				// Draw the name and class
-                CG_DrawSmallString( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color[3] );
+                CG_DrawCrosshairLabel(s, color);
 
 				// Set the health
 				// rain - #480 - make sure it's the health for the right entity;
@@ -3180,10 +3267,10 @@ static void CG_DrawCrosshairNames( void ) {
 
                 // Construct name string
 				s = va( "[%s] %s %s^7", CG_TranslateString( playerClass ), playerRank, name );
-				w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
+
 
 				// Draw the name and class (force red for color)
-                CG_DrawSmallStringColor( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, colorRed);
+                CG_DrawCrosshairLabel(s, colorRed, qtrue);
 
 				// Set the health
 				// rain - #480 - make sure it's the health for the right entity;
@@ -3211,10 +3298,10 @@ static void CG_DrawCrosshairNames( void ) {
 
             // Construct the name string
 		    s = va( "[%s] %s %s", CG_TranslateString( playerClass ), playerRank, name );
-		    w = CG_DrawStrlen( s ) * SMALLCHAR_WIDTH;
+
 
 		    // Draw the name and class
-		    CG_DrawSmallString( int((Ccg_WideX(SCREEN_WIDTH) / 2) - w / 2), 170, s, color[3] );
+		    CG_DrawCrosshairLabel(s, color);
 
 		    // Set the health
 		    if( cg.crosshairClientNum == cg.snap->ps.identifyClient ) {
@@ -3276,7 +3363,7 @@ static void CG_DrawCrosshairNames( void ) {
 	Vector4Set( bgcolor, 1.f, 1.f, 1.f, .25f * color[3] );
 
     // Draw the bar
-	CG_FilledBar( (Ccg_WideX(SCREEN_WIDTH) / 2) - 110/*w*/ / 2, 190, 110, 10, c, NULL, bgcolor, barFrac, 16 );
+	CG_DrawCrosshairMeter(barFrac, c, bgcolor);
 
     // Reset color
 	trap_R_SetColor( NULL );
@@ -3311,12 +3398,8 @@ static void drawHudHint(float x, float y, const char *text, vec4_t color,
 }
 
 static void CG_DrawSpectator(void) {
-	if (!cg_uiStyle.integer) {
-		CG_DrawBigString((Ccg_WideX(SCREEN_WIDTH) / 2) - 9 * 8, 440, CG_TranslateString("SPECTATOR"), 1.f);
-		return;
-	}
-	CG_Text_Paint_Centred_Ext(Ccg_WideX(SCREEN_WIDTH) * .5f, 452, .30f, .30f, colorWhite,
-	                         CG_TranslateString("SPECTATOR"), 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+    CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 440, CG_TranslateString("SPECTATOR"),
+                   .20f, colorWhite, qfalse, true);
 }
 
 /*
@@ -4067,7 +4150,10 @@ static void CG_DrawFlashFade( void ) {
 			for(i=TEAM_AXIS; i<=TEAM_ALLIES; i++) {
 				if(cg.snap->ps.powerups[PW_BLACKOUT] & i) {
 					str = va(format, teams[i]);
-					CG_DrawStringExt(INFOTEXT_STARTX, nOffset, str, color, qtrue, qfalse, 10, 10, 0);
+                    if (cg_uiStyle.integer)
+                        CG_DrawHudText(INFOTEXT_STARTX, nOffset, str, .18f, color, qtrue);
+                    else
+                        CG_DrawStringExt(INFOTEXT_STARTX, nOffset, str, color, qtrue, qfalse, 10, 10, 0);
 					nOffset += 12;
 				}
 			}
@@ -4611,7 +4697,7 @@ static void CG_DrawObjectiveInfo( void ) {
 		}
 		linebuffer[l] = 0;
 
-		w = cg.oidPrintCharWidth * CG_DrawStrlen( linebuffer ) + 10;
+		w = cg_uiStyle.integer ? CG_HudTextWidth(linebuffer, Com_Clamp(.18f, .28f, cg.oidPrintCharWidth*.025f))+10 : cg.oidPrintCharWidth * CG_DrawStrlen(linebuffer)+10;
 // JPW NERVE
 		if ((Ccg_WideX(SCREEN_WIDTH) / 2) - w/2 < x1) {
 			x1 = (Ccg_WideX(SCREEN_WIDTH) / 2) - w/2;
@@ -4644,7 +4730,11 @@ static void CG_DrawObjectiveInfo( void ) {
 	backColor[3] = 0.5 * color[3];
 	trap_R_SetColor( backColor );
 
-	CG_DrawPic( x1, y1, x2 - x1, y2 - y1, cgs.media.teamStatusBar );
+    if (cg_uiStyle.integer) {
+        CG_GetHudBackgroundColor(backColor); backColor[3] *= color[3];
+        CG_FillRect(x1, y1, x2-x1, y2-y1, backColor);
+    } else
+        CG_DrawPic(x1, y1, x2-x1, y2-y1, cgs.media.teamStatusBar);
 
 	VectorSet( backColor, 0, 0, 0 );
 	CG_DrawRect( x1, y1, x2 - x1, y2 - y1, 1, backColor );
@@ -4668,14 +4758,18 @@ static void CG_DrawObjectiveInfo( void ) {
 		}
 		linebuffer[l] = 0;
 
-		w = cg.oidPrintCharWidth * CG_DrawStrlen( linebuffer );
+		w = cg_uiStyle.integer ? CG_HudTextWidth(linebuffer, Com_Clamp(.18f, .28f, cg.oidPrintCharWidth*.025f)) : cg.oidPrintCharWidth * CG_DrawStrlen(linebuffer);
 		if ( x1 + w > x2 )
 			x2 = x1 + w;
 
 		x = (Ccg_WideX(SCREEN_WIDTH) / 2) - w/2; // JPW NERVE
 
-		CG_DrawStringExt( x, y, linebuffer, color, qfalse, qtrue,
-			cg.oidPrintCharWidth, (int)(cg.oidPrintCharWidth * 1.5), 0 );
+        if (cg_uiStyle.integer)
+            CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, y, linebuffer,
+                           Com_Clamp(.18f, .28f, cg.oidPrintCharWidth*.025f), color, qfalse, true);
+        else
+            CG_DrawStringExt(x, y, linebuffer, color, qfalse, qtrue,
+                            cg.oidPrintCharWidth, (int)(cg.oidPrintCharWidth*1.5), 0);
 
 		y += int(cg.oidPrintCharWidth * 1.5);
 
@@ -6254,8 +6348,12 @@ void CG_DrawMissileCamera( void ) {
 
 	vec4_t colorShade = { 0, 0, 0, 0.8f };
 	vec4_t color = { 1, 1, 1, 0.8f };
-	CG_DrawSmallStringColor( (int)x + 32, (int)y - 14, label, colorShade );
-	CG_DrawSmallStringColor( (int)x + 33, (int)y - 15, label, color );
+    if (cg_uiStyle.integer)
+        CG_DrawHudText(x+33, y-15, label, .18f, color, qtrue);
+    else {
+        CG_DrawSmallStringColor((int)x+32, (int)y-14, label, colorShade);
+        CG_DrawSmallStringColor((int)x+33, (int)y-15, label, color);
+    }
 }
 
 /*

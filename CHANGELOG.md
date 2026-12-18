@@ -214,6 +214,8 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Compact crosshair names/health bars and the spectator label; use natural text proportions and Barlow/gradient bars in Modern UI.
+  - Replace remaining bitmap text in Modern HUD notifications, spree/center messages, artillery hints and camera labels with Barlow.
   - Use the reference spectator layout with smaller text in both HUD variants; select Courier for Classic UI and Barlow for Modern UI.
   - Move the kill/popup feed lower with HUD clearance and drop shadows; retain the Classic font at a smaller size.
   - Show equipment icons in both HUD layouts, with separate health, equipment and weapon rows.
@@ -516,6 +518,8 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Fadenkreuznamen, Gesundheitsbalken und Zuschauer-Schriftzug verkleinern; natürliche Schriftproportionen und in Modern UI Barlow/Verlaufsbalken verwenden.
+  - Verbliebene Bitmap-Schrift in modernen HUD-Benachrichtigungen, Spree-/Zentralmeldungen, Artilleriehinweisen und Kameraanzeigen durch Barlow ersetzen.
   - Vorlagen-Zuschauerlayout in beiden HUD-Varianten mit kleinerer Schrift verwenden; Courier für Classic UI und Barlow für Modern UI wählen.
   - Kill-/Popup-Meldungen tiefer mit HUD-Abstand und Schlagschatten platzieren; Classic-Schriftart in kleinerer Größe beibehalten.
   - Ausrüstungssymbole in beiden HUD-Layouts mit getrennten Zeilen für Gesundheit, Ausrüstung und Waffe anzeigen.
