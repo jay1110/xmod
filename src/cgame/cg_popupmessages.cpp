@@ -475,10 +475,13 @@ void CG_DrawPMItems(void) {
     const int count = CG_PopupNumPopups();
     const int size = cg_drawSmallPopupIcons.integer ? PM_ICON_SIZE_SMALL : PM_ICON_SIZE_NORMAL;
     // Lower the feed while keeping its bottom edge above the status HUD.
-    float y = cg_drawSmallPopupIcons.integer ? 348.f : 344.f;
+    float y = cg_drawSmallPopupIcons.integer ? 360.f : 356.f;
     if (cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] >= 0)
         y -= 20;
 
+    // Match physical glyph proportions even if a client supplies unequal axis scales.
+    const float pixelScaleX = cgs.screenXScale * (Ccg_Is43Screen() ? 1.f : cgs.r43da);
+    const float textScaleX = pixelScaleX > 0.f ? .2f * cgs.screenYScale / pixelScaleX : .2f;
     pmListItem_t *item = cg_pmWaitingList;
     for (int i = 0; item && i < count; ++i) {
         const int fadeStart = item->time + CG_TimeForPopup(item->type) + PM_WAITTIME;
@@ -490,14 +493,14 @@ void CG_DrawPMItems(void) {
         vec4_t iconColor = {1.f, item->flag == 2 ? 0.f : 1.f, item->flag ? 0.f : 1.f, alpha};
         float x = 4;
         if (item->first[0]) {
-            CG_Text_Paint_Ext(x, y + 12, 0.2f, 0.2f, textColor, item->first, 0, 0, 0, &cgs.media.limboFont2);
-            x += CG_Text_Width_Ext(item->first, 0.2f, 0, &cgs.media.limboFont2) + 2;
+            CG_Text_Paint_Ext(x, y + 12, textScaleX, 0.2f, textColor, item->first, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.popupFont);
+            x += CG_Text_Width_Ext(item->first, textScaleX, 0, &cgs.media.popupFont) + 2;
         }
         trap_R_SetColor(iconColor);
         const float width = item->first[0] && item->shader != cgs.media.pmImages[PM_DEATH] ? 2 * size : size;
         CG_DrawPic(x, y, width, size, item->shader);
         trap_R_SetColor(NULL);
-        CG_Text_Paint_Ext(x + width + 2, y + 12, 0.2f, 0.2f, textColor, item->message, 0, 0, 0, &cgs.media.limboFont2);
+        CG_Text_Paint_Ext(x + width + 2, y + 12, textScaleX, 0.2f, textColor, item->message, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.popupFont);
         y -= size + 2;
         item = i == 0 ? cg_pmOldList : item->next;
     }
