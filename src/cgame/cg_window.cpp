@@ -6,6 +6,14 @@
 
 #include <bgame/impl.h> 
 
+static void CG_windowDrawStyledText(int x, int y, const char *text, vec4_t color,
+                                     qboolean forceColor, qboolean shadow, int cw, int ch, int limit) {
+    if (cg_uiStyle.integer)
+        CG_DrawHudText(x, y, text, max(1, ch)/48.f, color, forceColor, false, limit, 0, shadow);
+    else
+        CG_DrawStringExt(x, y, text, color, forceColor, shadow, cw, ch, limit);
+}
+
 extern pmove_t		cg_pmove;	// cg_predict.c
 
 
@@ -412,7 +420,7 @@ void CG_demoAviFPSDraw(void)
 	qboolean fKeyDown = (qboolean)(cgs.fKeyPressed[K_F1] | cgs.fKeyPressed[K_F2] | cgs.fKeyPressed[K_F3] | cgs.fKeyPressed[K_F4] | cgs.fKeyPressed[K_F5]);
 
 	if(cg.demoPlayback && fKeyDown && cgs.aviDemoRate >= 0) {
-		CG_DrawStringExt(42, 425,
+		CG_windowDrawStyledText(42, 425,
 						 ((cgs.aviDemoRate > 0) ? va("^3Record AVI @ ^7%d^2fps", cgs.aviDemoRate) : "^1Stop AVI Recording"),
 						 colorWhite, qfalse, qfalse, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT-2, 0);
 	}
@@ -422,12 +430,12 @@ void CG_demoTimescaleDraw(void)
 {
 	if(cg.demoPlayback && cgs.timescaleUpdate > cg.time && demo_drawTimeScale.integer != 0) {
 		char *s = va("^3TimeScale: ^7%.1f", cg_timescale.value);
-		int w = CG_DrawStrlen(s) * SMALLCHAR_WIDTH;
+		int w = cg_uiStyle.integer ? int(ceilf(CG_HudTextWidth(s, SMALLCHAR_HEIGHT/48.f))) : CG_DrawStrlen(s)*SMALLCHAR_WIDTH;
 
 		CG_FillRect(42 - 2, 400, w + 5, SMALLCHAR_HEIGHT + 3, colorDkGreen);
 		CG_DrawRect(42 - 2, 400, w + 5, SMALLCHAR_HEIGHT + 3, 1, colorMdYellow);
 
-		CG_DrawStringExt(42, 400, s, colorWhite, qfalse, qtrue, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0);
+		CG_windowDrawStyledText(42, 400, s, colorWhite, qfalse, qtrue, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0);
 	}
 }
 
@@ -561,8 +569,12 @@ void CG_windowDraw(void)
 			h -= (w->lineHeight[j] + 3);
 
 			if(!(w->effects & WFX_TRUETYPE)) {
-				CG_DrawStringExt2(x, y + h, (char*)w->lineText[j], textColor,
-								  qfalse, qtrue, w->fontWidth, w->fontHeight, 0);
+                if (cg_uiStyle.integer)
+                    CG_windowDrawStyledText(x, y+h, (char*)w->lineText[j], textColor,
+                                             qfalse, qtrue, w->fontWidth, w->fontHeight, 0);
+                else
+                    CG_DrawStringExt2(x, y+h, (char*)w->lineText[j], textColor,
+                                      qfalse, qtrue, w->fontWidth, w->fontHeight, 0);
 			}
 		}
 	}

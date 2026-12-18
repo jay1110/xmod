@@ -6,6 +6,19 @@
 
 #include <bgame/impl.h> 
 
+// Preserve Classic cells; Modern uses proportional Barlow text and measured widths.
+static float CG_mvTextWidth(const char *text, float cellWidth, float cellHeight) {
+    return cg_uiStyle.integer ? CG_HudTextWidth(text, max(1.f, cellHeight)/48.f)
+                              : CG_DrawStrlen(text)*cellWidth;
+}
+static void CG_mvDrawText(int x, int y, const char *text, vec4_t color,
+                          qboolean forceColor, qboolean shadow, int cw, int ch, int limit) {
+    if (cg_uiStyle.integer)
+        CG_DrawHudText(x, y, text, max(1, ch)/48.f, color, forceColor, false, limit, 0, shadow);
+    else
+        CG_DrawStringExt(x, y, text, color, forceColor, shadow, cw, ch, limit);
+}
+
 float CG_BinocularFov();
 void CG_CalcVrect(void);
 void CG_DrawPlayerWeaponIcon( rectDef_t *rect, qboolean drawHighlighted, int align, vec4_t *refcolor );
@@ -545,7 +558,7 @@ void CG_mvDraw(cg_window_t *sw)
 
 #if 0
 	cg.refdef_current = &refdef;
-	CG_DrawStringExt(1, 1, ci->name, colorWhite, qtrue, qtrue, 8, 8, 0);
+	CG_mvDrawText(1, 1, ci->name, colorWhite, qtrue, qtrue, 8, 8, 0);
 	cg.refdef_current = &cg.refdef;
 #endif
 
@@ -588,12 +601,12 @@ void CG_mvWindowOverlay(int pID, float b_x, float b_y, float b_w, float b_h, flo
 	else if(x == PC_FIELDOPS) { p_class = "^2F"; noSelectBorder = &colorMdGreen; }
 	else if(x == PC_COVERTOPS) { p_class = "^3C"; noSelectBorder = &colorMdYellow; }
 
-	CG_DrawStringExt( int(b_x + 1), int(b_y + b_h - (fh*2 + 1 + 2)), ci->name, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
-	CG_DrawStringExt( int(b_x + 1), int(b_y + b_h - (fh + 2)), va("%s^7%d", CG_TranslateString(p_class), ci->health), colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
+	CG_mvDrawText( int(b_x + 1), int(b_y + b_h - (fh*2 + 1 + 2)), ci->name, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
+	CG_mvDrawText( int(b_x + 1), int(b_y + b_h - (fh + 2)), va("%s^7%d", CG_TranslateString(p_class), ci->health), colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
 
 	p_class = va("%d^1/^7%d", ci->ammoclip, ci->ammo);
 	x = CG_DrawStrlen(p_class);
-	CG_DrawStringExt( int(b_x + b_w - (x * fw + 1)), int(b_y + b_h - (fh + 2)), p_class, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
+	CG_mvDrawText( int(b_x+b_w-CG_mvTextWidth(p_class, fw, fh)-1), int(b_y + b_h - (fh + 2)), p_class, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
 
 
 	// Weapon icon
@@ -613,7 +626,7 @@ void CG_mvWindowOverlay(int pID, float b_x, float b_y, float b_w, float b_h, flo
 		p_class = va("^2S^7%d%%", ci->sprintTime);
 		rect.y -= (fh + 1);
 		x = CG_DrawStrlen(p_class);
-		CG_DrawStringExt( int(b_x + b_w - (x * fw + 1)), int(rect.y), p_class, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
+		CG_mvDrawText( int(b_x+b_w-CG_mvTextWidth(p_class, fw, fh)-1), int(rect.y), p_class, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
 	}
 
 	// Weapon charge info
@@ -621,7 +634,7 @@ void CG_mvWindowOverlay(int pID, float b_x, float b_y, float b_w, float b_h, flo
 		p_class = va("^1C^7%d%%", ci->chargeTime);
 		rect.y -= (fh + 1);
 		x = CG_DrawStrlen(p_class);
-		CG_DrawStringExt( int(b_x + b_w - (x * fw + 1)), int(rect.y), p_class, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
+		CG_mvDrawText( int(b_x+b_w-CG_mvTextWidth(p_class, fw, fh)-1), int(rect.y), p_class, colorWhite, qfalse, qtrue, int(fw), int(fh), 0);
 	}
 
 	// Cursorhint work
@@ -629,7 +642,7 @@ void CG_mvWindowOverlay(int pID, float b_x, float b_y, float b_w, float b_h, flo
 		p_class = va("^3W:^7%d%%", ci->hintTime);
 		rect.y -= (fh + 1);
 		x = CG_DrawStrlen(p_class);
-		CG_DrawStringExt(int(b_x + (b_w - (x * (fw-1))) / 2), int(b_y + b_h - (fh + 2)), p_class, colorWhite, qfalse, qtrue, int(fw)-1, int(fh)-1, 0);
+		CG_mvDrawText(int(b_x+(b_w-CG_mvTextWidth(p_class, fw-1, fh-1))*.5f), int(b_y + b_h - (fh + 2)), p_class, colorWhite, qfalse, qtrue, int(fw)-1, int(fh)-1, 0);
 	}
 
 	// Finally, the window border
@@ -698,7 +711,7 @@ void CG_mvOverlayClientUpdate(int pID, int index)
 						);
 	}
 
-	cg.mvOverlay[index].width = CG_DrawStrlen(cg.mvOverlay[index].info) * MVINFO_TEXTSIZE;
+	cg.mvOverlay[index].width = int(ceilf(CG_mvTextWidth(cg.mvOverlay[index].info, MVINFO_TEXTSIZE, MVINFO_TEXTSIZE)));
 }
 
 // Update info on all clients received for display/cursor interaction
@@ -757,6 +770,7 @@ void CG_mvOverlayDisplay(void)
 				CG_mvOverlayClientUpdate(o->pID, i);
 			}
 
+			o->width = int(ceilf(CG_mvTextWidth(o->info, MVINFO_TEXTSIZE, MVINFO_TEXTSIZE)));
 			x = MVINFO_RIGHT - o->width;
 			y += MVINFO_TEXTSIZE + 1;
 
@@ -765,10 +779,10 @@ void CG_mvOverlayDisplay(void)
 
 				// Draw name info only if we're hovering over the text element
 				if(!(cg.mvCurrentActive->mvInfo & MV_SELECTED) || cg.mvCurrentActive == cg.mvCurrentMainview) {
-					int w = CG_DrawStrlen(cgs.clientinfo[pID].name) * (MVINFO_TEXTSIZE - 1);
+					int w = int(ceilf(CG_mvTextWidth(cgs.clientinfo[pID].name, MVINFO_TEXTSIZE-1, MVINFO_TEXTSIZE-1)));
 
 					CG_FillRect(x - 1 - w - 6, y + 1, w + 2, MVINFO_TEXTSIZE - 1 + 2, colorMdGrey);
-					CG_DrawStringExt(x - w - 6, y + 1,
+					CG_mvDrawText(x - w - 6, y + 1,
 									 cgs.clientinfo[pID].name,
 									 colorYellow, qtrue, qtrue,
 									 MVINFO_TEXTSIZE-1,
@@ -776,7 +790,7 @@ void CG_mvOverlayDisplay(void)
 				}
 			}
 
-			CG_DrawStringExt(x, y, o->info,
+			CG_mvDrawText(x, y, o->info,
 							 colorWhite, qfalse, qtrue,
 							 MVINFO_TEXTSIZE,
 							 MVINFO_TEXTSIZE, 0);

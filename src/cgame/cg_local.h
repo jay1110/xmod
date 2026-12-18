@@ -2756,6 +2756,10 @@ void CG_GetHudBorderColor( vec4_t out );
 void CG_CheckForCursorHints( void );
 void CG_DrawTeamBackground( int x, int y, int w, int h, float alpha, int team );
 void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y, int ownerDraw, int ownerDrawFlags, int align, float special, float scale, vec4_t color, qhandle_t shader, int textStyle);
+float CG_HudTextWidth(const char *text, float scale, int limit = 0);
+void CG_DrawHudText(float x, float top, const char *text, float scale, vec4_t color,
+                    qboolean forceColor = qfalse, bool centered = false, int limit = 0,
+                    float maxWidth = 0.f, qboolean shadow = qtrue);
 void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t color, const char *text, float adjust, int limit, int style, fontInfo_t* font );
 void CG_Text_Paint_Centred_Ext( float x, float y, float scalex, float scaley, vec4_t color, const char *text, float adjust, int limit, int style, fontInfo_t* font );
 void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style);

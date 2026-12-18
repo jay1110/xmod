@@ -226,13 +226,13 @@ static float CG_HudTextScaleX(float scale) {
     return pixels > 0.f ? scale * cgs.screenYScale / pixels : scale;
 }
 
-static float CG_HudTextWidth(const char *text, float scale, int limit = 0) {
+float CG_HudTextWidth(const char *text, float scale, int limit) {
     return CG_Text_Width_Ext(text, CG_HudTextScaleX(scale), limit, CG_HudBodyFont());
 }
 
-static void CG_DrawHudText(float x, float top, const char *text, float scale, vec4_t color,
-                          qboolean forceColor = qfalse, bool centered = false, int limit = 0,
-                          float maxWidth = 0.f, qboolean shadow = qtrue) {
+void CG_DrawHudText(float x, float top, const char *text, float scale, vec4_t color,
+                    qboolean forceColor, bool centered, int limit,
+                    float maxWidth, qboolean shadow) {
     char plain[MAX_STRING_CHARS];
     if (forceColor) {
         int n = 0;
