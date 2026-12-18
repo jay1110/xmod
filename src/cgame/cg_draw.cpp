@@ -146,22 +146,10 @@ int CG_Text_Height( const char *text, float scale, int limit ) {
 	return CG_Text_Height_Ext( text, scale, limit, font );
 }
 
-// Keep small Classic glyphs and their shadows on physical pixel boundaries.
-// Font sizes, advances and HUD layout remain in their original virtual units.
-static void CG_SnapSmallClassicGlyph(float *x, float *y, float *w, float *h) {
-    if (cg_uiStyle.integer || cgs.glconfig.vidHeight > 600 ||
-        *w <= 0.f || *h <= 0.f || *h > 16.f) return;
-    *x = floorf(*x+.5f);
-    *y = floorf(*y+.5f);
-    *w = max(1.f, floorf(*w+.5f));
-    *h = max(1.f, floorf(*h+.5f));
-}
-
 void CG_Text_PaintChar_Ext(float x, float y, float w, float h, float scalex, float scaley, float s, float t, float s2, float t2, qhandle_t hShader) {
 	w *= scalex;
 	h *= scaley;
 	CG_AdjustFrom640( &x, &y, &w, &h );
-	CG_SnapSmallClassicGlyph(&x, &y, &w, &h);
 	trap_R_DrawStretchPic( x, y, w, h, s, t, s2, t2, hShader );
 }
 
@@ -170,7 +158,6 @@ void CG_Text_PaintChar(float x, float y, float width, float height, float scale,
 	w = width * scale;
 	h = height * scale;
 	CG_AdjustFrom640( &x, &y, &w, &h );
-	CG_SnapSmallClassicGlyph(&x, &y, &w, &h);
 	trap_R_DrawStretchPic( x, y, w, h, s, t, s2, t2, hShader );
 }
 

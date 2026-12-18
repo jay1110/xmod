@@ -5,7 +5,6 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
-  - Align small Classic HUD glyphs to physical pixels at low resolution, preserving font sizes and text advances.
   - Prevent low-resolution Modern loading-screen text overlap with measured line spacing and reserved server-rule/progress areas.
   - Use the original N!tmod helmet icon instead of a rendered helmet model.
   - Draw objective indicators behind the entire HUD and use one two-column Classic roster at every player count.
@@ -311,7 +310,6 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
-  - Kleine Classic-HUD-Glyphen bei niedriger Auflösung am Pixelraster ausrichten; Schriftgrößen und Zeichenabstände beibehalten.
   - Textüberlauf im modernen Ladebildschirm bei kleinen Auflösungen durch gemessene Zeilenabstände und reservierte Regel-/Fortschrittsbereiche verhindern.
   - Originales N!tmod-Helmsymbol statt eines gerenderten Helmmodells verwenden.
   - Zielindikatoren hinter der gesamten HUD zeichnen und die zweispaltige Classic-Spielerliste bei jeder Spielerzahl einheitlich darstellen.
