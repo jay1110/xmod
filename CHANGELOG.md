@@ -214,7 +214,7 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Use the reference spectator layout in both HUDs with smaller text: Courier in Classic, Barlow in the alternate HUD.
+  - Use the reference spectator layout with smaller text in both HUD variants; select Courier for Classic UI and Barlow for Modern UI.
   - Move the kill/popup feed lower with HUD clearance and drop shadows; retain the Classic font at a smaller size.
   - Show equipment icons in both HUD layouts, with separate health, equipment and weapon rows.
   - Compact the portrait-free Classic HUD; move health above the weapon and replace alternate-HUD rank text with available equipment icons.
@@ -516,7 +516,7 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
-  - Vorlagen-Zuschauerlayout in beiden HUDs mit kleinerer Schrift verwenden: Courier in Classic, Barlow im alternativen HUD.
+  - Vorlagen-Zuschauerlayout in beiden HUD-Varianten mit kleinerer Schrift verwenden; Courier für Classic UI und Barlow für Modern UI wählen.
   - Kill-/Popup-Meldungen tiefer mit HUD-Abstand und Schlagschatten platzieren; Classic-Schriftart in kleinerer Größe beibehalten.
   - Ausrüstungssymbole in beiden HUD-Layouts mit getrennten Zeilen für Gesundheit, Ausrüstung und Waffe anzeigen.
   - Classic-HUD ohne Gesicht kompakter anordnen; Gesundheit über der Waffe und im alternativen HUD verfügbare Ausrüstung statt Rangtext anzeigen.

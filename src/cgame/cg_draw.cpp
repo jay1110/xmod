@@ -3675,7 +3675,7 @@ CG_DrawSpectatorMessage
 =================
 */
 static void CG_DrawSpectatorMessage( void ) {
-    fontInfo_t *font = cg_althud.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
+    fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
 	const char *str, *str2;
 	static int lastconfigGet = 0;
 
@@ -3696,16 +3696,16 @@ static void CG_DrawSpectatorMessage( void ) {
 		str2 = "ESCAPE";
 	}
 	str = va( CG_TranslateString( "Press %s to open Limbo Menu" ), str2 );
-    CG_Text_Paint_Ext(8, 154, .24f, .24f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+    CG_Text_Paint_Ext(8, 154, .20f, .20f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
 
 	str2 = BindingFromName( "+attack" );
 	str = va( CG_TranslateString( "Press %s to follow next player" ), str2 );
-    CG_Text_Paint_Ext(8, 166, .24f, .24f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+    CG_Text_Paint_Ext(8, 166, .20f, .20f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
 
 #ifdef MV_SUPPORT
 	str2 = BindingFromName( "mvactivate" );
 	str = va( CG_TranslateString( "- Press %s to %s multiview mode" ), str2, ((cg.mvTotalClients > 0) ? "disable" : "activate") );
-	CG_Text_Paint_Ext(8, 178, .24f, .24f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+	CG_Text_Paint_Ext(8, 178, .20f, .20f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
 #endif
 }
 
@@ -3795,7 +3795,7 @@ CG_DrawFollow
 */
 static qboolean CG_DrawFollow(void)
 {
-    fontInfo_t *font = cg_althud.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
+    fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
 	char deploytime[128];
 
 	// MV following info for mainview
@@ -3847,10 +3847,10 @@ static qboolean CG_DrawFollow(void)
                 CG_DrawPic(32, 116, 16, 16, cgs.media.limboClassButtons[ci->cls]);
             const char *rankName = ci->team == TEAM_ALLIES ? rankNames_Allies[rank] : rankNames_Axis[rank];
             const char *label = va("^7%s %s ^3%s", CG_TranslateString("Following"), rankName, ci->name);
-            const float width = CG_Text_Width_Ext(label, .24f, 0, font);
+            const float width = CG_Text_Width_Ext(label, .20f, 0, font);
             const float available = Ccg_WideX(SCREEN_WIDTH)-60;
-            const float sx = width > available ? .24f*available/width : .24f;
-            CG_Text_Paint_Ext(52, 130, sx, .24f, colorWhite, label, 0, 0,
+            const float sx = width > available ? .20f*available/width : .20f;
+            CG_Text_Paint_Ext(52, 130, sx, .20f, colorWhite, label, 0, 0,
                               ITEM_TEXTSTYLE_SHADOWED, font);
         }
 	}
