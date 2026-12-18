@@ -5358,7 +5358,6 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 
 // Equipment belongs to the displayed snapshot (including followed players).
 static void CG_DrawPlayerEquipment(void) {
- if (!cg_althud.integer) return;
  const playerState_t *ps = &cg.snap->ps;
  const clientInfo_t *ci = &cgs.clientinfo[ps->clientNum];
  const float x = Ccg_WideX(SCREEN_WIDTH) - 90;
@@ -5476,9 +5475,9 @@ static void CG_DrawPlayerStatus( void ) {
 	
 	// Draw weapon icon and overheat bar
 	rect.x = Ccg_WideX(SCREEN_WIDTH) - 82;
-	rect.y = SCREEN_HEIGHT - (cg_althud.integer ? 48 : 56);
+	rect.y = SCREEN_HEIGHT - 48;
 	rect.w = 60;
-	rect.h = cg_althud.integer ? 24 : 32;
+	rect.h = 24;
 	CG_DrawWeapHeat( &rect, HUD_HORIZONTAL );
 	if( cg.mvTotalClients < 1 && cg_drawWeaponIconFlash.integer == 0 ) {
 		CG_DrawPlayerWeaponIcon(&rect, qtrue, ITEM_ALIGN_RIGHT, &colorWhite);
@@ -5616,9 +5615,9 @@ static void CG_DrawPlayerStats( void ) {
 	// Jaybird - Alternate Hud
 	if (cg_althud.integer == 0) {
         w = CG_Text_Width_Ext(str, .25f, 0, &cgs.media.limboFont1);
-        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-40-w, SCREEN_HEIGHT-64, .25f, .25f,
+        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-40-w, SCREEN_HEIGHT-82, .25f, .25f,
                          colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
-        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-38, SCREEN_HEIGHT-64, .2f, .2f,
+        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-38, SCREEN_HEIGHT-82, .2f, .2f,
                          colorWhite, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
     }
 	else {
