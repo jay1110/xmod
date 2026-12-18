@@ -214,7 +214,7 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Match the spectator header to the reference: team flag, class icon, colored name and two shadowed help lines.
+  - Match the Classic HUD spectator header to the reference with smaller text, team flag, class icon and two shadowed hints; retain the alternate HUD display.
   - Move the kill/popup feed lower with HUD clearance and drop shadows; retain the Classic font at a smaller size.
   - Show equipment icons in both HUD layouts, with separate health, equipment and weapon rows.
   - Compact the portrait-free Classic HUD; move health above the weapon and replace alternate-HUD rank text with available equipment icons.
@@ -516,7 +516,7 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
-  - Zuschaueranzeige an die Vorlage anpassen: Teamflagge, Klassensymbol, farbiger Name und zwei Hinweiszeilen mit Schatten.
+  - Classic-HUD-Zuschaueranzeige mit kleinerer Schrift, Teamflagge, Klassensymbol und zwei Schatten-Hinweisen an die Vorlage anpassen; alternative HUD-Anzeige beibehalten.
   - Kill-/Popup-Meldungen tiefer mit HUD-Abstand und Schlagschatten platzieren; Classic-Schriftart in kleinerer Größe beibehalten.
   - Ausrüstungssymbole in beiden HUD-Layouts mit getrennten Zeilen für Gesundheit, Ausrüstung und Waffe anzeigen.
   - Classic-HUD ohne Gesicht kompakter anordnen; Gesundheit über der Waffe und im alternativen HUD verfügbare Ausrüstung statt Rangtext anzeigen.
