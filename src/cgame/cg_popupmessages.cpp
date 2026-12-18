@@ -479,9 +479,11 @@ void CG_DrawPMItems(void) {
     if (cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] >= 0)
         y -= 20;
 
+    fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.limboFont2;
+    const float textScale = cg_uiStyle.integer ? .2f : .18f;
     // Match physical glyph proportions even if a client supplies unequal axis scales.
     const float pixelScaleX = cgs.screenXScale * (Ccg_Is43Screen() ? 1.f : cgs.r43da);
-    const float textScaleX = pixelScaleX > 0.f ? .2f * cgs.screenYScale / pixelScaleX : .2f;
+    const float textScaleX = pixelScaleX > 0.f ? textScale * cgs.screenYScale / pixelScaleX : textScale;
     pmListItem_t *item = cg_pmWaitingList;
     for (int i = 0; item && i < count; ++i) {
         const int fadeStart = item->time + CG_TimeForPopup(item->type) + PM_WAITTIME;
@@ -493,14 +495,14 @@ void CG_DrawPMItems(void) {
         vec4_t iconColor = {1.f, item->flag == 2 ? 0.f : 1.f, item->flag ? 0.f : 1.f, alpha};
         float x = 4;
         if (item->first[0]) {
-            CG_Text_Paint_Ext(x, y + 12, textScaleX, 0.2f, textColor, item->first, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.popupFont);
-            x += CG_Text_Width_Ext(item->first, textScaleX, 0, &cgs.media.popupFont) + 2;
+            CG_Text_Paint_Ext(x, y + 12, textScaleX, textScale, textColor, item->first, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+            x += CG_Text_Width_Ext(item->first, textScaleX, 0, font) + 2;
         }
         trap_R_SetColor(iconColor);
         const float width = item->first[0] && item->shader != cgs.media.pmImages[PM_DEATH] ? 2 * size : size;
         CG_DrawPic(x, y, width, size, item->shader);
         trap_R_SetColor(NULL);
-        CG_Text_Paint_Ext(x + width + 2, y + 12, textScaleX, 0.2f, textColor, item->message, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.popupFont);
+        CG_Text_Paint_Ext(x + width + 2, y + 12, textScaleX, textScale, textColor, item->message, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
         y -= size + 2;
         item = i == 0 ? cg_pmOldList : item->next;
     }
