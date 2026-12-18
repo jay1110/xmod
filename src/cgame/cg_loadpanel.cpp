@@ -282,7 +282,7 @@ static void drawMissionList(bool campaign, const char *title)
                        va("MISSION %d OF %d", cgs.currentCampaignMap + 1, count), 0);
 }
 
-static void drawServerRules(const char *info, float top)
+static int drawServerRules(const char *info, float top, bool measureOnly = false, float *height = NULL)
 {
     const bool lives = cgs.gametype != GT_WOLF_LMS &&
                        (atoi(Info_ValueForKey(info, "g_alliedmaxlives")) ||
@@ -298,19 +298,32 @@ static void drawServerRules(const char *info, float top)
         { "Weapon limits", bg_filter_hw, 546, restricted },
         { "PunkBuster", bg_filter_pb, 518, atoi(Info_ValueForKey(info, "sv_punkbuster")) != 0 }
     };
+    float rowHeight = 15.f;
+    if (cg_uiStyle.integer) {
+        for (const auto &rule : rules) {
+            if (!rule.enabled) continue;
+            const panelTextBox_t box = panelTextBox(rule.label, .16f, 77, 0);
+            rowHeight = max(rowHeight, box.ascent+box.descent+2.f);
+        }
+    }
     int slot = 0;
     for (const auto &rule : rules) {
         if (!rule.enabled) continue;
+        if (measureOnly) { ++slot; continue; }
         if (!cg_uiStyle.integer) {
             CG_DrawPic(cgs.wideXoffset + rule.classicX, 417, 16, 16, rule.icon);
             continue;
         }
         const float x = 526 + (slot % 3) * 96;
-        const float y = top + (slot / 3) * 15;
-        CG_DrawPic(panelX(x), panelY(y), 13 * panelScale(), 13 * panelScale(), rule.icon);
-        TCE_ModernText(x + 16, y + 11, .16f, 77, tceModernMuted, rule.label, 0);
+        const float y = top + (slot / 3) * rowHeight;
+        const panelTextBox_t box = panelTextBox(rule.label, .16f, 77, 0);
+        CG_DrawPic(panelX(x), panelY(y+(rowHeight-13.f)*.5f), 13*panelScale(), 13*panelScale(), rule.icon);
+        TCE_ModernText(x+16, y+(rowHeight-box.ascent-box.descent)*.5f+box.ascent,
+                       .16f, 77, tceModernMuted, rule.label, 0);
         ++slot;
     }
+    if (height) *height = ((slot+2)/3)*rowHeight;
+    return slot;
 }
 
 static void drawClassicLoadPanel(const char *info) {
@@ -338,6 +351,48 @@ static void drawClassicLoadPanel(const char *info) {
     CG_DrawPic(x + 80, 8, 20, 20, bg_pin);
 }
 
+static void drawModernServerInfo(const char *buffer, float extra) {
+    TCE_ModernPanel(509, 300, 319, 167+extra, .96f);
+    char host[MAX_INFO_VALUE];
+    Q_strncpyz(host, Info_ValueForKey(buffer, "sv_hostname"), sizeof(host));
+    if (!*host) Q_strncpyz(host, "ETHost", sizeof(host));
+    TCE_ModernText(526, 320, .18f, 56, tceModernAmber, "SERVER", 1);
+    TCE_ModernText(586, 320, .22f, 226, tceModernWhite, host, 1);
+    const panelTextBox_t caption = panelTextBox("SERVER", .18f, 56, 1);
+    const panelTextBox_t hostname = panelTextBox(host, .22f, 226, 1);
+    const char *motdLines[MAX_MOTDLINES];
+    int count = 0;
+    float ascent = 0.f, descent = 0.f;
+    for (int i=0; i<MAX_MOTDLINES; ++i) {
+        const char *motd = CG_ConfigString(CS_CUSTMOTD+i);
+        if (!*motd) continue;
+        motdLines[count++] = motd;
+        const panelTextBox_t box = panelTextBox(motd, .17f, 286, 0);
+        ascent=max(ascent, box.ascent); descent=max(descent, box.descent);
+    }
+    const char *stage = *cg.infoScreenText ? cg.infoScreenText : "Loading game assets";
+    int used=0, expected=0;
+    trap_GetHunkData(&used, &expected);
+    const float progress=TCE_ModernProgress(used, expected);
+    const char *detail=progress < 0 ? "Preparing assets" : va("%d%%", int(progress*100));
+    const panelLoadMeterLayout_t meter=panelLoadMeterLayout(stage, detail, extra);
+    float ruleHeight = 0.f;
+    drawServerRules(buffer, 0, true, &ruleHeight);
+    const float ruleTop = meter.top-4-ruleHeight;
+    const float firstBaseline = 320+max(caption.descent, hostname.descent)+2+ascent;
+    const float lineStep = max(10.5f, ascent+descent+2.f);
+    const int visible = firstBaseline+descent <= ruleTop-3
+        ? min(count, max(0, int((ruleTop-3-descent-firstBaseline)/lineStep)+1)) : 0;
+    for (int i=0; i<visible; ++i) {
+        char line[MAX_STRING_CHARS];
+        Q_strncpyz(line, motdLines[i], sizeof(line));
+        if (i==visible-1 && visible<count) Q_strcat(line, sizeof(line), "...");
+        TCE_ModernText(526, firstBaseline+i*lineStep, .17f, 286, tceModernMuted, line, 0);
+    }
+    drawServerRules(buffer, ruleTop);
+    TCE_LoadMeter(stage, progress, detail, extra);
+}
+
 static void drawModernLoadPanel(const char *buffer) {
     const bool campaign = cgs.gametype == GT_WOLF_CAMPAIGN && cgs.campaignInfoLoaded;
     const char *title = cgs.rawmapname;
@@ -355,30 +410,17 @@ static void drawModernLoadPanel(const char *buffer) {
     TCE_LoadMaps(bg_mappic);
     drawMissionList(campaign, title);
 
-    TCE_ModernPanel(24, 300, 475, 167, .96f);
+    const float extra = panelLowerExtraHeight();
+    TCE_ModernPanel(24, 300, 475, 167+extra, .96f);
     TCE_ModernText(38, 322, .19f, 446, tceModernAmber, "MISSION BRIEFING", 1);
     const char *description = campaign ? DC->descriptionForCampaign() :
                               cgs.gametype == GT_WOLF_LMS ? cgs.arenaData.lmsdescription : cgs.arenaData.description;
     char mission[MAX_STRING_CHARS];
     Q_strncpyz(mission, description ? description : "", sizeof(mission));
     for (char *ch = mission; *ch; ++ch) if (*ch == '*') *ch = '\n';
-    TCE_ModernParagraph(38, 343, .22f, 446, 14, 9, tceModernWhite, mission);
+    TCE_ModernParagraph(38, 343, .22f, 446, 14, 9, tceModernWhite, mission, 457+extra);
 
-    TCE_ModernPanel(509, 300, 319, 167, .96f);
-    TCE_ModernText(526, 320, .18f, 66, tceModernAmber, "SERVER", 1);
-    const char *host = Info_ValueForKey(buffer, "sv_hostname");
-    TCE_ModernText(586, 320, .22f, 226, tceModernWhite, *host ? host : "ETHost", 1);
-    int line = 0;
-    for (int i = 0; i < MAX_MOTDLINES; ++i) {
-        const char *motd = CG_ConfigString(CS_CUSTMOTD + i);
-        if (*motd) TCE_ModernText(526, 334 + line++ * 10.5f, .17f, 286, tceModernMuted, motd, 0);
-    }
-    drawServerRules(buffer, 338 + line * 9.f);
-    int used = 0, expected = 0;
-    trap_GetHunkData(&used, &expected);
-    const float progress = TCE_ModernProgress(used, expected);
-    TCE_LoadMeter(*cg.infoScreenText ? cg.infoScreenText : "Loading game assets", progress,
-                  progress < 0 ? "Preparing assets" : va("%d%%", int(progress * 100)));
+    drawModernServerInfo(buffer, extra);
 }
 
 void CG_DrawConnectScreen( qboolean interactive, qboolean forcerefresh ) {

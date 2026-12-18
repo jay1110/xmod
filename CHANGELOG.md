@@ -5,6 +5,7 @@
 Updated: 2026-12-17 Â· Unreleased
 
 - **Fixed:**
+  - Prevent low-resolution Modern loading-screen text overlap with measured line spacing and reserved server-rule/progress areas.
   - Use the original N!tmod helmet icon instead of a rendered helmet model.
   - Draw objective indicators behind the entire HUD and use one two-column Classic roster at every player count.
   - Fix documentation builds with UTF-8 server text, the NCS contents entry and cleanup of obsolete generated references.
@@ -309,6 +310,7 @@ Updated: 2026-12-17 Â· Unreleased
 Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
 
 - **Fixed:**
+  - Textüberlauf im modernen Ladebildschirm bei kleinen Auflösungen durch gemessene Zeilenabstände und reservierte Regel-/Fortschrittsbereiche verhindern.
   - Originales N!tmod-Helmsymbol statt eines gerenderten Helmmodells verwenden.
   - Zielindikatoren hinter der gesamten HUD zeichnen und die zweispaltige Classic-Spielerliste bei jeder Spielerzahl einheitlich darstellen.
   - Dokumentationsbuild mit UTF-8-Servertext, NCS-Inhaltsverzeichniseintrag und Bereinigung veralteter generierter Referenzen reparieren.

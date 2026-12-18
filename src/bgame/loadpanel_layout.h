@@ -25,23 +25,49 @@ static void TCE_ModernImage(const char *name,float x,float y,float w,float h) {
     loadPanelContext().drawHandlePic(panelX(x),panelY(y),w*panelScale(),h*panelScale(),trap_R_RegisterShaderNoMip(name));
 }
 // Match TCE2's eight physical pixel minimum for capital letters on a small window.
-static float panelReadableScale(float scale, const fontInfo_t *font) {
+static float panelReadableScale(float scale, const fontInfo_t *font, float minimumPixels = 8.f) {
     const float capital = font->glyphs['H'].top > 1 ? font->glyphs['H'].top - 1 : font->glyphs['H'].imageHeight;
     const float pixels = capital * font->glyphScale * panelScale() * loadPanelHeight() / 480.f;
-    return pixels > 0 && scale * pixels < 8 ? 8.f / pixels : scale;
+    return pixels > 0 && scale * pixels < minimumPixels ? minimumPixels / pixels : scale;
+}
+static float panelTextScale(float scale, float width, const char *text, int strong) {
+    fontInfo_t *font = strong ? &bg_loadscreenfont1 : &bg_loadscreenfont2;
+    scale = panelReadableScale(scale, font) * panelScale();
+    const int ink = loadPanelContext().textWidthExt(text, scale, 0, font);
+    if (ink > width*panelScale() && ink > 0) scale *= width*panelScale()/ink;
+    return scale;
+}
+struct panelTextBox_t { float ascent, descent; };
+static panelTextBox_t panelTextBox(const char *text, float scale, float width, int strong) {
+    const fontInfo_t *font = strong ? &bg_loadscreenfont1 : &bg_loadscreenfont2;
+    const float factor = panelTextScale(scale, width, text, strong)*font->glyphScale/panelScale();
+    panelTextBox_t box = {0, 0};
+    for (const char *c=text; *c;) {
+        if (Q_IsColorString(c)) { c+=2; continue; }
+        const glyphInfo_t &glyph = font->glyphs[(unsigned char)*c++];
+        box.ascent = max(box.ascent, glyph.top*factor);
+        box.descent = max(box.descent, (glyph.imageHeight-glyph.top)*factor);
+    }
+    return box;
+}
+// On narrow windows the centered design leaves unused space below the cards.
+static float panelLowerExtraHeight() {
+    const float scale = panelScale();
+    return scale > 0.f ? 240.f*(1.f-scale)/scale : 0.f;
 }
 static void TCE_ModernText(float x,float y,float scale,float width,float *color,const char *text,int strong) {
     fontInfo_t *font=strong?&bg_loadscreenfont1:&bg_loadscreenfont2;
-    scale = panelReadableScale(scale,font) * panelScale();
-    int ink=loadPanelContext().textWidthExt(text,scale,0,font);
-    if(ink>(width*panelScale())) scale*=(width*panelScale())/ink;
+    scale = panelTextScale(scale, width, text, strong);
     loadPanelContext().drawTextExt(panelX(x),panelY(y),scale,scale,color,text,0,0,0,font);
 }
-static void TCE_ModernParagraph(float x,float y,float scale,float width,float step,int lines,float *color,const char *text) {
+static float TCE_ModernParagraph(float x,float y,float scale,float width,float step,int lines,float *color,const char *text,float bottom = 0.f) {
     scale = panelReadableScale(scale,&bg_loadscreenfont2);
+    const panelTextBox_t paragraphBox=panelTextBox(text, scale, 1000000.f, 0);
+    step=max(step, paragraphBox.ascent+paragraphBox.descent+2.f);
     char buffer[MAX_STRING_CHARS];
     Q_strncpyz(buffer,text,sizeof(buffer));
     char *line=buffer;
+    float drawnBottom=y;
     while(*line && lines-->0) {
         char *end=line,*space=NULL;
         while(*end && *end!='\n') {
@@ -53,10 +79,15 @@ static void TCE_ModernParagraph(float x,float y,float scale,float width,float st
             ++end;
         }
         char saved=*end; *end=0;
+        const panelTextBox_t box = panelTextBox(line, scale, width, 0);
+        if (bottom > 0.f && y+box.descent > bottom) break;
         TCE_ModernText(x,y,scale,width,color,line,0);
+        drawnBottom=y+box.descent;
         if(!saved)break;
-        *end=saved; line=end+(*end==' ' || *end=='\n');y+=step;
+        *end=saved; line=end+(*end==' ' || *end=='\n');
+        y+=step;
     }
+    return drawnBottom;
 }
 static float TCE_ModernProgress(int used,int total) {
     return total>0?Com_Clamp(0,1,(float)used/total):-1;
@@ -90,9 +121,21 @@ static void TCE_LoadMaps(qhandle_t levelshot)
     TCE_ModernImage("gfx/loading/camp_map", theaterX, theaterY, theaterSize, theaterSize);
 }
 
-static void TCE_LoadMeter(const char *stage, float progress, const char *detail)
+struct panelLoadMeterLayout_t { float stage, bar, detail, top; };
+static panelLoadMeterLayout_t panelLoadMeterLayout(const char *stage, const char *detail, float offset) {
+    const panelTextBox_t stageBox=panelTextBox(stage, .22f, 282, 1);
+    const panelTextBox_t detailBox=panelTextBox(detail, .16f, 286, 0);
+    panelLoadMeterLayout_t layout;
+    layout.detail=min(457+offset, 467+offset-detailBox.descent-2);
+    layout.bar=min(440+offset, layout.detail-detailBox.ascent-7);
+    layout.stage=min(432+offset, layout.bar-stageBox.descent-3);
+    layout.top=layout.stage-stageBox.ascent;
+    return layout;
+}
+static void TCE_LoadMeter(const char *stage, float progress, const char *detail, float offset = 0.f)
 {
-    TCE_ModernText(526, 432, .22f, 282, tceModernWhite, stage, 1);
-    TCE_ModernBar(526, 440, 286, 4, progress, trap_Milliseconds());
-    TCE_ModernText(526, 457, .16f, 286, tceModernMuted, detail, 0);
+    const panelLoadMeterLayout_t layout=panelLoadMeterLayout(stage, detail, offset);
+    TCE_ModernText(526, layout.stage, .22f, 282, tceModernWhite, stage, 1);
+    TCE_ModernBar(526, layout.bar, 286, 4, progress, trap_Milliseconds());
+    TCE_ModernText(526, layout.detail, .16f, 286, tceModernMuted, detail, 0);
 }

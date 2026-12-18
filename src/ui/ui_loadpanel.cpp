@@ -194,18 +194,28 @@ static void UI_DrawModernLoadPanel(qboolean ownerdraw)
     Com_sprintf(image, sizeof(image), "levelshots/%s", *map ? map : "unknownmap");
     TCE_LoadMaps(trap_R_RegisterShaderNoMip(image));
     TCE_ModernText(586, 100, .18f, 226, tceModernAmber, "SERVER CONNECTION", 1);
-    TCE_ModernParagraph(586, 127, .25f, 226, 17, 3, tceModernWhite, state.servername);
-    TCE_ModernParagraph(586, 185, .20f, 226, 14, 7, tceModernMuted, motd);
+    const float serverBottom=TCE_ModernParagraph(586, 127, .25f, 226, 17, 3, tceModernWhite, state.servername, 170);
+    const float motdBaseline=max(185.f, serverBottom+4+panelTextBox(motd, .20f, 100000.f, 0).ascent);
+    TCE_ModernParagraph(586, motdBaseline, .20f, 226, 14, 7, tceModernMuted, motd, 280);
 
     TCE_ModernPanel(24, 300, 804, transferHeight, .96f);
-    TCE_ModernText(38, 322, .18f, 459, tceModernAmber,
-                   *summary ? "CONTENT DOWNLOAD" : "CONNECTION STATUS", 1);
-    TCE_ModernText(38, 347, .25f, 459, tceModernWhite, status, 1);
-    if (haveMessage || *summary)
-        TCE_ModernParagraph(38, 368, .20f, 460, 13, 5, tceModernMuted,
-                            haveMessage ? state.messageString : summary);
+    const char *connectionHeading=*summary ? "CONTENT DOWNLOAD" : "CONNECTION STATUS";
+    const panelTextBox_t headingBox=panelTextBox(connectionHeading, .18f, 459, 1);
+    const panelTextBox_t statusBox=panelTextBox(status, .25f, 459, 1);
+    const float headingBaseline=max(322.f, 302+headingBox.ascent);
+    const float statusBaseline=max(347.f, headingBaseline+headingBox.descent+3+statusBox.ascent);
+    TCE_ModernText(38, headingBaseline, .18f, 459, tceModernAmber, connectionHeading, 1);
+    TCE_ModernText(38, statusBaseline, .25f, 459, tceModernWhite, status, 1);
+    if (haveMessage || *summary) {
+        const char *message=haveMessage ? state.messageString : summary;
+        const float baseline=max(368.f, statusBaseline+statusBox.descent+4+
+                                   panelTextBox(message, .20f, 100000.f, 0).ascent);
+        TCE_ModernParagraph(38, baseline, .20f, 460, 13, 5, tceModernMuted,
+                            message, 290+transferHeight);
+    }
     TCE_ModernBar(526, 323, 286, 4, progress, trap_Milliseconds());
-    TCE_ModernText(526, 347, .17f, 286, tceModernMuted, "ESC / cancel connection", 0);
+    const float cancelBaseline=max(347.f, 330+panelTextBox("ESC / cancel connection", .17f, 286, 0).ascent);
+    TCE_ModernText(526, cancelBaseline, .17f, 286, tceModernMuted, "ESC / cancel connection", 0);
 
 }
 
