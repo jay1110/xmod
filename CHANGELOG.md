@@ -214,6 +214,7 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Move the kill/popup feed slightly lower, retaining clearance above the lower HUD.
   - Show equipment icons in both HUD layouts, with separate health, equipment and weapon rows.
   - Compact the portrait-free Classic HUD; move health above the weapon and replace alternate-HUD rank text with available equipment icons.
   - Refresh FPS and ping once per second; refresh speed and its displayed maximum no faster than once per second while preserving per-frame peak tracking.
@@ -514,6 +515,7 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Kill-/Popup-Meldungen etwas tiefer mit Abstand zur unteren HUD platzieren.
   - Ausrüstungssymbole in beiden HUD-Layouts mit getrennten Zeilen für Gesundheit, Ausrüstung und Waffe anzeigen.
   - Classic-HUD ohne Gesicht kompakter anordnen; Gesundheit über der Waffe und im alternativen HUD verfügbare Ausrüstung statt Rangtext anzeigen.
   - FPS und Ping sekündlich aktualisieren; Geschwindigkeit und angezeigtes Maximum höchstens sekündlich erneuern und Spitzenwerte weiterhin pro Frame erfassen.

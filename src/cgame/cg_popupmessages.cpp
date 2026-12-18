@@ -474,7 +474,8 @@ void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t
 void CG_DrawPMItems(void) {
     const int count = CG_PopupNumPopups();
     const int size = cg_drawSmallPopupIcons.integer ? PM_ICON_SIZE_SMALL : PM_ICON_SIZE_NORMAL;
-    float y = cg_drawSmallPopupIcons.integer ? 324.f : 320.f;
+    // Lower the feed while keeping its bottom edge above the status HUD.
+    float y = cg_drawSmallPopupIcons.integer ? 348.f : 344.f;
     if (cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] >= 0)
         y -= 20;
 
