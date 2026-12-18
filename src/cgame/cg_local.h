@@ -1834,6 +1834,7 @@ typedef struct {
 	fontInfo_t		hudAmmoFont;
 	fontInfo_t        roundStatsFont;
 	fontInfo_t popupFont;
+	fontInfo_t spectatorFont;
 	fontInfo_t		limboFont1;
 	fontInfo_t		limboFont1_lo;
 	fontInfo_t		limboFont2;	

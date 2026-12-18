@@ -782,6 +782,7 @@ static void CG_RegisterStyleFonts() {
 	// Keep right-side HUD typography identical in Classic and Modern.
 	trap_R_RegisterFont("tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.roundStatsFont);
 	trap_R_RegisterFont("tce2_ui/Barlow-SemiBold", 30, &cgs.media.popupFont);
+	trap_R_RegisterFont("courbd", 30, &cgs.media.spectatorFont);
 }
 
 /*

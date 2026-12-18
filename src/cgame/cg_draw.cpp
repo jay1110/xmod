@@ -3676,7 +3676,6 @@ CG_DrawSpectatorMessage
 */
 static void CG_DrawSpectatorMessage( void ) {
 	const char *str, *str2;
-	float x, y;
 	static int lastconfigGet = 0;
 
 	if ( !cg_descriptiveText.integer )
@@ -3691,31 +3690,21 @@ static void CG_DrawSpectatorMessage( void ) {
 		lastconfigGet = cg.time;
 	}
 
-	x = (cg.snap->ps.pm_flags & PMF_LIMBO) ? 170 : 80;
-	y = 408;
-
-	y -= 2 * TINYCHAR_HEIGHT;
-
 	str2 = BindingFromName( "openlimbomenu" );
 	if ( !Q_stricmp( str2, "(openlimbomenu)" ) ) {
 		str2 = "ESCAPE";
 	}
 	str = va( CG_TranslateString( "Press %s to open Limbo Menu" ), str2 );
-    drawHudHint(8, 154, str, colorWhite, 0);
+    CG_Text_Paint_Ext(8, 154, .30f, .30f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.spectatorFont);
 
 	str2 = BindingFromName( "+attack" );
 	str = va( CG_TranslateString( "Press %s to follow next player" ), str2 );
-	drawHudHint(8, 166, str, colorWhite, 0);
-
-	str2 = BindingFromName( "+attack2" );
-	str = va( CG_TranslateString( "Press %s to follow previous player" ), str2 );
-	drawHudHint(8, 178, str, colorWhite, 0);
+    CG_Text_Paint_Ext(8, 166, .30f, .30f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.spectatorFont);
 
 #ifdef MV_SUPPORT
 	str2 = BindingFromName( "mvactivate" );
 	str = va( CG_TranslateString( "- Press %s to %s multiview mode" ), str2, ((cg.mvTotalClients > 0) ? "disable" : "activate") );
-	drawHudHint(x, y, str, colorWhite, 0);
-	y += TINYCHAR_HEIGHT;
+	CG_Text_Paint_Ext(8, 178, .30f, .30f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.spectatorFont);
 #endif
 }
 
@@ -3845,11 +3834,23 @@ static qboolean CG_DrawFollow(void)
 
 			drawHudHint(INFOTEXT_STARTX, 130, deploytime, colorWhite, 80, qfalse);
 		}
-	} else {
-		CG_DrawStringExt( INFOTEXT_STARTX, 118, va("^7Following %s %s ^7[%s]",
-					cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_ALLIES ? rankNames_Allies[cgs.clientinfo[cg.snap->ps.clientNum].rank] : rankNames_Axis[cgs.clientinfo[cg.snap->ps.clientNum].rank],
-					cgs.clientinfo[cg.snap->ps.clientNum].name, BG_ClassnameForNumber(cgs.clientinfo[cg.snap->ps.clientNum].cls)),
-					colorWhite, qfalse, qtrue, /*BIGCHAR_WIDTH/2*/TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0);
+    } else {
+        const int subject = cg.snap->ps.clientNum;
+        if (subject >= 0 && subject < MAX_CLIENTS && cgs.clientinfo[subject].infoValid) {
+            const clientInfo_t *ci = &cgs.clientinfo[subject];
+            const int rank = max(0, min(ci->rank, NUM_EXPERIENCE_LEVELS-1));
+            trap_R_SetColor(NULL);
+            CG_DrawPic(8, 116, 22, 16, ci->team == TEAM_ALLIES ? cgs.media.alliedFlag : cgs.media.axisFlag);
+            if (ci->cls >= PC_SOLDIER && ci->cls < NUM_PLAYER_CLASSES)
+                CG_DrawPic(32, 116, 16, 16, cgs.media.limboClassButtons[ci->cls]);
+            const char *rankName = ci->team == TEAM_ALLIES ? rankNames_Allies[rank] : rankNames_Axis[rank];
+            const char *label = va("^7%s %s ^3%s", CG_TranslateString("Following"), rankName, ci->name);
+            const float width = CG_Text_Width_Ext(label, .30f, 0, &cgs.media.spectatorFont);
+            const float available = Ccg_WideX(SCREEN_WIDTH)-60;
+            const float sx = width > available ? .30f*available/width : .30f;
+            CG_Text_Paint_Ext(52, 130, sx, .30f, colorWhite, label, 0, 0,
+                              ITEM_TEXTSTYLE_SHADOWED, &cgs.media.spectatorFont);
+        }
 	}
 
 	return(qtrue);
