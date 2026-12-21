@@ -1,3 +1,5 @@
+#include "hud_editor.h"
+#include "hud_runtime.h"
 #include <bgame/impl.h> 
 
 int CG_DrawField (int x, int y, int width, int value, int charWidth, int charHeight, qboolean dodrawpic, qboolean leftAlign );		// NERVE - SMF
@@ -402,6 +404,7 @@ CG_DrawCursorHints
 ==============
 */
 void CG_DrawCursorhint(rectDef_t *rect) {
+    XmodHud::ComponentScope hudScope("cursor_hint");
 	float		*color;
 	qhandle_t	icon, icon2 = 0;
 	float		scale, halfscale;
@@ -618,7 +621,20 @@ void CG_DrawCursorhint(rectDef_t *rect) {
 		} else {
 			Vector4Set(color, 0, 0, 1, 0.5f);
 		}
-		CG_FilledBar(rect->x, rect->y + rect->h + 4, rect->w, 8, color, NULL, NULL, (float)cg.cursorHintValue/255.0f, 0);
+        // The bar keeps its original location unless the profile repositions it.
+        const float fraction=Com_Clamp(0.f,1.f,cg.cursorHintValue/255.f);
+        const auto &hud=XmodHud::ActiveProfile();
+        if(hud.items[XmodHud::FindComponent("cursor_bar")].visible){
+            XmodHud::ComponentScope bar("cursor_bar");
+            XmodHud::SetCaptureHint("cursor_bar",{rect->x,rect->y+rect->h+4,rect->w,8});
+            CG_FilledBar(rect->x,rect->y+rect->h+4,rect->w,8,color,NULL,NULL,fraction,0);
+        }
+        const auto &label=hud.items[XmodHud::FindComponent("cursor_text")];
+        if(label.visible){
+            XmodHud::ComponentScope text("cursor_text");
+            CG_DrawHudText(rect->x+rect->w+3,rect->y+rect->h-12,
+                va(label.style&1?"%d%%":"%d",int(fraction*100+.5f)),.18f,colorWhite,qtrue);
+        }
 	}
 
 }
@@ -652,6 +668,7 @@ CG_DrawWeapStability
 ==============
 */
 void CG_DrawWeapStability( rectDef_t *rect ) {
+    XmodHud::ComponentScope hudScope("weapon_stability");
 	vec4_t goodColor = {0, 1, 0, 0.5f}, badColor = {1, 0, 0, 0.5f};
 
 	if(!cg_drawSpreadScale.integer)
@@ -684,6 +701,7 @@ CG_DrawWeapHeat
 ==============
 */
 void CG_DrawWeapHeat(rectDef_t *rect, int align) {
+    XmodHud::ComponentScope hudScope("weapon_heat");
 	vec4_t	color = {1, 0, 0, 0.2f}, color2 = {1, 0, 0, 0.5f};
 	int flags = 0;
 
@@ -722,6 +740,9 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 }
 
 void CG_MouseEvent(int x, int y) {
+    if(XmodHud::EditorActive()) {
+        XmodHud::EditorMouseDelta(x,y);return;
+    }
 	// Widescreen cursor bounds: use expanded width for proper limbopanel/debriefing interaction
 	int maxCursorX = (int)Ccg_WideX(640);
 	
@@ -794,7 +815,15 @@ CG_EventHandling
 */
 void CG_EventHandling( int type, qboolean fForced )
 {
-	const bool intermission = cg.snap && cg.snap->ps.pm_type == PM_INTERMISSION;
+	// Original clients route Escape here before CG_KeyEvent. Keep the editor's
+	// field/drag/unsaved-change handling instead of silently discarding edits.
+	if(XmodHud::EditorActive() && type==CGAME_EVENT_NONE && !cg.demoPlayback){
+		XmodHud::EditorKey(K_ESCAPE,true);
+		if(XmodHud::EditorActive())trap_Key_SetCatcher(trap_Key_GetCatcher()|KEYCATCH_CGAME);
+		return;
+	}
+	if(XmodHud::EditorActive() && type!=CGAME_EVENT_HUDEDITOR)XmodHud::EditorInterrupted();
+    const bool intermission = cg.snap && cg.snap->ps.pm_type == PM_INTERMISSION;
 	if (intermission && (type == CGAME_EVENT_GAMEVIEW || type == CGAME_EVENT_CAMPAIGNBREIFING))
 		return;
 
@@ -803,7 +832,7 @@ void CG_EventHandling( int type, qboolean fForced )
 	}
 
 	if( type != CGAME_EVENT_NONE ) {
-		trap_Cvar_Set( "cl_bypassMouseInput", 0 );
+		trap_Cvar_Set( "cl_bypassMouseInput", "0" );
 	}
 
 	switch( type ) {
@@ -861,7 +890,7 @@ void CG_EventHandling( int type, qboolean fForced )
 	}
 
 
-	cgs.eventHandling = (qboolean)type;
+	cgs.eventHandling = type;
 
 	if(type == CGAME_EVENT_NONE) {
 		trap_Key_SetCatcher(trap_Key_GetCatcher() & ~KEYCATCH_CGAME);
@@ -887,6 +916,7 @@ void CG_EventHandling( int type, qboolean fForced )
 }
 
 void CG_KeyEvent(int key, qboolean down) {
+    if(XmodHud::EditorActive()){XmodHud::EditorKey(key,down!=0);return;}
 	switch(cgs.eventHandling) {
 		// Demos get their own keys
 		case CGAME_EVENT_DEMO:

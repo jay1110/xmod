@@ -67,12 +67,12 @@ jobs:
       - name: Build cgame and ui (Windows 32-bit Release)
         run: |
           # Build only cgame and ui modules (client-side)
-          make PLATFORM=mingw VARIANT=release all MODULES="src/lua src/sqlite3 src/base src/cgame src/ui"
+          make PLATFORM=mingw VARIANT=release all MODULES="src/lua src/sqlite3 src/jsoncpp src/base src/cgame src/ui"
       
       - name: Build cgame and ui (Windows 64-bit Release)
         run: |
           # Build only cgame and ui modules (client-side)
-          make PLATFORM=mingw64 VARIANT=release all MODULES="src/lua src/sqlite3 src/base src/cgame src/ui"
+          make PLATFORM=mingw64 VARIANT=release all MODULES="src/lua src/sqlite3 src/jsoncpp src/base src/cgame src/ui"
       
       - name: Upload Windows 32-bit cgame/ui
         uses: actions/upload-artifact@v7

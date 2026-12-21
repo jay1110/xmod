@@ -135,10 +135,11 @@ static bool CG_ScissorPointIsCulled( vec2_t vec, mapScissor_t *scissor, float to
 ///////////////////////////////////////////////////////////////////////////////
 
 // calculate the scaled (zoomed) yet unshifted coordinate for each map entity within the automap
-static void CG_TransformAutomapEntity( void )
+static float transformedMapSize;
+static void CG_TransformAutomapEntity(float zoomScale=1.f)
 {
     float width = 100.0f;
-    float zoomFactor = cg_mapZoom.value;
+    float zoomFactor = max(1.f,cg_mapZoom.value*zoomScale);
 
     // Alternate HUD adjustments
     if (cg_althud.integer) {
@@ -146,6 +147,7 @@ static void CG_TransformAutomapEntity( void )
         width *= CM_ALT_SCALE;
     }
 
+    transformedMapSize=width*zoomFactor;
     for (mapEntList_t::const_iterator i = mapEntities.begin(); i != mapEntities.end(); i++) {
 		mapEntityData_t* mEnt = *i;
 
@@ -1589,7 +1591,7 @@ void CG_DrawExpandedAutoMap( void ) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void CG_DrawAutoMap( void ) {
+void CG_DrawAutoMap(float zoomScale) {
 	float x, y, w, h;
 	mapScissor_t mapScissor;
 	vec2_t automapTransformed;
@@ -1644,11 +1646,12 @@ void CG_DrawAutoMap( void ) {
 	mapScissor.circular = qtrue;
 
 
-	mapScissor.zoomFactor = cg_mapZoom.value;
+	mapScissor.zoomFactor = max(1.f,cg_mapZoom.value*zoomScale);
 
 	if (cg_althud.integer)
 		mapScissor.zoomFactor = max(mapScissor.zoomFactor * CM_ALT_SCALE, 1.0f);
 
+	if(transformedMapSize!=w*mapScissor.zoomFactor)CG_TransformAutomapEntity(zoomScale);
 	mapScissor.tl[0] = mapScissor.tl[1] = 0;
 	mapScissor.br[0] = mapScissor.br[1] = -1;
 

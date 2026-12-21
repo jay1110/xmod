@@ -5,7 +5,7 @@
 #define WINDOW_X 0
 #define WINDOW_Y 0
 #define WINDOW_WIDTH 640
-#define WINDOW_HEIGHT 105
+#define WINDOW_HEIGHT 134
 #define GROUP_NAME		"grpXmod"
 
 // Macros //
@@ -49,4 +49,51 @@ menuDef {
 	BUTTON( 168, 71.25, 148, 24, "Dev-Server", 0.195, 15.75, close xmod_options ; open xmod_devserver )
 	BUTTON( 324, 71.25, 148, 24, "Discord", 0.195, 15.75, close xmod_options ; open xmod_discord )
 	BUTTON( 480, 71.25, 148, 24, "BACK", 0.195, 15.75, close xmod_options ; open ingame_main )
+    BUTTON( 12, 100, 304, 24, "HUD EDITOR", .195, 15.75, uiScript hudEditor )
+    BUTTON( 324, 100, 304, 24, "HUD EDITOR KEY", .195, 15.75, close xmod_options ; open xmod_hud_controls )
+}
+
+#undef WINDOW_WIDTH
+#undef WINDOW_HEIGHT
+#define WINDOW_WIDTH 320
+#define WINDOW_HEIGHT 154
+menuDef {
+    name "xmod_hud_controls"
+    visible 0
+    fullscreen 0
+    rect 16 16 WINDOW_WIDTH WINDOW_HEIGHT
+    style WINDOW_STYLE_FILLED
+    onOpen { uiScript loadControls }
+    onESC { close xmod_hud_controls ; open xmod_options }
+    WINDOW_FUI( "HUD EDITOR", 90 )
+    itemDef {
+        name "hudEditorHelp"
+        rect 8 34 304 18
+        type ITEM_TYPE_TEXT
+        text "The editor is available in-game or in a demo."
+        textfont UI_FONT_COURBD_21
+        textscale .18
+        textaligny 12
+        forecolor .88 .92 .95 1
+        visible 1
+        decoration
+    }
+    itemDef {
+        name "hudEditorBinding"
+        rect 8 60 304 18
+        type ITEM_TYPE_BIND
+        text "Toggle HUD editor:"
+        textfont UI_FONT_COURBD_21
+        textscale .2
+        textalign ITEM_ALIGN_RIGHT
+        textalignx 152
+        textaligny 13
+        forecolor .88 .92 .95 1
+        cvar "edithud"
+        visible 1
+        tooltip "Choose a key; existing bindings are not changed automatically."
+    }
+    BUTTON( 8, 96, 148, 22, "APPLY KEY", .22, 14, uiScript saveControls ; close xmod_hud_controls ; open xmod_options )
+    BUTTON( 164, 96, 148, 22, "CANCEL", .22, 14, uiScript loadControls ; close xmod_hud_controls ; open xmod_options )
+    BUTTON( 8, 126, 304, 20, "OPEN HUD EDITOR", .22, 13, uiScript hudEditor )
 }

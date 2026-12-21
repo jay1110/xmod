@@ -789,6 +789,7 @@ typedef struct {
 	int			clientNum;
 	int			xp;
 	int			xpChangeTime;
+    int hudXpGain;
 
 	qboolean	demoPlayback;
 	qboolean	demoWallHack;		// demo wallhack: glow players through walls
@@ -2123,7 +2124,7 @@ typedef struct {
 
 	int cursorX;
 	int cursorY;
-	qboolean eventHandling;
+	int eventHandling; // cgameEvent_t values; not a boolean
 	qboolean mouseCaptured;
 	qboolean sizingHud;
 	void *capturedItem;
@@ -3098,7 +3099,7 @@ qboolean CG_DrawScoreboard( void );
 void CG_TransformToCommandMapCoord( float *coord_x, float *coord_y );
 
 //qboolean CG_DrawCommandMap( void );
-void CG_DrawAutoMap( void );
+void CG_DrawAutoMap(float zoomScale);
 
 qboolean CG_DrawLimboMenu( void );
 qboolean CG_DrawObjectivePanel( void );

@@ -1772,24 +1772,26 @@ void CG_SpeakerEditorDraw( void )
 							0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont2 );
 		}
 
-		// render crosshair
+		// A hidden crosshair uses -1, which cannot index a shader array.
+		if (cg_drawCrosshair.integer >= 0) {
+			// render crosshair
 
-		x = cg_crosshairX.integer;
-		y = cg_crosshairY.integer;
-		w = h = cg_crosshairSize.value;
+			x = cg_crosshairX.integer;
+			y = cg_crosshairY.integer;
+			w = h = cg_crosshairSize.value;
 
-		CG_AdjustFrom640( &x, &y, &w, &h );
+			CG_AdjustFrom640( &x, &y, &w, &h );
 
-		trap_R_DrawStretchPic( x + 0.5 * (cg.refdef_current->width - w),
-							   y + 0.5 * (cg.refdef_current->height - h),
-							   w, h, 0, 0, 1, 1, cgs.media.crosshairShader[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] );
-
-		if( cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] ) {
 			trap_R_DrawStretchPic( x + 0.5 * (cg.refdef_current->width - w),
 								   y + 0.5 * (cg.refdef_current->height - h),
-								   w, h, 0, 0, 1, 1, cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] );
-		}
+								   w, h, 0, 0, 1, 1, cgs.media.crosshairShader[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] );
 
+			if( cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] ) {
+				trap_R_DrawStretchPic( x + 0.5 * (cg.refdef_current->width - w),
+									   y + 0.5 * (cg.refdef_current->height - h),
+									   w, h, 0, 0, 1, 1, cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] );
+			}
+		}
 
 		if( editSpeaker ) {
 			// render interface

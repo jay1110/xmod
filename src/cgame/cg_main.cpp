@@ -5,6 +5,8 @@
  *
 */
 
+#include "hud_profile.h"
+#include "hud_editor.h"
 #include <bgame/impl.h>
 #include <cgame/client_command_transport.h>
 #include <bgame/sound_status.h>
@@ -79,7 +81,7 @@ vmMain( int cmd,
 	case CG_CHECKEXECKEY:
 		return CG_CheckExecKey( arg0 );
 	case CG_WANTSBINDKEYS:
-		return (g_waitingForKey && g_bindItem) ? qtrue : qfalse;
+		return XmodHud::EditorActive() || (g_waitingForKey && g_bindItem) ? qtrue : qfalse;
 	case CG_MESSAGERECEIVED:
 		// JXAC: Handle binary messages from server
 		jxac::Client::handleBinaryMessage( (const char*)arg0, arg1 );
@@ -609,6 +611,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_obituaryLocation,	"cg_obituaryLocation",	"0",	CVAR_ARCHIVE },
 	{ &cg_obituaryFilter,	"cg_obituaryFilter",	"0",	CVAR_ARCHIVE },
 	{ &cg_uiStyle, "cg_uiStyle", "1", CVAR_ARCHIVE },
+    { nullptr, "cg_hudProfile", "", CVAR_ARCHIVE },
 	{ &cg_limboLayout, "cg_limboLayout", "1", CVAR_ARCHIVE },
 	{ &cg_althud,			"cg_althud",			"1",	CVAR_ARCHIVE },
 	{ &cg_pmblock,			"cg_pmblock",			"0",	CVAR_ARCHIVE },
@@ -859,6 +862,7 @@ void CG_UpdateCvars( void ) {
         }
     }
 
+    XmodHud::SyncVisibility();
     // Send any relevent updates
     if (needClientFlagsUpdated)
         CG_setClientFlags();
@@ -3418,6 +3422,8 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
     if (cvars::cl_rate.ivalue >= 25000)
         cg.allowIncrease = qtrue;
     CG_AdjustRate();
+    XmodHud::InitializeRuntime();
+    XmodHud::StartupProfile();
 }
 
 void CG_UpdateUIRules(bool clear) {
@@ -3442,6 +3448,7 @@ Called before every level change or subsystem restart
 =================
 */
 void CG_Shutdown( void ) {
+    XmodHud::EditorInterrupted();
     CG_LimboPanel_UpdateUI(false);
     CG_UpdateUIRules(true);
     if (!cgs.localServer) trap_Cvar_Set("g_voteFlags", "0");
@@ -3477,6 +3484,7 @@ void CG_Shutdown( void ) {
 }
 
 qboolean CG_CheckExecKey( int key ) {
+    if(XmodHud::EditorActive())return qtrue;
 	if( !cg.showFireteamMenu ) {
 		return qfalse;
 	}
@@ -3512,7 +3520,8 @@ qboolean CG_Cvar_ClampInt( const char *name, vmCvar_t *vmCvar, int min, int max 
 
 		trap_Cvar_Set( name, vmCvar->string );
 		return qtrue;
-	}
+
+}
 
 	return qfalse;
 }

@@ -12,7 +12,7 @@ $(MODULE.CGAME.objs.pch): $(BUILD/)cgame/%.o: $(PROJECT/)src/%.cpp
 	$(call CXX.fnCompilePch,$<,$@,bgame/impl.h,$(MODULE.CGAME.pchs))
 
 $(MODULE.CGAME.so): $(CXX.libstdcxx.DEPS)
-$(MODULE.CGAME.so): $(MODULE.CGAME.objs.pch) $(MODULE.LUA.a) $(MODULE.BASE.a)
+$(MODULE.CGAME.so): $(MODULE.CGAME.objs.pch) $(MODULE.LUA.a) $(MODULE.BASE.a) $(MODULE.JSONCPP.a)
 	$(call CXX.fnLinkSo,$@,$^)
 	$(call CXX.fnStrip,$@)
 	$(OSX.bundle)

@@ -105,6 +105,9 @@ foreach(module game cgame ui)
         target_link_libraries(game PRIVATE game_dependencies)
     else()
         target_link_libraries(${module} PRIVATE base lua sqlite3 ws2_32 iphlpapi advapi32)
+        if(module STREQUAL "cgame")
+            target_link_libraries(${module} PRIVATE jsoncpp)
+        endif()
     endif()
     set_target_properties(${module} PROPERTIES
         OUTPUT_NAME "${module_name}_mp_${module_arch}"

@@ -1,7 +1,12 @@
 // cg_draw.c -- draw all of the graphical elements during
 // active (after loading) gameplay
 
-#include <bgame/impl.h> 
+#include "hud_runtime.h"
+#include "hud_stats_metrics.h"
+#include "hud_editor.h"
+#include "hud_paint.h"
+#include <bgame/impl.h>
+#include "hud_layout.h"
 
 #define STATUSBARHEIGHT 452
 char* BindingFromName(const char *cvar);
@@ -168,6 +173,7 @@ void CG_Text_Paint_Centred_Ext( float x, float y, float scalex, float scaley, ve
 }
 
 void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t color, const char *text, float adjust, int limit, int style, fontInfo_t* font ) {
+	XmodHud::PaintScope textPass(XmodHud::PaintRole::Text);
 	int len, count;
 	vec4_t newColor;
 	glyphInfo_t *glyph;
@@ -199,6 +205,7 @@ void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t col
 			} else {
 				float yadj = scaley * glyph->top;
 				if (style == ITEM_TEXTSTYLE_SHADOWED || style == ITEM_TEXTSTYLE_SHADOWEDMORE) {
+					XmodHud::PaintScope shadowPass(XmodHud::PaintRole::Shadow);
 					int ofs = style == ITEM_TEXTSTYLE_SHADOWED ? 1 : 2;
 					colorBlack[3] = newColor[3];
 					trap_R_SetColor( colorBlack );
@@ -264,10 +271,12 @@ static void CG_DrawCrosshairLabel(const char *text, vec4_t color, qboolean force
 }
 
 static void CG_DrawCrosshairMeter(float fraction, vec4_t color, vec4_t background) {
+    XmodHud::ComponentScope meterScope("crosshair_bar");
+    XmodHud::ObserveBar(Com_Clamp(0.f,1.f,fraction));
     const float x = Ccg_WideX(SCREEN_WIDTH)*.5f - 45.f;
     const float y = 184.f;
     fraction = Com_Clamp(0.f, 1.f, fraction);
-    if (!cg_uiStyle.integer) {
+    if (!cg_uiStyle.integer||XmodHud::CustomBarFlags(-1)>=0) {
         CG_FilledBar(x, y, 90, 6, color, NULL, background, fraction, 16);
     } else {
         vec4_t track, border;
@@ -711,6 +720,7 @@ CG_DrawSnapshot
 ==================
 */
 static float CG_DrawSnapshot( float y ) {
+    XmodHud::ComponentScope hudScope("snapshot");
 	char		*s;
 	int			w;
 
@@ -736,8 +746,22 @@ static int hudFpsPrevious = -1;
 static int hudFpsFrames = 0;
 static int hudFpsValue = -1;
 
+// A local diagnostic, deliberately independent of the FPS widget's visibility.
+static int hudProbeStart=-1,hudProbeFrames=0;
+void CG_HudPerfProbe(){
+    const int now=trap_Milliseconds();
+    if(hudProbeStart>=0 && now>hudProbeStart){
+        CG_Printf("[skipnotify]HUD benchmark: %d frames in %d ms (%.1f FPS)\n",
+                  hudProbeFrames,now-hudProbeStart,1000.0*hudProbeFrames/(now-hudProbeStart));
+        hudProbeStart=-1;
+    }else{
+        hudProbeFrames=0;hudProbeStart=now;
+        CG_Printf("[skipnotify]HUD benchmark started. Run hudedit perf again to finish.\n");
+    }
+}
 // Sample every rendered frame, including frames where these boxes are hidden.
 void CG_UpdateHudFrameRate() {
+    if(hudProbeStart>=0)++hudProbeFrames;
     const int now = trap_Milliseconds();
     if (hudFpsStart < 0 || now < hudFpsPrevious) {
         hudFpsStart = now;
@@ -755,8 +779,14 @@ void CG_UpdateHudFrameRate() {
     hudFpsPrevious = now;
 }
 
+static int WidgetStyle(const char *id,int fallback=0){
+    int i=XmodHud::FindComponent(id);
+    return i<0||XmodHud::ActiveProfile().items[i].style<0?fallback:XmodHud::ActiveProfile().items[i].style;
+}
 static float CG_DrawFPS(float y) {
-    const char* text = hudFpsValue < 0 ? "-- FPS" : va("%i FPS", hudFpsValue);
+    XmodHud::ComponentScope hudScope("fps");
+    const bool suffix=(WidgetStyle("fps",1)&1)!=0;
+    const char* text = hudFpsValue < 0 ? (suffix?"-- FPS":"--") : va(suffix?"%i FPS":"%i", hudFpsValue);
     const int width = CG_Text_Width_Ext(text, .19f, 0, &cgs.media.roundStatsFont);
     vec4_t background, border;
     vec4_t color = { .625f, .625f, .6f, 1.f };
@@ -775,6 +805,7 @@ CG_DrawPing
 ==================
 */
 static float CG_DrawPing( float y ) {
+    XmodHud::ComponentScope hudScope("ping");
 	char		*s;
 	int			w;
 	vec4_t		timerBackground;
@@ -791,13 +822,15 @@ static float CG_DrawPing( float y ) {
         subject = cg.snap->ps.clientNum;
         updated = now;
     }
-    s = va("%i ms", shownPing);
+    const int style=WidgetStyle("ping",-1);
+    s = va(style<0?"%i ms":style&1?"Ping %i":"%i", shownPing);
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
-	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
-	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
+	const XmodHud::Rect box = XmodHud::MeasureComponent("ping", {UPPERRIGHT_X - w - 2, y, float(w + 5), 14.f});
+	CG_FillRect(box.x, box.y, box.w, box.h, timerBackground);
+	CG_DrawRect_FixedBorder(box.x, box.y, box.w, box.h, 1, timerBorder);
 
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
+	CG_Text_Paint_Ext( box.x + 2, box.y + 11, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 	return y + 12 + 4;
 }
@@ -827,6 +860,7 @@ void CG_UpdateSpeed() {
 }
 
 static float CG_DrawSpeed( float y ) {
+    XmodHud::ComponentScope hudScope("speed");
 	int w;
 
     char* s;
@@ -847,7 +881,10 @@ static float CG_DrawSpeed( float y ) {
 	const int mode = cg_drawSpeed.integer;
 	const float divisor = mode == 3 || mode == 4 ? SPEED_US_TO_KPH : mode == 5 || mode == 6 ? SPEED_US_TO_MPH : 1.f;
 	const char *unit = mode == 3 || mode == 4 ? "km/hr" : mode == 5 || mode == 6 ? "mi/hr" : "UPS";
-	if (mode == 2 || mode == 4 || mode == 6) {
+    const int style=WidgetStyle("speed",mode==2||mode==4||mode==6?3:2);
+    if(!(style&2)){
+        s=va(style&1?"%.1f (max %.1f)":"%.1f",cg.lastSpeed/divisor,shownMaximum/divisor);
+    }else if (style&1) {
 		s = va("%.1f %s (max %.1f)", cg.lastSpeed / divisor, unit, shownMaximum / divisor);
 	} else {
 		s = va("%.1f %s", cg.lastSpeed / divisor, unit);
@@ -869,6 +906,7 @@ CG_DrawClock
 ==================
 */
 static float CG_DrawClock( float y ) {
+    XmodHud::ComponentScope hudScope("clock");
 	time_t timestamp = time( NULL );
 	struct tm *timestamp_s = localtime( &timestamp );
 	char s[12];
@@ -879,10 +917,9 @@ static float CG_DrawClock( float y ) {
 	CG_GetHudBackgroundColor( timerBackground );
 	CG_GetHudBorderColor( timerBorder );
 
-	if (cg_drawClock.integer == 2)
-		strftime( s, sizeof( s ), "%H:%M:%S", timestamp_s );
-	else
-		strftime( s, sizeof( s ), "%I:%M:%S%p", timestamp_s );
+	const int style=WidgetStyle("clock",cg_drawClock.integer==2?1:3);
+    const char *format=style&2?(style&1?"%I:%M:%S%p":"%I:%M%p"):(style&1?"%H:%M:%S":"%H:%M");
+    strftime(s,sizeof(s),format,timestamp_s);
 
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
@@ -900,7 +937,16 @@ CG_DrawTimer
 =================
 */
 
+// Keep the stock inline layout until the user positions the field separately.
+static bool InlineTimerField(const char *name) {
+    const auto &hud=XmodHud::ActiveProfile();
+    const auto &field=hud.items[XmodHud::FindComponent(name)];
+    return field.visible && !field.positioned && field.style<0 && !field.tint &&
+           field.scale==1 && field.shadow<0 && field.background<0 && field.border<0 &&
+           hud.items[XmodHud::FindComponent("timer")].visible && cgs.gamestate==GS_PLAYING;
+}
 static float CG_DrawTimer( float y ) {
+    XmodHud::ComponentScope hudScope("timer");
 	if (cgs.gamestate != GS_PLAYING)
 		return y;
 
@@ -917,7 +963,7 @@ static float CG_DrawTimer( float y ) {
 	CG_GetHudBorderColor( timerBorder );
 
 	// CHRUKER: b018 - Respawn timer shouldn't be shown in spectator mode
-	rt = (cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
+	rt = (InlineTimerField("reinforcement") && cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
 							va("^F%d%s", CG_CalculateReinfTime( qfalse ), ((limit <= 0.0f) ? "" : " ")) : "";
 
 	msec = int( limit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime );
@@ -943,7 +989,7 @@ static float CG_DrawTimer( float y ) {
 
     const int anchor = cg_spawnTimer_set.integer;
     const int period = cg_spawnTimer_period.integer;
-    if (anchor >= 0 && cg.time >= anchor && period > 0 && period <= 60) {
+    if (InlineTimerField("spawn_timer") && anchor >= 0 && cg.time >= anchor && period > 0 && period <= 60) {
         const int remaining = period - (cg.time - anchor) / 1000 % period;
         s = va("^1%d^7 %s", remaining, s);
     }
@@ -992,7 +1038,52 @@ CG_DrawUpperRight
 
 =====================
 */
+void XmodHud::DrawStatsGrid(float right,float top,const int *values) {
+    const StatsStyle &s=ActiveProfile().items[FindComponent("round_stats")].stats;
+    const int count=(int)strlen(s.order), cols=min(s.columns,count);
+    if(!cols)return;
+    fontInfo_t *font=s.font?&cgs.media.popupFont:&cgs.media.roundStatsFont;
+    const float scale=.17f*s.size/100.f;
+    // Stable geometry across engines that rasterize the same font at different DPI.
+    auto advance=[&](const char *str){
+        int units=0;
+        for(;*str;++str)units+=statsAdvances[s.font][*str-32];
+        return floorf(units*scale*48.f/(s.font?30.f:27.f)+.0001f);
+    };
+    float labels[5]={}, numbers[5]={}, left[5]={};
+    char text[5][16];
+    for(int i=0;i<count;++i){
+        const int id=s.order[i]-'0', col=i%cols;
+        Com_sprintf(text[i],sizeof(text[i]),"%d",values[id]);
+        float w=advance(s.labels[id]);
+        labels[col]=max(labels[col],w);
+        w=advance(text[i]);
+        numbers[col]=max(numbers[col],w);
+    }
+    float width=2.f*s.padding;
+    for(int c=0;c<cols;++c){
+        left[c]=width-s.padding;
+        width+=labels[c]+(labels[c]?2:0)+numbers[c]+(c+1<cols?6:0);
+    }
+    width=max(width,(float)s.minimum);
+    const int rows=(count+cols-1)/cols;
+    const float line=ceilf(9.f*s.size/100.f), pitch=line+s.spacing;
+    float height=2.f*s.padding+rows*pitch-s.spacing;
+    Rect r=MeasureComponent("round_stats",{right-width,top,width,height});
+    vec4_t bg,edge,value={.20f,.62f,.82f,1.f};
+    CG_GetHudBackgroundColor(bg);CG_GetHudBorderColor(edge);
+    CG_FillRect(r.x,r.y,width,height,bg);
+    CG_DrawRect_FixedBorder(r.x,r.y,width,height,1,edge);
+    for(int i=0;i<count;++i){
+        const int col=i%cols;
+        float x=r.x+left[col],y=r.y+s.padding+line*.78f+(i/cols)*pitch;
+        CG_Text_Paint_Ext(x,y,scale,scale,colorWhite,s.labels[s.order[i]-'0'],0,0,0,font);
+        CG_Text_Paint_Ext(x+labels[col]+(labels[col]?2:0),y,scale,scale,value,text[i],0,0,0,font);
+    }
+}
+
 static float CG_DrawRoundStats(float y) {
+    XmodHud::ComponentScope hudScope("round_stats");
     if (!cg_drawRoundStats.integer || !cg.snap || !atoi(Info_ValueForKey(cgs.rpcsXmodinfo, "imws2"))) return y;
     const int subject = cg.snap->ps.clientNum;
     const bool validSubject = subject >= 0 && subject < MAX_CLIENTS && cgs.clientinfo[subject].infoValid &&
@@ -1014,6 +1105,13 @@ static float CG_DrawRoundStats(float y) {
     const char *labels[] = { "Spree:", "BS:", "HS:", "K:", "D:" };
     const int values[] = { cgs.hudStatsSpree, cgs.hudStatsOther, cgs.hudStatsHead,
                            cgs.hudStatsKills, cgs.hudStatsDeaths };
+    if(XmodHud::ActiveProfile().items[XmodHud::FindComponent("round_stats")].stats.order[0]){
+        const rectDef_t graph=CG_RightLagometerRect();
+        y=max(332.f,rightHudBottom+2.f);
+        if(cg_lagometer.integer && !cgs.localServer)y=max(y,graph.y+graph.h+4.f);
+        XmodHud::DrawStatsGrid(UPPERRIGHT_X+3.f,y,values);
+        return y;
+    }
     const float scale = .17f, pitch = 9.f, padding = 3.f;
     float lineWidth = 0.f;
     for (int i = 0; i < 5; ++i) {
@@ -1026,7 +1124,9 @@ static float CG_DrawRoundStats(float y) {
     const rectDef_t graph = CG_RightLagometerRect();
     y = max(332.f, rightHudBottom + 2.f);
     if (cg_lagometer.integer && !cgs.localServer) y = max(y, graph.y + graph.h + 4.f);
-    const float x = UPPERRIGHT_X + 3.f - width;
+    const XmodHud::Rect box = XmodHud::MeasureComponent("round_stats", {UPPERRIGHT_X + 3.f - width, y, width, height});
+    const float x = box.x;
+    y = box.y;
     vec4_t background, border;
     CG_GetHudBackgroundColor(background); CG_GetHudBorderColor(border);
     vec4_t valueColor = { .20f, .62f, .82f, 1.f };
@@ -1090,7 +1190,8 @@ static void CG_DrawUpperRight( void ) {
 
 	// Spawn invulnerability shield indicator, directly below ping.
 	if ( cg_drawSpawnShieldTimer.integer && cg.snap->ps.powerups[PW_INVULNERABLE] > cg.time && !(cg.snap->ps.pm_flags & PMF_LIMBO) && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
-		float iconSize = 20;
+		XmodHud::ComponentScope shieldScope("spawn_shield");
+        float iconSize = 20;
 		float textW;
 		char *s;
 		int remaining;
@@ -1106,18 +1207,20 @@ static void CG_DrawUpperRight( void ) {
 		s = va( "%i.%is", remaining / 1000, (remaining % 1000) / 100 );
 		textW = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
-		// Background + border box (icon + text)
-		CG_FillRect( UPPERRIGHT_X - iconSize - textW - 6, y, iconSize + textW + 9, iconSize + 2, timerBackground );
-		CG_DrawRect_FixedBorder( UPPERRIGHT_X - iconSize - textW - 6, y, iconSize + textW + 9, iconSize + 2, 1, timerBorder );
+		// One measured rectangle is shared by drawing and future editor hit tests.
+        const XmodHud::Rect box = XmodHud::MeasureComponent("spawn_shield",
+            {UPPERRIGHT_X - iconSize - textW - 6, y, iconSize + textW + 9, iconSize + 2});
+        CG_FillRect(box.x, box.y, box.w, box.h, timerBackground);
+        CG_DrawRect_FixedBorder(box.x, box.y, box.w, box.h, 1, timerBorder);
 
 		// Pulsing shield icon
 		shieldColor[3] = 0.67f + 0.33f * sin(cg.time / 200.0);
 		trap_R_SetColor( shieldColor );
-		CG_DrawPic( UPPERRIGHT_X - iconSize - textW - 4, y + 1, iconSize, iconSize, cgs.media.spawnInvincibleShader );
+		CG_DrawPic(box.x + 2, box.y + 1, iconSize, iconSize, cgs.media.spawnInvincibleShader);
 		trap_R_SetColor( NULL );
 
 		// Remaining time text
-		CG_Text_Paint_Ext( UPPERRIGHT_X - textW, y + 14, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
+		CG_Text_Paint_Ext( box.x + iconSize + 6, box.y + 14, 0.19f, 0.19f, tclr, s, 0, 0, 0, &cgs.media.roundStatsFont );
 
 		y += iconSize + 6;
 	}
@@ -1141,11 +1244,14 @@ CG_DrawTeamInfo
 =================
 */
 static void CG_DrawTeamInfo( void ) {
+    XmodHud::ComponentScope hudScope("chat");
 	int i;
 	vec4_t		hcolor;
 	int		chatHeight;
 	float	alphapercent;
-	const float lineHeight = cg_uiStyle.integer ? 11.f : 9.f;
+	const auto &list=XmodHud::ActiveProfile().items[XmodHud::FindComponent("chat")];
+    const int icon=list.iconSize?list.iconSize:10;
+    const float lineHeight=max(cg_uiStyle.integer?11.f:9.f,icon*.8f+1.f);
 
 	int chatWidth = (int)Ccg_WideX(SCREEN_WIDTH) - CHATLOC_X - 100 + 10;
 
@@ -1164,7 +1270,8 @@ static void CG_DrawTeamInfo( void ) {
 			cgs.teamLastChatPos++;
 		}
 
-		for( i = cgs.teamChatPos - 1; i >= cgs.teamLastChatPos; i-- ) {
+		const int first=list.rows?max(cgs.teamLastChatPos,cgs.teamChatPos-list.rows):cgs.teamLastChatPos;
+        for( i = cgs.teamChatPos - 1; i >= first; i-- ) {
 			alphapercent = 1.0f - (cg.time - cgs.teamChatMsgTimes[i % chatHeight]) / (float)(cg_teamChatTime.integer);
 			if( alphapercent > 1.0f ) {
 				alphapercent = 1.0f;
@@ -1173,11 +1280,12 @@ static void CG_DrawTeamInfo( void ) {
 			}
 
 			const char *message = cgs.teamChatMsgs[i % chatHeight];
-			const float top = CHATLOC_Y - (cgs.teamChatPos - i) * lineHeight;
+			const int row=list.newestFirst?i-first+1:cgs.teamChatPos-i;
+            const float top=CHATLOC_Y-row*lineHeight;
 			float textScale = .2f;
 			if (cg_uiStyle.integer) {
 				const float ink = CG_Text_Width_Ext(message, textScale, 0, &cgs.media.limboFont2);
-				const float width = min(float(chatWidth), ink + 20.f);
+				const float width = min(float(chatWidth), ink + icon + 10.f);
 				vec4_t surface, edge;
 				CG_GetHudBackgroundColor(surface);
 				CG_GetHudBorderColor(edge);
@@ -1185,7 +1293,7 @@ static void CG_DrawTeamInfo( void ) {
 				edge[3] *= alphapercent;
 				CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
 				CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
-				if (ink > width - 18) textScale *= (width - 18) / ink;
+				if (ink > width - icon - 8) textScale *= (width - icon - 8) / ink;
 			} else {
 				const int team = cg.snap->ps.persistant[PERS_TEAM];
 				Vector4Set(hcolor, team == TEAM_AXIS, team != TEAM_AXIS && team != TEAM_ALLIES,
@@ -1198,11 +1306,11 @@ static void CG_DrawTeamInfo( void ) {
 			trap_R_SetColor( hcolor );
 
             // Jaybird - team flags/icons
-            if (cgs.teamChatMsgIcons[i % chatHeight] >= 0) {
-                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), CHATLOC_Y + 1 - (cgs.teamChatPos - i)*lineHeight, 10, 8, cgs.teamChatMsgIcons[i % chatHeight]);
+            if (!list.plainIcons && cgs.teamChatMsgIcons[i % chatHeight] >= 0) {
+                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), top+1, icon, icon*.8f, cgs.teamChatMsgIcons[i % chatHeight]);
             }
 
-			CG_Text_Paint_Ext( CHATLOC_TEXT_X + 10, CHATLOC_Y - (cgs.teamChatPos - i - 1) * lineHeight - 1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
+			CG_Text_Paint_Ext( CHATLOC_TEXT_X + (list.plainIcons?0:icon), top+lineHeight-1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
 		}
 	}
 }
@@ -1236,6 +1344,7 @@ CG_DrawNotify
 #define NOTIFYLOC_Y_SP 128
 
 static void CG_DrawNotify( void ) {
+    XmodHud::ComponentScope hudScope("notify");
 	if (!cg_drawNotifyText.integer || cgs.notifyLastPos == cgs.notifyPos) return;
 
 	char value[MAX_TOKEN_CHARS];
@@ -1342,6 +1451,7 @@ Should we draw something differnet for long lag vs no packets?
 ==============
 */
 static void CG_DrawDisconnect( void ) {
+    XmodHud::ComponentScope hudScope("disconnect");
 	float		x, y;
 	int			cmdNum;
 	usercmd_t	cmd;
@@ -1404,6 +1514,7 @@ CG_DrawLagometer
 ==============
 */
 static void CG_DrawLagometer( void ) {
+    XmodHud::ComponentScope hudScope("lagometer");
 	int		a, i;
     float x, y;
 	float	v;
@@ -1559,6 +1670,7 @@ static void CG_DrawLagometer( void ) {
 
 
 void CG_DrawLivesLeft( void ) {
+    XmodHud::ComponentScope hudScope("lives");
 	if( cg_gameType.integer == GT_WOLF_LMS ) {
 		return;
 	}
@@ -1587,6 +1699,7 @@ Killing spree display functions
 ==============
 */
 void CG_DrawKillSpreeMessages( void ) {
+    XmodHud::ComponentScope hudScope("spree");
 	int x, y;
 	float *color;
 	int num;
@@ -1668,6 +1781,7 @@ Position: Between crosshair and top edge of screen
 #define KILL_NOTIFY_SPACING 15  // Vertical spacing (scaled down from 18)
 
 void CG_DrawKillNotifications( void ) {
+    XmodHud::ComponentScope hudScope("kill_notification");
 	float *color;
 	float w;
 	float x, y;
@@ -1907,6 +2021,7 @@ CG_DrawBCenterString
 ===================
 */
 static void CG_DrawBCenterString( void ) {
+    XmodHud::ComponentScope hudScope("priority_center");
 	char	*start;
 	int		l;
 	int		x, y, w;
@@ -2070,6 +2185,7 @@ CG_DrawCenterString
 ===================
 */
 static void CG_DrawCenterString( void ) {
+    XmodHud::ComponentScope hudScope("center");
 	char	*start;
 	int		l;
 	int		x, y, w;
@@ -2133,6 +2249,7 @@ CG_DrawArtilleryHint
 ===================
 */
 static void CG_DrawArtilleryHint( void ) {
+    XmodHud::ComponentScope hudScope("artillery_hint");
 	vec4_t hintColor;
 	int iconSize = 32;
 	int x, y, w;
@@ -2592,6 +2709,7 @@ CG_DrawCrosshair
 =================
 */
 static void CG_DrawCrosshair(void) {
+    // Scope, binocular and mortar reticles are independent of the regular crosshair.
 	float		w, h;
 	qhandle_t	hShader;
 	float		f;
@@ -2668,6 +2786,7 @@ static void CG_DrawCrosshair(void) {
 	if ( cg_drawCrosshair.integer < 0 )	//----(SA)	moved down so it doesn't keep the scoped weaps from drawing reticles
 		return;
 
+    XmodHud::ComponentScope hudScope("crosshair");
 	// no crosshair while leaning (unless SBW_FIRE_LEAN is enabled)
 	if( cg.snap->ps.leanf && !(cvars::bg_weapons.ivalue & SBW_FIRE_LEAN) ) {
 		return;
@@ -2717,6 +2836,7 @@ static void CG_DrawCrosshair(void) {
 }
 
 static void CG_DrawNoShootIcon( void ) {
+    XmodHud::ComponentScope hudScope("no_shoot");
 	float x, y, w, h;
 	float *color;
 
@@ -2994,6 +3114,7 @@ CG_DrawCrosshairNames
 =====================
 */
 static void CG_DrawCrosshairNames( void ) {
+    XmodHud::ComponentScope hudScope("crosshair_name");
 	float		*color;
 	char		*name;
 	const char	*s, *playerClass;
@@ -3010,9 +3131,7 @@ static void CG_DrawCrosshairNames( void ) {
 
 	qboolean hitClient = qfalse;
 
-	if (cg_drawCrosshair.integer < 0)
-		return;
-
+	// Target information has its own visibility group.
 	if (!cg_drawCrosshairNames.integer)
 		return;
 
@@ -3398,6 +3517,7 @@ static void drawHudHint(float x, float y, const char *text, vec4_t color,
 }
 
 static void CG_DrawSpectator(void) {
+    XmodHud::ComponentScope hudScope("spectator");
     CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 440, CG_TranslateString("SPECTATOR"),
                    .20f, colorWhite, qfalse, true);
 }
@@ -3408,6 +3528,7 @@ CG_DrawVote
 =================
 */
 static void CG_DrawVote(void) {
+    XmodHud::ComponentScope hudScope("vote");
 	char	*s;
 	char str1[32], str2[32];
 	vec4_t color = { .98f, .80f, .43f, 1.f };
@@ -3758,6 +3879,7 @@ CG_DrawSpectatorMessage
 =================
 */
 static void CG_DrawSpectatorMessage( void ) {
+    XmodHud::ComponentScope hudScope("spectator_hint");
     fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
 	const char *str, *str2;
 	static int lastconfigGet = 0;
@@ -3826,6 +3948,7 @@ CG_DrawLimboMessage
 #define INFOTEXT_STARTX	8
 
 static void CG_DrawLimboMessage( void ) {
+    XmodHud::ComponentScope hudScope("limbo_hint");
 	const char *str; 
 	playerState_t *ps;
 	int y = 118;
@@ -3878,6 +4001,7 @@ CG_DrawFollow
 */
 static qboolean CG_DrawFollow(void)
 {
+    XmodHud::ComponentScope hudScope("follow");
     fontInfo_t *font = cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
 	char deploytime[128];
 
@@ -3948,6 +4072,7 @@ CG_DrawWarmup
 =================
 */
 static void CG_DrawWarmup( void ) {
+    XmodHud::ComponentScope hudScope("warmup");
 #if 0 // MIKE TODO: delete this crud once warmup overhaul complete
 	int			w;
 	int			sec;
@@ -4369,7 +4494,7 @@ the camera:
  - In front (z > 0):  normal projection, result clamped to screen edge with margin.
  - Behind  (z <= 0):  the 2D screen-plane direction to the objective is used to
                       find the screen-edge intersection, so the icon always appears
-                      on the correct edge (e.g. behind-left → left edge).
+                      on the correct edge (e.g. behind-left â†’ left edge).
 Sets *onEdge = qtrue when the result was clamped/pinned to a screen border.
 When *onEdge is true the caller should skip distance text (it would be misleading
 on an edge arrow).
@@ -4462,6 +4587,7 @@ player the icon is pinned to the nearest screen edge.
 */
 
 static void CG_DrawObjectiveIndicators( void ) {
+    if(XmodHud::EditorActive())return;
 	int           num;
 	centity_t     *cent;
 	float         sx, sy;
@@ -4505,7 +4631,7 @@ static void CG_DrawObjectiveIndicators( void ) {
 		// Distance check
 		VectorSubtract( cent->lerpOrigin, cg.refdef.vieworg, dir );
 		dist = VectorLength( dir );
-		// Hide when closer than 1 metre — the icon would just clutter the screen
+		// Hide when closer than 1 metre â€” the icon would just clutter the screen
 		if ( dist < OBJIND_UNITS_PER_METER )
 			continue;
 		if ( maxDist > 0.f && dist > maxDist )
@@ -4554,13 +4680,13 @@ static void CG_DrawObjectiveIndicators( void ) {
 			}
 		} else {
 			// ET_EXPLOSIVE_INDICATOR: teamNum = team that OWNS the targeted constructible.
-			// If it's ours → enemy placed dynamite on our objective → DEFUSE it.
-			// If it's theirs → our team placed dynamite on their objective → press the attack.
+			// If it's ours â†’ enemy placed dynamite on our objective â†’ DEFUSE it.
+			// If it's theirs â†’ our team placed dynamite on their objective â†’ press the attack.
 			if ( (int)cent->currentState.teamNum == playerTeam ) {
-				// Enemy placed dynamite on our objective — defuse it
+				// Enemy placed dynamite on our objective â€” defuse it
 				icon = cgs.media.objectiveIndicatorDefendShader;
 			} else {
-				// Our team placed dynamite on enemy objective — keep attacking
+				// Our team placed dynamite on enemy objective â€” keep attacking
 				icon = cgs.media.objectiveIndicatorAttackShader;
 			}
 		}
@@ -4586,7 +4712,7 @@ static void CG_DrawObjectiveIndicators( void ) {
 		CG_DrawPic( sx - size * 0.5f, sy - size * 0.5f, size, size, icon );
 		trap_R_SetColor( NULL );
 
-		// Distance label below the icon — only when cvar >= 2 and not edge-pinned
+		// Distance label below the icon â€” only when cvar >= 2 and not edge-pinned
 		if ( cg_drawObjectiveIndicators.integer >= 2 && !onEdge ) {
 			Com_sprintf( distStr, sizeof( distStr ), "%im", (int)( dist / OBJIND_UNITS_PER_METER + 0.5f ) );
 			textScale = size * 0.011f;   // scale text proportionally to icon
@@ -4651,6 +4777,7 @@ void CG_ObjectivePrint( const char *str, int charWidth ) {
 }
 
 static void CG_DrawObjectiveInfo( void ) {
+    XmodHud::ComponentScope hudScope("objective_text");
 	char	*start;
 	int		l;
 	int		x, y, w,h;
@@ -4788,6 +4915,7 @@ static void CG_DrawObjectiveInfo( void ) {
 //==================================================================================
 
 void CG_DrawTimedMenus() {
+    XmodHud::ComponentScope hudScope("banner");
 	if (cg.voiceTime) {
 		int t = cg.time - cg.voiceTime;
 		if ( t > 2500 ) {
@@ -4919,7 +5047,7 @@ static void CG_DrawCompassIcon( float x, float y, float w, float h, vec3_t origi
     // I don't know WTF this does
 	angle = ( ( angles[YAW] + 180.f ) / 360.f - ( 0.50 / 2.f ) ) * pi2;
 
-    float offset = 0.83f;
+    const float offset=XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].compass.radius*.01f;
 
 	w /= 2;
 	h /= 2;
@@ -4932,10 +5060,9 @@ static void CG_DrawCompassIcon( float x, float y, float w, float h, vec3_t origi
 
     len = 1 - min(1.f, len / 2000.f);
 
-    x = x - (14 * len + 8) / 2;
-    y = y - (14 * len + 8) / 2;
-    w = 14 * len + 8;
-    h = 14 * len + 8;
+    const int size=XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].symbols.size;
+    w=h=size?float(size):14*len+8;
+    x-=w*.5f;y-=h*.5f;
 
     CG_DrawPic( x, y, w, h, shader );
 }
@@ -4946,6 +5073,7 @@ CG_DrawNewCompass
 =================
 */
 static void CG_DrawNewCompass( void ) {
+    XmodHud::ComponentScope hudScope("compass");
 	float basex, basey;
 	float basew, baseh;
 	snapshot_t	*snap;
@@ -4979,7 +5107,10 @@ static void CG_DrawNewCompass( void ) {
 		baseh *= CM_ALT_SCALE;
 	}
 
-	CG_DrawAutoMap();
+	// Moving markers and the map key hint must never resize the placement.
+    const auto &settings=XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].compass;
+    XmodHud::SetCaptureHint("compass",{basex+4,basey+4,basew-8,baseh-8});
+    CG_DrawAutoMap(settings.zoom*.01f);
 
 	if( cgs.autoMapExpanded ) {
 		if( cg.time - cgs.autoMapExpandTime < 100.f ) {
@@ -5009,7 +5140,7 @@ static void CG_DrawNewCompass( void ) {
 		}
 	}
 
-	CG_DrawPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compassShader );
+	if(settings.ring)CG_DrawPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compassShader );
 
 	angle = ( cg.predictedPlayerState.viewangles[YAW] + 180.f ) / 360.f - ( 0.125f );	
 	diff = AngleSubtract( angle * 360, lastangle * 360 ) / 360.f;
@@ -5019,9 +5150,9 @@ static void CG_DrawNewCompass( void ) {
 		anglespeed = 0;
 	}
 	lastangle += anglespeed;
-	CG_DrawRotatedPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compass2Shader, lastangle );
+	if(settings.needle)CG_DrawRotatedPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compass2Shader, lastangle );
 
-	if (cgs.gametype == GT_WOLF_DM) return;
+	if (!settings.markers || cgs.gametype == GT_WOLF_DM) return;
 
     // Voice chat icons
 	for (int i = 0; i < MAX_CLIENTS; i++) {
@@ -5171,6 +5302,11 @@ static void CG_DrawNewCompass( void ) {
 	}
 }
 
+static bool LowClip(int weapon,int rounds){
+    if(weapon<=WP_NONE||weapon>=WP_NUM_WEAPONS||rounds<0)return false;
+    int capacity=GetAmmoTableData(weapon)->maxclip;
+    return capacity>0&&rounds<=capacity/4;
+}
 static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
 	centity_t		*cent;
 	playerState_t	*ps;
@@ -5293,6 +5429,12 @@ static void statusGaugeTrack(vec4_t track, float classicAlpha) {
 }
 
 static void drawStatusGauge(const rectDef_t *rect, float fraction, float *fill, const float *track, bool charge = false) {
+    XmodHud::ObserveBar(Com_Clamp(0.f,1.f,fraction));
+    if(XmodHud::CustomBarFlags(-1)>=0){
+        vec4_t low={fill[0]*.45f,fill[1]*.45f,fill[2]*.45f,fill[3]};
+        CG_FilledBar(rect->x,rect->y,rect->w,rect->h,(XmodHud::CustomBarFlags(0)&256)?low:fill,fill,track,fraction,0);
+        return;
+    }
 	if (!cg_uiStyle.integer) {
 		const int flags = charge ? (1 | 4 | 16) : (1 | 4 | 16 | 64);
 		CG_FilledBar(rect->x, rect->y + rect->h * .1f, rect->w, rect->h * .84f, fill, NULL, track, fraction, flags);
@@ -5317,6 +5459,7 @@ static void drawStatusGauge(const rectDef_t *rect, float fraction, float *fill, 
 }
 
 static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
+    XmodHud::ComponentScope hudScope("health_bar");
 	vec4_t bgcolour;
 	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour;
@@ -5340,6 +5483,7 @@ static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
 
 static void CG_DrawBreathBar( rectDef_t *rect )
 {
+    XmodHud::ComponentScope hudScope("breath_bar");
 	float frac = (float)(cg.waterundertime - cg.time) / (float)HOLDBREATHTIME;
 
 	vec4_t bgcolour;
@@ -5364,6 +5508,7 @@ static void CG_DrawBreathBar( rectDef_t *rect )
 }
 
 static void CG_DrawStaminaBar( rectDef_t *rect ) {
+    XmodHud::ComponentScope hudScope("stamina_bar");
 	vec4_t bgcolour;
 	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour =		{	.34f, .79f, .64f, .9f	};
@@ -5397,6 +5542,7 @@ static void CG_DrawStaminaBar( rectDef_t *rect ) {
 }
 
 static void CG_DrawWeapRecharge( rectDef_t *rect ) {
+    XmodHud::ComponentScope hudScope("charge_bar");
 	float barFrac, chargeTime;
 
 	vec4_t bgcolor;
@@ -5455,18 +5601,26 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 
 // Equipment belongs to the displayed snapshot (including followed players).
 static void CG_DrawPlayerEquipment(void) {
+    XmodHud::ComponentScope hudScope("equipment");
  const playerState_t *ps = &cg.snap->ps;
  const clientInfo_t *ci = &cgs.clientinfo[ps->clientNum];
- const float x = Ccg_WideX(SCREEN_WIDTH) - 90;
- const float y = SCREEN_HEIGHT - 68;
+ const auto &sym=XmodHud::ActiveProfile().items[XmodHud::FindComponent("equipment")].symbols;
+ const float size=sym.size?sym.size:18, step=size+sym.gap;
+ const float w=sym.vertical?size:size+step*2,h=sym.vertical?size+step*2:size;
+ const float x=Ccg_WideX(SCREEN_WIDTH)-28-w,y=SCREEN_HEIGHT-50-h;
+ XmodHud::SetCaptureHint("equipment",{x,y,w,h});
+ auto drawSlot=[&](int i,const char *path){
+    const float d=(sym.reverse?2-i:i)*step;
+    CG_DrawPic(x+(sym.vertical?0:d),y+(sym.vertical?d:0),size,size,trap_R_RegisterShaderNoMip(path));
+ };
  trap_R_SetColor(NULL);
  if (COM_BitCheck(ps->weapons, WP_BINOCULARS))
-  CG_DrawPic(x, y, 18, 18, trap_R_RegisterShaderNoMip("icons/iconw_binoculars_1_select"));
+  drawSlot(0,"icons/iconw_binoculars_1_select");
  if (!(ps->eFlags & EF_HEADSHOT))
-  CG_DrawPic(x+22, y, 18, 18, trap_R_RegisterShaderNoMip("ui/assets/filter_lives.tga"));
+  drawSlot(1,"ui/assets/filter_lives.tga");
  if (ci->skill[SK_EXPLOSIVES_AND_CONSTRUCTION] >= 4 &&
      (ci->cls == PC_ENGINEER || (cvars::bg_skills.ivalue & SBS_ENGI)))
-  CG_DrawPic(x+44, y, 18, 18, trap_R_RegisterShaderNoMip("gfx/flakjacket_axis"));
+  drawSlot(2,"gfx/flakjacket_axis");
  trap_R_SetColor(NULL);
 }
 
@@ -5479,6 +5633,7 @@ Objective count numbers are displayed next to the existing flag icons within the
 =================
 */
 static void CG_DrawObjectiveStatus( void ) {
+    XmodHud::ComponentScope hudScope("objective_status");
 	playerState_t *ps = &cg.snap->ps;
 	float x = 4;
 	float y = SCREEN_HEIGHT - 136;
@@ -5570,20 +5725,25 @@ static void CG_DrawPlayerStatus( void ) {
 
 	ps = &cg.snap->ps;
 	
-	// Draw weapon icon and overheat bar
+	{ XmodHud::ComponentScope weaponScope("weapon_icon");
+    // Draw weapon icon and overheat bar
 	rect.x = Ccg_WideX(SCREEN_WIDTH) - 82;
 	rect.y = SCREEN_HEIGHT - 48;
 	rect.w = 60;
 	rect.h = 24;
 	CG_DrawWeapHeat( &rect, HUD_HORIZONTAL );
-	if( cg.mvTotalClients < 1 && cg_drawWeaponIconFlash.integer == 0 ) {
+	const int height=XmodHud::ActiveProfile().items[XmodHud::FindComponent("weapon_icon")].symbols.size;
+    if(height){rect.x+=rect.w-2.5f*height;rect.y+=rect.h-height;rect.w=2.5f*height;rect.h=height;}
+    if( cg.mvTotalClients < 1 && cg_drawWeaponIconFlash.integer == 0 ) {
 		CG_DrawPlayerWeaponIcon(&rect, qtrue, ITEM_ALIGN_RIGHT, &colorWhite);
 	} else {
 		int ws = (cg.mvTotalClients > 0) ? cgs.clientinfo[cg.snap->ps.clientNum].weaponState : BG_simpleWeaponState(cg.snap->ps.weaponstate);
 		CG_DrawPlayerWeaponIcon(&rect, (ws != WSTATE_IDLE) ? qtrue : qfalse, ITEM_ALIGN_RIGHT, ((ws == WSTATE_SWITCH) ? &colorWhite : (ws == WSTATE_FIRE) ? &colorRed : &colorYellow));
 	}
 
-	// Xmod displays the second pistol first for akimbo, and omits the reserve
+	}
+    { XmodHud::ComponentScope ammoScope("ammo");
+    // Xmod displays the second pistol first for akimbo, and omits the reserve
 	// (or the entire counter) for equipment that does not use it.
 	CG_PlayerAmmoValue(&value, &value2, &value3);
 	if (value3 >= 0) {
@@ -5599,10 +5759,12 @@ static void CG_DrawPlayerStatus( void ) {
 		const float scale = .25f;
 		float right = Ccg_WideX(SCREEN_WIDTH) - 22;
 		float width = CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.hudAmmoFont);
-		CG_Text_Paint_Ext(right - width, SCREEN_HEIGHT - 10, scale, scale, colorWhite,
+		CG_Text_Paint_Ext(right - width, SCREEN_HEIGHT - 10, scale, scale,
+                          (WidgetStyle("ammo")&1)&&LowClip(cg.snap->ps.weapon,value)?colorRed:colorWhite,
 		                  buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.hudAmmoFont);
 	}
 
+}
 // ==
 	rect.x = 24;
 	rect.y = SCREEN_HEIGHT - 92;
@@ -5708,22 +5870,27 @@ static void CG_DrawPlayerStats( void ) {
 	float				h;
 	vec_t*				clr;
 
-	str = va( "%i", cg.snap->ps.stats[STAT_HEALTH] );
+	{ XmodHud::ComponentScope healthScope("health");
+    const int hpStyle=WidgetStyle("health",2);
+    const int hp=cg.snap->ps.stats[STAT_HEALTH];
+    float *hpColor=(hpStyle&1)?(hp<30?colorRed:hp<60?colorYellow:colorGreen):colorWhite;
+    str = va( "%i", cg.snap->ps.stats[STAT_HEALTH] );
 	// Jaybird - Alternate Hud
 	if (cg_althud.integer == 0) {
         w = CG_Text_Width_Ext(str, .25f, 0, &cgs.media.limboFont1);
         CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-40-w, SCREEN_HEIGHT-82, .25f, .25f,
-                         colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
-        CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-38, SCREEN_HEIGHT-82, .2f, .2f,
-                         colorWhite, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+                         hpColor, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
+        if(hpStyle&2)CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-38, SCREEN_HEIGHT-82, .2f, .2f,
+                         hpColor, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
     }
 	else {
 		w = CG_Text_Width_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
 		h = CG_Text_Height_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 - w, SCREEN_HEIGHT - 92 + h + 3, 0.2f, 0.2f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + h + 3, 0.16f, 0.16f, colorWhite, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
+		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 - w, SCREEN_HEIGHT - 92 + h + 3, 0.2f, 0.2f, hpColor, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
+		if(hpStyle&2)CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + h + 3, 0.16f, 0.16f, hpColor, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 	}
-	CG_DrawPlayerEquipment();
+	}
+    CG_DrawPlayerEquipment();
 	if( cgs.gametype == GT_WOLF_LMS ) {
 		return;
 	}
@@ -5732,7 +5899,8 @@ static void CG_DrawPlayerStats( void ) {
 	ci = &cgs.clientinfo[ ps->clientNum ];
 
 
-	for( i = 0; i < 3; i++ ) {
+	{ XmodHud::ComponentScope skillsScope("skills");
+    for( i = 0; i < 3; i++ ) {
 		skill = CG_ClassSkillForPosition( ci, i );
 		// Jaybird - Alternate Hud
 		if (cg_althud.integer == 0) {
@@ -5748,7 +5916,9 @@ static void CG_DrawPlayerStats( void ) {
 		}
 	}
 
-	if( cg.time - cg.xpChangeTime < 1000 ) {
+	}
+    { XmodHud::ComponentScope xpScope("xp");
+    if( cg.time - cg.xpChangeTime < 1000 ) {
 		clr = colorYellow;
 	} else {
 		clr = colorWhite;
@@ -5762,7 +5932,7 @@ static void CG_DrawPlayerStats( void ) {
 
 	// Jaybird - Alternate Hud
 	if (cg_althud.integer == 0) {
-        const char *xp = va("%s XP", str);
+        const char *xp = (WidgetStyle("xp",1)&1)?va("%s XP", str):str;
         w = CG_Text_Width_Ext(xp, .22f, 0, &cgs.media.limboFont1);
         const float scaleX = w > 46.f ? .22f * 46.f / w : .22f;
         CG_Text_Paint_Ext(SKILLS_X, SCREEN_HEIGHT-4, scaleX, .22f, clr, xp,
@@ -5772,11 +5942,13 @@ static void CG_DrawPlayerStats( void ) {
 		w = CG_Text_Width_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
 		h = CG_Text_Height_Ext( str, 0.2f, 0, &cgs.media.limboFont1 );
 		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 - w, SCREEN_HEIGHT - 92 + (2 * (h + 3)), 0.2f, 0.2f, clr, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
-		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + (2 * (h + 3)), 0.16f, 0.16f, clr, "XP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
+		if(WidgetStyle("xp",1)&1)CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + (2 * (h + 3)), 0.16f, 0.16f, clr, "XP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 	}
 
 
-	// draw treasure icon if we have the flag
+	}
+    XmodHud::ComponentScope powerupScope("powerups");
+    // draw treasure icon if we have the flag
 	// rain - #274 - use the playerstate instead of the clientinfo
 	if( ps->powerups[PW_REDFLAG] || ps->powerups[PW_BLUEFLAG] ) {
 		trap_R_SetColor( NULL );
@@ -5867,6 +6039,7 @@ static void CG_DrawStatsDebug( void )
 
 //bani
 void CG_DrawDemoRecording( void ) {
+    XmodHud::ComponentScope hudScope("demo");
 	char status[1024];
 	char demostatus[128];
 	char wavestatus[128];
@@ -5897,6 +6070,7 @@ void CG_DrawDemoRecording( void ) {
 }
 
 static void CG_DrawWoundedNames() {
+    if(XmodHud::EditorActive())return;
 	const playerState_t &ps = cg.snap->ps;
 	const int team = ps.persistant[PERS_TEAM];
 	if (cgs.gametype == GT_WOLF_DM || !cg_woundedNames.integer || cg.demoPlayback || cg.cameraMode || cg.showGameView ||
@@ -5938,8 +6112,123 @@ static void CG_DrawWoundedNames() {
 CG_Draw2D
 =================
 */
+// Independent optional HUD fields use the same snapshot as the stock gauges.
+static void CG_DrawExtraWidgets() {
+    static const int first=XmodHud::FindComponent("sprint_text");
+    const auto &hud=XmodHud::ActiveProfile();
+    const auto &ps=cg.snap->ps;
+    const auto &ci=cgs.clientinfo[ps.clientNum];
+    size_t count;const auto *d=XmodHud::Components(count);
+    for(int i=first;i>=0&&i<int(count);++i){
+        if(!hud.items[i].visible)continue;
+        const char *id=d[i].id;
+        if((!strcmp(id,"reinforcement") || !strcmp(id,"spawn_timer")) && InlineTimerField(id))continue;
+        XmodHud::Rect r;if(!XmodHud::InitialRect(i,r))continue;
+        const char *text=nullptr;
+        float frac=-1;float *textColor=colorWhite;
+        if(d[i].kind==XmodHud::Kind::Feed)continue;
+        if(!strncmp(id,"sc_",3)){
+            const auto &viewer=cgs.clientinfo[cg.clientNum];
+            if(viewer.team!=TEAM_SPECTATOR||!viewer.shoutcaster)continue;
+            const int team=strstr(id,"axis")?TEAM_AXIS:TEAM_ALLIES;
+            XmodHud::ComponentScope scope(id);
+            XmodHud::SetCaptureHint(id,r);
+            if(strstr(id,"_name")){
+                CG_DrawHudText(r.x,r.y,team==TEAM_AXIS?"AXIS":"ALLIES",.2f,colorWhite,qtrue);
+            }else{
+                int n=0;
+                for(int j=0;j<MAX_CLIENTS;j++){
+                    const auto &player=cgs.clientinfo[j];
+                    if(player.infoValid&&player.team==team)++n;
+                }
+                const float step=min(10.f,r.h/max(n,1));
+                float y=r.y;
+                for(int j=0;j<MAX_CLIENTS;j++){
+                    const auto &player=cgs.clientinfo[j];
+                    if(!player.infoValid||player.team!=team)continue;
+                    CG_DrawHudText(r.x,y,player.name,step*.015f,colorWhite,qtrue);
+                    y+=step;
+                }
+            }
+            continue;
+        }
+        if(!strcmp(id,"hud_head")){
+            if(ci.team!=TEAM_AXIS&&ci.team!=TEAM_ALLIES)continue;
+            if(!ci.character||!XmodHud::ResolvedRect(i,r))continue;
+            if(XmodHud::EditorActive()){
+                XmodHud::Rect canvas=XmodHud::EditorCanvas();
+                const float f=canvas.w/XmodHud::CurrentViewport().width;
+                r={canvas.x+r.x*f,canvas.y+r.y*f,r.w*f,r.h*f};
+            }
+            if(r.w<4||r.h<4||r.x<0||r.y<0||r.x+r.w>XmodHud::CurrentViewport().width||r.y+r.h>480)continue;
+            rectDef_t rect={r.x,r.y,r.w,r.h};
+            CG_DrawPlayerHead(&rect,ci.character,ci.character,180,0,
+                ps.eFlags&EF_HEADSHOT?qfalse:qtrue,HD_IDLE4,0,ci.rank,qfalse);
+            continue;
+        }
+        if(!strcmp(id,"player_stats")){
+            if(ci.team!=TEAM_AXIS&&ci.team!=TEAM_ALLIES)continue;
+            text=va("K %d   D %d   K/D %.2f",ci.kills,ci.deaths,float(ci.kills)/max(1,ci.deaths));
+        }else if(!strcmp(id,"spawn_timer")){
+            const int anchor=cg_spawnTimer_set.integer,period=cg_spawnTimer_period.integer;
+            if(anchor<0||cg.time<anchor||period<=0||period>60)continue;
+            text=va(WidgetStyle(id)&1?"%02d":"%d",period-(cg.time-anchor)/1000%period);
+            textColor=colorRed;
+        }else if(!strcmp(id,"spectator_status")){
+            if(cgs.clientinfo[cg.clientNum].team!=TEAM_SPECTATOR)continue;
+            text=CG_TranslateString(ps.pm_flags&PMF_FOLLOW?"Following":"Free spectator");
+        }else if(!strcmp(id,"warmup_title")){
+            if(cgs.gamestate!=GS_WARMUP&&cgs.gamestate!=GS_WARMUP_COUNTDOWN)continue;
+            text=CG_TranslateString("Warmup");
+        }else{
+            if(ci.team!=TEAM_AXIS&&ci.team!=TEAM_ALLIES)continue;
+            if(!strcmp(id,"reinforcement")){
+                if(cgs.gametype==GT_WOLF_LMS||cgs.gametype==GT_WOLF_DM)continue;
+                const int seconds=CG_CalculateReinfTime(qfalse),style=WidgetStyle(id);
+                text=va(style&1?"%02ds":"%ds",seconds);
+                if((style&2)&&seconds<=3)textColor=colorRed;
+            }else if(!strcmp(id,"rank_text")){
+                int rank=max(0,min(ci.rank,NUM_EXPERIENCE_LEVELS-1));
+                text=ci.team==TEAM_ALLIES?rankNames_Allies[rank]:rankNames_Axis[rank];
+            }else if(!strcmp(id,"xp_gain")){
+                if(ps.clientNum!=cg.clientNum||cg.hudXpGain<=0||cg.time-cg.xpChangeTime>=2000)continue;
+                text=va("+%d XP",cg.hudXpGain);
+            }else if(ps.stats[STAT_HEALTH]<=0)continue;
+            else if(!strcmp(id,"clip_bar")){
+                int ammo,reserve,second;CG_PlayerAmmoValue(&ammo,&reserve,&second);
+                if(ammo<0||ps.weapon<=WP_NONE||ps.weapon>=WP_NUM_WEAPONS)continue;
+                int capacity=GetAmmoTableData(ps.weapon)->maxclip;
+                if(capacity<=0)continue;
+                frac=ammo/float(capacity);
+            }else if(!strcmp(id,"sprint_text"))frac=cg.pmext.sprintTime/float(SPRINTTIME);
+            else if(!strcmp(id,"breath_text")){
+                if(cg.waterundertime<=cg.time||cg.waterundertime-cg.time>=HOLDBREATHTIME)continue;
+                frac=(cg.waterundertime-cg.time)/float(HOLDBREATHTIME);
+            }else if(!strcmp(id,"charge_text")){
+                int t=ci.team-1;
+                int duration=ps.stats[STAT_PLAYER_CLASS]==PC_ENGINEER?cg.engineerChargeTime[t]:
+                    ps.stats[STAT_PLAYER_CLASS]==PC_MEDIC?cg.medicChargeTime[t]:
+                    ps.stats[STAT_PLAYER_CLASS]==PC_FIELDOPS?cg.ltChargeTime[t]:
+                    ps.stats[STAT_PLAYER_CLASS]==PC_COVERTOPS?cg.covertopsChargeTime[t]:cg.soldierChargeTime[t];
+                frac=duration>0?(cg.time-ps.classWeaponTime)/float(duration):1.f;
+            }else continue;
+        }
+        XmodHud::ComponentScope scope(id);
+        XmodHud::SetCaptureHint(id,r);
+        frac=Com_Clamp(0,1,frac);
+        if(d[i].kind==XmodHud::Kind::Bar){
+            vec4_t bg={0,0,0,.5f},fill={.68f,.86f,.76f,1};
+            if(!strcmp(id,"clip_bar")&&(WidgetStyle(id)&1)&&frac<=.25f)Vector4Copy(colorRed,fill);
+            CG_FilledBar(r.x,r.y,r.w,r.h,fill,fill,bg,frac,16|64);
+        }else CG_DrawHudText(r.x,r.y,text?text:va(WidgetStyle(id,1)&1?"%d%%":"%d",int(frac*100+.5f)),.18f,textColor,qtrue);
+    }
+}
+
 static void CG_Draw2D( void ) {
+    XmodHud::BeginFrame(cgs.glconfig.vidWidth, cgs.glconfig.vidHeight);
+    XmodHud::RuntimeBeginFrame(cgs.glconfig.vidWidth, cgs.glconfig.vidHeight);
 	CG_ScreenFade();
+    XmodHud::EditorDrawBackground();
 
 	// Arnout: no 2d when in esc menu
 	// FIXME: do allow for quickchat (bleh)
@@ -5949,6 +6238,7 @@ static void CG_Draw2D( void ) {
 	}*/
 
 	if( cg.snap->ps.pm_type == PM_INTERMISSION ) {
+        XmodHud::EditorClose(true);
 		CG_DrawIntermission();
 		return;
 	} else {
@@ -5963,7 +6253,7 @@ static void CG_Draw2D( void ) {
 	}
 
 	//bani - #127 - no longer cheat protected, we draw crosshair/reticle in non demoplayback
-	if ( cg_draw2D.integer == 0 ) {
+	if ( cg_draw2D.integer == 0 && !XmodHud::EditorActive() ) {
 		if( cg.demoPlayback ) {
 			return;
 		}
@@ -6017,6 +6307,7 @@ static void CG_Draw2D( void ) {
 	// don't draw center string if scoreboard is up
 	if ( !CG_DrawScoreboard() ) {
 		CG_DrawDeathmatchHUD();
+        CG_DrawExtraWidgets();
 		CG_DrawWoundedNames();
 		// World-space player labels belong to the live HUD.
 		const clientInfo_t &viewer = cgs.clientinfo[cg.snap->ps.clientNum];
@@ -6108,6 +6399,7 @@ static void CG_Draw2D( void ) {
 	CG_DrawFlashBlend();
 
 	CG_DrawDemoRecording();
+    XmodHud::EditorDraw();
 }
 
 // NERVE - SMF
@@ -6255,17 +6547,20 @@ void CG_DrawMissileCamera( void ) {
 	centity_t *savedMissile = cg.latestMissile;
 	centity_t *savedSatchel = cg.satchelCharge;
 
-	// Save render state
-	trap_R_SaveViewParms();
-
-	// Camera window position and size (bottom-left corner)
-	x = 16;
-	y = 160;
-	w = 160;
-	h = 120;
-
-	float ax = x, ay = y, aw = w, ah = h;
-	CG_AdjustFrom640( &ax, &ay, &aw, &ah );
+    static const int camera=XmodHud::FindComponent("missile_camera");
+    XmodHud::Rect rect;
+    if(!XmodHud::ActiveProfile().items[camera].visible||!XmodHud::ResolvedRect(camera,rect))return;
+    const auto view=XmodHud::CurrentViewport();
+    if(XmodHud::EditorActive()){
+        auto canvas=XmodHud::EditorCanvas();
+        float ratio=canvas.w/view.width;
+        rect={canvas.x+rect.x*ratio,canvas.y+rect.y*ratio,rect.w*ratio,rect.h*ratio};
+    }
+    if(rect.w<8||rect.h<8||rect.x<0||rect.y<0||rect.x+rect.w>view.width+.01f||rect.y+rect.h>480.01f)return;
+    x=rect.x;y=rect.y;w=rect.w;h=rect.h;
+    const auto pixels=view.ToPixels(rect);
+    float ax=pixels.x,ay=pixels.y,aw=pixels.w,ah=pixels.h;
+    trap_R_SaveViewParms();
 
 	memset( &refdef, 0, sizeof( refdef ) );
 	memcpy( refdef.areamask, cg.snap->areamask, sizeof( refdef.areamask ) );
@@ -6328,7 +6623,7 @@ void CG_DrawMissileCamera( void ) {
 
 	// Draw standard white crosshair in center of camera window
 	{
-		float chSize = 64.0f;
+		float chSize = min(64.f,min(w,h));
 		float cx = x + w * 0.5f - chSize * 0.5f;
 		float cy = y + h * 0.5f - chSize * 0.5f;
 		trap_R_SetColor( colorWhite );
@@ -6337,6 +6632,7 @@ void CG_DrawMissileCamera( void ) {
 	}
 
 	// Draw label text
+    if(w<110||y<16)return;
 	const char *label;
 	if ( s1->weapon == WP_PANZERFAUST ) {
 		label = "MISSILE CAM";
@@ -6473,6 +6769,7 @@ CG_ShoutcasterItems
 =============================
 */
 void CG_ShoutcasterItems() {
+    if(XmodHud::EditorActive())return;
 	int			i;
 	centity_t	*cent;
 

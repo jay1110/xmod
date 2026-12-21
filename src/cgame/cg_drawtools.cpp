@@ -1,5 +1,7 @@
 // cg_drawtools.c -- helper functions called by cg_draw, cg_scoreboard, cg_info, etc
 
+#include "hud_runtime.h"
+#include "hud_paint.h"
 #include <bgame/impl.h> 
 
 static bool customScreenWidth = false;
@@ -188,6 +190,12 @@ flags:
 #define BAR_BORDERSIZE 2
 
 void CG_FilledBar(float x, float y, float w, float h, float *startColor, float *endColor, const float *bgColor, float frac, int flags) {
+    flags=XmodHud::CustomBarFlags(flags);
+    vec4_t opaqueStart,opaqueEnd;
+    if((flags&BAR_NOHUDALPHA)&&XmodHud::CustomBarFlags(-1)>=0){
+        Vector4Copy(startColor,opaqueStart);opaqueStart[3]=1;startColor=opaqueStart;
+        if(endColor){Vector4Copy(endColor,opaqueEnd);opaqueEnd[3]=1;endColor=opaqueEnd;}
+    }
 	vec4_t	backgroundcolor = {1, 1, 1, 0.25f}, colorAtPos;	// colorAtPos is the lerped color if necessary
 	int indent = BAR_BORDERSIZE;
 
@@ -198,10 +206,12 @@ void CG_FilledBar(float x, float y, float w, float h, float *startColor, float *
 		frac = 0;
 	}
 
+	XmodHud::ObserveBar(frac);
 	if((flags&BAR_BG) && bgColor) {	// BAR_BG set, and color specified, use specified bg color
 		Vector4Copy(bgColor, backgroundcolor);
 	}
 
+	if((flags&BAR_LERP_COLOR) && !endColor)flags &= ~BAR_LERP_COLOR;
 	if(flags&BAR_LERP_COLOR) {
 		Vector4Average(startColor, endColor, frac, colorAtPos);
 	}
@@ -239,7 +249,8 @@ void CG_FilledBar(float x, float y, float w, float h, float *startColor, float *
 			y+=(h*(1-frac)/2);
 		}
 
-		if(flags&BAR_LERP_COLOR) {
+		if((flags&BAR_LERP_COLOR) && !endColor)flags &= ~BAR_LERP_COLOR;
+	if(flags&BAR_LERP_COLOR) {
 			CG_FillRect ( x, y, w, h * frac, colorAtPos );
 		} else {
 //			CG_FillRectGradient ( x, y, w, h * frac, startColor, endColor, 0 );
@@ -254,7 +265,8 @@ void CG_FilledBar(float x, float y, float w, float h, float *startColor, float *
 			x+=(w*(1-frac)/2);
 		}
 
-		if(flags&BAR_LERP_COLOR) {
+		if((flags&BAR_LERP_COLOR) && !endColor)flags &= ~BAR_LERP_COLOR;
+	if(flags&BAR_LERP_COLOR) {
 			CG_FillRect ( x, y, w*frac, h, colorAtPos );
 		} else {
 //			CG_FillRectGradient ( x, y, w * frac, h, startColor, endColor, 0 );
@@ -501,6 +513,7 @@ Coordinates are at 640 by 480 virtual resolution
 */
 void CG_DrawStringExt( int x, int y, const char *string, float *setColor, 
 		qboolean forceColor, qboolean shadow, int charWidth, int charHeight, int maxChars ) {
+	XmodHud::PaintScope textPass(XmodHud::PaintRole::Text);
 	vec4_t		color;
 	const char	*s;
 	int			xx;
@@ -511,6 +524,7 @@ void CG_DrawStringExt( int x, int y, const char *string, float *setColor,
 	
 	// draw the drop shadow
 	if (shadow) {
+		XmodHud::PaintScope shadowPass(XmodHud::PaintRole::Shadow);
 		color[0] = color[1] = color[2] = 0;
 		color[3] = setColor[3];
 		trap_R_SetColor( color );
@@ -572,6 +586,7 @@ Coordinates are at 640 by 480 virtual resolution
 //Gordon: Modified to have configurable drop shadow offset
 void CG_DrawStringExt_Shadow( int x, int y, const char *string, const float *setColor, 
 		qboolean forceColor, int shadow, int charWidth, int charHeight, int maxChars ) {
+	XmodHud::PaintScope textPass(XmodHud::PaintRole::Text);
 	vec4_t		color;
 	const char	*s;
 	int			xx;
@@ -582,6 +597,7 @@ void CG_DrawStringExt_Shadow( int x, int y, const char *string, const float *set
 
 	// draw the drop shadow
 	if (shadow) {
+		XmodHud::PaintScope shadowPass(XmodHud::PaintRole::Shadow);
 		color[0] = color[1] = color[2] = 0;
 		color[3] = setColor[3];
 		trap_R_SetColor( color );

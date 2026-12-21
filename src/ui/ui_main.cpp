@@ -4377,6 +4377,12 @@ void UI_RunMenuScript(char **args) {
 	menuDef_t *menu;
 
 	if (String_Parse(args, &name)) {
+        if (Q_stricmp(name, "hudEditor") == 0) {
+            uiClientState_t state;trap_GetClientState(&state);
+            if(state.connState!=CA_ACTIVE){Menus_ActivateByName("xmod_hud_controls",qtrue);return;}
+            Menus_CloseAll();trap_Key_SetCatcher(0);trap_Cmd_ExecuteText(EXEC_APPEND,"edithud\n");return;
+        }
+
 
 		if (Q_stricmp(name, "StartServer") == 0) {
 		float	pb_sv, pb_cl;

@@ -1,0 +1,15 @@
+#pragma once
+#include "hud_runtime.h"
+namespace XmodHud {
+bool EditorActive();bool EditorSamples();bool IsSamplePass();
+Rect EditorCanvas();
+void EditorImportVisibility();
+void EditorToggle();
+void EditorClose(bool restore);
+void EditorInterrupted();
+void EditorDraw();void EditorDrawBackground();
+void EditorKey(int key,bool down);
+void EditorMouse(int x,int y);
+void EditorMouseDelta(int dx,int dy);
+void EditorCommand();
+}

@@ -1,3 +1,4 @@
+#include "hud_editor.h"
 // cg_window.c: cgame window handling
 // ----------------------------------
 // 24 Jul 02
@@ -447,7 +448,7 @@ void CG_windowDraw(void)
 	cg_window_t *w;
 	qboolean fCleanup = qfalse;
 	// Gordon: FIXME, the limbomenu var no longer exists
-	qboolean fAllowMV = (cg.snap != NULL && cg.snap->ps.pm_type != PM_INTERMISSION /*&& !cg.limboMenu*/) ? qtrue : qfalse;
+	qboolean fAllowMV = (cg.snap != NULL && cg.snap->ps.pm_type != PM_INTERMISSION && !XmodHud::EditorActive() /*&& !cg.limboMenu*/) ? qtrue : qfalse;
 	vec4_t *bg;
 	vec4_t textColor, borderColor, bgColor;
 

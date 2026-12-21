@@ -6,6 +6,25 @@
 */
 
 #include <bgame/impl.h>
+#include "hud_layout.h"
+#include "hud_profile.h"
+#include "hud_editor.h"
+namespace XmodHud {
+void CG_HudLayoutReport() {
+    size_t count; const Descriptor *d=Components(count);
+    const Viewport viewport=Viewport::FromPixels(cgs.glconfig.vidWidth,cgs.glconfig.vidHeight);
+    CG_Printf("[skipnotify]HUD layout H1: %d components, UI %d, HUD %d, virtual %.2f x 480\n",
+              static_cast<int>(count),cg_uiStyle.integer,cg_althud.integer,viewport.width);
+    for (size_t i=0;i<count;++i) {
+        Rect r;
+        if (!DrawnRect(d[i].id,r)) continue;
+        const Rect px=viewport.ToPixels(r);
+        const bool hit=HitTestDrawn(d[i].id,px.x+px.w*.5f,px.y+px.h*.5f);
+        CG_Printf("[skipnotify]HUD rect %s: %.2f %.2f %.2f %.2f; hit=%d\n",d[i].id,r.x,r.y,r.w,r.h,hit?1:0);
+    }
+}
+}
+
 
 void CG_CampaignInfo_f( void ) {
 	int i;
@@ -1140,6 +1159,10 @@ static consoleCommand_t	commands[] =
 	{ "tcmd", CG_TargetCommand_f },
 	{ "fade", CG_Fade_f },	// duffy
 	{ "loadhud", CG_LoadHud_f },
+    { "hudlayout_report", XmodHud::CG_HudLayoutReport },
+    { "hudprofile", XmodHud::ProfileCommand },
+    { "edithud", XmodHud::EditorToggle },
+    { "hudedit", XmodHud::EditorCommand },
 	{ "loadweapons", CG_LoadWeapons_f },
 
 	{ "mp_QuickMessage",	CG_QuickMessage_f },

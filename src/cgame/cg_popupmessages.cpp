@@ -1,3 +1,4 @@
+#include "hud_runtime.h"
 #include <bgame/impl.h> 
 
 #define NUM_PM_STACK_ITEMS	32
@@ -169,6 +170,7 @@ CG_PopupFadeTime
 ================
 */
 int CG_PopupFadeTime() {
+    const float custom=XmodHud::CustomFeedTime("killfeed",2,-1);if(custom>=0)return static_cast<int>(custom);
 	if( cg_popupFadeTime.integer < 0 )
 		return 0;
 	else if( cg_popupFadeTime.integer > 5000 )
@@ -183,6 +185,7 @@ CG_PopupFadeTime
 ================
 */
 int CG_PopupWaitTime() {
+    const float custom=XmodHud::CustomFeedTime("killfeed",1,-1);if(custom>=0)return static_cast<int>(custom);
 	if( cg_popupWaitTime.integer < 0 )
 		return 0;
 	else if( cg_popupWaitTime.integer > 4000 )
@@ -195,10 +198,11 @@ int CG_PopupWaitTime() {
 #define PM_FADETIME CG_PopupFadeTime()	// 2500 default
 #define PM_WAITTIME CG_PopupWaitTime()	// 2000 default
 
-#define PM_FADETIME_BIG 1000
-#define PM_WAITTIME_BIG 3500
+#define PM_FADETIME_BIG (int)XmodHud::CustomFeedTime("pickup_feed",2,1000)
+#define PM_WAITTIME_BIG (int)XmodHud::CustomFeedTime("pickup_feed",1,3500)
 
 int CG_TimeForPopup( popupMessageType_t type ) {
+    const float custom=XmodHud::CustomFeedTime("killfeed",0,-1);if(custom>=0)return static_cast<int>(custom);
 	// Jaybird - cg_popupTime
 	if( cg_popupTime.integer < 0 )
 		return 0;
@@ -209,7 +213,7 @@ int CG_TimeForPopup( popupMessageType_t type ) {
 }
 
 int CG_TimeForBigPopup( popupMessageBigType_t type ) {
-	return 2500;
+	return static_cast<int>(XmodHud::CustomFeedTime("pickup_feed",0,2500));
 }
 
 void CG_AddToListFront( pmListItem_t** list, pmListItem_t* item ) {
@@ -471,9 +475,15 @@ void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t
 
 #define PM_ICON_SIZE_NORMAL 20
 #define PM_ICON_SIZE_SMALL 12
-void CG_DrawPMItems(void) {
+static void DrawPopupChannel(const char *id,int channel) {
+    const auto &p=XmodHud::ActiveProfile().items[XmodHud::FindComponent(id)];
+    if(!p.visible)return;
+    XmodHud::ComponentScope hudScope(id);
+    XmodHud::Rect rect={};
+    if(channel&&!XmodHud::InitialRect(XmodHud::FindComponent(id),rect))return;
     const int count = CG_PopupNumPopups();
-    const int size = cg_drawSmallPopupIcons.integer ? PM_ICON_SIZE_SMALL : PM_ICON_SIZE_NORMAL;
+    const int size = p.iconSize?p.iconSize:(cg_drawSmallPopupIcons.integer ? PM_ICON_SIZE_SMALL : PM_ICON_SIZE_NORMAL);
+    const int pitch=max(size,12)+2;
     // Lower the feed while keeping its bottom edge above the status HUD.
     float y = cg_drawSmallPopupIcons.integer ? 360.f : 356.f;
     if (cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] >= 0)
@@ -484,8 +494,26 @@ void CG_DrawPMItems(void) {
     // Match physical glyph proportions even if a client supplies unequal axis scales.
     const float pixelScaleX = cgs.screenXScale * (Ccg_Is43Screen() ? 1.f : cgs.r43da);
     const float textScaleX = pixelScaleX > 0.f ? textScale * cgs.screenYScale / pixelScaleX : textScale;
+    if(channel)y=rect.y+rect.h-size;
+    const float left=channel?rect.x:4.f;
+    if(p.newestFirst){
+        int total=0;
+        for(pmListItem_t *it=cg_pmWaitingList;it && total<count && (!p.rows || total<p.rows);it=it==cg_pmWaitingList?cg_pmOldList:it->next)
+            ++total;
+        y-=max(0,total-1)*pitch;
+    }
+    const float start=y;
+    const float bottom=y+max(size,16);
+    float right=4;
+    int rows=0;
     pmListItem_t *item = cg_pmWaitingList;
-    for (int i = 0; item && i < count; ++i) {
+    for (int i = 0; item && i < count && (!p.rows || rows<p.rows); ++i) {
+        const int group=item->type==PM_DEATH?1:
+            (item->type==PM_MESSAGE||item->type==PM_TEAM)?3:2;
+        if(channel>0&&channel<4&&channel!=group){
+            item=i==0?cg_pmOldList:item->next;
+            continue;
+        }
         const int fadeStart = item->time + CG_TimeForPopup(item->type) + PM_WAITTIME;
         const int fadeTime = PM_FADETIME;
         float alpha = 1.f;
@@ -493,7 +521,18 @@ void CG_DrawPMItems(void) {
             alpha = fadeTime > 0 ? Com_Clamp(0.f, 1.f, 1.f - float(cg.time - fadeStart) / fadeTime) : 0.f;
         vec4_t textColor = {1.f, 1.f, 1.f, alpha};
         vec4_t iconColor = {1.f, item->flag == 2 ? 0.f : 1.f, item->flag ? 0.f : 1.f, alpha};
-        float x = 4;
+        if(p.plainIcons)iconColor[1]=iconColor[2]=1.f;
+        float x = left;
+        if(channel==4){
+            x+=rows*(size+2);
+            trap_R_SetColor(iconColor);
+            CG_DrawPic(x,y,size,size,item->shader);
+            trap_R_SetColor(NULL);
+            right=x+size;
+            ++rows;
+            item=i==0?cg_pmOldList:item->next;
+            continue;
+        }
         if (item->first[0]) {
             CG_Text_Paint_Ext(x, y + 12, textScaleX, textScale, textColor, item->first, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
             x += CG_Text_Width_Ext(item->first, textScaleX, 0, font) + 2;
@@ -503,12 +542,25 @@ void CG_DrawPMItems(void) {
         CG_DrawPic(x, y, width, size, item->shader);
         trap_R_SetColor(NULL);
         CG_Text_Paint_Ext(x + width + 2, y + 12, textScaleX, textScale, textColor, item->message, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
-        y -= size + 2;
+        right=max(right,x+width+2+CG_Text_Width_Ext(item->message,textScaleX,0,font)+4.f);
+        ++rows;
+        y += p.newestFirst?pitch:-pitch;
         item = i == 0 ? cg_pmOldList : item->next;
     }
+    if(rows){
+        const float top=channel==4||p.newestFirst?start:y+pitch;
+        const float end=p.newestFirst?bottom+(rows-1)*pitch:bottom;
+        XmodHud::SetCaptureHint(id,{left,top,max(1.f,right-left),end-top});
+    }
+}
+void CG_DrawPMItems(void) {
+    if(!cg_pmWaitingList)return;
+    const char *channels[]={"killfeed","popup_2","popup_3","popup_4","icon_feed"};
+    for(int i=0;i<5;i++)DrawPopupChannel(channels[i],i);
 }
 
 void CG_DrawPMItemsBig( void ) {
+    XmodHud::ComponentScope hudScope("pickup_feed");
 	vec4_t colour = { 0.f, 0.f, 0.f, 1.f };
 	vec4_t colourText = { 1.f, 1.f, 1.f, 1.f };
 	float t;

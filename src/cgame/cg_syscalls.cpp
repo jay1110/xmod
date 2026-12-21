@@ -1,6 +1,7 @@
 // cg_syscalls.c -- this file is only included when building a dll
 // cg_syscalls.asm is included instead when building a qvm
 
+#include "hud_runtime.h"
 #include <bgame/impl.h>
 #include <bgame/automatic_commands.h>
 #include <cgame/client_command_transport.h>
@@ -407,22 +408,26 @@ void	trap_R_RestoreViewParms(  )
 }
 
 void	trap_R_SetColor( const float *rgba ) {
+	XmodHud::ObserveColor(rgba);
 	Engine::ptr( CG_R_SETCOLOR, rgba );
 }
 
 void	trap_R_DrawStretchPic( float x, float y, float w, float h, 
 							   float s1, float t1, float s2, float t2, qhandle_t hShader ) {
+	if(XmodHud::CaptureQuad(x,y,w,h,s1,t1,s2,t2,hShader))return;
 	Engine::ptr( CG_R_DRAWSTRETCHPIC, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader );
 }
 
 void	trap_R_DrawRotatedPic( float x, float y, float w, float h, 
 							   float s1, float t1, float s2, float t2, qhandle_t hShader, float angle ) {
+	if(XmodHud::CaptureQuad(x,y,w,h,s1,t1,s2,t2,hShader,1,angle))return;
 	Engine::ptr( CG_R_DRAWROTATEDPIC, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader, PASSFLOAT(angle) );
 }
 
 void	trap_R_DrawStretchPicGradient(	float x, float y, float w, float h, 
 										float s1, float t1, float s2, float t2, qhandle_t hShader,
 										const float *gradientColor, int gradientType ) {
+	if(XmodHud::CaptureQuad(x,y,w,h,s1,t1,s2,t2,hShader,2,0,gradientColor,gradientType))return;
 	Engine::ptr( CG_R_DRAWSTRETCHPIC_GRADIENT, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader, gradientColor, gradientType  );
 }
 

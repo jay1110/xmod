@@ -1,0 +1,81 @@
+#pragma once
+#include "hud_layout.h"
+namespace XmodHud {
+struct StatsStyle {
+    char order[6], labels[5][13]; // Empty order keeps the original Xmod box.
+    int columns, size, padding, spacing, minimum, font;
+};
+void DrawStatsGrid(float right, float top, const int *values);
+struct GaugeStyle {
+    int mode, segments, gap, warning, number, icon, gradient;
+};
+bool SupportsGauge(int index);
+struct SymbolStyle {
+    int size, gap;
+    bool vertical, reverse;
+};
+struct CompassStyle {
+    int radius, zoom; // Percent of compass radius and map zoom.
+    bool ring, needle, markers;
+};
+struct Properties {
+    CompassStyle compass;
+    SymbolStyle symbols;
+    GaugeStyle gauge;
+    StatsStyle stats;
+    Placement placement;
+    bool positioned, visible, tint, secondaryTint;
+    float scale, mainColor[4], secondaryColor[4], backgroundColor[4], borderColor[4];
+    int hideWhen; // 1 playing, 2 following, 4 free spectator, 8 down or in limbo
+    int style; // Legacy component-specific flags, -1 keeps Xmod defaults.
+    int background, border, shadow, alignment, barFlags;
+    bool circular;
+    float arc[4]; // density, start angle, end angle, thickness
+    float feedTime, feedStay, feedFade;
+    int rows, iconSize; // Zero preserves the original client limits.
+    bool newestFirst, plainIcons;
+};
+struct Profile {
+    int version, baseLayout;
+    char name[48], parentName[40];
+    bool inherit[MaxComponents];
+    Properties items[MaxComponents];
+};
+Properties DefaultProperties();
+Profile DefaultProfile(int layout);
+bool ValidateProfile(const Profile &profile);
+bool Editable(int index);
+const char *Exclusion(int index);
+Profile &ActiveProfile();
+void SetActiveProfile(const Profile &profile);
+void InitializeRuntime();
+void SyncVisibility(bool refresh=false);
+void SnapshotVisibility();
+void RestoreVisibility();
+void RuntimeBeginFrame(int width,int height);
+const char *LegacyName(int index);
+bool InitialRect(int index,Rect &rect);
+bool RealBaseRect(int index,Rect &rect);
+bool LiveComponent(int index);
+bool BaseRect(int index,Rect &rect);
+bool DisplayRect(int index,Rect &rect);
+bool ResolvedRect(int index,Rect &rect);
+Viewport CurrentViewport();
+void ObserveColor(const float *color);
+bool CaptureQuad(float x,float y,float w,float h,float s,float t,float s2,float t2,int shader,
+                 int type=0,float angle=0,const float *gradient=nullptr,int gradientType=0);
+class ComponentScope {
+public:
+    explicit ComponentScope(const char *id);
+    ~ComponentScope();
+private: int previous_;
+    ComponentScope(const ComponentScope &) = delete;
+    ComponentScope &operator=(const ComponentScope &) = delete;
+};
+Rect MeasureComponent(const char *id,Rect rect);
+void SetCaptureHint(const char *id,Rect rect);
+int ActiveComponent();
+void ObserveBar(float fraction);
+int CustomBarFlags(int original);
+float CustomFeedTime(const char *id,int field,float original);
+}

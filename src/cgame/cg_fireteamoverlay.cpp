@@ -2,6 +2,7 @@
 ***** teh firetams! (sic)
 ****/
 
+#include "hud_runtime.h"
 #include <bgame/impl.h> 
 #include "fireteam_members.h"
 
@@ -268,6 +269,7 @@ clientInfo_t* CG_SortedFireTeamPlayerForPosition(int pos, int max) {
 #define FT_BAR_YSPACING 2.f
 #define FT_BAR_HEIGHT 10.f
 void CG_DrawFireTeamOverlay( rectDef_t* rect ) {
+    XmodHud::ComponentScope hudScope("fireteam");
 	int x = int( rect->x );
 	int y = int( rect->y ) + 1;	// +1, jitter it into place in 1024 :)
 	float h;

@@ -2,9 +2,21 @@
 
 ## English
 
-Updated: 2026-12-17 Â· Unreleased
+Updated: 2026-12-20 · Unreleased
 
 - **Fixed:**
+  - Anchor the compass to its ring independently of moving markers and key hints.
+  - Sync HUD visibility with client settings and export all 74 switches from HUD Studio.
+  - Isolate sample geometry from the live HUD; preview the selected hidden component without an overlapping sample grid.
+  - Resolve edited geometry for hidden HUD components before their first draw; retain entered sizes and scaled anchors.
+  - Preserve fixed HUD sizes when moving scaled components or switching between automatic and fixed size.
+  - Commit drags after the final queued mouse movement, including short Win32 drags.
+  - Give unmeasured HUD components separate preview positions.
+  - Validate HUD Studio offsets and anchors before export. Link JSON support in both MinGW client builds.
+  - Align HUD editor clicks and hover highlights with the arrow tip.
+  - Isolate HUD editor mouse movement from the shared Multiview cursor; draw and hit-test the same cursor.
+  - Keep moved feeds anchored when message widths or row counts change; use stable killfeed bounds.
+  - Preserve black text when changing HUD text shadows; honor assigned editor keys before preview shortcuts.
   - Prevent low-resolution Modern loading-screen text overlap with measured line spacing and reserved server-rule/progress areas.
   - Use the original N!tmod helmet icon instead of a rendered helmet model.
   - Draw objective indicators behind the entire HUD and use one two-column Classic roster at every player count.
@@ -215,6 +227,14 @@ Updated: 2026-12-17 Â· Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Add Legacy HUD import/export, seven text styles and extra bar options.
+  - Skip unused HUD bounds tracking and cache editor label widths.
+  - Preview all 74 HUD components in Classic and Modern layouts 0 and 1 with ETGAME scenes and solo views.
+  - Rework HUD Studio with full-screen preview, test messages, local profiles and circular gauges.
+  - Add an offline HUD editor and webimport/webexport. Make missile camera, popup channels and caster lists configurable.
+  - Expand the HUD editor to 74 components with optional player gauges, portrait and text styles. Add an FPS measurement command.
+  - Add a HUD component grid, RGBA sliders, circular gauges and parent profiles.
+  - HUD editor supports edge resizing, centered wheel resizing, Alt+wheel scaling, alignment keys and right-click deselection.
   - Compact crosshair names/health bars and the spectator label; use natural text proportions and Barlow/gradient bars in Modern UI.
   - Replace remaining bitmap text in Modern HUD notifications, spree/center messages, artillery hints, camera labels and demo/multiview overlays with Barlow.
   - Use the reference spectator layout with smaller text in both HUD variants; select Courier for Classic UI and Barlow for Modern UI.
@@ -243,6 +263,15 @@ Updated: 2026-12-17 Â· Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Add compass controls, multi-selection, grouping, layout tools, position locks and style transfer in game.
+  - Filter HUD components while playing, following, spectating or down.
+  - Adjust compass markers, weapon icon height and equipment spacing, direction and order.
+  - Customize message limits, icon size, ordering and team indicators in chat and popup feeds.
+  - Report omitted components and flattened anchors before Legacy HUD export.
+  - Add HUD Studio grouping, stacking, alignment, style copying and position locks. Match arc endpoints to the game.
+  - Customize health, stamina and charge bars with segments, rings, warning colors, icons and percentages.
+  - Customize round stats in HUD Studio with labels, row order, columns, fonts and spacing.
+  - Add an in-game HUD editor with component controls, Pure-compatible profiles, session layouts across renderer restarts, undo/redo and isolated sample rendering; keep Classic/Modern styles and existing HUD layouts.
   - Include the 50 supplied custom weapon scripts under `weapss/` in the PK3.
   - Generate a complete writable-cvar example with defaults, documented flags and separate server, client and menu sections.
   - Use /ui_importFavorites to add saved server1 through server16 addresses to your favorites.
@@ -307,9 +336,21 @@ Updated: 2026-12-17 Â· Unreleased
 
 ## Deutsch
 
-Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
+Stand: 20.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Kompass am Ring verankern, unabhängig von bewegten Markern und Tastenhinweisen.
+  - HUD-Sichtbarkeit mit Client-Einstellungen abgleichen und alle 74 Schalter aus dem HUD-Studio exportieren.
+  - Beispielgeometrie vom Live-HUD trennen; ausgewählte unsichtbare Komponenten ohne überlappendes Beispielraster anzeigen.
+  - Bearbeitete Geometrie unsichtbarer HUD-Komponenten schon vor der ersten Darstellung auflösen; Eingabegrößen und skalierte Anker erhalten.
+  - Feste HUD-Größen beim Verschieben skalierter Komponenten und beim Wechsel zwischen automatischer und fester Größe erhalten.
+  - Ziehen erst nach der letzten eingereihten Mausbewegung abschließen, auch bei kurzen Win32-Ziehvorgängen.
+  - Eigene Vorschaupositionen für noch nicht vermessene HUD-Komponenten vergeben.
+  - HUD Studio prüft Positionen und Anker vor dem Export. JSON-Unterstützung in beiden MinGW-Client-Builds eingebunden.
+  - Klicks und Hervorhebung im HUD-Editor an der Pfeilspitze ausgerichtet.
+  - HUD-Editor-Maus vom gemeinsamen Multiview-Cursor trennen; Zeichnung und Trefferprüfung verwenden dieselbe Position.
+  - Verschobene Feeds bei wechselnden Textbreiten und Zeilenzahlen stabil verankern; feste Killfeed-Bezugskanten verwenden.
+  - Schwarze Schrift bei HUD-Textschatten erhalten; zugewiesene Editortasten vor Vorschau-Kürzeln beachten.
   - Textüberlauf im modernen Ladebildschirm bei kleinen Auflösungen durch gemessene Zeilenabstände und reservierte Regel-/Fortschrittsbereiche verhindern.
   - Originales N!tmod-Helmsymbol statt eines gerenderten Helmmodells verwenden.
   - Zielindikatoren hinter der gesamten HUD zeichnen und die zweispaltige Classic-Spielerliste bei jeder Spielerzahl einheitlich darstellen.
@@ -520,6 +561,14 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Legacy-HUD-Import und -Export, sieben Textstile und weitere Balkenoptionen ergänzt.
+  - Unnötige HUD-Vermessungen ausgelassen und Breiten der Editorbeschriftungen zwischengespeichert.
+  - ETGAME-Szenen und Einzelansichten für alle 74 HUD-Komponenten in Classic und Modern mit HUD 0 und 1 ergänzt.
+  - HUD Studio mit Vollbildvorschau, Testmeldungen, lokalen Profilen und Kreisanzeigen überarbeitet.
+  - Offline-HUD-Editor und webimport/webexport hinzugefügt. Raketenkamera, Meldungsleisten und Kommentatorenlisten sind konfigurierbar.
+  - HUD-Editor auf 74 Komponenten mit optionalen Spieleranzeigen, Porträt und Textstilen erweitert. FPS-Messbefehl hinzugefügt.
+  - Komponentenraster, RGBA-Regler, Kreisanzeigen und Profilvererbung im HUD-Editor ergänzt.
+  - HUD-Editor um Kantenziehen, zentrierte Größenänderung per Mausrad, Alt+Rad-Skalierung, Ausrichtungstasten und Abwahl per Rechtsklick erweitert.
   - Fadenkreuznamen, Gesundheitsbalken und Zuschauer-Schriftzug verkleinern; natürliche Schriftproportionen und in Modern UI Barlow/Verlaufsbalken verwenden.
   - Verbliebene Bitmap-Schrift in modernen HUD-Benachrichtigungen, Spree-/Zentralmeldungen, Artilleriehinweisen, Kameraanzeigen und Demo-/Multiview-Einblendungen durch Barlow ersetzen.
   - Vorlagen-Zuschauerlayout in beiden HUD-Varianten mit kleinerer Schrift verwenden; Courier für Classic UI und Barlow für Modern UI wählen.
@@ -548,6 +597,15 @@ Stand: 17.12.2026 Â· Noch nicht verÃ¶ffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Kompassoptionen, Mehrfachauswahl, Gruppen, Ausrichtung, Positionssperren und Stilkopien im Spiel ergänzen.
+  - HUD-Komponenten im Spiel, beim Verfolgen, als Zuschauer und nach dem Tod filtern.
+  - Kompassmarker, Waffenhöhe sowie Abstände, Richtung und Reihenfolge der Ausrüstung anpassen.
+  - Zeilenlimit, Symbolgröße, Reihenfolge und Teamanzeige in Chat und Meldungen anpassen.
+  - Vor dem Legacy-Export auf entfallende Komponenten und abgeflachte Verankerungen hinweisen.
+  - HUD-Studio um Gruppen, Stapel, Ausrichtung, Stilkopien und Positionssperren erweitern. Bogenenden ans Spiel angleichen.
+  - Lebens-, Ausdauer- und Ladebalken mit Segmenten, Ringen, Warnfarben, Symbolen und Prozentwerten gestalten.
+  - Statistikbox im HUD-Studio mit eigenen Beschriftungen, Reihenfolge, Spalten, Schriften und Abständen gestalten.
+  - Ingame-HUD-Editor mit Komponentensteuerung, Pure-kompatiblen Profilen, Sitzungsanordnungen über Renderer-Neustarts hinweg, Undo/Redo und isolierten Beispieldaten ergänzt; Classic/Modern-Stile und bestehende HUD-Anordnungen bleiben erhalten.
   - Die 50 bereitgestellten Waffen-Skripte unter `weapss/` in die PK3 aufnehmen.
   - Vollstaendiges Beispiel fuer veraenderbare Cvars mit Defaults, dokumentierten Flags und getrennten Server-, Client- und Menueabschnitten generieren.
   - Mit /ui_importFavorites lassen sich die gespeicherten Adressen server1 bis server16 zu den Favoriten hinzufÃ¼gen.

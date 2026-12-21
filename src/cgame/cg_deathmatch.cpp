@@ -1,3 +1,4 @@
+#include "hud_runtime.h"
 #include <bgame/impl.h>
 #undef min
 #undef max
@@ -72,6 +73,7 @@ const char *countdown() {
 } // namespace
 
 void CG_DrawDeathmatchHUD() {
+    XmodHud::ComponentScope hudScope("deathmatch");
     if ((cgs.gametype != GT_WOLF_TDM && cgs.gametype != GT_WOLF_DM) || cgs.gamestate != GS_PLAYING ||
         cg.showGameView || cgs.autoMapExpanded)
         return;

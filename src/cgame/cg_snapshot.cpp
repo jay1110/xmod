@@ -293,6 +293,7 @@ static void CG_TransitionSnapshot( void ) {
 	if( cg.snap->ps.clientNum == cg.clientNum ) {
 		if( cg.xp < cg.snap->ps.stats[STAT_XP] ) {
 			cg.xpChangeTime = cg.time;
+            cg.hudXpGain = cg.snap->ps.stats[STAT_XP] - cg.xp;
 		}
 		cg.xp = cg.snap->ps.stats[STAT_XP];
 	}
