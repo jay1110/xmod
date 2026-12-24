@@ -5,6 +5,7 @@
 Updated: 2026-12-24 · Unreleased
 
 - **Fixed:**
+  - Fix GCC and Clang builds and refresh the server configuration template.
   - Prevent RGB axes at the map origin and prioritize burning debris and dynamic lights under heavy load.
   - Reduce glare where multiple `g_glow` player lights overlap.
   - Keep map models such as truck wheels visible during heavy gunfire. Handle static models with zero spawn flags and partially visible bounds.
@@ -376,6 +377,7 @@ Updated: 2026-12-24 · Unreleased
 Stand: 24.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - GCC- und Clang-Builds repariert und die Serverkonfigurationsvorlage aktualisiert.
   - RGB-Achsen am Kartenursprung verhindert und brennende Trümmer und dynamische Lichter bei hoher Last priorisiert.
   - Überstrahlung durch überlappende Spielerlichter bei `g_glow` reduziert.
   - Kartenmodelle wie LKW-Räder bleiben bei starkem Beschuss sichtbar. Statische Modelle mit Spawnflags 0 und teilweise sichtbaren Grenzen berücksichtigt.

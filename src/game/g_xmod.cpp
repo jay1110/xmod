@@ -4,7 +4,6 @@
 #include <game/g_weaponscripts.h>
 #include <game/jxac/jxac_server.h>
 #include <bgame/chat_text.h>
-#include <algorithm>
 #include <omnibot/et/g_etbot_interface.h>
 
 /*
@@ -433,7 +432,9 @@ void G_PrivateMessage( gentity_t *ent )
         // Chat entry can arrive as one quoted argument or as separate words.
         if (args.size() == 2) {
             string line = args[1];
-            std::replace(line.begin(), line.end(), '\t', ' ');
+            for (char &ch : line) {
+                if (ch == '\t') ch = ' ';
+            }
             args.clear();
             Engine::args(args, line);
         } else {

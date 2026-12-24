@@ -199,8 +199,8 @@ static void CG_Obituary( entityState_t *ent ) {
 	int			mod;
 	int			flags = 0;
 	int			target, attacker;
-	char		*message;
-	char		*message2;
+	const char	*message;
+	const char	*message2;
 	char		*teamkill = "";
 	char		targetName[32];
 	char		attackerName[32];

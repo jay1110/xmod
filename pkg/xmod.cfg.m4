@@ -160,6 +160,8 @@ set g_damagexp "0"
 // enables debugging of the game's server stack.
 set g_debugAlloc "0"
 
+set g_debugEntityBudget "0"
+
 // enables debug information for player movement.
 set g_debugMove "0"
 
