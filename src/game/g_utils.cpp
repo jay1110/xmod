@@ -16,6 +16,47 @@ namespace {
 list<gentity_t*>            __entitiesFree;
 list<gentity_t*>::size_type __entitiesFreeSize = 0;
 
+struct EntityBudgetSample {
+    int start;
+    int minFree;
+    int temp;
+    int wall;
+    int flesh;
+    int mounted;
+    int suppressed;
+    int merged;
+};
+
+EntityBudgetSample budget = {};
+
+// Use the real lifetime of each optional event, even across a pause or early
+// free. Never recycle a live slot to make room for a different impact.
+struct RecentWallImpact {
+    int slot;
+    int spawnCount;
+    int event;
+    int time;
+    int surfaceFlags;
+    cplane_t plane;
+    vec3_t point;
+};
+
+struct ImpactBudget {
+    int active;
+    bool counted[MAX_GENTITIES];
+    RecentWallImpact lastWall[MAX_CLIENTS];
+};
+
+ImpactBudget impacts = {};
+
+bool IsWallImpact(int event) {
+    return event == EV_BULLET_HIT_WALL || event == EV_MG42BULLET_HIT_WALL;
+}
+
+bool IsFleshImpact(int event) {
+    return event == EV_BULLET_HIT_FLESH || event == EV_MG42BULLET_HIT_FLESH;
+}
+
 ///////////////////////////////////////////////////////////////////////////////
 
 } // namespace STATIC
@@ -39,6 +80,8 @@ shaderRemap_t remappedShaders[MAX_SHADER_REMAPS];
 void G_ResetEntityFreeList() {
     __entitiesFree.clear();
     __entitiesFreeSize = 0;
+    budget = {};
+    impacts = {};
     remapCount = 0;
 }
 
@@ -662,6 +705,41 @@ int G_AvailableEntitySlots()
     return static_cast<int>(__entitiesFreeSize) + ENTITYNUM_MAX_NORMAL - level.num_entities;
 }
 
+// Live counts are sampled once per second. Allocation counters cover the whole
+// interval, including short-lived events that no longer exist at sample time.
+void G_ReportEntityBudget() {
+    if (!g_debugEntityBudget.integer) {
+        if (budget.start) budget = {};
+        return;
+    }
+    const int freeSlots = G_AvailableEntitySlots();
+    if (!budget.start || level.time < budget.start) {
+        budget = {};
+        budget.start = level.time;
+        budget.minFree = freeSlots;
+        return;
+    }
+    if (level.time - budget.start < 1000) return;
+
+    int active = 0, events = 0, liveHits = 0;
+    for (int i = 0; i < level.num_entities; ++i) {
+        const gentity_t& ent = g_entities[i];
+        if (!ent.inuse) continue;
+        ++active;
+        if (ent.s.eType < ET_EVENTS) continue;
+        ++events;
+        const int event = ent.s.eType - ET_EVENTS;
+        if (IsWallImpact(event) || IsFleshImpact(event)) ++liveHits;
+    }
+    G_Printf("XMOD_ENT t=%d ms=%d active=%d free=%d minFree=%d events=%d impacts=%d "
+             "temp=%d wall=%d flesh=%d mounted=%d suppressed=%d merged=%d\n",
+             level.time, level.time - budget.start, active, freeSlots, budget.minFree, events, liveHits,
+             budget.temp, budget.wall, budget.flesh, budget.mounted, budget.suppressed, budget.merged);
+    budget = {};
+    budget.start = level.time;
+    budget.minFree = freeSlots;
+}
+
 namespace {
 void ReclaimExpiredEvents() {
     static bool reclaiming = false;
@@ -693,9 +771,54 @@ bool G_ReserveEntitySlots(int reserve, const char* purpose) {
 }
 
 gentity_t* G_TryTempEntity(const vec3_t origin, int event) {
-    // Keep room for a full client frame of gameplay and critical events.
-    if (!G_ReserveEntitySlots(MAX_CLIENTS * 2, "impact effect")) return NULL;
-    return G_TempEntity(origin, event);
+    // Limit wall FX independently of flesh hits, shotgun cues and missiles.
+    // Leave one additional full client frame for those higher-priority events.
+    const bool cosmetic = IsWallImpact(event) || event == EV_SHARD || event == EV_EMITTER || event == EV_SMOKE;
+    if ((cosmetic && (impacts.active >= MAX_CLIENTS * 2 || G_AvailableEntitySlots() <= MAX_CLIENTS * 3)) ||
+        !G_ReserveEntitySlots(MAX_CLIENTS * 2, "impact effect")) {
+        if (g_debugEntityBudget.integer) ++budget.suppressed;
+        return NULL;
+    }
+    gentity_t* effect = G_TempEntity(origin, event);
+    if (cosmetic) {
+        impacts.counted[effect->s.number] = true;
+        ++impacts.active;
+    }
+    return effect;
+}
+
+gentity_t* G_TryWallImpact(const trace_t& hit, int event, int sourceNum, bool throughWater) {
+    // At high load a single recent effect can represent a tight burst on one
+    // world plane. Never combine across shooters, materials, movers or water.
+    const bool busy = impacts.active >= MAX_CLIENTS || G_AvailableEntitySlots() <= MAX_CLIENTS * 4;
+    if (busy && (hit.surfaceFlags & (SURF_SKY | SURF_NOIMPACT))) {
+        if (g_debugEntityBudget.integer) ++budget.suppressed;
+        return NULL;
+    }
+    if (throughWater || hit.entityNum != ENTITYNUM_WORLD || hit.fraction >= 1.0f ||
+        sourceNum < 0 || sourceNum >= MAX_CLIENTS || (hit.surfaceFlags & (SURF_SKY | SURF_NOIMPACT)))
+        return G_TryTempEntity(hit.endpos, event);
+
+    RecentWallImpact& last = impacts.lastWall[sourceNum];
+    if (busy && last.event == event && level.time >= last.time && level.time - last.time <= 100 &&
+        impacts.counted[last.slot] && g_entities[last.slot].spawnCount == last.spawnCount &&
+        last.surfaceFlags == hit.surfaceFlags && last.plane.dist == hit.plane.dist &&
+        VectorCompare(last.plane.normal, hit.plane.normal) && DistanceSquared(last.point, hit.endpos) <= 16 * 16 &&
+        trap_InPVS(last.point, hit.endpos)) {
+        if (g_debugEntityBudget.integer) ++budget.merged;
+        return NULL;
+    }
+    gentity_t* effect = G_TryTempEntity(hit.endpos, event);
+    if (effect) {
+        last.slot = effect->s.number;
+        last.spawnCount = effect->spawnCount;
+        last.event = event;
+        last.time = level.time;
+        last.surfaceFlags = hit.surfaceFlags;
+        last.plane = hit.plane;
+        VectorCopy(hit.endpos, last.point);
+    }
+    return effect;
 }
 
 /*
@@ -715,6 +838,8 @@ G_Spawn()
     stats::entitySpawn.sample( 1 );
 
     if (G_AvailableEntitySlots() == 0) ReclaimExpiredEvents();
+    if (g_debugEntityBudget.integer && G_AvailableEntitySlots() <= budget.minFree)
+        budget.minFree = G_AvailableEntitySlots() - 1;
 
     gentity_t* e;
 
@@ -761,6 +886,12 @@ G_FreeEntity( gentity_t* e )
     if (e->neverFree)
         return;
 
+    const int slot = static_cast<int>(e - g_entities);
+    if (impacts.counted[slot]) {
+        impacts.counted[slot] = false;
+        --impacts.active;
+    }
+
     int oldsc = e->spawnCount;
 
     memset(e, 0, sizeof(*e) );
@@ -789,6 +920,13 @@ gentity_t *G_TempEntity( const vec3_t origin, int event ) {
 
 	e = G_Spawn();
 	e->s.eType = (entityType_t)( ET_EVENTS + event );
+    if (g_debugEntityBudget.integer) {
+        ++budget.temp;
+        if (IsWallImpact(event)) ++budget.wall;
+        if (IsFleshImpact(event)) ++budget.flesh;
+        if (event == EV_MG42BULLET_HIT_WALL || event == EV_MG42BULLET_HIT_FLESH)
+            ++budget.mounted;
+    }
 
 	e->classname = "tempEntity";
 	e->eventTime = level.time;

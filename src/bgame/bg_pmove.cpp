@@ -3934,6 +3934,7 @@ static void PM_Weapon( void ) {
 	int			ammoNeeded;
 	qboolean	delayedFire;	//----(SA)  true if the delay time has just expired and this is the frame to send the fire event
 	int			aimSpreadScaleAdd;
+	int			spreadRange = 0;
 	int			weapattackanim;
 	qboolean	akimboFire;
 #ifdef DO_WEAPON_DBG
@@ -5145,13 +5146,10 @@ static void PM_Weapon( void ) {
 	case WP_THOMPSON:
 	case WP_PPSH:
 	case WP_M97:
-		addTime = GetAmmoTableData(pm->ps->weapon)->nextShotTime;
-		aimSpreadScaleAdd = 15+rand()%10;	// (SA) new values for DM
-		break;
-
 	case WP_STEN:
 		addTime = GetAmmoTableData(pm->ps->weapon)->nextShotTime;
-		aimSpreadScaleAdd = 15+rand()%10;	// (SA) new values for DM
+		aimSpreadScaleAdd = 15;
+		spreadRange = 10;
 		break;
 
 	case WP_MOBILE_MG42:
@@ -5249,6 +5247,8 @@ static void PM_Weapon( void ) {
 		break;
 	default:
 		pm->pmext->weapRecoilTime = 0;
+		pm->pmext->weapRecoilDuration = 0;
+		pm->pmext->weapRecoilPitch = 0.f;
 		pm->pmext->weapRecoilYaw = 0.f;
 		break;
 	}
@@ -5257,8 +5257,10 @@ static void PM_Weapon( void ) {
         BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_YAW) || BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_PITCH)) {
         const double phase = cos((double)pm->cmd.serverTime);
         pm->pmext->weapRecoilDuration = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_DURATION, pm->pmext->weapRecoilDuration);
-        pm->pmext->weapRecoilYaw = (float)(phase * BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_YAW, 0.f));
-        pm->pmext->weapRecoilPitch = (float)(fabs(phase) * BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_PITCH, 0.f));
+        if (BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_YAW))
+            pm->pmext->weapRecoilYaw = (float)(phase * BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_YAW, 0.f));
+        if (BG_WeaponScriptHas(pm->ps->weapon, WSF_RECOIL_PITCH))
+            pm->pmext->weapRecoilPitch = (float)(fabs(phase) * BG_WeaponScriptValue(pm->ps->weapon, WSF_RECOIL_PITCH, 0.f));
         pm->pmext->weapRecoilTime = pm->pmext->weapRecoilDuration > 0 ? pm->cmd.serverTime : 0;
         pm->pmext->lastRecoilDeltaTime = 0;
     }
@@ -5283,9 +5285,12 @@ static void PM_Weapon( void ) {
 //	pm->ps->aimSpreadScale += 3.0*aimSpreadScaleAdd;
 //	if (pm->ps->aimSpreadScale > 255) pm->ps->aimSpreadScale = 255;
     if (BG_WeaponScriptHas(pm->ps->weapon, WSF_SPREAD_ADD) || BG_WeaponScriptHas(pm->ps->weapon, WSF_SPREAD_ADD_RAND)) {
-        const int range = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_ADD_RAND, 0);
-        unsigned seed = (unsigned)pm->cmd.serverTime * 1664525u + (unsigned)pm->ps->weapon * 1013904223u;
-        aimSpreadScaleAdd = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_ADD, 0) + (range > 0 ? (int)(seed % range) : 0);
+        const int range = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_ADD_RAND, spreadRange);
+        const unsigned seed = (unsigned)pm->cmd.serverTime * 1664525u + (unsigned)pm->ps->weapon * 1013904223u;
+        aimSpreadScaleAdd = (int)BG_WeaponScriptValue(pm->ps->weapon, WSF_SPREAD_ADD, aimSpreadScaleAdd)
+            + (range > 0 ? (int)(seed % range) : 0);
+    } else if (spreadRange) {
+        aimSpreadScaleAdd += rand() % spreadRange;
     }
 	pm->ps->aimSpreadScaleFloat += 3.0*aimSpreadScaleAdd;
 	if (pm->ps->aimSpreadScaleFloat > 255)
@@ -5373,7 +5378,10 @@ void PM_UpdateLean(playerState_t *ps, usercmd_t *cmd, pmove_t *tpm) {
 	vec3_t		viewangles;
 	trace_t		trace;
 
-	if( (cmd->wbuttons & (WBUTTON_LEANLEFT|WBUTTON_LEANRIGHT))  && !cmd->forwardmove && cmd->upmove <= 0 ) {
+	// Fire-lean only relaxes the firing restriction. Movement still recenters the view.
+	const bool fireLean = (cvars::bg_weapons.ivalue & SBW_FIRE_LEAN) != 0;
+	const bool moving = cmd->forwardmove || cmd->rightmove;
+	if (!moving && cmd->upmove <= 0 && (cmd->wbuttons & (WBUTTON_LEANLEFT | WBUTTON_LEANRIGHT))) {
 		// if both are pressed, result is no lean
 		if(cmd->wbuttons & WBUTTON_LEANLEFT)
 			leaning -= 1;
@@ -5385,11 +5393,11 @@ void PM_UpdateLean(playerState_t *ps, usercmd_t *cmd, pmove_t *tpm) {
 		leaning = 0;	// leaning not allowed on mg42
 	}
 
-	if(ps->eFlags & EF_FIRING)
-		leaning = 0;	// not allowed to lean while firing
+	if (!fireLean && (ps->eFlags & EF_FIRING))
+		leaning = 0;
 
-    // No leaning for firing panzerfausts.  It's cheap.
-	if( pm->ps->weaponDelay && pm->ps->weapon == WP_PANZERFAUST ) {
+	// Keep the Panzerfaust wind-up lock unless movement requires recentering.
+	if (!moving && ps->weaponDelay && ps->weapon == WP_PANZERFAUST) {
 		return;
 	}
 
@@ -5463,10 +5471,6 @@ void PM_UpdateLean(playerState_t *ps, usercmd_t *cmd, pmove_t *tpm) {
 
 		ps->leanf *= trace.fraction;
 	}
-
-
-	if(ps->leanf)
-		cmd->rightmove = 0;		// also disallowed in cl_input ~391
 
 }
 
@@ -6184,7 +6188,7 @@ void PmoveSingle (pmove_t *pmove) {
 			// check if zooming
 			// DHM - Nerve :: Let's use the same flag we just checked above, Ok?
 			if(!(pm->ps->eFlags & EF_ZOOMING)) {
-				if(!pm->ps->leanf) {
+				if (!pm->ps->leanf || (cvars::bg_weapons.ivalue & SBW_FIRE_LEAN)) {
 					if ( pm->ps->weaponstate == WEAPON_READY || pm->ps->weaponstate == WEAPON_FIRING ) {
 
 						// all clear, fire!

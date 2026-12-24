@@ -42,6 +42,7 @@ typedef enum cgameEvent_e {
 	CGAME_EVENT_DEMO,				// OSP
 	CGAME_EVENT_FIRETEAMMSG,
     CGAME_EVENT_HUDEDITOR,
+    CGAME_EVENT_SHOUTCAST,
 } cgameEvent_t;
 
 /*

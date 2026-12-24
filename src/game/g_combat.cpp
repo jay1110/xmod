@@ -363,12 +363,13 @@ char *modNames[] =
 	"MOD_FEAR",
 	"MOD_REFLECTED_FF",
 	"MOD_M97",
-	"MOD_PPSH",
 	"MOD_POISON_GAS",
 	"MOD_MOLOTOV",
-
-    "MOD_SHOVE",
+	"MOD_BOMB",
+	"MOD_PPSH",
+	"MOD_SHOVED",
 };
+static_assert(sizeof(modNames) / sizeof(modNames[0]) == MOD_NUM_MODS, "Keep combat log names in sync with meansOfDeath_t");
 
 /*
 ==================
@@ -386,6 +387,10 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	qboolean	killedintank = qfalse;
 	//float		timeLived;
 	weapon_t	weap;
+
+	// Capture before death clears poison events. Preserve the existing
+	// damage type for XP, statistics, Lua and demo compatibility.
+	const bool knifePoison = meansOfDeath == MOD_POISON_SYRINGE && self->client && self->client->knifePoisonTick;
 
 	// Jaybird - override/set weapon
     	if( meansOfDeath == MOD_FEAR ) {
@@ -548,6 +553,7 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	if (!replaced && !((self->r.svFlags & SVF_BOT) && killer == self->s.number)) {
 		ent = G_TempEntity( vec3_origin, EV_OBITUARY );
 		ent->s.eventParm = meansOfDeath;
+		if (knifePoison) ent->s.weapon = WP_KNIFE;
 		ent->s.otherEntityNum = self->s.number;
 		ent->s.otherEntityNum2 = killer;
 		ent->r.svFlags = SVF_BROADCAST;	// send to everyone
@@ -681,12 +687,12 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 
 			// Send custom kill notification to attacker (includes revenge status)
 			trap_SendServerCommand(attacker->s.number, 
-				va("xkill %d %d", self->s.number, isRevenge ? 1 : 0));
+				va("xkill %d %d%s", self->s.number, isRevenge ? 1 : 0, knifePoison ? " 1" : ""));
 			
 			// Send custom death notification to victim (includes if they were revenged and attacker's HP)
 			int attackerHP = attacker->health;
 			trap_SendServerCommand(self->s.number,
-				va("xdeath %d %d %d", attacker->s.number, isRevenge ? 1 : 0, attackerHP));
+				va("xdeath %d %d %d%s", attacker->s.number, isRevenge ? 1 : 0, attackerHP, knifePoison ? " 1" : ""));
 
 			if( g_gametype.integer == GT_WOLF_LMS ) {
 				if( level.firstbloodTeam == -1 )

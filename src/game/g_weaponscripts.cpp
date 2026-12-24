@@ -168,6 +168,11 @@ bool parseBoth(ScriptLexer& lexer, weaponScriptDef_t& script, const char* filena
     char key[256], token[256];
     while (lexer.next(key, sizeof(key))) {
         if (!strcmp(key, "}")) { script.hasScript = qtrue; return true; }
+        if (!Q_stricmp(key, "explodeOnImpact")) {
+            if (!lexer.next(token, sizeof(token)) || (strcmp(token, "0") && strcmp(token, "1"))) return false;
+            script.explodeOnImpact = token[0] == '1';
+            continue;
+        }
         char* text = NULL;
         unsigned int size = 0;
         if (!Q_stricmp(key, "name")) { text = script.name; size = sizeof(script.name); }
@@ -204,7 +209,7 @@ bool parseBoth(ScriptLexer& lexer, weaponScriptDef_t& script, const char* filena
             else if (!Q_stricmp(token,"no") || !Q_stricmp(token,"false") || !strcmp(token,"0")) value = 0;
             else {
                 // Old files use presence-only flags. Keep the next property for the next iteration.
-                bool property = !strcmp(token,"}") || !Q_stricmp(token,"name") || !Q_stricmp(token,"statname") ||
+                bool property = !strcmp(token,"}") || !Q_stricmp(token,"name") || !Q_stricmp(token,"statname") || !Q_stricmp(token,"explodeOnImpact") ||
                     !Q_stricmp(token,"KillMessage") || !Q_stricmp(token,"KillMessage2") || !Q_stricmp(token,"selfKillMessage");
                 for (unsigned int i = 0; i < sizeof(properties) / sizeof(properties[0]); ++i)
                     if (!Q_stricmp(token, properties[i].name)) property = true;

@@ -1,3 +1,4 @@
+#include "hud_editor.h"
 #include <bgame/impl.h> 
 
 #define SOUNDEVENT( sound ) trap_S_StartLocalSound( sound, CHAN_LOCAL_SOUND )
@@ -1701,7 +1702,15 @@ void CG_DrawPlayerHead( rectDef_t *rect, bg_character_t* character, bg_character
 	if( !cg.showGameView )
 		head.renderfx |= /*RF_LIGHTING_ORIGIN |*/ RF_MINLIGHT;
 
-	CG_HudHeadAnimation( headcharacter, &cg.predictedPlayerEntity.pe.hudhead, &head.oldframe, &head.frame, &head.backlerp, animation );
+    static lerpFrame_t previewFrame={};
+    static bg_character_t *previewHead=nullptr;
+    auto *lerp=&cg.predictedPlayerEntity.pe.hudhead;
+    if(XmodHud::IsSamplePass()){
+        if(previewHead!=headcharacter || previewFrame.oldFrameTime>cg.time)previewFrame={};
+        previewHead=headcharacter;
+        lerp=&previewFrame;
+    }
+    CG_HudHeadAnimation(headcharacter,lerp,&head.oldframe,&head.frame,&head.backlerp,animation);
 
 	if( drawHat ) {
 		memset( &hat, 0, sizeof( hat ) );

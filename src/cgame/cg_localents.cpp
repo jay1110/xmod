@@ -16,6 +16,130 @@ localEntity_t	*cg_freeLocalEntities;		// single linked list
 // Ridah, debugging
 int localEntCount=0;
 
+// Reserve room for late world submissions and the HUD.
+static constexpr int cosmeticRefLimit = CG_RENDER_REF_LIMIT - 64;
+static constexpr int cosmeticLocalLimit = MAX_LOCAL_ENTITIES - 32;
+static byte localRefSlots[MAX_LOCAL_ENTITIES];
+
+static bool CG_BurningFragment( const localEntity_t *le ) {
+	return le->leType == LE_FRAGMENT && le->onFireStart &&
+		le->onFireStart < cg.time && le->onFireEnd > cg.time;
+}
+
+// Plan only the renderer submissions. Keep simulation, trails, impact sounds and
+// the order of translucent draws intact, including in secondary camera views.
+static void CG_BudgetLocalEffects() {
+	int available = cosmeticRefLimit - cgRenderBudget.refs;
+	if (3 * localEntCount <= available) {
+		memset(localRefSlots, 3, sizeof(localRefSlots));
+		return;
+	}
+	memset(localRefSlots, 0, sizeof(localRefSlots));
+	if (available <= 0) return;
+
+	// Each effect uses one base slot. Burning fragments may use two more.
+	// Bucket newest first so old debris cannot crowd out fresh impacts.
+	enum { explosion, closeBy, medium, distant, disposable, offscreen, priorities };
+	int head[priorities], next[MAX_LOCAL_ENTITIES];
+	for (int &index : head) index = -1;
+	for (auto *le = cg_activeLocalEntities.prev; le != &cg_activeLocalEntities; le = le->prev) {
+		if (le->endTime <= cg.time) continue;
+		switch (le->leType) {
+		case LE_EXPLOSION:
+		case LE_SPRITE_EXPLOSION:
+			if (le->refEntity.customShader < 0) continue;
+			break;
+		case LE_FRAGMENT:
+		case LE_MOVE_SCALE_FADE:
+		case LE_FALL_SCALE_FADE:
+		case LE_SCALE_FADE:
+		case LE_FADE_RGB:
+		case LE_CONST_RGB:
+			break;
+		default:
+			continue; // Polygons, trails and emitters use no refEntity slots.
+		}
+
+		const auto &re = le->refEntity;
+		int priority;
+		if (CG_CullPointAndRadius(re.origin, re.radius > 96.f ? re.radius : 96.f)) {
+			priority = offscreen;
+		} else if (le->leFlags & LEF_COSMETIC) {
+			priority = disposable;
+		} else if (le->leType == LE_EXPLOSION || le->leType == LE_SPRITE_EXPLOSION) {
+			priority = explosion;
+		} else {
+			const float distSq = DistanceSquared(re.origin, cg.refdef_current->vieworg);
+			priority = distSq < 512*512 ? closeBy : distSq < 1024*1024 ? medium : distant;
+		}
+		const int i = int(le - cg_localEntities);
+		next[i] = head[priority];
+		head[priority] = i;
+	}
+
+	// Keep the bases before the first flame layer and the first layer before
+	// the second. Spend any surplus on brass and out-of-view effects last.
+	auto grant = [&](int first, int last) {
+		for (int layer = 0; layer < 3 && available > 0; ++layer) {
+			for (int p = first; p <= last && available > 0; ++p) {
+				for (int i = head[p]; i >= 0 && available > 0; i = next[i]) {
+					if (layer && !CG_BurningFragment(&cg_localEntities[i])) continue;
+					++localRefSlots[i];
+					--available;
+				}
+			}
+		}
+	};
+	grant(explosion, distant);
+	grant(disposable, offscreen);
+}
+
+static void CG_SubmitLocalEffect( const localEntity_t *le, const refEntity_t *re,
+		const vec3_t flameDir = nullptr, float flameAlpha = 0.f ) {
+	// Impact callbacks can allocate new effects during traversal. Check the
+	// remaining frame budget again and always reserve the fragment itself.
+	int slots = localRefSlots[le - cg_localEntities];
+	const int available = cosmeticRefLimit - cgRenderBudget.refs;
+	if (slots > available) slots = available;
+	if (slots <= 0) {
+		++cgRenderBudget.localSkipped;
+		if (flameDir) cgRenderBudget.flameSkipped += 2;
+		return;
+	}
+	if (flameDir && slots < 3) cgRenderBudget.flameSkipped += 3 - slots;
+	if (flameDir && slots >= 2) {
+		refEntity_t flame = *re;
+		flame.shaderRGBA[3] = (byte)(255.f * flameAlpha);
+		VectorCopy(flameDir, flame.fireRiseDir);
+		flame.customShader = cgs.media.onFireShader;
+		trap_R_AddRefEntityToScene(&flame);
+		if (slots == 3) {
+			flame.customShader = cgs.media.onFireShader2;
+			trap_R_AddRefEntityToScene(&flame);
+		}
+	}
+	trap_R_AddRefEntityToScene(re);
+}
+
+int CG_CosmeticCount( const vec3_t origin, int requested ) {
+	if (requested <= 0) return 0;
+	const int base = cgRenderBudget.refs > cgRenderBudget.previousBase ?
+		cgRenderBudget.refs : cgRenderBudget.previousBase;
+	int count = requested;
+	if (localEntCount >= cosmeticLocalLimit || base >= cosmeticRefLimit) {
+		count = 0;
+	} else if (localEntCount >= MAX_LOCAL_ENTITIES * 3 / 4 ||
+		base + localEntCount >= cosmeticRefLimit - 128) {
+		// Reduce distant spray first. Retain a smaller burst close to the camera.
+		count = DistanceSquared(origin, cg.refdef.vieworg) > 1024 * 1024 ? 0 : (requested + 3) / 4;
+	}
+	if (count > cosmeticLocalLimit - localEntCount && count > 0) {
+		count = cosmeticLocalLimit - localEntCount;
+	}
+	cgRenderBudget.fxSkipped += requested - count;
+	return count;
+}
+
 /*
 ===================
 CG_InitLocalEntities
@@ -88,6 +212,7 @@ localEntity_t	*CG_AllocLocalEntity( void ) {
 	cg_freeLocalEntities = cg_freeLocalEntities->next;
 
 	memset( le, 0, sizeof( *le ) );
+	localRefSlots[le - cg_localEntities] = 3;
 
 	// link into the active list
 	le->next = cg_activeLocalEntities.next;
@@ -359,7 +484,7 @@ void CG_AddFragment( localEntity_t *le ) {
 	}
 
 	// Ridah, flaming gibs
-	if (le->onFireStart && (le->onFireStart < cg.time && le->onFireEnd > cg.time)) {
+	if (CG_BurningFragment(le)) {
 		hasFlame = qtrue;
 		// calc the alpha
 		flameAlpha = 1.0 - ((float)(cg.time - le->onFireStart)/(float)(le->onFireEnd - le->onFireStart));
@@ -387,57 +512,10 @@ void CG_AddFragment( localEntity_t *le ) {
 	}
 //----(SA)	end
 
-	if ( le->pos.trType == TR_STATIONARY ) {
-		int		t;
-
-		// Ridah, add the flame
-		if (hasFlame) {
-			refEntity_t backupEnt;
-
-			backupEnt = le->refEntity;
-
-			VectorClear( flameDir );
-			flameDir[2] = 1;
-
-			le->refEntity.shaderRGBA[3] = (unsigned char)(255.0*flameAlpha);
-			VectorCopy( flameDir, le->refEntity.fireRiseDir );
-			le->refEntity.customShader = cgs.media.onFireShader;
-			trap_R_AddRefEntityToScene( &le->refEntity );
-			le->refEntity.customShader = cgs.media.onFireShader2;
-			trap_R_AddRefEntityToScene( &le->refEntity );
-
-			le->refEntity = backupEnt;
-		}
-		
-		t = le->endTime - cg.time;
-		trap_R_AddRefEntityToScene( &le->refEntity );
-
-		return;
-
-	} else if ( le->pos.trType == TR_GRAVITY_PAUSED ) {
-		int		t;
-
-		// Ridah, add the flame
-		if (hasFlame) {
-			refEntity_t backupEnt;
-
-			backupEnt = le->refEntity;
-
-			VectorClear( flameDir );
-			flameDir[2] = 1;
-
-			le->refEntity.shaderRGBA[3] = (unsigned char)(255.0*flameAlpha);
-			VectorCopy( flameDir, le->refEntity.fireRiseDir );
-			le->refEntity.customShader = cgs.media.onFireShader;
-			trap_R_AddRefEntityToScene( &le->refEntity );
-			le->refEntity.customShader = cgs.media.onFireShader2;
-			trap_R_AddRefEntityToScene( &le->refEntity );
-
-			le->refEntity = backupEnt;
-		}
-		
-		t = le->endTime - cg.time;
-		trap_R_AddRefEntityToScene( &le->refEntity );
+	if ( le->pos.trType == TR_STATIONARY || le->pos.trType == TR_GRAVITY_PAUSED ) {
+		VectorSet(flameDir, 0, 0, 1);
+		CG_SubmitLocalEffect(le, re, hasFlame ? flameDir : nullptr, flameAlpha);
+		if (le->pos.trType == TR_STATIONARY) return;
 
 
 		// trace a line from previous position down, to see if I should start falling again
@@ -502,23 +580,7 @@ void CG_AddFragment( localEntity_t *le ) {
 			}
 		}
 
-		// Ridah, add the flame
-		if (hasFlame) {
-			refEntity_t backupEnt;
-
-			backupEnt = le->refEntity;
-
-			le->refEntity.shaderRGBA[3] = (unsigned char)(255.0*flameAlpha);
-			VectorCopy( flameDir, le->refEntity.fireRiseDir );
-			le->refEntity.customShader = cgs.media.onFireShader;
-			trap_R_AddRefEntityToScene( &le->refEntity );
-			le->refEntity.customShader = cgs.media.onFireShader2;
-			trap_R_AddRefEntityToScene( &le->refEntity );
-
-			le->refEntity = backupEnt;
-		}
-
-		trap_R_AddRefEntityToScene( &le->refEntity );
+		CG_SubmitLocalEffect(le, re, hasFlame ? flameDir : nullptr, flameAlpha);
 
 		// add a blood trail
 		if ( le->leBounceSoundType == LEBS_BLOOD ) {
@@ -621,23 +683,7 @@ void CG_AddFragment( localEntity_t *le ) {
 			CG_FragmentBounceMark( le, &trace );
 	}
 
-	// Ridah, add the flame
-	if( hasFlame ) {
-		refEntity_t backupEnt;
-
-		backupEnt = le->refEntity;
-
-		le->refEntity.shaderRGBA[3] = (unsigned char)(255.0*flameAlpha);
-		VectorCopy( flameDir, le->refEntity.fireRiseDir );
-		le->refEntity.customShader = cgs.media.onFireShader;
-		trap_R_AddRefEntityToScene( &le->refEntity );
-		le->refEntity.customShader = cgs.media.onFireShader2;
-		trap_R_AddRefEntityToScene( &le->refEntity );
-
-		le->refEntity = backupEnt;
-	}
-
-	trap_R_AddRefEntityToScene( &le->refEntity );
+	CG_SubmitLocalEffect(le, re, hasFlame ? flameDir : nullptr, flameAlpha);
 }
 
 // Ridah
@@ -955,10 +1001,10 @@ void CG_AddShrapnel (localEntity_t *le)
 			le->refEntity.renderfx |= RF_LIGHTING_ORIGIN;
 			oldZ = le->refEntity.origin[2];
 			le->refEntity.origin[2] -= 16 * ( 1.0 - (float)t / SINK_TIME );
-			trap_R_AddRefEntityToScene( &le->refEntity );
+			CG_SubmitLocalEffect(le, &le->refEntity);
 			le->refEntity.origin[2] = oldZ;
 		} else {
-			trap_R_AddRefEntityToScene( &le->refEntity );
+			CG_SubmitLocalEffect(le, &le->refEntity);
 			CG_AddParticleShrapnel (le);
 		}
 
@@ -981,7 +1027,7 @@ void CG_AddShrapnel (localEntity_t *le)
 			AnglesToAxis( angles, le->refEntity.axis );
 		}
 
-		trap_R_AddRefEntityToScene( &le->refEntity );
+		CG_SubmitLocalEffect(le, &le->refEntity);
 		CG_AddParticleShrapnel (le);
 		return;
 	}
@@ -1003,7 +1049,7 @@ void CG_AddShrapnel (localEntity_t *le)
 	// reflect the velocity on the trace plane
 	CG_ReflectVelocity( le, &trace );
 
-	trap_R_AddRefEntityToScene( &le->refEntity );
+	CG_SubmitLocalEffect(le, &le->refEntity);
 	CG_AddParticleShrapnel (le);
 }
 // done.
@@ -1036,7 +1082,7 @@ void CG_AddFadeRGB( localEntity_t *le ) {
 	re->shaderRGBA[2] = byte( le->color[2] * c );
 	re->shaderRGBA[3] = byte( le->color[3] * c );
 
-	trap_R_AddRefEntityToScene( re );
+	CG_SubmitLocalEffect(le, re);
 }
 
 void CG_AddConstRGB( localEntity_t *le ) {
@@ -1046,7 +1092,7 @@ void CG_AddConstRGB( localEntity_t *le ) {
 	re->shaderRGBA[1] = byte( le->color[1] * 255 );
 	re->shaderRGBA[2] = byte( le->color[2] * 255 );
 	re->shaderRGBA[3] = byte( le->color[3] * 255 );
-	trap_R_AddRefEntityToScene(re);
+	CG_SubmitLocalEffect(le, re);
 }
 
 /*
@@ -1094,7 +1140,7 @@ static void CG_AddMoveScaleFade( localEntity_t *le ) {
 		return;
 	}
 
-	trap_R_AddRefEntityToScene( re );
+	CG_SubmitLocalEffect(le, re);
 }
 
 
@@ -1132,7 +1178,7 @@ static void CG_AddScaleFade( localEntity_t *le ) {
 		return;
 	}
 
-	trap_R_AddRefEntityToScene( re );
+	CG_SubmitLocalEffect(le, re);
 }
 
 
@@ -1172,7 +1218,7 @@ static void CG_AddFallScaleFade( localEntity_t *le ) {
 		return;
 	}
 
-	trap_R_AddRefEntityToScene( re );
+	CG_SubmitLocalEffect(le, re);
 }
 
 
@@ -1190,7 +1236,7 @@ static void CG_AddExplosion( localEntity_t *ex ) {
 	// add the entity
 	// RF, don't add if shader is invalid
 	if (ent->customShader >= 0)
-		trap_R_AddRefEntityToScene(ent);
+		CG_SubmitLocalEffect(ex, ent);
 
 	// add the dlight
 	if ( ex->light || 1 ) {
@@ -1238,7 +1284,7 @@ static void CG_AddSpriteExplosion( localEntity_t *le ) {
 
 	// RF, don't add if shader is invalid
 	if (re.customShader >= 0)
-		trap_R_AddRefEntityToScene( &re );
+		CG_SubmitLocalEffect(le, &re);
 
 	// add the dlight
 	if ( le->light || 1 ) {
@@ -1279,6 +1325,10 @@ CG_AddLocalEntities
 void CG_AddLocalEntities( void ) {
 	localEntity_t	*le, *next;
 
+	// Leave room for nearby explosions and fragments when many players burn.
+	CG_SubmitWorldFlames(cosmeticRefLimit - (localEntCount > 0 ? 64 : 0));
+	CG_BudgetLocalEffects();
+
 	// walk the list backwards, so any new local entities generated
 	// (trails, marks, etc) will be present this frame
 	le = cg_activeLocalEntities.prev;
@@ -1289,6 +1339,13 @@ void CG_AddLocalEntities( void ) {
 
 		if ( cg.time >= le->endTime ) {
 			CG_FreeLocalEntity( le );
+			continue;
+		}
+		// Only explicitly disposable effects may yield slots. A secondary
+		// camera must not evict them from the main scene.
+		if ((le->leFlags & LEF_COSMETIC) && cgRenderBudget.refs >= cosmeticRefLimit) {
+			++cgRenderBudget.fxSkipped;
+			if (cg.refdef_current == &cg.refdef) CG_FreeLocalEntity(le);
 			continue;
 		}
 		switch ( le->leType ) {

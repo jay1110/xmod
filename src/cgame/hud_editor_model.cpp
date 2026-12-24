@@ -31,10 +31,10 @@ bool SameProperties(const Properties &a,const Properties &b) {
        a.compass.ring!=b.compass.ring || a.compass.needle!=b.compass.needle || a.compass.markers!=b.compass.markers)return false;
     if(a.hideWhen!=b.hideWhen||a.style!=b.style||a.circular!=b.circular||a.positioned!=b.positioned || a.visible!=b.visible || a.secondaryTint!=b.secondaryTint || a.tint!=b.tint || a.scale!=b.scale ||
        a.background!=b.background || a.border!=b.border || a.shadow!=b.shadow || a.alignment!=b.alignment ||
-       std::memcmp(&a.gauge,&b.gauge,sizeof(a.gauge)) || std::memcmp(&a.stats,&b.stats,sizeof(a.stats)) || a.barFlags!=b.barFlags || a.symbols.size!=b.symbols.size || a.symbols.gap!=b.symbols.gap || a.symbols.reverse!=b.symbols.reverse || a.symbols.vertical!=b.symbols.vertical || a.rows!=b.rows || a.iconSize!=b.iconSize || a.newestFirst!=b.newestFirst || a.plainIcons!=b.plainIcons || a.feedTime!=b.feedTime || a.feedStay!=b.feedStay || a.feedFade!=b.feedFade)return false;
+       std::memcmp(&a.gauge,&b.gauge,sizeof(a.gauge)) || std::memcmp(&a.stats,&b.stats,sizeof(a.stats)) || a.barExtras!=b.barExtras || a.barFlags!=b.barFlags || a.symbols.size!=b.symbols.size || a.symbols.gap!=b.symbols.gap || a.symbols.reverse!=b.symbols.reverse || a.symbols.vertical!=b.symbols.vertical || a.rows!=b.rows || a.iconSize!=b.iconSize || a.newestFirst!=b.newestFirst || a.plainIcons!=b.plainIcons || a.feedTime!=b.feedTime || a.feedStay!=b.feedStay || a.feedFade!=b.feedFade)return false;
     for(int i=0;i<4;++i)if(a.arc[i]!=b.arc[i] || a.secondaryColor[i]!=b.secondaryColor[i] || a.mainColor[i]!=b.mainColor[i] || a.backgroundColor[i]!=b.backgroundColor[i] || a.borderColor[i]!=b.borderColor[i])return false;
     const Placement &p=a.placement,&q=b.placement;
-    return !a.positioned || (p.parent==q.parent && p.self==q.self && p.target==q.target && p.offset.x==q.offset.x && p.offset.y==q.offset.y &&
+    return !a.positioned || (p.parent==q.parent && p.self==q.self && p.target==q.target && p.legacyFrame==q.legacyFrame && p.offset.x==q.offset.x && p.offset.y==q.offset.y &&
         p.offset.w==q.offset.w && p.offset.h==q.offset.h && p.widthMode==q.widthMode && p.minWidth==q.minWidth && p.maxWidth==q.maxWidth &&
         p.minHeight==q.minHeight && p.maxHeight==q.maxHeight && p.stacked==q.stacked && p.gap==q.gap);
 }

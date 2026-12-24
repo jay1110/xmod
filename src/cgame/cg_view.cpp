@@ -1663,7 +1663,7 @@ void CG_SetupFrustum( void ) {
 	VectorScale( cg.refdef_current->viewaxis[0], xs, frustum[1].normal );
 	VectorMA( frustum[1].normal, -xc, cg.refdef_current->viewaxis[1], frustum[1].normal );
 
-	ang = cg.refdef.fov_y / 180 * M_PI * 0.5f;
+	ang = cg.refdef_current->fov_y / 180 * M_PI * 0.5f;
 	xs = sin( ang );
 	xc = cos( ang );
 
@@ -1757,6 +1757,70 @@ static void CG_FadeTimescale() {
 	}
 }
 
+cgRenderBudget_t cgRenderBudget;
+
+// The engine returns no submission status. Report calls, not presumed drops.
+static void CG_ReportRenderBudget() {
+	struct sample_t {
+		int frames, minMisc, maxSnap, maxEvents, maxModels, overLimit;
+		int maxLightsRequested, invalidModels;
+		cgRenderBudget_t peak;
+	};
+	static sample_t sample;
+	static unsigned start;
+	if (!cg_debugRenderBudget.integer) {
+		sample.frames = 0;
+		return;
+	}
+
+	const unsigned now = trap_Milliseconds();
+	const cgRenderBudget_t &frame = cgRenderBudget;
+	if (!sample.frames || cg.clientFrame == 1) {
+		sample = {};
+		sample.minMisc = frame.misc;
+		start = now;
+	}
+
+	int events = 0, models = 0;
+	for (int i = 0; i < cg.snap->numEntities; ++i) {
+		const int type = cg.snap->entities[i].eType;
+		if (type >= ET_EVENTS) ++events;
+		if (type == ET_GAMEMODEL) ++models;
+	}
+	++sample.frames;
+	if (frame.refs > 1023) ++sample.overLimit;
+	if (frame.misc < sample.minMisc) sample.minMisc = frame.misc;
+	auto peak = [](int &p, int value) { if (p < value) p = value; };
+	peak(sample.maxSnap, cg.snap->numEntities);
+	peak(sample.maxEvents, events);
+	peak(sample.maxModels, models);
+	auto &p = sample.peak;
+	peak(p.refs, frame.refs);
+	peak(p.refsSkipped, frame.refsSkipped);
+	peak(p.world, frame.world);
+	peak(p.local, frame.local);
+	peak(p.misc, frame.misc);
+	peak(p.miscPvs, frame.miscPvs);
+	peak(p.miscCull, frame.miscCull);
+	peak(p.miscSaved, frame.miscSaved);
+	peak(p.fxSkipped, frame.fxSkipped);
+	peak(p.flameSkipped, frame.flameSkipped);
+	peak(p.localSkipped, frame.localSkipped);
+	peak(p.lights, frame.lights);
+	peak(p.lightsSkipped, frame.lightsSkipped);
+	peak(sample.maxLightsRequested, frame.lights + frame.lightsSkipped);
+	sample.invalidModels += frame.invalidModels;
+	if (now - start < 1000u) return;
+
+	trap_Print(va("[skipnotify]XMOD_RENDER frames=%d snapMax=%d eventMax=%d modelMax=%d refsMax=%d over1023=%d "
+		"worldMax=%d localMax=%d miscMin=%d miscMax=%d pvsMax=%d cullMax=%d savedMax=%d fxSkippedMax=%d "
+		"flameSkippedMax=%d localSkippedMax=%d lightsMax=%d lightsRequestedMax=%d lightsSkippedMax=%d invalidModels=%d refsSkippedMax=%d\n",
+		sample.frames, sample.maxSnap, sample.maxEvents, sample.maxModels, p.refs, sample.overLimit,
+		p.world, p.local, sample.minMisc, p.misc, p.miscPvs, p.miscCull, p.miscSaved, p.fxSkipped,
+		p.flameSkipped, p.localSkipped, p.lights, sample.maxLightsRequested, p.lightsSkipped, sample.invalidModels, p.refsSkipped));
+	sample.frames = 0;
+}
+
 /*
 =================
 CG_DrawActiveFrame
@@ -1772,6 +1836,10 @@ Generates and draws a game scene and status information at the given time.
 qboolean CG_CalcMuzzlePoint( int entityNum, vec3_t muzzle );
 
 void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demoPlayback ) {
+	// Snapshot events may allocate effects before this frame's scene is built.
+	const int previousBase = cgRenderBudget.refs - cgRenderBudget.local;
+	cgRenderBudget = {};
+	cgRenderBudget.previousBase = previousBase;
     BG_updateAmmoTable();
 
 	int		inwater;
@@ -1946,7 +2014,16 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 			cg.predictedPlayerState.weapon != WP_SATCHEL_DET ? qtrue : qfalse;
 		// build the render lists
 		if ( !cg.hyperspace ) {
+			const int beforeWorld = cgRenderBudget.refs;
 			CG_AddPacketEntities(earlyWeapon);			// adter calcViewValues, so predicted player state is correct
+			cgRenderBudget.world = cgRenderBudget.refs - beforeWorld;
+
+			// Give map models their slots before local fragments and particles.
+			// Stereo, limbo and multiview use the final camera in CG_DrawActive.
+			if (stereoView == STEREO_CENTER && !cg.showGameView) {
+				CG_DrawMiscGamemodels();
+				cgRenderBudget.miscSubmitted = true;
+			}
 			CG_AddMarks();
 
 			DEBUGTIME
@@ -1961,7 +2038,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 
 			DEBUGTIME
 
+			const int beforeLocal = cgRenderBudget.refs;
 			CG_AddLocalEntities();
+			cgRenderBudget.local = cgRenderBudget.refs - beforeLocal;
 
 			DEBUGTIME
 
@@ -2048,10 +2127,9 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 		// update audio positions
 		trap_S_Respatialize( cg.snap->ps.clientNum, cg.refdef.vieworg, cg.refdef.viewaxis, inwater );
 
-		// Missile camera overlay
-		CG_DrawMissileCamera();
 	}
 
+	CG_ReportRenderBudget();
 	if ( cg_stats.integer ) {
 		CG_Printf( "cg.clientFrame:%i\n", cg.clientFrame );
 	}

@@ -29,6 +29,8 @@ struct weaponScriptDef_t {
     unsigned int present;
     float values[WSF_COUNT];
     qboolean hasScript;
+    // Server-only collision policy. Not part of the prediction mask or payload.
+    bool explodeOnImpact;
 };
 
 extern weaponScriptDef_t bg_weaponScripts[WP_NUM_WEAPONS];

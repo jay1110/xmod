@@ -5326,6 +5326,8 @@ weap_ws_t aWeaponInfo[WS_MAX] = {
 	{ qfalse,	"PGAS", "PoisonGas"	},	// 25
     { qfalse,   "GMBA", "Goomba"    },  // 26
     { qfalse,   "MTOV", "Molotov"   },  // 27
+    { qfalse,   "BOMB", "Bomb"      },  // 28
+    { qtrue,    "PPSH", "PPSH"      },  // 29
 };
 
 // Multiview: Convert weaponstate to simpler format

@@ -6,13 +6,23 @@ Run `edithud` during a game or demo, or use **Xmod Options → HUD Editor**.
 The adjacent **HUD Editor Key** page assigns an optional binding. Existing
 bindings, including ALT for statistics, are retained.
 
-Classic uses Courier; Modern uses Barlow. `cg_althud` selects the underlying
-layout independently of `cg_uiStyle`. Built-in layouts remain protected.
+Classic uses Courier and Modern uses Barlow. `cg_uiStyle` selects the interface
+independently of the HUD profile. In the HUD menu, 0 is Classic and 1 is Xmod.
+Click a component repeatedly to cycle through overlapping boxes.
+Hover over an enabled component to see its frame even when its event is
+inactive. For example, you can select the fireteam panel before joining a
+fireteam. Press **N** to preview the selection. **L** cycles through outlines
+for enabled components, all components and no outlines.
+
+On Legacy profiles, `cg_fireteamNameMaxChars` limits displayed names (0 uses
+the default) and `cg_fireteamNameAlign 1` aligns them to the right.
+`cg_cursorHintsFade` sets the hint duration in milliseconds (50 by default).
+`cg_cursorHintsAlpha` sets its opacity from 0 to 1.
 
 - Select a component in the list or preview. Filter the list by its stable ID.
 - Drag the interior to move or an edge or corner to resize. Hold Shift to preserve proportions. Right-click clears selection.
 - Insert centers, Home/End and Page Up/Down move via the center to the edges.
-- C toggles the grid, D cycles spacing, O toggles subdivisions and A toggles snapping independently. L toggles outlines, V visibility, N samples and T the list filter.
+- C toggles the grid, D cycles spacing, O toggles subdivisions and A toggles snapping independently. L toggles outlines, V visibility, N samples and T solo preview.
 - Enter exact position, size, scale, gap or color values in the fields.
   Enter confirms a field; Escape cancels its pending input. Tab advances fields.
   Outside a field, Enter edits X; F2 edits the profile name, F3 the filter.
@@ -26,8 +36,7 @@ layout independently of `cg_uiStyle`. Built-in layouts remain protected.
   renderer/map restarts. Session data uses bounded, non-archived local cvars. **Save** verifies a named
   profile on disk. **Cancel/X/Escape** offers save, keep session or discard when
   changes remain. Discard restores the last applied/saved layout.
-- **Reset** restores the built-in layout in the working copy. Save under a new
-  name to retain it. Names contain 1–32 ASCII letters, digits, `_` or `-`.
+- Hold **Reset** for half a second to restore the selected component from HUD 0. Names contain 1–32 ASCII letters, digits, `_` or `-`.
 
 Moving killfeed or chat keeps its left edge and newest-row baseline fixed as messages change. Right-side meters retain their right edge. The editor owns its cursor independently of Multiview. Drag release is committed after the final mouse movement of the frame.
 
@@ -35,8 +44,9 @@ Select a component in the bottom grid. V toggles visibility. H shows help.
 **Color** has RGBA sliders and numeric fields (0-255) for main, secondary,
 background and border colors. **Font** and **Style** control appearance.
 **Bar** adds circular gauges. **Feed** adjusts message timing.
-In **Profiles**, choose a parent and save under a separate name. Overrides
-apply to whole components. Missing parents fall back to saved snapshots.
+In **Profiles**, choose a parent and save under a separate name. Unmodified
+settings follow the parent when reloaded. For instance, your own X offset
+can coexist with an inherited Y offset. Missing parents use the saved snapshot.
 
 The editor supports screen/component anchors, fixed/content sizes and
 optional stacks. Choose a positioned parent before enabling stacking; hidden
@@ -51,8 +61,17 @@ change XP, health, cooldowns or permissions. Existing visibility cvars still
 apply. A hidden component can be arranged using **Samples** without revealing
 restricted information during normal play.
 
-Samples show currently visible components and the selected hidden component. Example geometry is kept separate from live measurements. Samples use isolated example data, including long names, full skills and 999
-statistics. They do not modify snapshots, real messages or gameplay buffers.
+**N** or **Samples** turns on the preview generator for every enabled component.
+It fills missing game states and simulates chat and popup activity without
+writing to live message queues. Select a hidden component to preview it too.
+Overlapping states can share an anchor. Use **T** to isolate the selection.
+Press **N** again to return to the live HUD.
+
+In **Style**, set **Custom-msgs** independently for `killfeed` (popupmessages1)
+and `popup_2` through `popup_4`. This flag (65536) uses the loaded weapon
+script's kill text, for example from `weapss`. Missing text falls back to the
+standard message. **Weapon** selects the icon format. **No deaths** hides
+death messages. Cloning a protected HUD preserves your channel settings.
 The editor adds no server commands or HUD synchronization traffic. Meter update
 intervals remain unchanged.
 
@@ -74,7 +93,7 @@ For comparisons use the same camera, map, resolution and frame cap.
 
 Use **Profiles** and enter a short file name, e.g. `Match`. The exchange file is
 `profiles/<profile>/huds/legacy_Match.dat` in Xmod. **Import ETL** reads a
-collection (versions 5-9). Select the zero-based HUD ID with +/- before importing.
+collection or a single versioned HUD object (versions 1-9). Select the zero-based HUD ID with +/- before importing.
 Use Save to keep the result. **Export ETL** writes one HUD and refuses to replace
 an existing exchange file. Select v8 for Legacy 2.86.0 or v9 for newer readers.
 The native Xmod profile remains separate. Back up the Legacy collection before
@@ -84,17 +103,79 @@ Outside the editor use `hudprofile import Match 0` or `hudprofile export Match 8
 Imports resolve parents within the file. Unmapped components, game-specific style
 bits and dynamic stacking do not transfer exactly. The console reports the number
 of mapped components. For the shipped v5 file, the last duplicate field wins.
-**Font** cycles normal, shadow, blink, pulse, outline, outlined shadow and heavy
-shadow. **Bar** offers fill direction, spacing, opacity, gradient and circular mode.
+**Font** selects a text style and alignment. CENTER centers each line and
+CENTER2 centers a group of lines while preserving their relative alignment.
+**Style** toggles component-specific options. **Bar** controls direction,
+padding, opacity, gradient, border, decoration, icon and needle. Circular bars
+also accept a point count, start and end angles and thickness.
 `hudedit bounds` prints current editor rectangles in virtual HUD units.
 
 ### Profiles
 
-`cg_hudProfile` selects a saved profile; empty means the built-in layout.
-Profile commands are local:
+Select a name or number through `cg_althud`. Xmod migrates the former
+`cg_hudProfile` selection at startup. `cg_shoutcasterHud` selects a separate
+layout for shoutcasters in spectator mode. Both interfaces offer eleven protected presets.
+
+| cg_althud | Layout | Stable selector |
+| --- | --- | --- |
+| 0 | Classic | `0` |
+| 1 | Xmod | `1` |
+| 2 | Alternate Hud 2 | `Xmod_Alt2` |
+| 3 | Alternate Hud 3 | `Xmod_Alt3` |
+| 4 | Competitor Hud | `Xmod_Competitor` |
+| 5 | Shoutcaster | `Xmod_Shoutcaster` |
+| 6 | ETmain | `Xmod_ETmain` |
+| 7 | Alternate Hud 1 | `Xmod_Alt1` |
+| 8 | Xmod Jay1 (default) | `Xmod_jay1` |
+| 9 | Apex | `Xmod_Apex` |
+| 10 | Relay | `Xmod_Relay` |
+
+New installations use `Xmod_jay1`. Existing selections are retained. The three
+new presets in `ui/huds/` enable **Custom-msgs** on all four channels.
+Custom names take priority over shortcuts 2 through 10. The stable selectors
+also work when a custom HUD uses the same number. Xmod ships
+`ui/xmod_profiles.hud` with the 63 ETmain component definitions and the
+five [Legacy 2.86.2 profiles](https://github.com/etlegacy/etlegacy/blob/v2.86.2/etmain/ui/huds.hud)
+normalized by the Legacy v9 writer. Horizontal profile offsets use the Legacy
+4:3 reference. Classic uses Courier Prime Bold and Liberation Sans Bold for
+the six Legacy presets. Modern uses Barlow and Barlow Condensed. ET 2.60b
+uses bitmap versions of these fonts. Switching the interface style preserves
+the HUD layout. The two native Xmod presets keep their existing typography.
+
+In the Shoutcaster HUD, **F1–F6** follow Axis players and **F7–F12** follow
+Allies in the order shown. Hold Shift to use the normal binding. F1 and F2
+stay available for votes and invitations. Use `cg_shoutcastTeamNameRed`
+and `cg_shoutcastTeamNameBlue` for the two titles. The local series scores
+start at zero. Use `/scPlusRedScore`, `/scMinusRedScore`, `/scResetRedScore`
+or their Blue equivalents. `/scSwapTeamLabels` swaps both names and scores.
+These controls leave the server's match score unchanged.
+
+The six Legacy presets start with Xmod-only widgets hidden. Enable those
+widgets in a clone. In Legacy layouts the banner displays server `bp`
+messages for `cg_bannerTime` milliseconds (default 10000, 0 to hide).
+At narrow aspect ratios Competitor keeps chat and the two percentage
+readouts clear of the square compass without changing the saved frames.
+
+The chat and popup frames wrap long lines while keeping the font size fixed.
+The lagometer number shows received snapshots per second. The center icon feed
+shows personal kills, team kills and accidental self-kills. Set
+`cg_iconfeedStayTime` in milliseconds (default 5000, 0 to disable) and
+`cg_iconfeedScale` for icon size (default 1). The editor's **Samples** mode
+shows three example icons when the feed is enabled or selected.
+
+Selecting a component on a preset makes no file. The first change creates
+and selects a saved copy of the original, such as `1_copy` or `1_copy2`.
+Use **Save** for your edits. Discarding changes leaves the copy available.
+Hold **Clone** for half a second to make a copy explicitly. Hold **Delete**
+and confirm the active profile name to delete a custom HUD.
+
+The following commands run locally.
 
 ```text
 hudprofile list
+hudprofile clone 1 MyHUD
+cg_althud MyHUD
+editcomponent healthbar position 45 70 size 14 84 colorMain 0x112233FF
 hudprofile save MyHUD
 hudprofile load MyHUD
 hudprofile copy MyHUD OtherHUD
@@ -103,6 +184,9 @@ hudprofile delete NewHUD
 hudprofile reset
 ```
 
+`editcomponent help` lists components. `editcomponent healthbar barStyle`
+explains the flags. To recover an old custom profile named `0` from the
+previous file format, use `hudprofile recover 0 Restored` with a free name.
 Use the editor's HUD dropdown while it is open. Loading restores the profile's
 saved base layout. Copy/rename preserve that base layout too.
 
@@ -120,12 +204,12 @@ Pure server hides loose-directory listings. Failed new saves may reserve a name;
 retry that name after correcting the write problem.
 
 Share both profile generation files. After copying files manually while a Pure
-server hides directory listings, load the known profile name explicitly. The
-editor does not import ETLegacy HUD formats.
+server hides directory listings, load the known profile name explicitly. Use **Import ETL** for
+Legacy exchange files. Keep the exchange name separate from saved Xmod names.
 
 ### Fixed views
 
-World-projected objective/wounded-player labels, multiview/3D cameras,
+World-projected objective/wounded-player labels, interactive multiview windows,
 shoutcaster labels and developer windows keep their existing controls.
 The crosshair meter can be moved independently of the name. Scoreboards,
 intermission, limbo, connect screens, menus and scope/zoom overlays remain
@@ -143,7 +227,7 @@ unabhängig von `cg_uiStyle`. Die eingebauten Standardlayouts bleiben geschützt
 - Komponenten über Liste oder Vorschau auswählen; die Liste nach ID filtern.
 - Innen ziehen verschiebt, Kanten und Ecken ändern die Größe. Shift erhält die Proportionen. Rechtsklick hebt die Auswahl auf.
 - Einfügen zentriert. Pos1/Ende und Bild auf/ab bewegen über die Mitte zu den Rändern.
-- C schaltet das Raster, D die Rasterweite, O das Feinraster und A das Einrasten. L zeigt Umrisse, V schaltet die Sichtbarkeit, N die Beispiele und T den Listenfilter um.
+- C schaltet das Raster, D die Rasterweite, O das Feinraster und A das Einrasten. L zeigt Umrisse, V schaltet die Sichtbarkeit, N die Beispiele und T die Einzelansicht um.
 - Zahlenfelder ändern Position, Größe, Skalierung, Abstand und Farben.
   Enter bestätigt, Escape verwirft die aktuelle Feldeingabe.
 - Pfeiltasten verschieben um 1, mit Shift um 5 und mit Ctrl um 0,1 Einheiten.
@@ -156,7 +240,7 @@ unabhängig von `cg_uiStyle`. Die eingebauten Standardlayouts bleiben geschützt
 - **Apply** übernimmt für die Sitzung, **Save** speichert und prüft das Profil.
   **Cancel/X/Escape** bietet bei offenen Änderungen Speichern, Sitzung behalten
   oder Verwerfen. Verwerfen stellt den zuletzt übernommenen/gespeicherten Stand her.
-- **Reset** stellt das Standardlayout in der Arbeitskopie wieder her.
+- **Reset** eine halbe Sekunde halten, um die gewählte Komponente auf HUD 0 zurückzusetzen.
   Profilnamen bestehen aus 1–32 ASCII-Buchstaben, Ziffern, `_` oder `-`.
 
 Verschieben verankert Killfeed und Chat links an der untersten Zeile. Wechselnde Textbreiten und Zeilenzahlen verschieben diese Bezugskanten nicht. Rechte Anzeigen bleiben rechts verankert. Der Editor führt seinen Cursor unabhängig von Multiview. Ein Ziehvorgang wird nach der letzten Mausbewegung des Frames übernommen.
@@ -166,7 +250,9 @@ Unten eine Komponente auswählen. V schaltet die Sichtbarkeit um, H zeigt die Hi
 Hintergrund und Rahmen. **Font** und **Style** steuern die Darstellung.
 **Bar** bietet Kreisanzeigen, **Feed** die Anzeigedauer von Meldungen.
 Unter **Profiles** ein Elternprofil wählen und unter eigenem Namen speichern.
-Eigene Anpassungen ersetzen jeweils die ganze Komponente. Fehlt das Elternprofil,
+Unveränderte Eigenschaften folgen beim Laden dem Elternprofil. So bleibt
+eine eigene X-Position erhalten, während der Y-Wert vom Elternprofil
+übernommen wird. Fehlt das Elternprofil,
 gilt der gespeicherte Stand.
 
 Der Editor unterstützt Bildschirm-/Komponentenanker, feste/inhaltsabhängige Größen
@@ -179,17 +265,85 @@ Style steuert gleichmäßige Skalierung, RGBA, Hintergrund, Rahmen, Schatten und
 Ausrichtung. Balken haben Balkenoptionen; Kill-/Pickup-Feeds haben Anzeige-,
 Halte- und Ausblendzeiten. Null behält die vorhandene Einstellung bei.
 Spielberechnung und Berechtigungen bleiben erhalten. Bestehende Sichtbarkeits-
-Cvars gelten weiterhin. **Samples** zeigt aktuell sichtbare Komponenten und die
-ausgewählte unsichtbare Komponente. Beispielgeometrie bleibt von Live-Messungen
-getrennt. Die getrennten Beispieldaten enthalten
-langer Namen, voller Skills und 999er-Statistiken, ohne echte Snapshots,
-Meldungen oder Spielpuffer zu ändern. Es entstehen keine zusätzlichen
-Serverbefehle; die Aktualisierungsintervalle der Infoboxen bleiben erhalten.
+Cvars gelten weiterhin. **N** oder **Samples** startet die Vorschau aller aktiven
+Komponenten. Sie ergänzt fehlende Spielzustände und simuliert Chat und Popups
+getrennt von echten Meldungen. Ausgeblendete Komponenten lassen sich durch
+Auswahl einblenden. Bei Überlagerungen zeigt **T** die Auswahl einzeln an.
+Ein weiteres **N** schaltet zurück zum Spiel. Es entstehen keine zusätzlichen
+Serverbefehle. Die Aktualisierungsintervalle der Infoboxen bleiben erhalten.
+
+Unter **Style** lässt sich **Custom-msgs** für `killfeed` (popupmessages1)
+und `popup_2` bis `popup_4` einzeln setzen. Das Flag (65536) verwendet die
+Killmeldung aus dem geladenen Waffenskript, etwa aus `weapss`. Fehlt sie,
+erscheint der Standardtext. **Weapon** wählt die Symbolansicht. **No deaths**
+blendet Killmeldungen aus. Der Klon einer geschützten Vorlage übernimmt die
+Kanaleinstellungen.
 
 Die Original-Engines beenden Demos bei Escape selbst. Vorher speichern oder
 über X schließen; ungesicherte Arbeitsänderungen werden beim Demo-Ende verworfen.
 
-`cg_hudProfile` wählt ein gespeichertes Profil; leer bedeutet Standardlayout.
+`cg_althud` wählt das Profil per Name oder Nummer. Eine alte Auswahl in
+`cg_hudProfile` wird beim Start übernommen. `cg_shoutcasterHud` wählt für
+Shoutcaster im Zuschauermodus ein eigenes Profil. Neben 0 (Classic) und 1
+(Xmod) gibt es Alternate Hud 2 (2), Alternate Hud 3 (3), Competitor Hud (4),
+Shoutcaster (5), ETmain (6), Alternate Hud 1 (7), Xmod Jay1 (8), Apex (9)
+und Relay (10). Bei Neuinstallationen ist `Xmod_jay1` voreingestellt. Eine
+vorhandene Auswahl bleibt erhalten. Die drei neuen Vorlagen aus `ui/huds/`
+aktivieren **Custom-msgs** für alle vier Kanäle. Eigene Profile haben
+bei den Kürzeln 2 bis 10 Vorrang. Die eindeutigen Namen stehen in der Tabelle
+oben. Mit `cg_althud Xmod_Alt1` wählst du beispielsweise Alternate Hud 1.
+
+`ui/xmod_profiles.hud` enthält die 63 ETmain-Komponenten und die fünf
+Vorlagen aus Legacy 2.86.2 im v9-Format. Die horizontalen Abstände beziehen
+sich auf 4:3. Die sechs Legacy-Vorlagen verwenden in Classic Courier Prime
+Bold und Liberation Sans Bold, in Modern Barlow und Barlow Condensed.
+ET 2.60b nutzt Bitmap-Versionen dieser Schriften. Beim Wechsel der Oberfläche
+bleibt die Anordnung erhalten. Die zwei Xmod-Vorlagen behalten ihre Schriften.
+
+Im Shoutcaster-HUD folgst du mit **F1–F6** den Axis-Spielern und mit
+**F7–F12** den Allies in der angezeigten Reihenfolge. Mit Umschalt gilt die
+normale Tastenbelegung. Bei Abstimmungen und Einladungen bleiben F1 und F2
+frei. Die Teamnamen setzt du mit `cg_shoutcastTeamNameRed` und
+`cg_shoutcastTeamNameBlue`. Der lokale Serienstand beginnt bei null.
+`/scPlusRedScore`, `/scMinusRedScore` und `/scResetRedScore` ändern ihn
+für Rot. Verwende für Blau jeweils `Blue` statt `Red`. `/scSwapTeamLabels`
+vertauscht beide Namen und Punktestände. Der Spielstand auf dem Server
+bleibt unverändert.
+
+Xmod-Zusatzanzeigen sind in den sechs Legacy-Vorlagen anfangs ausgeblendet.
+Du kannst sie in einem Klon einschalten. Das Banner zeigt `bp`-Meldungen
+des Servers für `cg_bannerTime` Millisekunden (Standard 10000, 0 blendet sie aus).
+Bei schmalen Bildformaten hält Competitor den Chat und beide Prozentanzeigen
+vom quadratischen Kompass frei. Die gespeicherten Rahmen bleiben unverändert.
+
+Chat und Killfeed brechen lange Zeilen bei gleichbleibender Schriftgröße um.
+Die Zahl im Lagometer zeigt die empfangenen Snapshots pro Sekunde. Die Symbole
+in der Mitte stehen für eigene Kills, Teamkills und versehentliche Selbsttötungen.
+`cg_iconfeedStayTime` bestimmt die Anzeigedauer in Millisekunden (Standard 5000,
+0 schaltet sie aus). `cg_iconfeedScale` regelt die Größe (Standard 1).
+Bei aktiver oder ausgewählter Komponente zeigt **Samples** drei Beispielsymbole.
+
+Auch ohne laufendes Ereignis zeigt die Maus den Rahmen aktiver Komponenten.
+So kannst du die Fireteambox schon vor dem Beitritt auswählen. **N** zeigt
+die Vorschau der Auswahl. **L** wechselt zwischen den Umrissen aktiver
+Komponenten, allen Umrissen und der Ansicht ohne Umrisse.
+
+Bei Legacy-Profilen begrenzt `cg_fireteamNameMaxChars` die Namenslänge
+(0 für die Vorgabe). `cg_fireteamNameAlign 1` richtet Namen rechts aus.
+`cg_cursorHintsFade` setzt die Anzeigedauer in Millisekunden (Standard 50).
+`cg_cursorHintsAlpha` regelt die Deckkraft von 0 bis 1.
+
+Mehrfaches Klicken wechselt zwischen überlappenden Komponenten. Erst die
+erste Änderung einer geschützten Vorlage erzeugt und aktiviert eine Kopie
+wie `1_copy` oder `1_copy2`. **Save** sichert die Änderungen. Beim Verwerfen
+bleibt die angelegte Kopie erhalten. **Clone** eine halbe Sekunde halten,
+um ausdrücklich eine Kopie anzulegen. Zum Löschen eines eigenen HUDs
+**Delete** halten und den Namen bestätigen.
+
+`editcomponent help` listet Komponenten auf. `editcomponent healthbar barStyle`
+erklärt die Optionen. `hudprofile recover 0 Gerettet` liest bei Bedarf ein
+früher unter `0` gespeichertes eigenes HUD unter einem freien Namen ein.
+
 Die oben aufgeführten lokalen `hudprofile`-Befehle laden, speichern, kopieren,
 benennen um, löschen und setzen zurück. Im geöffneten Editor das HUD-Auswahlmenü
 verwenden. Laden, Kopieren und Umbenennen erhalten den gespeicherten Basis-HUD.
@@ -210,10 +364,10 @@ Speicherungen können einen Namen reservieren; nach Beheben des Schreibfehlers
 denselben Namen erneut verwenden.
 
 Zum Teilen beide Profilgenerationen kopieren. Manuell kopierte Profile bei
-gesperrter Verzeichnisliste ausdrücklich mit ihrem Namen laden. ETLegacy-
-HUD-Formate werden nicht importiert.
+gesperrter Verzeichnisliste ausdrücklich mit ihrem Namen laden. **Import ETL**
+liest Legacy-Austauschdateien. Dafür einen freien Xmod-Profilnamen verwenden.
 
-Weltbezogene Objective-/Verwundetenanzeigen, Multiview/3D-Kameras,
+Weltbezogene Objective-/Verwundetenanzeigen, interaktive Multiview-Fenster,
 Shoutcaster-Anzeigen und Entwicklerfenster behalten ihre eigene Steuerung.
 Der Crosshair-Balken ist unabhängig vom Namen verschiebbar. Scoreboard,
 Intermission, Limbo, Connectscreen, Menüs und Zoom-/Zielfernrohr-Overlays bleiben
@@ -236,7 +390,7 @@ Für Vergleiche Kamera, Karte, Auflösung und FPS-Limit beibehalten.
 
 Unter **Profiles** einen Dateinamen wie `Match` eingeben. Die Austauschdatei
 liegt in Xmod unter `profiles/<Profil>/huds/legacy_Match.dat`. **Import ETL**
-liest Sammlungen der Versionen 5 bis 9. Die HUD-ID beginnt bei 0 und wird mit
+liest Einzelprofile und Sammlungen der Versionen 1 bis 9. Die HUD-ID beginnt bei 0 und wird mit
 +/- eingestellt. Das Ergebnis mit Save sichern. **Export ETL** schreibt ein
 einzelnes HUD und schützt vorhandene Austauschdateien vor dem Überschreiben.
 Für Legacy 2.86.0 v8 wählen, für neuere Leser v9. Die Xmod-Profile bleiben
@@ -248,9 +402,12 @@ Außerhalb des Editors funktionieren `hudprofile import Match 0` und
 Fehlende Komponenten, modabhängige Stilbits und dynamische Stapel lassen sich
 nur teilweise übertragen. Die Konsole meldet die Anzahl zugeordneter Komponenten.
 Bei doppelten Feldern der v5-Vorlage gilt der letzte Wert.
-**Font** bietet Normal, Schatten, Blinken, Pulsieren, Kontur, Kontur mit Schatten
-und starken Schatten. **Bar** steuert Richtung, Abstand, Deckkraft, Farbverlauf und
-Kreisanzeige. `hudedit bounds` listet die Rechtecke in virtuellen HUD-Einheiten.
+**Font** wählt Textstil und Ausrichtung. CENTER zentriert jede Zeile
+einzeln, CENTER2 den gesamten Textblock. **Style** enthält die Schalter
+der gewählten Komponente. **Bar** steuert Richtung, Abstand, Deckkraft,
+Farbverlauf, Rahmen, Dekor, Symbol und Nadel. Für Kreise lassen sich auch
+Punktzahl, Start- und Endwinkel und Strichstärke eingeben.
+`hudedit bounds` listet die Rechtecke in virtuellen HUD-Einheiten.
 
 ## Offline HUD Studio (English)
 
@@ -266,8 +423,9 @@ stay local. Moving an anchored component gives it an independent screen anchor.
 
 Exchanges contain flattened Xmod snapshots. Existing exchange files are protected
 from in-game overwrite. Legacy v8/v9 conversion is available in-game.
-Optional popup_2, popup_3 and popup_4 show deaths, objectives/other events and
-team/messages respectively. They share the original queue and timing. icon_feed
+The four popup channels have independent queues, event filters and timers.
+Native profiles without filters group deaths, objectives and team messages
+in popup_2, popup_3 and popup_4 respectively. icon_feed
 shows the icons. Caster lists require spectator and shoutcaster status.
 
 ## Offline HUD Studio (Deutsch)
@@ -284,9 +442,10 @@ bleiben lokal. Verschieben ersetzt eine Elternbindung durch einen Bildschirmanke
 
 Der Austausch enthält eine Momentaufnahme ohne Elternprofil. Der Export im Spiel
 überschreibt keine Austauschdatei. Legacy v8/v9 lässt sich im Spiel umwandeln.
-popup_2 zeigt Todesmeldungen, popup_3 Ziele und sonstige Ereignisse, popup_4
-Team- und Textmeldungen. Alle drei nutzen den Verlauf und die Zeiten der
-ursprünglichen Meldungen. icon_feed zeigt Symbole. Die Teamlisten erfordern
+Die vier Popup-Kanäle haben eigene Warteschlangen, Filter und Zeiten.
+In Xmod-Profilen ohne Filter zeigt popup_2 Todesmeldungen, popup_3 Ziele
+und sonstige Ereignisse, popup_4 Team- und Textmeldungen.
+icon_feed zeigt Symbole. Die Teamlisten erfordern
 Zuschauer- und Shoutcaster-Status.
 
 ### Browser controls / Browser-Steuerung
@@ -403,7 +562,7 @@ Spielbedingungen wie der aktive Spawn-Schutz gelten weiterhin.
 - Ctrl-click components, then group, stack or align them. The first selection is the parent. Move the parent to move the group. Detach removes those links. Locks protect positions in this editing session. Hold Alt to bypass edge snapping.
 - The ping stack links ping, spawn protection, lagometer and round statistics. A hidden row takes no space. The profile stores the links, not the selection or locks.
 - Copy style leaves position and visibility unchanged. The reset menu restores one property. An arc starting at 45° with a 180° sweep ends at 225°.
-- In game, **Font** also contains the four state switches. **Style** controls equipment layout, compass marker size and weapon height. **Feed** sets the message limit, icon size, newest line and flag or color options. The client chat buffer still limits the number of lines.
+- In game, **Font** also contains the four state switches. **Layout** controls equipment layout, compass marker size and weapon height. **Feed** sets the message limit, icon size, newest line and flag or color options. The client chat buffer still limits the number of lines.
 - State filters only hide existing content. They never enable unavailable game data. Studio simulations and format examples stay local. Use the native profile for full fidelity. Check the console for options lost in Legacy exports.
 
 ## Werkzeuge · Deutsch
@@ -411,7 +570,7 @@ Spielbedingungen wie der aktive Spawn-Schutz gelten weiterhin.
 - Mit Strg + Klick mehrere Komponenten auswählen und gruppieren, stapeln oder ausrichten. Die erste Auswahl ist der Anker. Bewege ihn, um die Gruppe zu verschieben. „Lösen“ trennt die Verknüpfungen. Positionssperren gelten für die Sitzung. Alt unterbricht das Einrasten an Kanten.
 - Der Ping-Stapel verbindet Ping, Spawn-Schutz, Lagometer und Statistik. Ausgeblendete Zeilen lassen keine Lücke. Das Profil speichert die Verknüpfungen. Auswahl und Sperren bleiben lokal.
 - Beim Kopieren des Stils bleiben Position und Sichtbarkeit erhalten. Einzelne Eigenschaften lassen sich zurücksetzen. Ein Bogen mit Start 45° und Länge 180° endet bei 225°.
-- Im Spiel stehen unter **Font** auch die vier Spielzustände. Unter **Style** findest du Ausrüstung, Kompassmarker und Waffenhöhe. Unter **Feed** stellst du Zeilenlimit, Symbolgröße, Reihenfolge und Flaggen oder Teamfarben ein. Der Chatpuffer begrenzt die Zeilenzahl weiterhin.
+- Im Spiel stehen unter **Font** auch die vier Spielzustände. Unter **Layout** findest du Ausrüstung, Kompassmarker und Waffenhöhe. Unter **Feed** stellst du Zeilenlimit, Symbolgröße, Reihenfolge und Flaggen oder Teamfarben ein. Der Chatpuffer begrenzt die Zeilenzahl weiterhin.
 - Zustandsfilter blenden nur vorhandene Inhalte aus. Testwerte und Formatbeispiele bleiben im Studio. Das native Profil behält alle Einstellungen. Die Konsole meldet beim Legacy-Export, welche Optionen entfallen.
 
 ## In-game tools · English

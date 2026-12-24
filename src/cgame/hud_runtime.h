@@ -28,7 +28,7 @@ struct Properties {
     float scale, mainColor[4], secondaryColor[4], backgroundColor[4], borderColor[4];
     int hideWhen; // 1 playing, 2 following, 4 free spectator, 8 down or in limbo
     int style; // Legacy component-specific flags, -1 keeps Xmod defaults.
-    int background, border, shadow, alignment, barFlags;
+    int background, border, shadow, alignment, barFlags, barExtras;
     bool circular;
     float arc[4]; // density, start angle, end angle, thickness
     float feedTime, feedStay, feedFade;
@@ -39,6 +39,9 @@ struct Profile {
     int version, baseLayout;
     char name[48], parentName[40];
     bool inherit[MaxComponents];
+    // Unchanged fields in otherwise customized components. Older snapshots
+    // have no masks and keep their original all-or-nothing behavior.
+    unsigned inheritFields[MaxComponents][3];
     Properties items[MaxComponents];
 };
 Properties DefaultProperties();
@@ -57,6 +60,7 @@ const char *LegacyName(int index);
 bool InitialRect(int index,Rect &rect);
 bool RealBaseRect(int index,Rect &rect);
 bool LiveComponent(int index);
+bool ResolveSceneRect(int index,Rect &rect,float minimum);
 bool BaseRect(int index,Rect &rect);
 bool DisplayRect(int index,Rect &rect);
 bool ResolvedRect(int index,Rect &rect);
@@ -74,8 +78,16 @@ private: int previous_;
 };
 Rect MeasureComponent(const char *id,Rect rect);
 void SetCaptureHint(const char *id,Rect rect);
+// Draw in frame-local coordinates so changing text never rescales the frame.
+bool BeginComponentFrame(const char *id,Rect &base);
 int ActiveComponent();
 void ObserveBar(float fraction);
+void ObserveBar(float fraction, Rect rect, const float *start, const float *end,
+                const float *background, int flags);
 int CustomBarFlags(int original);
+int DefaultBarFlags(const char *id,int original);
+bool TimedFeed(const char *id);
+int StyleDefault(const char *id);
+int Options(const char *id,int fallback=0);
 float CustomFeedTime(const char *id,int field,float original);
 }

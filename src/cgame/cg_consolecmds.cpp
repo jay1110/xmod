@@ -5,6 +5,7 @@
  *
 */
 
+#include <climits>
 #include <bgame/impl.h>
 #include "hud_layout.h"
 #include "hud_profile.h"
@@ -1100,7 +1101,7 @@ void CG_ForceTapOut_f( void ) {
 }
 
 static void CG_CPM_f( void ) {
-	CG_AddPMItem( PM_MESSAGE, CG_Argv(1), cgs.media.voiceChatShader, 0 );
+	CG_AddPMItem( PM_MESSAGE, CG_Argv(1),cgs.media.voiceChatShader,0,NULL,NULL,-1,-1,-1,32);
 }
 
 static void CG_Minimize_f( void ) {
@@ -1121,6 +1122,32 @@ typedef struct {
 	char	*cmd;
 	void	(*function)(void);
 } consoleCommand_t;
+
+// These are the broadcaster's series scores. Keep match XP and server state separate.
+template<int Team, int Change>
+static void CG_ScoreLabel_f() {
+    const char *key = Team == TEAM_ALLIES ? "cg_shoutcastTeamScoreBlue" : "cg_shoutcastTeamScoreRed";
+    char value[MAX_CVAR_VALUE_STRING];
+    trap_Cvar_VariableStringBuffer(key, value, sizeof(value));
+    const long score = strtol(value, nullptr, 10);
+    if (Change && (score > INT_MAX || score < INT_MIN ||
+                   (Change > 0 && score == INT_MAX) || (Change < 0 && score == INT_MIN))) return;
+    trap_Cvar_Set(key, va("%d", Change ? int(score) + Change : 0));
+}
+
+static void CG_SwapTeamLabels_f() {
+    const char *pairs[][2] = {
+        { "cg_shoutcastTeamNameRed", "cg_shoutcastTeamNameBlue" },
+        { "cg_shoutcastTeamScoreRed", "cg_shoutcastTeamScoreBlue" }
+    };
+    for (const auto &pair : pairs) {
+        char red[MAX_CVAR_VALUE_STRING], blue[MAX_CVAR_VALUE_STRING];
+        trap_Cvar_VariableStringBuffer(pair[0], red, sizeof(red));
+        trap_Cvar_VariableStringBuffer(pair[1], blue, sizeof(blue));
+        trap_Cvar_Set(pair[0], blue);
+        trap_Cvar_Set(pair[1], red);
+    }
+}
 
 static consoleCommand_t	commands[] =
  {
@@ -1161,8 +1188,16 @@ static consoleCommand_t	commands[] =
 	{ "loadhud", CG_LoadHud_f },
     { "hudlayout_report", XmodHud::CG_HudLayoutReport },
     { "hudprofile", XmodHud::ProfileCommand },
+    { "editcomponent", XmodHud::LegacyComponentCommand },
     { "edithud", XmodHud::EditorToggle },
     { "hudedit", XmodHud::EditorCommand },
+    { "scPlusRedScore", CG_ScoreLabel_f<TEAM_AXIS, 1> },
+    { "scMinusRedScore", CG_ScoreLabel_f<TEAM_AXIS, -1> },
+    { "scResetRedScore", CG_ScoreLabel_f<TEAM_AXIS, 0> },
+    { "scPlusBlueScore", CG_ScoreLabel_f<TEAM_ALLIES, 1> },
+    { "scMinusBlueScore", CG_ScoreLabel_f<TEAM_ALLIES, -1> },
+    { "scResetBlueScore", CG_ScoreLabel_f<TEAM_ALLIES, 0> },
+    { "scSwapTeamLabels", CG_SwapTeamLabels_f },
 	{ "loadweapons", CG_LoadWeapons_f },
 
 	{ "mp_QuickMessage",	CG_QuickMessage_f },

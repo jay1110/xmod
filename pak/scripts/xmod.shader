@@ -266,6 +266,30 @@ models/multiplayer/landmine_pgas/marker_axis
     }
 }
 
+// The circle downsamples the icon to 1/8 of its width. Keep mipmaps and
+// use a distinct image cache key from the non-mipmapped limbo .tga.
+xmod/clipbar_signal
+{
+	nocompress
+	nopicmip
+	{
+		map gfx/limbo/ic_fieldops
+		blendFunc blend
+		rgbGen vertex
+	}
+}
+
+xmod/clipbar_signal_et
+{
+	nocompress
+	nopicmip
+	{
+		clampmap gfx/limbo/ic_fieldops.tga
+		blendFunc blend
+		rgbGen vertex
+	}
+}
+
 gfx/limbo/skill_4pieces_on_5
 {
 	nomipmaps
@@ -597,6 +621,53 @@ gfx/2d/crosshairp
 		blendFunc blend
 		rgbGen vertex
 		alphaGen vertex
+	}
+}
+
+// The original GL renderer reads scripts/, while the material definitions
+// for these two HUD sprites live under materials/ on other renderers.
+sprites/medic_revive2
+{
+	nocompress
+	nopicmip
+	{
+		clampmap sprites/medicrevive2.tga
+		blendFunc blend
+		rgbGen vertex
+	}
+}
+
+sprites/undercover
+{
+	nocompress
+	nopicmip
+	{
+		clampmap sprites/undercover.tga
+		blendFunc blend
+		rgbGen vertex
+	}
+}
+
+xmod/fireteam_invert
+{
+	nopicmip
+	nomipmaps
+	{
+		map $whiteimage
+		rgbGen identity
+		blendFunc GL_ONE_MINUS_DST_COLOR GL_ZERO
+	}
+}
+
+xmod/sprintbar_horizontal
+{
+	nocompress
+	nomipmaps
+	nopicmip
+	{
+		clampmap ui/assets/hudsprint.tga
+		tcMod transform 0 1 -1 0 1 0
+		blendFunc blend
 	}
 }
 

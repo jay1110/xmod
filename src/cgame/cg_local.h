@@ -447,6 +447,7 @@ typedef enum {
 	,LEF_NOFADEALPHA	 = 0x0004			// Ridah, sparks
 	,LEF_SMOKING		 = 0x0008			// (SA) smoking
 	,LEF_TUMBLE_SLOW	 = 0x0010			// slow down tumble on hitting ground
+	,LEF_COSMETIC		 = 0x0020			// disposable brass or impact effects
 } leFlag_t;
 
 typedef enum {
@@ -549,7 +550,9 @@ typedef struct clientInfo_s {
 	int				powerups;		// so can display quad/flag status
 	int				breathPuffTime;
 	int				cls;
-	int				latchedClass;
+	int             latchedClass;
+    int hudMinorSpawn;
+    int hudSpawn; // one-based, zero means unavailable
 	int				blinkTime;	//----(SA)	
 
 	int				handshake;
@@ -789,7 +792,9 @@ typedef struct {
 	int			clientNum;
 	int			xp;
 	int			xpChangeTime;
-    int hudXpGain;
+    int hudXpGain, hudGainValues[6], hudGainTimes[6];
+    int hudGainSkills[6], hudGainCounts[6];
+    char hudGainReasons[6][80], pendingGainReason[80];
 
 	qboolean	demoPlayback;
 	qboolean	demoWallHack;		// demo wallhack: glow players through walls
@@ -1510,6 +1515,7 @@ typedef struct {
 	qhandle_t	slashShader;
 	qhandle_t	compassShader;
 	qhandle_t	compass2Shader;
+    qhandle_t   compassDirectionShader, compassCircleTickShader, hudSprintBarHorizontal;
 
 	qhandle_t	objectiveIndicatorAttackShader;
 	qhandle_t	objectiveIndicatorDefendShader;
@@ -1834,6 +1840,7 @@ typedef struct {
 	fontInfo_t		scoreboardFont;
 	fontInfo_t		hudAmmoFont;
 	fontInfo_t        roundStatsFont;
+    fontInfo_t        legacyHudFont, legacyHudMono, legacyRosterMetrics;
 	fontInfo_t popupFont;
 	fontInfo_t spectatorFont;
 	fontInfo_t		limboFont1;
@@ -1905,6 +1912,7 @@ typedef struct {
 	qhandle_t		hudPowerIcon;
 	qhandle_t		hudSprintIcon;
 	qhandle_t		hudHealthIcon;
+	qhandle_t		hudClipCircleIcon;
 
 	qhandle_t		pmImages[PM_NUM_TYPES];
 	qhandle_t		pmImageAlliesConstruct;
@@ -1916,6 +1924,7 @@ typedef struct {
 	qhandle_t		hudDamagedStates[4];
 
 	qhandle_t		browningIcon;
+    qhandle_t       fireteamInvert;
 
 	qhandle_t		axisFlag;
 	qhandle_t		alliedFlag;
@@ -1991,6 +2000,7 @@ typedef struct cg_gamemodel_s {
 	vec3_t			org;
 	vec3_t			axes[3];
 	vec_t			radius;
+	vec3_t			visibilityPoints[6];
 } cg_gamemodel_t;
 
 typedef struct cg_weaponstats_s {
@@ -2358,6 +2368,7 @@ extern	vmCvar_t		cg_animSpeed;
 extern	vmCvar_t		cg_debugAnim;
 extern	vmCvar_t		cg_debugPosition;
 extern	vmCvar_t		cg_debugEvents;
+extern	vmCvar_t		cg_debugRenderBudget;
 extern	vmCvar_t		cg_drawSpreadScale;
 extern	vmCvar_t		cg_railTrailTime;
 extern	vmCvar_t		cg_errorDecay;
@@ -2374,6 +2385,8 @@ extern	vmCvar_t		cg_gun_z;
 extern	vmCvar_t		cg_drawGun;
 extern	vmCvar_t		cg_drawGunAlpha;
 extern	vmCvar_t		cg_cursorHints;
+extern	vmCvar_t		cg_cursorHintsFade;
+extern	vmCvar_t		cg_cursorHintsAlpha;
 extern	vmCvar_t		cg_letterbox;	//----(SA)	added
 extern	vmCvar_t		cg_tracerChance;
 extern	vmCvar_t		cg_tracerWidth;
@@ -2546,6 +2559,8 @@ extern	vmCvar_t		cg_popupTime;
 extern	vmCvar_t		cg_popupFadeTime;
 extern	vmCvar_t		cg_popupWaitTime;
 extern	vmCvar_t		cg_numPopups;
+extern	vmCvar_t		cg_iconfeedStayTime;
+extern	vmCvar_t		cg_iconfeedScale;
 extern	vmCvar_t		cg_drawClock;
 extern	vmCvar_t		cg_muzzleFlash;
 extern  vmCvar_t        cg_mapZoom;
@@ -2562,7 +2577,11 @@ extern vmCvar_t cg_tkSounds;
 extern vmCvar_t cg_goatSound;
 extern vmCvar_t cg_shoveSounds;
 extern vmCvar_t cg_drawSpectatorNames;
+extern vmCvar_t cg_shoutcastTeamNameRed, cg_shoutcastTeamNameBlue;
+extern vmCvar_t cg_shoutcastTeamScoreRed, cg_shoutcastTeamScoreBlue;
 extern  vmCvar_t         cg_locationMaxChars;
+extern  vmCvar_t         cg_fireteamNameMaxChars;
+extern  vmCvar_t         cg_fireteamNameAlign;
 extern  vmCvar_t         cg_locationJustify;
 
 extern  vmCvar_t        cg_drawSpeed;
@@ -2654,6 +2673,25 @@ void CG_ZoomUp_f( void );
 void CG_SetupFrustum( void );
 qboolean CG_CullPoint( vec3_t pt );
 qboolean CG_CullPointAndRadius( const vec3_t pt, vec_t radius);
+
+// Shared across all scenes in one frame. Clearing a scene does not free renderer slots.
+// Draw-surface entity indices are zero-based. The world index is not
+// available for sprites or models, even on engines accepting one more call.
+constexpr int CG_RENDER_REF_LIMIT = ENTITYNUM_WORLD;
+struct cgRenderBudget_t {
+	int refs, world, local, refsSkipped;
+	int misc, miscPvs, miscCull, miscSaved;
+	int fxSkipped, previousBase;
+	int flamesPending, flameSkipped, localSkipped;
+	int lights, lightsSkipped, lightsPending;
+	int invalidModels;
+	const entityState_t *source;
+	bool miscSubmitted;
+};
+extern cgRenderBudget_t cgRenderBudget;
+void CG_SubmitWorldFlames(int limit);
+void CG_DrawMiscGamemodels( void );
+int CG_CosmeticCount( const vec3_t origin, int requested );
 
 void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demoPlayback );
 void CG_DrawSkyBoxPortal(qboolean fLocalView);
@@ -2765,6 +2803,8 @@ void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t col
 void CG_Text_Paint_Centred_Ext( float x, float y, float scalex, float scaley, vec4_t color, const char *text, float adjust, int limit, int style, fontInfo_t* font );
 void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style);
 void CG_Text_SetActiveFont( int font );
+struct hudLine_t { char text[256]; };
+int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,hudLine_t *lines,int capacity);
 int CG_Text_Width_Ext( const char *text, float scale, int limit, fontInfo_t* font );
 int CG_Text_Width(const char *text, float scale, int limit);
 int CG_Text_Height_Ext( const char *text, float scale, int limit, fontInfo_t* font );
@@ -2778,7 +2818,7 @@ void CG_Text_PaintChar_Ext(float x, float y, float w, float h, float scalex, flo
 void CG_Text_PaintChar(float x, float y, float width, float height, float scale, float s, float t, float s2, float t2, qhandle_t hShader);
 qboolean CG_YourTeamHasFlag();
 qboolean CG_OtherTeamHasFlag();
-void CG_DrawCursorhint( rectDef_t *rect );
+void CG_DrawCursorhint( rectDef_t *rect, const char *sampleId = nullptr );
 void CG_DrawWeapStability( rectDef_t *rect );
 void CG_DrawWeapHeat( rectDef_t *rect, int align );
 void CG_DrawPlayerWeaponIcon( rectDef_t *rect, qboolean drawHighlighted, int align, vec4_t *refcolor );
@@ -2786,13 +2826,18 @@ int CG_CalculateReinfTime( qboolean  menu );
 float CG_CalculateReinfTime_Float( qboolean  menu );
 void CG_Fade( int r, int g, int b, int a, int time, int duration );
 void CG_ShoutcasterItems();
+int CG_CasterPlayer(int team, int row);
+void CG_UpdateCasterInput();
+qboolean CG_CasterExecKey(int key);
+bool CG_CasterVotePending();
+bool CG_DrawCasterSample(const char *id);
 void CG_ShoutcasterPlayer( int num );
 void CG_ShoutcasterDynamite( int num );
 qboolean PointVisible( vec3_t point );
 void CG_KillSpreeMessages( const char *client, int kills, const char *message );
 void CG_DrawKillNotifications( void );
-void CG_SetKillNotification( const char *victimName, qboolean isRevenge );
-void CG_SetDeathNotification( const char *killerName, qboolean wasRevenged, int attackerHP );
+void CG_SetKillNotification( const char *victimName, qboolean isRevenge, bool knifePoison );
+void CG_SetDeathNotification( const char *killerName, qboolean wasRevenged, int attackerHP, bool knifePoison );
 void CG_SetAssistNotification( const char *message );
 
 
@@ -3099,6 +3144,7 @@ qboolean CG_DrawScoreboard( void );
 void CG_TransformToCommandMapCoord( float *coord_x, float *coord_y );
 
 //qboolean CG_DrawCommandMap( void );
+void CG_DrawExpandedAutoMap(void);
 void CG_DrawAutoMap(float zoomScale);
 
 qboolean CG_DrawLimboMenu( void );
@@ -3363,7 +3409,7 @@ void		trap_R_AddPolyBufferToScene( polyBuffer_t* pPolyBuffer );
 // Ridah
 void		trap_R_AddPolysToScene( qhandle_t hShader , int numVerts, const polyVert_t *verts, int numPolys );
 // done.
-void		trap_R_AddLightToScene( const vec3_t org, float radius, float intensity, float r, float g, float b, qhandle_t hShader, int flags );
+void		trap_R_AddLightToScene( const vec3_t org, float radius, float intensity, float r, float g, float b, qhandle_t hShader, int flags, bool playerGlow = false );
 void		trap_R_AddCoronaToScene( const vec3_t org, float r, float g, float b, float scale, int id, qboolean visible);
 void		trap_R_RenderScene( const refdef_t *fd );
 void		trap_R_SetColor( const float *rgba );	// NULL = 1,1,1,1
@@ -3811,8 +3857,17 @@ void CG_InitPMGraphics( void );
 void CG_UpdatePMLists( void );
 void CG_AddDynamitePopup(int objective, int action);
 void CG_AddPMItem(popupMessageType_t type, const char *message, qhandle_t shader, int flags,
-                  const char *first = NULL, const char *second = NULL);
+                  const char *first = NULL, const char *second = NULL, int victim=-1, int attacker=-1, int weapon=-1, int category=0,
+                  const char *weaponText=nullptr, bool printWeaponText=false);
+void CG_FormatWeaponObituary(char *out,int size,int weapon,const char *victim,const char *attacker,bool teamKill,
+                             const char *defaultVerb, const char *defaultTail);
 void CG_AddPMItemBig( popupMessageBigType_t type, const char* message, qhandle_t shader );
+void CG_AddIconFeed(int attacker, int target, int mod, bool teamKill);
+void CG_DrawIconFeed(bool preview = false);
+void CG_DrawPopupSample(const char *id);
+void CG_DrawChatSample();
+bool CG_DrawVoteSample();
+bool CG_DrawHudEventSample(const char *id);
 void CG_DrawPMItems( void );
 void CG_DrawPMItemsBig( void );
 const char* CG_GetPMItemText( centity_t* cent );

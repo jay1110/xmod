@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include "hud_runtime.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -85,64 +86,61 @@ int CG_CurLayerForZ( int z ) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-static bool CG_ScissorEntIsCulled( mapEntityData_t* mEnt, mapScissor_t *scissor, float size ) {
-	if( !scissor->circular ) {
-		if( mEnt->automapTransformed[0] < scissor->tl[0] ||
-			mEnt->automapTransformed[0] > scissor->br[0] ||
-			mEnt->automapTransformed[1] < scissor->tl[1] ||
-			mEnt->automapTransformed[1] > scissor->br[1] )
-			return qtrue;
-	} else {
-		float distSquared;
-		vec2_t distVec;
+// Test map coordinates before applying the HUD transform. Icon size must
+// not expand the compass radius, even for wide vehicle markers.
+// Scoped to the synchronously drawn Legacy minimap. The limbo and expanded
+// maps keep the original north-up projection and their independent hit tests.
+struct CompassProjection {
+    const mapScissor_t *clip;
+    XmodHud::Rect mask;
+    float angle, cosine, sine;
+    void Rotate(float &dx, float &dy) const {
+        const float x = dx;
+        dx = x * cosine - dy * sine;
+        dy = x * sine + dy * cosine;
+    }
+    void Project(vec2_t point, float inset = 0.f) const {
+        if (!clip || angle == 0.f) return;
+        const float x = mask.x + mask.w * .5f - inset;
+        const float y = mask.y + mask.h * .5f - inset;
+        point[0] -= x;
+        point[1] -= y;
+        Rotate(point[0], point[1]);
+        point[0] += x;
+        point[1] += y;
+    }
+};
+static CompassProjection compassProjection = {};
 
-		distVec[0] = mEnt->automapTransformed[0] - ( scissor->tl[0] + ( 0.5f * ( scissor->br[0] - scissor->tl[0] ) ) );
-		distVec[1] = mEnt->automapTransformed[1] - ( scissor->tl[1] + ( 0.5f * ( scissor->br[1] - scissor->tl[1] ) ) );
-		distSquared = distVec[0]*distVec[0] + distVec[1]*distVec[1];
-
-        float icon_r = size * 2.0f;
-		if( distSquared > Square(0.5f * (scissor->br[0] - scissor->tl[0])) + Square(icon_r) )
-			return qtrue;
-	}
-
-	return qfalse;
+static bool CG_ScissorPointIsCulled(const vec2_t point, const mapScissor_t *scissor) {
+    if (compassProjection.clip == scissor) {
+        float x = point[0] - (scissor->tl[0] + scissor->br[0]) * .5f;
+        float y = point[1] - (scissor->tl[1] + scissor->br[1]) * .5f;
+        compassProjection.Rotate(x, y);
+        x /= compassProjection.mask.w * .5f;
+        y /= compassProjection.mask.h * .5f;
+        return scissor->circular ? x*x + y*y > 1.f : fabsf(x) > 1.f || fabsf(y) > 1.f;
+    }
+    if (!scissor->circular) {
+        return point[0] < scissor->tl[0] || point[0] > scissor->br[0] ||
+               point[1] < scissor->tl[1] || point[1] > scissor->br[1];
+    }
+    const float radius = (scissor->br[0] - scissor->tl[0]) * .5f;
+    const float dx = point[0] - (scissor->tl[0] + scissor->br[0]) * .5f;
+    const float dy = point[1] - (scissor->tl[1] + scissor->br[1]) * .5f;
+    return dx * dx + dy * dy > radius * radius;
 }
-
-///////////////////////////////////////////////////////////////////////////////
-
-static bool CG_ScissorPointIsCulled( vec2_t vec, mapScissor_t *scissor, float tolerance ) {
-	if( !scissor->circular ) {
-		if( vec[0] < scissor->tl[0]
-			|| vec[0] > scissor->br[0]
-			|| vec[1] < scissor->tl[1]
-			|| vec[1] > scissor->br[1] )
-			return qtrue;
-	} else {
-		float distSquared;
-		vec2_t distVec;
-
-		distVec[0] = vec[0] - ( scissor->tl[0] + ( 0.5f * ( scissor->br[0] - scissor->tl[0] ) ) );
-		distVec[1] = vec[1] - ( scissor->tl[1] + ( 0.5f * ( scissor->br[1] - scissor->tl[1] ) ) );
-		distSquared = distVec[0]*distVec[0] + distVec[1]*distVec[1];
-
-		if( distSquared > Square(0.5f * (scissor->br[0] - scissor->tl[0])) + Square(tolerance * 2.0f) )
-			return qtrue;
-	}
-
-	return qfalse;
-}
-
-///////////////////////////////////////////////////////////////////////////////
 
 // calculate the scaled (zoomed) yet unshifted coordinate for each map entity within the automap
 static float transformedMapSize;
-static void CG_TransformAutomapEntity(float zoomScale=1.f)
+static void CG_TransformAutomapEntity(float zoomScale=1.f, float legacySide=0.f)
 {
     float width = 100.0f;
     float zoomFactor = max(1.f,cg_mapZoom.value*zoomScale);
 
     // Alternate HUD adjustments
-    if (cg_althud.integer) {
+    if (legacySide > 0) width = legacySide;
+    else if (cg_althud.integer) {
         zoomFactor = max(zoomFactor * CM_ALT_SCALE, 1.0f);
         width *= CM_ALT_SCALE;
     }
@@ -577,6 +575,7 @@ static void CG_DrawPlayerEntity( mapEntityData_t* mEnt, float x, float y, float 
 	if( scissor ) {
 		icon_pos[0] = mEnt->automapTransformed[0] - scissor->tl[0] + x - (icon_size * scissor->zoomFactor / BASEMAPZOOM);
 		icon_pos[1] = mEnt->automapTransformed[1] - scissor->tl[1] + y - (icon_size * scissor->zoomFactor / BASEMAPZOOM);
+        compassProjection.Project(icon_pos, icon_size * scissor->zoomFactor / BASEMAPZOOM);
 	} else { 
 		icon_pos[0] = x + mEnt->transformed[0] - icon_size;
 		icon_pos[1] = y + mEnt->transformed[1] - icon_size;
@@ -594,7 +593,7 @@ static void CG_DrawPlayerEntity( mapEntityData_t* mEnt, float x, float y, float 
 #endif
 
 	// Check for culling
-	if( scissor && CG_ScissorEntIsCulled( mEnt, scissor, icon_extends[0] ) ) {
+	if( scissor && CG_ScissorPointIsCulled(mEnt->automapTransformed, scissor) ) {
         trap_R_SetColor( NULL );
 		return;
 	}
@@ -711,7 +710,7 @@ static void CG_DrawPlayerEntity( mapEntityData_t* mEnt, float x, float y, float 
 	}
 
     // Draw the arrow
-	CG_DrawRotatedPic( icon_pos[0]-1, icon_pos[1]-1, icon_extends[0]+2, icon_extends[1]+2, classInfo->arrow, (0.5 - ( mEnt->yaw - 180.f ) / 360.f));	
+	CG_DrawRotatedPic( icon_pos[0]-1, icon_pos[1]-1, icon_extends[0]+2, icon_extends[1]+2, classInfo->arrow, (0.5 - (mEnt->yaw - compassProjection.angle - 180.f) / 360.f));
 }
 
 static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, float h, int mEntFilter, mapScissor_t *scissor, qboolean interactive, snapshot_t* snap, int icon_size ) {
@@ -860,6 +859,7 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 		if( scissor ) {
 			icon_pos[0] = mEnt->automapTransformed[0] - scissor->tl[0] + x;
 			icon_pos[1] = mEnt->automapTransformed[1] - scissor->tl[1] + y;
+            compassProjection.Project(icon_pos);
 		} else {
 			icon_pos[0] = x + mEnt->transformed[0];
 			icon_pos[1] = y + mEnt->transformed[1];
@@ -887,7 +887,7 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 #endif
 
 		    // now check to see if the entity is within our clip region
-		    if( scissor && CG_ScissorEntIsCulled( mEnt, scissor, icon_extends[0] ) ) {
+		    if( scissor && CG_ScissorPointIsCulled(mEnt->automapTransformed, scissor) ) {
                 trap_R_SetColor( NULL );
 			    return;
 		    }
@@ -932,7 +932,7 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 			}
 
 		    // now check to see if the entity is within our clip region
-		    if( scissor && CG_ScissorEntIsCulled( mEnt, scissor, icon_extends[0] ) ) {
+		    if( scissor && CG_ScissorPointIsCulled(mEnt->automapTransformed, scissor) ) {
                 trap_R_SetColor( NULL );
 			    return;
 		    }
@@ -958,7 +958,7 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 #endif
 
 		    // now check to see if the entity is within our clip region
-		    if( scissor && CG_ScissorEntIsCulled( mEnt, scissor, icon_extends[0] ) ) {
+		    if( scissor && CG_ScissorPointIsCulled(mEnt->automapTransformed, scissor) ) {
                 trap_R_SetColor( NULL );
 			    return;
 		    }
@@ -993,6 +993,7 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 		if( scissor ) {
 			icon_pos[0] = mEnt->automapTransformed[0] - scissor->tl[0] + x;
 			icon_pos[1] = mEnt->automapTransformed[1] - scissor->tl[1] + y;
+            compassProjection.Project(icon_pos);
 		} else {
 			icon_pos[0] = x + mEnt->transformed[0];
 			icon_pos[1] = y + mEnt->transformed[1];
@@ -1014,7 +1015,7 @@ static void CG_DrawMapEntity( mapEntityData_t *mEnt, float x, float y, float w, 
 #endif
 
         // now check to see if the entity is within our clip region
-		if( scissor && CG_ScissorEntIsCulled( mEnt, scissor, icon_extends[0] ) ) {
+		if( scissor && CG_ScissorPointIsCulled(mEnt->automapTransformed, scissor) ) {
             trap_R_SetColor( NULL );
 			return;
 		}
@@ -1058,10 +1059,11 @@ void CG_DrawMortarMarker( int px, int py, int pw, int ph, qboolean draw, mapScis
 
 			// rain - don't return if the marker is culled, just don't
 			// draw it.
-			if (!(scissor && CG_ScissorPointIsCulled( point, scissor, size ))) {
+			if (!(scissor && CG_ScissorPointIsCulled(point, scissor))) {
 				if( scissor ) {
 					point[0] += px - scissor->tl[0];
 					point[1] += py - scissor->tl[1];
+					compassProjection.Project(point);
 				}
 
 				if( cg.mortarImpactOutOfMap ) {
@@ -1111,13 +1113,14 @@ void CG_DrawMortarMarker( int px, int py, int pw, int ph, qboolean draw, mapScis
 
 				// rain - don't return if the marker is culled, just skip
 				// it (so we draw the rest, if any)
-				if( scissor && CG_ScissorPointIsCulled( point, scissor, size ) ) {
+				if( scissor && CG_ScissorPointIsCulled(point, scissor) ) {
 					continue;
 				}
 
 				if( scissor ) {
 					point[0] += px - scissor->tl[0];
 					point[1] += py - scissor->tl[1];
+					compassProjection.Project(point);
 				}
 
 				trap_R_SetColor( colour );
@@ -1190,14 +1193,14 @@ int CG_DrawSpawnPointInfo( int px, int py, int pw, int ph, qboolean draw, mapSci
 		}
 #endif
 
-        // This is moved here because I need to know the extents of the icon in order to cull it properly
-		if( scissor && CG_ScissorPointIsCulled( point, scissor, icon_extends[0] ) ) {
+		if( scissor && CG_ScissorPointIsCulled(point, scissor) ) {
 			continue;
 		}
 
 		if( scissor ) {
 			point[0] += px - scissor->tl[0];
 			point[1] += py - scissor->tl[1];
+            compassProjection.Project(point);
 		}
 
 		point[0] -= (icon_extends[0] * (39 / 128.f));
@@ -1303,6 +1306,7 @@ static void CG_DrawSpectatorIcon( float x, float y, float w, float h, mapScissor
     if( scissor ) {
 	    icon_pos[0] = pos[0] - scissor->tl[0] + x - (icon_size * scissor->zoomFactor / BASEMAPZOOM);
 	    icon_pos[1] = pos[1] - scissor->tl[1] + y - (icon_size * scissor->zoomFactor / BASEMAPZOOM);
+        compassProjection.Project(icon_pos, icon_size * scissor->zoomFactor / BASEMAPZOOM);
     } else { 
 	    icon_pos[0] = x + pos[0] - icon_size;
 	    icon_pos[1] = y + pos[1] - icon_size;
@@ -1321,7 +1325,7 @@ static void CG_DrawSpectatorIcon( float x, float y, float w, float h, mapScissor
     trap_R_SetColor(clr);
 	//CG_DrawPic(icon_pos[0], icon_pos[1], icon_extends[0], icon_extends[1], cgs.media.ccPlayerHighlight);
     CG_DrawPic( icon_pos[0], icon_pos[1], icon_extends[0], icon_extends[1], cgs.media.cm_spec_icon);
-    CG_DrawRotatedPic( icon_pos[0]-1, icon_pos[1]-1, icon_extends[0]+2, icon_extends[1]+2, cgs.media.cm_arrow_spec, (0.5 - ( yaw - 180.f ) / 360.f));	
+    CG_DrawRotatedPic( icon_pos[0]-1, icon_pos[1]-1, icon_extends[0]+2, icon_extends[1]+2, cgs.media.cm_arrow_spec, (0.5 - (yaw - compassProjection.angle - 180.f) / 360.f));
     trap_R_SetColor(NULL);
 }
 
@@ -1353,7 +1357,11 @@ void CG_DrawMap( float x, float y, float w, float h, int mEntFilter, mapScissor_
 			sc_w = w;
 			sc_h = h;
 
-			CG_DrawPic( sc_x, sc_y, sc_w, sc_h, cgs.media.commandCentreAutomapMaskShader );
+            if (scissor == compassProjection.clip) {
+                const auto &mask = compassProjection.mask;
+                CG_DrawPic(mask.x, mask.y, mask.w, mask.h, scissor->circular ?
+                           cgs.media.commandCentreAutomapMaskShader : cgs.media.commandCentreMapMask);
+            } else if (scissor->circular) CG_DrawPic(sc_x, sc_y, sc_w, sc_h, cgs.media.commandCentreAutomapMaskShader);
 
 			s0 = (scissor->tl[0])/(w*scissor->zoomFactor);
 			s1 = (scissor->br[0])/(w*scissor->zoomFactor);
@@ -1361,7 +1369,17 @@ void CG_DrawMap( float x, float y, float w, float h, int mEntFilter, mapScissor_
 			t1 = (scissor->br[1])/(h*scissor->zoomFactor);
 
 			CG_AdjustFrom640( &sc_x, &sc_y, &sc_w, &sc_h );
-			if( cgs.ccLayers ) {
+            if (scissor == compassProjection.clip) {
+                const qhandle_t shader = cgs.media.commandCentreAutomapShader[cgs.ccLayers ? cgs.ccSelectedLayer : 0];
+                if (compassProjection.angle == 0.f)
+                    trap_R_DrawStretchPic(sc_x, sc_y, sc_w, sc_h, s0, t0, s1, t1, shader);
+                else
+                    trap_R_DrawRotatedPic(sc_x, sc_y, sc_w, sc_h, s0, t0, s1, t1, shader,
+                                          (compassProjection.angle - 135.f) / 360.f);
+            } else if (!scissor->circular) {
+                trap_R_DrawStretchPic(sc_x, sc_y, sc_w, sc_h, s0, t0, s1, t1,
+                                      cgs.media.commandCentreMapShader[cgs.ccLayers ? cgs.ccSelectedLayer : 0]);
+            } else if( cgs.ccLayers ) {
 				trap_R_DrawStretchPic( sc_x, sc_y, sc_w, sc_h, s0, t0, s1, t1, cgs.media.commandCentreAutomapShader[cgs.ccSelectedLayer] );
 			} else {
 				trap_R_DrawStretchPic( sc_x, sc_y, sc_w, sc_h, s0, t0, s1, t1, cgs.media.commandCentreAutomapShader[0] );
@@ -1372,7 +1390,7 @@ void CG_DrawMap( float x, float y, float w, float h, int mEntFilter, mapScissor_
 		}
 
 		// Draw the grid
-		CG_DrawGrid( x, y, w, h, scissor );
+        if (scissor != compassProjection.clip) CG_DrawGrid( x, y, w, h, scissor );
 	} else {
 		icon_size = COMMANDMAP_PLAYER_ICON_SIZE;
 
@@ -1494,7 +1512,18 @@ void CG_DrawExpandedAutoMap( void ) {
 		}
 	}
 
-	CG_DrawMap( x, y, w, h, cgs.ccFilter, NULL, qfalse, .7f, qfalse );
+	// Move only the expanded map. Never rewrite a saved compass position.
+    XmodHud::Rect ring;
+    if(cg_drawCompass.integer && (XmodHud::Options("compass",62)&128) &&
+       XmodHud::ResolvedRect(XmodHud::FindComponent("compass"),ring) &&
+       ring.y<y+h+8 && ring.y+ring.h>y-8){
+        const float right=Ccg_WideX(SCREEN_WIDTH)-20.f;
+        if(ring.x<right+8 && ring.x+ring.w>right-w-8){
+            const float room=ring.x-16;
+            if(room>=w+8)x-=(right-room)*Com_Clamp(0.f,1.f,(right+30-x)/(w+30));
+        }
+    }
+    CG_DrawMap( x, y, w, h, cgs.ccFilter, NULL, qfalse, .7f, qfalse );
 
 	// Draw the border
 
@@ -1591,6 +1620,30 @@ void CG_DrawExpandedAutoMap( void ) {
 
 ///////////////////////////////////////////////////////////////////////////////
 
+void CG_DrawLegacyAutoMap(const XmodHud::Rect &mask, int flags, float zoomScale) {
+    if (mask.w < 1.f || mask.h < 1.f) return;
+    if (cgs.ccLayers) cgs.ccSelectedLayer = CG_CurLayerForZ((int)cg.predictedPlayerEntity.lerpOrigin[2]);
+    // Sampling the diagonal covers the corners at every viewing angle.
+    const float side = sqrtf(mask.w * mask.w + mask.h * mask.h);
+    mapScissor_t clip = {};
+    clip.circular = (flags & 1) ? qfalse : qtrue;
+    clip.zoomFactor = max(1.f, cg_mapZoom.value * zoomScale);
+    if (transformedMapSize != side * clip.zoomFactor) CG_TransformAutomapEntity(zoomScale, side);
+    for (int i = 0; i < 2; ++i) {
+        const float center = (cg.predictedPlayerEntity.lerpOrigin[i] - cg.mapcoordsMins[i]) *
+                             cg.mapcoordsScale[i] * side * clip.zoomFactor;
+        const float margin = side * .141421356f;
+        clip.tl[i] = Com_Clamp(-margin, side * (clip.zoomFactor - 1.f) + margin, center - side * .5f);
+        clip.br[i] = clip.tl[i] + side;
+    }
+    const float angle = flags & 256 ? 0.f : cg.refdefViewAngles[YAW] - 90.f;
+    const float radians = angle * (M_PI / 180.f);
+    compassProjection = {&clip, mask, angle, cosf(radians), sinf(radians)};
+    CG_DrawMap(mask.x + (mask.w - side) * .5f, mask.y + (mask.h - side) * .5f,
+               side, side, cgs.ccFilter, &clip, qfalse, 1.f, qfalse);
+    compassProjection = {};
+}
+
 void CG_DrawAutoMap(float zoomScale) {
 	float x, y, w, h;
 	mapScissor_t mapScissor;
@@ -1615,35 +1668,14 @@ void CG_DrawAutoMap(float zoomScale) {
 		h *= CM_ALT_SCALE;
 	}
 
-    if( cgs.autoMapExpanded ) {	
-		if( cg.time - cgs.autoMapExpandTime < 100.f ) {
-			// Jaybird - Alternate Hud
-			if (!cg_althud.integer)
-				y -= ((cg.time - cgs.autoMapExpandTime) / 100.f) * 128.f;
-			else
-				y += ((cg.time - cgs.autoMapExpandTime) / 100.f) * 128.f;
-			CG_DrawExpandedAutoMap();
-		} else {
-			//y -= 128.f;
-			CG_DrawExpandedAutoMap();
-			return;
-		}
-	} else {
-		if( cg.time - cgs.autoMapExpandTime <= 150.f ) {
-			//y -= 128.f;
-			CG_DrawExpandedAutoMap();
-			return;
-		} else if( ( cg.time - cgs.autoMapExpandTime > 150.f ) && ( cg.time - cgs.autoMapExpandTime < 250.f ) ) {
-			// Jaybird - Alternate Hud
-			if (!cg_althud.integer)
-				y = (y - 128.f) + ((cg.time - cgs.autoMapExpandTime - 150.f) / 100.f) * 128.f;
-			else
-				y = (y + 128.f) - ((cg.time - cgs.autoMapExpandTime - 150.f) / 100.f) * 128.f;
-			CG_DrawExpandedAutoMap();
-		}
-	}
+    if (!(XmodHud::Options("compass",62)&128)) {
+        const int elapsed=cg.time-cgs.autoMapExpandTime;
+        if(cgs.autoMapExpanded ? elapsed>=100 : elapsed<=150)return;
+        const float slide=cgs.autoMapExpanded ? elapsed*.01f : max(0.f,(250-elapsed)*.01f);
+        y+=(cg_althud.integer?128.f:-128.f)*slide;
+    }
 
-	mapScissor.circular = qtrue;
+	mapScissor.circular = (XmodHud::Options("compass",62)&1)?qfalse:qtrue;
 
 
 	mapScissor.zoomFactor = max(1.f,cg_mapZoom.value*zoomScale);

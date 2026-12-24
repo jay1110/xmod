@@ -15,11 +15,13 @@ void CG_LimboMenu_f();
 
 
 static void CG_PrivateMessage( const char *from, const char *to, int sent, const char *message, qboolean sound ) {
-	char text[MAX_STRING_CHARS + 2 * MAX_QPATH + 32]; // sender/recipient prefix
-
-	Com_sprintf(text, sizeof(text), "%s^7 -> %s ^7(%d): ^3%s", from, to, sent, message);
-	CG_AddToTeamChat( text, -1, -1 );
-	CG_Printf( "%s\n", text );
+	char header[2 * 64 + 32], body[MAX_STRING_CHARS + 3];
+	Com_sprintf(header, sizeof(header), "%s^7 -> %s^7 (^5%d^7):", from, to, sent);
+	Com_sprintf(body, sizeof(body), "^3%s", message);
+	CG_AddToTeamChat(header, -1, -1);
+	CG_AddToTeamChat(body, -1, -1);
+	CG_Printf("%s\n", header);
+	CG_Printf("%s\n", body);
 
 	if (sound && cg_pmsounds.integer)
 		trap_S_StartLocalSound(cgs.media.pmsound, CHAN_AUTO);
@@ -105,9 +107,26 @@ static void CG_ParseTeamInfo( void ) {
 	int		numSortedTeamPlayers;
 
 	numSortedTeamPlayers = atoi( CG_Argv( 1 ) );
+    if(numSortedTeamPlayers<0||numSortedTeamPlayers>MAX_CLIENTS)return;
+    const int end=2+numSortedTeamPlayers*NUMARGS;
+    if(trap_Argc()<end)return;
+    char points[MAX_CLIENTS+4]={};
+    if(trap_Argc()>end)Q_strncpyz(points,CG_Argv(end),sizeof(points));
+    char minor[4*MAX_CLIENTS+4]={};
+    if(trap_Argc()==end+2)Q_strncpyz(minor,CG_Argv(end+1),sizeof(minor));
+    const bool hasMinor=!strncmp(minor,"ms:",3)&&strlen(minor+3)==size_t(4*numSortedTeamPlayers);
+    const bool extended=!strncmp(points,"sp:",3)&&strlen(points+3)==size_t(numSortedTeamPlayers);
 
 	for ( i = 0 ; i < numSortedTeamPlayers ; i++ ) {
 		client = atoi( CG_Argv( i * NUMARGS + 2 ) );
+        if(client<0||client>=MAX_CLIENTS)continue;
+        char digits[5]={};
+        if(hasMinor)memcpy(digits,minor+3+i*4,4);
+        cgs.clientinfo[client].hudMinorSpawn=int(strtol(digits,nullptr,16))&32767;
+        int spawn=extended?points[3+i]-'A':-1;
+        // Zero is Auto Pick on older servers. Manual or resolved targets
+        // are one-based, including the final slot on a sixteen-target map.
+        cgs.clientinfo[client].hudSpawn=spawn>=0&&spawn<=MAX_MULTI_SPAWNTARGETS?spawn+1:0;
 
 		cgs.clientinfo[	client ].location[0] =			atoi( CG_Argv( i * NUMARGS + 3 ) ) * 64;
 		cgs.clientinfo[	client ].location[1] =			atoi( CG_Argv( i * NUMARGS + 4 ) ) * 64;
@@ -2680,7 +2699,17 @@ static void CG_ServerCommand( void ) {
 	}
 
 	if ( !Q_stricmp( cmd, "cpm" ) ) {
-		CG_AddPMItem( PM_MESSAGE, CG_LocalizeServerCommand( CG_Argv(1) ), cgs.media.voiceChatShader, 0 );
+		// Match the exact suffix emitted by ClientConnect before translation.
+        const char *message = CG_Argv(1);
+        const size_t length = strlen(message);
+        const auto endsWith = [&](const char *suffix) {
+            const size_t len = strlen(suffix);
+            return length >= len && !strcmp(message + length - len, suffix);
+        };
+        const bool connection = endsWith(S_COLOR_WHITE " connected\n") ||
+                                endsWith(S_COLOR_WHITE " disconnected\n");
+        CG_AddPMItem(PM_MESSAGE, CG_LocalizeServerCommand(message), cgs.media.voiceChatShader,
+                     0, NULL, NULL, -1, -1, -1, connection ? 1 : 0);
 		return;
 	}
 
@@ -2737,26 +2766,26 @@ static void CG_ServerCommand( void ) {
 	}
 
 	// xkill: Custom kill notification (includes revenge status)
-	// Format: xkill <victim_clientNum> <isRevenge (0/1)>
+	// Format: xkill <victim_clientNum> <isRevenge (0/1)> [knifePoison]
 	if( !Q_stricmp( cmd, "xkill" )) {
 		int victimNum = atoi(CG_Argv(1));
 		qboolean isRevenge = (qboolean)(atoi(CG_Argv(2)) != 0);
 		
 		if( victimNum >= 0 && victimNum < MAX_CLIENTS && cgs.clientinfo[victimNum].infoValid ) {
-			CG_SetKillNotification( cgs.clientinfo[victimNum].name, isRevenge );
+			CG_SetKillNotification( cgs.clientinfo[victimNum].name, isRevenge, trap_Argc() > 3 && atoi(CG_Argv(3)) == 1 );
 		}
 		return;
 	}
 
 	// xdeath: Custom death notification (includes if enemy got revenge and attacker HP)
-	// Format: xdeath <killer_clientNum> <wasRevenged (0/1)> <attackerHP>
+	// Format: xdeath <killer_clientNum> <wasRevenged (0/1)> <attackerHP> [knifePoison]
 	if( !Q_stricmp( cmd, "xdeath" )) {
 		int killerNum = atoi(CG_Argv(1));
 		qboolean wasRevenged = (qboolean)(atoi(CG_Argv(2)) != 0);
 		int attackerHP = atoi(CG_Argv(3));
 		
 		if( killerNum >= 0 && killerNum < MAX_CLIENTS && cgs.clientinfo[killerNum].infoValid ) {
-			CG_SetDeathNotification( cgs.clientinfo[killerNum].name, wasRevenged, attackerHP );
+			CG_SetDeathNotification( cgs.clientinfo[killerNum].name, wasRevenged, attackerHP, trap_Argc() > 4 && atoi(CG_Argv(4)) == 1 );
 		}
 		return;
 	}
@@ -2782,7 +2811,13 @@ static void CG_ServerCommand( void ) {
 	}
 
 	if( !Q_stricmp( cmd, "sdbg" ) ) {
-		CG_StatsDebugAddText( CG_Argv(1) );
+		const char *detail = CG_Argv(1);
+        // Only use reasons already supplied by the server, never request extra commands.
+        const char *reason = strstr(detail, "XP, reason: ");
+        if (reason && cg.nextSnap) {
+            Q_strncpyz(cg.pendingGainReason, reason + strlen("XP, reason: "), sizeof(cg.pendingGainReason));
+        }
+        CG_StatsDebugAddText(detail);
 		return;
 	}
 
@@ -2896,8 +2931,8 @@ static void CG_ServerCommand( void ) {
 	}
 
 	if ( !Q_stricmp( cmd, "pm" )) {
-		char from[36];
-		char to[36];
+		char from[64];
+		char to[64];
 		char tmp[3];
 		int sent;
 		qboolean sound;

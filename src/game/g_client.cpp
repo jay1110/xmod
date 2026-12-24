@@ -2837,7 +2837,7 @@ void ClientBegin( int clientNum )
 	// The session can already hold restored XP when entering a team or a map.
 	if (g_gametype.integer != GT_WOLF_LMS) {
 		G_SetPlayerScore(client);
-		client->ps.stats[STAT_XP] = client->ps.persistant[PERS_SCORE];
+		BG_SetSnapshotXP(&client->ps, client->ps.persistant[PERS_SCORE]);
 	}
 
 
@@ -3116,7 +3116,11 @@ void ClientSpawn( gentity_t *ent, qboolean revived, qboolean fromClientBegin )
 		}
 	}
 
-	client->pers.teamState.state = TEAM_ACTIVE;
+	if(!revived){
+        const int id=spawnPoint?spawnPoint->hudSpawnId:0;
+        client->ps.persistant[PERS_HUD_MINOR_SPAWN]=id>0&&id<=32767?id:0;
+    }
+    client->pers.teamState.state = TEAM_ACTIVE;
 
 	// toggle the teleport bit so the client knows to not lerp
 	flags = ent->client->ps.eFlags & EF_TELEPORT_BIT;

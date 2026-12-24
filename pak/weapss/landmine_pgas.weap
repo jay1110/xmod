@@ -3,6 +3,7 @@ weaponDef
 //Custom stuff start here.
 	both {
 		// Available parameters.
+		explodeOnImpact 0 // 1 = detonate on hitting a damageable target
 		name "^d-Landmine Poison Gas-"					// Name of the weapon
 		damage 30					// Damage inflicted (see lower for headshots)
 		//spread 250					// Bullets spread (higher = less accuracy)

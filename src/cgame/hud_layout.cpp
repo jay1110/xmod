@@ -28,7 +28,7 @@ bool Viewport::ContainsPixel(Rect r, float x, float y) const {
 Placement ScreenPlacement(Rect r, float width) {
     // Top-right anchoring preserves measured width: growing content expands left.
     return {-1, Anchor::TopRight, Anchor::TopRight, {r.x+r.w-width,r.y,r.w,r.h},
-            WidthMode::Content, 1.f,1.f,4096.f,480.f,false,2.f};
+            WidthMode::Content, 1.f,1.f,4096.f,480.f,false,2.f,false};
 }
 Layout::Layout() { Reset(640.f); }
 void Layout::Reset(float width) {
@@ -100,10 +100,10 @@ bool Layout::Compute(int i,unsigned depth) {
         if (!Compute(p.parent,depth+1)) return false;
         parent=resolved_[p.parent];
     }
-    const float w=p.widthMode==WidthMode::Content && widths_[i]>0 ? widths_[i] : p.offset.w;
-    const float h=p.widthMode==WidthMode::Content && heights_[i]>0 ? heights_[i] : p.offset.h;
+    const float w=!p.HasFrame() && widths_[i]>0 ? widths_[i] : p.offset.w;
+    const float h=!p.HasFrame() && heights_[i]>0 ? heights_[i] : p.offset.h;
     float sx,sy,tx,ty; Point(p.self,w,h,sx,sy); Point(p.target,parent.w,parent.h,tx,ty);
-    resolved_[i]={parent.x+tx-sx+p.offset.x,parent.y+ty-sy+p.offset.y,w,h};
+    resolved_[i]={parent.x+tx-sx+p.offset.x*(p.legacyFrame?screenWidth_/640.f:1.f),parent.y+ty-sy+p.offset.y,w,h};
     if (p.stacked) {
         // Invisible rows collapse without leaving a gap. A parent's resolved y
         // still represents the insertion point for the next visible row.

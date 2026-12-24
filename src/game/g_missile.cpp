@@ -130,6 +130,30 @@ void G_BounceMissile( gentity_t *ent, trace_t *trace ) {
 	ent->s.pos.trTime = level.time;
 }
 
+// Only thrown explosives opt into contact detonation. Direct damage also
+// supplies the default blast damage and must not be used as their fuse.
+static bool G_ImpactEnabled(const gentity_t *ent) {
+    switch (ent->s.weapon) {
+        case WP_POISON_GAS:
+            // A gas cloud spawned by a triggered mine is not a thrown canister.
+            if (ent->poisonGasWeaponType != WP_POISON_GAS) return false;
+            break;
+        case WP_GRENADE_LAUNCHER:
+        case WP_GRENADE_PINEAPPLE:
+        case WP_DYNAMITE:
+        case WP_LANDMINE:
+        case WP_LANDMINE_BBETTY:
+        case WP_LANDMINE_PGAS:
+        case WP_SATCHEL:
+        case WP_BOMB:
+        case WP_BOMB_ALLIES:
+            break;
+        default:
+            return ent->damage != 0;
+    }
+    return bg_weaponScripts[ent->s.weapon].explodeOnImpact;
+}
+
 /*
 ================
 G_MissileImpact
@@ -174,7 +198,8 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int impactDamage ) {
 	}
 
 	// check for bounce
-	if ( ( !other->takedamage || !ent->damage ) && ( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) ) {
+	const bool impact = G_ImpactEnabled(ent);
+	if ( ( !other->takedamage || !impact ) && ( ent->s.eFlags & ( EF_BOUNCE | EF_BOUNCE_HALF ) ) ) {
 		G_BounceMissile( ent, trace );
 		// JPW NERVE -- spotter White Phosphorous rounds shouldn't bounce noise
 		if (!Q_stricmp(ent->classname,"WP"))
@@ -197,7 +222,7 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int impactDamage ) {
 
 	// impact damage
 	if (other->takedamage || other->dmgparent) {
-		if ( ent->damage ) {
+		if ( impact && ent->damage ) {
 			if( AccuracyHit( other, &g_entities[ent->r.ownerNum] ) ) {
 				// hitClient tracking removed (unused)
 			}
@@ -263,9 +288,9 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int impactDamage ) {
 				(!OnSameTeam(g_entities + ent->r.ownerNum, other) || (g_friendlyFire.integer & FF_ENABLE))
 				)
 			{
-				G_AddPoisonEvent(other, g_entities + ent->r.ownerNum);
+				G_AddPoisonEvent(other, g_entities + ent->r.ownerNum, true);
 			}
-		} else { // if no damage value, then this is a splash damage grenade only
+		} else if ( !impact ) {
 			G_BounceMissile( ent, trace );
 			return;
 		}
@@ -322,9 +347,9 @@ void G_MissileImpact( gentity_t *ent, trace_t *trace, int impactDamage ) {
 	}
     }
 
-	// splash damage (doesn't apply to person directly hit)
+	// Include the target for an explicitly splash-only impact.
 	if ( ent->splashDamage ) {
-		G_RadiusDamage( trace->endpos, ent, ent->parent, ent->splashDamage, ent->splashRadius, other, ent->splashMethodOfDeath );
+		G_RadiusDamage( trace->endpos, ent, ent->parent, ent->splashDamage, ent->splashRadius, impact && !ent->damage ? ent : other, ent->splashMethodOfDeath );
 	}
 
 //	trap_LinkEntity( ent );
@@ -2127,11 +2152,9 @@ gentity_t *fire_grenade (gentity_t *self, vec3_t start, vec3_t dir, int grenadeW
 	bolt->s.teamNum		= self->client->sess.sessionTeam;
 	bolt->s.clientNum	= self->client->ps.clientNum; // for missile cam
 
-// JPW NERVE -- commented out bolt->damage and bolt->splashdamage, override with G_GetWeaponDamage()
-// so it works with different netgame balance.  didn't uncomment bolt->damage on dynamite 'cause its so *special*
-	bolt->damage = G_GetWeaponDamage(grenadeWPID); // overridden for dynamite
-	bolt->splashDamage = G_GetWeaponDamage(grenadeWPID);
-// jpw
+	const int stockDamage = G_DefaultWeaponDamage(grenadeWPID);
+	bolt->damage = stockDamage;
+	bolt->splashDamage = stockDamage;
 
 	switch(grenadeWPID) {
 		case WP_KNIFE:
@@ -2495,8 +2518,12 @@ gentity_t *fire_grenade (gentity_t *self, vec3_t start, vec3_t dir, int grenadeW
 	}
 
 // JPW NERVE -- blast radius proportional to damage
-	bolt->splashRadius = G_GetWeaponDamage(grenadeWPID);
-    G_ApplyWeaponProjectileOverrides(bolt, grenadeWPID);
+	bolt->splashRadius = stockDamage;
+	// Mortars fire only in the deployed state. Use the shared section
+	// unless the script explicitly defines a separate deployed mode.
+	const int scriptWeapon = grenadeWPID == WP_MORTAR_SET && !G_WeaponHasScript(WP_MORTAR_SET)
+		? WP_MORTAR : grenadeWPID;
+	G_ApplyWeaponProjectileOverrides(bolt, scriptWeapon);
 // jpw
 
 	bolt->clipmask = MASK_MISSILESHOT;
@@ -2616,8 +2643,8 @@ gentity_t *fire_rocket (gentity_t *self, vec3_t start, vec3_t dir) {
 
 	bolt->r.ownerNum = self->s.number;
 	bolt->parent = self;
-	bolt->damage = G_GetWeaponDamage(WP_PANZERFAUST); // JPW NERVE
-	bolt->splashDamage = G_GetWeaponDamage(WP_PANZERFAUST); // JPW NERVE
+	bolt->damage = G_DefaultWeaponDamage(WP_PANZERFAUST);
+	bolt->splashDamage = bolt->damage;
 	bolt->splashRadius = 300; //G_GetWeaponDamage(WP_PANZERFAUST);	// Arnout : hardcoded bleh hack
     G_ApplyWeaponProjectileOverrides(bolt, WP_PANZERFAUST);
 
@@ -2754,7 +2781,7 @@ void fire_lead (gentity_t *self, vec3_t start, vec3_t dir, int damage) {
 		vec3_t	reflect;
 		float	dot;
 
-		tent = G_TryTempEntity( tr.endpos, EV_BULLET_HIT_WALL );
+		tent = G_TryWallImpact(tr, EV_BULLET_HIT_WALL, self->s.number, false);
 
 		dot = DotProduct( forward, tr.plane.normal );
 		VectorMA( forward, -2*dot, tr.plane.normal, reflect );
@@ -2833,8 +2860,8 @@ gentity_t *fire_mortar(gentity_t *self, vec3_t start, vec3_t dir) {
 	bolt->s.weapon = WP_MAPMORTAR;
 	bolt->r.ownerNum = self->s.number;
 	bolt->parent = self;
-	bolt->damage = G_GetWeaponDamage(WP_MAPMORTAR); // JPW NERVE
-	bolt->splashDamage = G_GetWeaponDamage(WP_MAPMORTAR); // JPW NERVE
+	bolt->damage = G_DefaultWeaponDamage(WP_MAPMORTAR);
+	bolt->splashDamage = bolt->damage;
 	bolt->splashRadius = 120;
     G_ApplyWeaponProjectileOverrides(bolt, WP_MAPMORTAR);
 	bolt->methodOfDeath = MOD_MAPMORTAR;

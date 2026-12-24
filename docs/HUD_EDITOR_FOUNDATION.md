@@ -5,7 +5,7 @@ Status: H0/H1 foundation, H2 rendering adapters, H3 profile storage and H4 edito
 ## Compatibility contract
 
 - `cg_althud` 0/1 selects the arrangement; `cg_uiStyle` selects Classic/Courier or Modern/Barlow independently. Existing dedicated meter fonts remain unchanged.
-- H1 adds no server commands, NCS payloads, engine syscalls or profile writes. Later profile writes require explicit Save. JXAC, existing bindings, message buffers and visibility gates remain authoritative.
+- H1 adds no server commands, NCS payloads, engine syscalls or profile writes. The first edit of a protected preset creates a saved copy. Save persists subsequent edits. JXAC, existing bindings, message buffers and visibility gates remain authoritative.
 - No Legacy implementation was copied: this foundation is Xmod-owned code using the existing renderer coordinate contract.
 - Default rectangles remain authoritative during H1. Three initial adapters share their measured draw rectangles with hit testing: ping, spawn shield and round statistics. Registry entries alone do not make a component editable.
 
@@ -64,7 +64,7 @@ The table groups related primitives (for example equipment icons and feed rows) 
 | `priority_center` | `cg_draw.cpp:CG_DrawBCenterString` | `` | Text | Hud |
 | `artillery_hint` | `cg_draw.cpp:CG_DrawArtilleryHint` | `` | Text | Hud |
 | `objective_text` | `cg_draw.cpp:CG_DrawObjectiveInfo` | `` | Text | Hud |
-| `banner` | `cg_draw.cpp:CG_DrawTimedMenus` | `` | Text | Hud |
+| `banner` | `cg_draw.cpp:CG_DrawBCenterString` | `` | Text | Hud |
 | `demo` | `cg_draw.cpp:CG_DrawDemoRecording` | `` | Panel | Overlay |
 | `multiview` | `cg_multiview.cpp:CG_mvDraw` | `` | Panel | Overlay |
 | `missile_camera` | `cg_draw.cpp:CG_DrawMissileCamera` | `` | Panel | Overlay |

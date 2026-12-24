@@ -2440,6 +2440,8 @@ CG_ProcessEntity
 
 static void
 CG_ProcessEntity( centity_t* ent ) {
+    const entityState_t *previous = cgRenderBudget.source;
+    cgRenderBudget.source = &ent->currentState;
     switch ( ent->currentState.eType ) {
         case ET_AI_EFFECT:
         case ET_CAMERA:
@@ -2572,6 +2574,7 @@ CG_ProcessEntity( centity_t* ent ) {
                 CG_Error( "Bad entity type: %d\n", ent->currentState.eType );
             break;
     }
+    cgRenderBudget.source = previous;
 }
 
 /*
@@ -2911,9 +2914,17 @@ void CG_AddPacketEntities(qboolean drawViewWeapon) {
 	cg.satchelCharge = NULL;
 	cg.latestMissile = NULL;
 
-	// Gordon: changing to a single loop, child will request that their parents are added first anyway
-	for ( num = 0; num < cg.snap->numEntities ; num++ ) {
-		CG_AddCEntity_Filter( &cg_entities[ cg.snap->entities[ num ].number ] );
+	// Keep players and multipart movers ahead of incidental entities. Filtering
+	// still resolves tag/path parents first, in snapshot order within each pass.
+	for (int pass = 0; pass < 3; ++pass) {
+		for (num = 0; num < cg.snap->numEntities; ++num) {
+			centity_t *cent = &cg_entities[cg.snap->entities[num].number];
+			const int type = cent->currentState.eType;
+			const bool worldModel = type == ET_MOVER || type == ET_GAMEMODEL ||
+				type == ET_CONSTRUCTIBLE || type == ET_MG42_BARREL || type == ET_AAGUN;
+			const int priority = type == ET_PLAYER ? 0 : (worldModel ? 1 : 2);
+			if (pass == priority) CG_AddCEntity_Filter(cent);
+		}
 	}
 
 	// Gordon: Add tank bits as a second loop, to stop recursion problems with tank bits not on base entity

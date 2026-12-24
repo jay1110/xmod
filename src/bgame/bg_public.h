@@ -832,13 +832,38 @@ typedef enum {
 	STAT_ANTIWARP_DELAY,			// extra lag on the lagometer to reflect warp status
 	STAT_MAX_HEALTH,				// health / armor limit, changable by handicap
 	STAT_PLAYER_CLASS,				// DHM - Nerve :: player class in multiplayer
-	STAT_CAPTUREHOLD_RED,			// REMOVE: JPW NERVE - red team score
-	STAT_CAPTUREHOLD_BLUE,			// REMOVE: JPW NERVE - blue team score
+	STAT_XP_HIGH,				// Former, unused capture-hold slots. Keep STAT_XP at index 8.
+	STAT_XP_FORMAT,
 	STAT_XP,						// Gordon: "realtime" version of xp that doesnt need to go thru the scoreboard
 	// Prediction and snapshots share the stance deadline as two signed 16-bit stats.
 	STAT_STANCE_UNTIL_LOW,
 	STAT_STANCE_UNTIL_HIGH,
+    // Optional HUD metadata in the existing 16-slot playerState snapshot.
+    STAT_HUD_XP_SEQUENCE,
+    STAT_HUD_XP_FIRST, // Four entries: skill (3 bits), integer gain (12 bits).
+    STAT_HUD_XP_LAST = STAT_HUD_XP_FIRST + 3,
 } statIndex_t;
+
+// ET transmits each stat as a signed short. Keep the full server-side value
+// for scripts and bots, and send its upper half in a second stat.
+constexpr int SNAPSHOT_XP_MARKER = 0x5850;
+
+inline void BG_SetSnapshotXP(playerState_t *ps, int xp) {
+    ps->stats[STAT_XP] = xp;
+    ps->stats[STAT_XP_HIGH] = (xp - (xp & 0xffff)) / 65536;
+    ps->stats[STAT_XP_FORMAT] = SNAPSHOT_XP_MARKER;
+}
+
+inline int BG_SnapshotXP(const playerState_t *ps) {
+    const int raw = ps->stats[STAT_XP];
+    if (ps->stats[STAT_XP_FORMAT] != SNAPSHOT_XP_MARKER) {
+        // Old servers and demos used a single stat and allowed small XP debts.
+        return raw < -535 ? (raw & 0xffff) : raw;
+    }
+    const int upper = ps->stats[STAT_XP_HIGH];
+    const int high = (upper & 0x7fff) - (upper & 0x8000);
+    return high * 65536 + (raw & 0xffff);
+}
 
 // player_state->persistant[] indexes
 // these fields are the only part of player_state that isn't
@@ -860,6 +885,10 @@ typedef enum {
 	// Rafael - mg42		// (SA) I don't understand these here.  can someone explain?
 	PERS_HWEAPON_USE,
 	PERS_DM_FRAGS,
+    PERS_HUD_DAMAGE_GIVEN,
+    PERS_HUD_DAMAGE_TAKEN,
+    PERS_HUD_SUICIDES,
+    PERS_HUD_MINOR_SPAWN,
 } persEnum_t;
 
 

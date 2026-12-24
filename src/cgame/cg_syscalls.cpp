@@ -6,6 +6,7 @@
 #include <bgame/automatic_commands.h>
 #include <cgame/client_command_transport.h>
 #include <cgame/jxac/jxac_antitamper.h>
+#include <cmath>
 
 extern "C" LF_PUBLIC void
 dllEntry( Engine::Ptr ptr ) {
@@ -342,10 +343,44 @@ void trap_R_RegisterFont(const char *fontName, int pointSize, fontInfo_t *font) 
 }*/
 
 void	trap_R_ClearScene( void ) {
+	// A discarded scene loses its pending lights. Already submitted lights
+	// still occupy slots in the renderer until the end of the frame.
+	cgRenderBudget.lightsPending = 0;
+	cgRenderBudget.flamesPending = 0;
 	Engine::ptr( CG_R_CLEARSCENE );
 }
 
-void	trap_R_AddRefEntityToScene( const refEntity_t *re ) {
+void trap_R_AddRefEntityToScene(const refEntity_t *re) {
+	// A missing model normally draws the renderer's debug axes. A sprite
+	// with a zero model is valid and must still be submitted.
+	if (re->reType == RT_MODEL && re->hModel <= 0) {
+		++cgRenderBudget.invalidModels;
+		if (cg_debugRenderBudget.integer) {
+			const entityState_t *s = cgRenderBudget.source;
+			const int model = s ? s->modelindex : -1;
+			const bool isItem = s && s->eType == ET_ITEM && model > 0 && model < bg_numItems;
+			static unsigned next[64];
+			const unsigned now = trap_Milliseconds();
+			unsigned &due = next[(13u * model + (s ? s->eType : 0)) % 64];
+			if (!due || static_cast<int>(now - due) >= 0) {
+				due = now + 2500;
+				trap_Print(va("[skipnotify]XMOD_MODEL ent=%d type=%d index=%d alt=%d weapon=%d item=%s shader=%d origin=%.0f,%.0f,%.0f\n",
+					s ? s->number : -1, s ? s->eType : -1, model,
+					s ? s->modelindex2 : -1, s ? s->weapon : -1,
+					isItem && bg_itemlist[model].classname ? bg_itemlist[model].classname : "-",
+					re->customShader, re->origin[0], re->origin[1], re->origin[2]));
+			}
+		}
+		return;
+	}
+
+	// A sprite in slot ENTITYNUM_WORLD is drawn as axes at (0,0,0).
+	// This is the last safety net after prioritising world and local effects.
+	if (cgRenderBudget.refs >= CG_RENDER_REF_LIMIT) {
+		++cgRenderBudget.refsSkipped;
+		return;
+	}
+	++cgRenderBudget.refs;
 	const int originalRenderfx = re->renderfx;
 	Engine::ptr( CG_R_ADDREFENTITYTOSCENE, re );
 	jxac::AntiTamper::observeRenderSubmission(originalRenderfx, re->renderfx);
@@ -365,14 +400,72 @@ void	trap_R_AddPolysToScene( qhandle_t hShader , int numVerts, const polyVert_t 
 }
 // done.
 
-// ydnar: new dlight system
-//%	void	trap_R_AddLightToScene( const vec3_t org, float intensity, float r, float g, float b, int overdraw ) {
-//%		Engine::ptr( CG_R_ADDLIGHTTOSCENE, org, PASSFLOAT(intensity), PASSFLOAT(r), PASSFLOAT(g), PASSFLOAT(b), overdraw );
-//%	}
-void	trap_R_AddLightToScene( const vec3_t org, float radius, float intensity, float r, float g, float b, qhandle_t hShader, int flags )
-{
-	Engine::ptr( CG_R_ADDLIGHTTOSCENE, org, PASSFLOAT( radius ), PASSFLOAT( intensity ),
-		PASSFLOAT( r ), PASSFLOAT( g ), PASSFLOAT( b ), hShader, flags );
+namespace {
+struct SceneLight {
+	vec3_t origin;
+	float radius, intensity, r, g, b;
+	qhandle_t shader;
+	int flags;
+	float influence;
+	bool playerGlow;
+};
+
+SceneLight sceneLights[MAX_DLIGHTS];
+
+bool PreferLight(const SceneLight &a, const SceneLight &b) {
+	// Never let a whole team of glow lights displace dynamite or sunlight.
+	const auto important = [](const SceneLight &l) {
+		return !l.playerGlow && (l.flags & (REF_FORCE_DLIGHT | REF_DIRECTED_DLIGHT));
+	};
+	if (important(a) != important(b)) return important(a);
+	return a.influence > b.influence;
+}
+
+// g_glow uses RGB weights up to 4. Nearest-light selection can concentrate
+// dozens of those lights around one spawn. Share brightness only where
+// player lights overlap, keeping isolated lights and other effects intact.
+float PlayerGlowIntensity(const SceneLight &light) {
+	float weight = 1.f;
+	const float radiusSq = light.radius * light.radius;
+	for (int i = 0; i < cgRenderBudget.lightsPending; ++i) {
+		const auto &other = sceneLights[i];
+		if (!other.playerGlow || &other == &light) continue;
+		const float d = DistanceSquared(light.origin, other.origin);
+		if (d >= radiusSq) continue;
+		const float peak = fmaxf(other.r, fmaxf(other.g, other.b));
+		weight += peak * (1.f - d / radiusSq);
+	}
+	return light.intensity / weight;
+}
+}
+
+void trap_R_AddLightToScene(const vec3_t org, float radius, float intensity, float r, float g, float b, qhandle_t hShader, int flags, bool playerGlow) {
+	if (radius <= 0.f || intensity <= 0.f || !std::isfinite(radius) || !std::isfinite(intensity)) return;
+	if (!hShader && r == 0.f && g == 0.f && b == 0.f) return;
+
+	// Buffer just the remaining slots. Under normal load all lights keep
+	// their submission order. Only overflow requires comparing candidates.
+	const int capacity = MAX_DLIGHTS - cgRenderBudget.lights;
+	if (capacity <= 0) {
+		++cgRenderBudget.lightsSkipped;
+		return;
+	}
+	const float radiusSq = radius * radius;
+	const refdef_t &view = cg.refdef_current ? *cg.refdef_current : cg.refdef;
+	const float distanceSq = DistanceSquared(org, view.vieworg);
+	const float influence = intensity * radiusSq / (radiusSq + distanceSq);
+	SceneLight light = { { org[0], org[1], org[2] }, radius, intensity, r, g, b, hShader, flags, influence, playerGlow };
+	if (cgRenderBudget.lightsPending < capacity) {
+		sceneLights[cgRenderBudget.lightsPending++] = light;
+		return;
+	}
+
+	++cgRenderBudget.lightsSkipped;
+	int weakest = 0;
+	for (int i = 1; i < capacity; ++i) {
+		if (PreferLight(sceneLights[weakest], sceneLights[i])) weakest = i;
+	}
+	if (PreferLight(light, sceneLights[weakest])) sceneLights[weakest] = light;
 }
 
 //----(SA)	
@@ -392,6 +485,14 @@ void	trap_R_SetGlobalFog( qboolean restore, int duration, float r, float g, floa
 }
 
 void	trap_R_RenderScene( const refdef_t *fd ) {
+	for (int i = 0; i < cgRenderBudget.lightsPending; ++i) {
+		SceneLight &light = sceneLights[i];
+		const float intensity = light.playerGlow ? PlayerGlowIntensity(light) : light.intensity;
+		Engine::ptr(CG_R_ADDLIGHTTOSCENE, light.origin, PASSFLOAT(light.radius), PASSFLOAT(intensity),
+			PASSFLOAT(light.r), PASSFLOAT(light.g), PASSFLOAT(light.b), light.shader, light.flags);
+	}
+	cgRenderBudget.lights += cgRenderBudget.lightsPending;
+	cgRenderBudget.lightsPending = 0;
 	Engine::ptr( CG_R_RENDERSCENE, fd );
 }
 

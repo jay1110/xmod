@@ -1744,7 +1744,13 @@ void Cmd_Say_f( gentity_t *ent, int mode, qboolean arg0 )
         const size_t start = message.find_first_not_of(" \t");
         if (start != string::npos) {
             const size_t end = message.find_first_of(" \t", start);
-            if (!Q_stricmp(message.substr(start, end - start).c_str(), "/ma")) {
+            const string command = message.substr(start, end - start);
+            if (!Q_stricmp(command.c_str(), "/m")) {
+                // A private command must never fall through to public chat.
+                G_PrivateMessage(ent);
+                return;
+            }
+            if (!Q_stricmp(command.c_str(), "/ma")) {
                 const size_t body = message.find_first_not_of(" \t", end);
                 G_AdminChat(ent, body == string::npos ? "" : message.c_str() + body);
                 return;
@@ -1752,9 +1758,7 @@ void Cmd_Say_f( gentity_t *ent, int mode, qboolean arg0 )
         }
     }
 	// Jaybird - private messaging
-	if(g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /m ")) {
-		G_PrivateMessage(ent);
-    } else if(g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /pmhistory")) {
+    if (g_privateMessages.integer && strstr(Q_SayConcatArgs(0), "say /pmhistory")) {
 		// PM history
 		g_clientObjects[ent - g_entities].showPmHistory();
     } else {
@@ -2395,6 +2399,7 @@ void Cmd_Vote_f( gentity_t *ent ) {
 
 			if( G_IsFireteamLeader( ent-g_entities, &ft ) ) {
 				ft->priv = qtrue;
+				G_UpdateFireteamConfigString(ft);
 			}
 		} else {
 			trap_SendServerCommand( ent-g_entities, "aft -2" );

@@ -3,6 +3,7 @@ weaponDef
 //Custom stuff start here.
 	both {
 		// Available parameters.
+		explodeOnImpact 0 // 1 = detonate on hitting a damageable target
 		name "^d-Dynamite-"
 		damage 500
 		splashdamage 500

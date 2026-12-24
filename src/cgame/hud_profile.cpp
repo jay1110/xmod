@@ -3,6 +3,11 @@
 #include <cstring>
 #include <memory>
 namespace XmodHud {
+bool TimedFeed(const char *id){
+    for(const char *key:{"killfeed","pickup_feed","chat","popup_2","popup_3","popup_4","xp_gain"})
+        if(!std::strcmp(id,key))return true;
+    return false;
+}
 bool SupportsGauge(int index) {
     return index>=0 && (index==FindComponent("health_bar") || index==FindComponent("stamina_bar") || index==FindComponent("charge_bar"));
 }
@@ -17,7 +22,7 @@ Properties DefaultProperties() {
     return p;
 }
 Profile DefaultProfile(int layout) {
-    Profile p={};p.version=1;p.baseLayout=layout?1:0;std::memcpy(p.name,"Default",8);
+    Profile p={};p.version=1;p.baseLayout=layout?1:0;p.name[0]=layout?'1':'0';
     for(int i=0;i<MaxComponents;++i) p.items[i]=DefaultProperties();
     for(const char *id:{"clock","speed","fps","snapshot","ping","lagometer","round_stats"}){
         int i=FindComponent(id);if(i>=0)p.items[i].visible=false;
@@ -67,12 +72,12 @@ bool ValidateProfile(const Profile &p) {
                 if(*k<32 || *k>126 || *k=='^')return false;
         }
         if(!SafeNumber(v.arc[0],3,256)||!SafeNumber(v.arc[1],0,360)||!SafeNumber(v.arc[2],0,360)||!SafeNumber(v.arc[3],1,32))return false;
-        if((kind!=Kind::Bar && (v.circular||v.barFlags!=-1)) ||
+        if((kind!=Kind::Bar && (v.circular||v.barFlags!=-1||v.barExtras)) ||
            (kind!=Kind::Text && kind!=Kind::Feed && kind!=Kind::Panel && v.shadow!=-1) ||
-           (std::strcmp(descriptors[i].id,"killfeed") && std::strcmp(descriptors[i].id,"pickup_feed") && (v.feedTime!=0 || v.feedStay!=0 || v.feedFade!=0)))return false;
-        if((v.positioned && v.placement.widthMode==WidthMode::Fixed && (v.placement.offset.w*v.scale>4096 || v.placement.offset.h*v.scale>480)) ||
+           (!TimedFeed(descriptors[i].id) && (v.feedTime!=0 || v.feedStay!=0 || v.feedFade!=0)))return false;
+        if((v.positioned && v.placement.HasFrame() && (v.placement.offset.w*v.scale>4096 || v.placement.offset.h*v.scale>480)) ||
             !SafeNumber(v.scale,.25f,4.f) || v.background < -1 || v.background>1 || v.border < -1 || v.border>1 ||
-            v.style < -1 || v.shadow < -1 || v.shadow>6 || v.alignment<0 || v.alignment>2 || v.barFlags < -1 || (v.barFlags>=0 && (v.barFlags&~0x17f)!=0) ||
+            (v.barExtras&~0x1f00)||v.style < -1 || v.shadow < -1 || v.shadow>6 || v.alignment<0 || v.alignment>3 || v.barFlags < -1 || (v.barFlags>=0 && (v.barFlags&~0x17f)!=0) ||
             !SafeNumber(v.feedTime,0,30) || !SafeNumber(v.feedStay,0,30) || !SafeNumber(v.feedFade,0,30)) return false;
         for(int c=0;c<4;++c) if(!SafeNumber(v.secondaryColor[c],0,1) || !SafeNumber(v.mainColor[c],0,1) || !SafeNumber(v.backgroundColor[c],0,1) || !SafeNumber(v.borderColor[c],0,1)) return false;
         const auto &c=v.compass;
@@ -95,6 +100,24 @@ bool ValidateProfile(const Profile &p) {
     Layout model;return model.Configure(positions,count);
 }
 
+// Keep additional defaults in a distinct namespace. Numeric aliases must
+// never shadow a user's existing profile named e.g. "2" or "Shoutcaster".
+const char *BuiltinName(int index){
+    static const char *names[]={"0","1","Xmod_Alt2","Xmod_Alt3","Xmod_Competitor","Xmod_Shoutcaster","Xmod_ETmain","Xmod_Alt1",
+                                "Xmod_jay1","Xmod_Apex","Xmod_Relay"};
+    return index>=0&&index<int(sizeof(names)/sizeof(names[0]))?names[index]:nullptr;
+}
+int BuiltinIndex(const char *name){
+    if(!name||!*name)return -1;
+    auto fold=[](char c){return c>='A'&&c<='Z'?c+32:int(c);};
+    for(int i=0;BuiltinName(i);++i){
+        const char *a=name,*b=BuiltinName(i);
+        while(*a&&*b&&fold(*a)==fold(*b)){++a;++b;}
+        if(!*a&&!*b)return i;
+    }
+    return -1;
+}
+bool BuiltinProfile(const char *name){return BuiltinIndex(name)>=0;}
 bool SafeProfileName(const std::string &name) {
     if(name.empty() || name.size()>32)return false;
     std::string folded=name;for(char &c:folded)if(c>='A'&&c<='Z')c+='a'-'A';if(folded=="default")return false;
@@ -112,8 +135,13 @@ bool EncodeProfile(const Profile &p,unsigned generation,std::string &text,bool c
         if(!Editable(static_cast<int>(i)))continue;
         const Properties &v=p.items[i];Json::Value &o=items[d[i].id];
         if(*p.parentName&&p.inherit[i])o["inherited"]=true;
+        else if(*p.parentName&&!compact){
+            const auto &fields=p.inheritFields[i];
+            if(fields[0]||fields[1]||fields[2])
+                for(unsigned bits:fields)o["inheritFields"].append(bits);
+        }
         o["visible"]=v.visible;o["scale"]=v.scale;o["tint"]=v.tint;o["color"]=Color(v.mainColor);
-        if(d[i].kind==Kind::Bar){o["circular"]=v.circular;o["arc"]=Color(v.arc);}
+        if(d[i].kind==Kind::Bar){if(v.barExtras)o["barExtras"]=v.barExtras;o["circular"]=v.circular;o["arc"]=Color(v.arc);}
         if(v.secondaryTint||v.secondaryColor[0]!=1||v.secondaryColor[1]!=1||v.secondaryColor[2]!=1||v.secondaryColor[3]!=1){o["secondaryTint"]=v.secondaryTint;o["secondaryColor"]=Color(v.secondaryColor);}
         o["background"]=v.background;o["border"]=v.border;o["backgroundColor"]=Color(v.backgroundColor);o["borderColor"]=Color(v.borderColor);
         if(v.hideWhen)o["hideWhen"]=v.hideWhen;
@@ -147,6 +175,7 @@ bool EncodeProfile(const Profile &p,unsigned generation,std::string &text,bool c
         }
         if(v.positioned) {
             Json::Value &pos=o["position"];const Placement &a=v.placement;
+            if(a.legacyFrame)pos["legacyFrame"]=true;
             pos["x"]=a.offset.x;pos["y"]=a.offset.y;pos["w"]=a.offset.w;pos["h"]=a.offset.h;
             pos["self"]=static_cast<int>(a.self);pos["target"]=static_cast<int>(a.target);pos["contentSize"]=a.widthMode==WidthMode::Content;
             pos["stacked"]=a.stacked;pos["gap"]=a.gap;
@@ -168,7 +197,8 @@ static bool ReadColor(const Json::Value &o,const char *name,float *v) {
     if(!o.isMember(name))return true;const Json::Value &a=o[name];if(!a.isArray()||a.size()!=4)return false;
     for(unsigned i=0;i<4;++i){if(!a[i].isNumeric())return false;v[i]=a[i].asFloat();}return true;
 }
-bool DecodeProfile(const std::string &text,Profile &out,unsigned &generation,std::string &error,const Profile *visibilityFallback) {
+bool DecodeProfile(const std::string &text,Profile &out,unsigned &generation,std::string &error,
+                   const Profile *visibilityFallback,const Profile *presetBase) {
     generation=0;error.clear();if(text.empty()||text.size()>262144){error="Invalid HUD file size";return false;}
     Json::CharReaderBuilder b;b["rejectDupKeys"]=true;b["failIfExtra"]=true;b["allowSpecialFloats"]=false;b["stackLimit"]=64;b["collectComments"]=false;
     std::unique_ptr<Json::CharReader> reader(b.newCharReader());Json::Value root;
@@ -178,6 +208,9 @@ bool DecodeProfile(const std::string &text,Profile &out,unsigned &generation,std
        !root["layout"].isInt() || !root["name"].isString() || root["name"].asString().size()>=48 || root["name"].asString().find('\0')!=std::string::npos ||
        !root["components"].isObject() || root["components"].size()>MaxComponents){error="Invalid HUD metadata";return false;}
     Profile candidate=DefaultProfile(root["layout"].asInt());candidate.baseLayout=root["layout"].asInt();
+    // Bundled variants specify only their differences from the packaged base.
+    // A user profile remains a standalone snapshot when its parent is missing.
+    if(presetBase)for(int i=0;i<MaxComponents;++i)candidate.items[i]=presetBase->items[i];
     // Older web exports are patches and may contain geometry only.
     if(visibilityFallback)for(int i=0;i<MaxComponents;++i)
         candidate.items[i].visible=visibilityFallback->items[i].visible;
@@ -191,9 +224,17 @@ bool DecodeProfile(const std::string &text,Profile &out,unsigned &generation,std
         const int index=FindComponent(id.c_str());if(index<0)continue;const Json::Value &o=root["components"][id];if(!o.isObject() || id.size()>63 || id.find('\0')!=std::string::npos){error="Invalid HUD component";return false;}
         if(!Editable(index)){error="Fixed HUD component cannot be imported as editable";return false;}
         Properties &v=candidate.items[index];
+        if(o.isMember("inheritFields")){
+            const auto &fields=o["inheritFields"];
+            if(!fields.isArray()||fields.size()!=3){error="Invalid inherited fields";return false;}
+            for(unsigned k=0;k<3;++k){
+                if(!fields[k].isUInt()){error="Invalid inherited fields";return false;}
+                candidate.inheritFields[index][k]=fields[k].asUInt();
+            }
+        }
         bool ok=Bool(o,"inherited",candidate.inherit[index])&&Bool(o,"circular",v.circular)&&ReadColor(o,"arc",v.arc)&&Bool(o,"secondaryTint",v.secondaryTint)&&ReadColor(o,"secondaryColor",v.secondaryColor)&&Bool(o,"visible",v.visible)&&Float(o,"scale",v.scale)&&Bool(o,"tint",v.tint)&&ReadColor(o,"color",v.mainColor)&&
             Int(o,"background",v.background)&&Int(o,"border",v.border)&&ReadColor(o,"backgroundColor",v.backgroundColor)&&ReadColor(o,"borderColor",v.borderColor)&&
-            Int(o,"hideWhen",v.hideWhen)&&Int(o,"style",v.style)&&Int(o,"shadow",v.shadow)&&Int(o,"alignment",v.alignment)&&Int(o,"barFlags",v.barFlags)&&Float(o,"feedTime",v.feedTime)&&Float(o,"feedStay",v.feedStay)&&Float(o,"feedFade",v.feedFade);
+            Int(o,"hideWhen",v.hideWhen)&&Int(o,"style",v.style)&&Int(o,"shadow",v.shadow)&&Int(o,"alignment",v.alignment)&&Int(o,"barFlags",v.barFlags)&&Int(o,"barExtras",v.barExtras)&&Float(o,"feedTime",v.feedTime)&&Float(o,"feedStay",v.feedStay)&&Float(o,"feedFade",v.feedFade);
         if(o.isMember("compass")){
             const auto &j=o["compass"];auto &c=v.compass;
             ok=ok && id=="compass" && j.isObject() && Int(j,"radius",c.radius) && Int(j,"zoom",c.zoom)
@@ -233,9 +274,10 @@ bool DecodeProfile(const std::string &text,Profile &out,unsigned &generation,std
             for(int j=0;j<5 && ok;++j)ok=read(g["labels"][j],s.labels[j],sizeof(s.labels[j]));
         }
         if(o.isMember("position")) {
+            if(presetBase)v.placement=DefaultProperties().placement;
             const Json::Value &pos=o["position"];if(!pos.isObject()){error="Invalid HUD position object";return false;}v.positioned=true;int self=0,target=0;bool content=true;
             ok=ok&&pos.isObject()&&Float(pos,"x",v.placement.offset.x)&&Float(pos,"y",v.placement.offset.y)&&Float(pos,"w",v.placement.offset.w)&&Float(pos,"h",v.placement.offset.h)&&
-                Int(pos,"self",self)&&Int(pos,"target",target)&&Bool(pos,"contentSize",content)&&Bool(pos,"stacked",v.placement.stacked)&&Float(pos,"gap",v.placement.gap);
+                Int(pos,"self",self)&&Int(pos,"target",target)&&Bool(pos,"legacyFrame",v.placement.legacyFrame)&&Bool(pos,"contentSize",content)&&Bool(pos,"stacked",v.placement.stacked)&&Float(pos,"gap",v.placement.gap);
             v.placement.self=static_cast<Anchor>(self);v.placement.target=static_cast<Anchor>(target);v.placement.widthMode=content?WidthMode::Content:WidthMode::Fixed;
             if(pos.isMember("parent")&&!pos["parent"].isNull()) {
                 if(!pos["parent"].isString())ok=false;else{const std::string parent=pos["parent"].asString();

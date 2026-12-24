@@ -56,6 +56,7 @@ bool ProfileStore::Load(const char *name,Profile &out,std::string &error) {
     out=a.valid&&(!b.valid||a.generation>=b.generation)?a.profile:b.profile;return true;
 }
 bool ProfileStore::Save(const char *name,const Profile &candidate,std::string &error) {
+    if(BuiltinProfile(name)){error="Built-in HUDs are read-only. Clone first.";return false;}
     if(!SafeProfileName(name?name:"")){error="Use a profile name with 1-32 letters, digits, _ or - (not Default)";return false;}
     const Bank a=ReadBank(name,'a'),b=ReadBank(name,'b');
     if(a.future||b.future){error="Refusing to overwrite a newer HUD schema";return false;}
@@ -78,6 +79,7 @@ bool ProfileStore::Save(const char *name,const Profile &candidate,std::string &e
     return true;
 }
 bool ProfileStore::Erase(const char *name,std::string &error) {
+    if(BuiltinProfile(name)){error="Built-in HUDs are read-only. Clone first.";return false;}
     if(!SafeProfileName(name?name:"")){error="Invalid HUD profile name";return false;}
     bool removed=false;
     for(char slot: {'a','b'}) {Bank b=ReadBank(name,slot);if(b.exists){if(!files_.Erase(Path(name,slot))){error="Could not remove HUD profile";return false;}removed=true;}}

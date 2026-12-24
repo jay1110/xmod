@@ -60,6 +60,7 @@ vmCvar_t	g_inactivity;
 vmCvar_t	g_debugMove;
 vmCvar_t	g_debugDamage;
 vmCvar_t	g_debugAlloc;
+vmCvar_t	g_debugEntityBudget;
 
 // NERVE - SMF
 vmCvar_t	g_nextTimeLimit;
@@ -656,6 +657,7 @@ cvarTable_t		gameCvarTable[] = {
 	{ &g_debugMove, "g_debugMove", "0", 0, 0, qfalse },
 	{ &g_debugDamage, "g_debugDamage", "0", CVAR_CHEAT, 0, qfalse },
 	{ &g_debugAlloc, "g_debugAlloc", "0", 0, 0, qfalse },
+	{ &g_debugEntityBudget, "g_debugEntityBudget", "0", 0, 0, qfalse },
 
 	{ &voteFlags, "voteFlags", "0", CVAR_TEMP|CVAR_ROM|CVAR_SERVERINFO, 0, qfalse },
 	{ NULL, "g_voteFlags", "0", CVAR_ROM | CVAR_SERVERINFO, 0, qfalse },
@@ -4558,6 +4560,7 @@ void G_RunFrame( int levelTime ) {
 
 	// Call Lua et_RunFrame callback
 	G_LuaHook_RunFrame(levelTime);
+	G_ReportEntityBudget();
 
 	// record the time at the end of this frame - it should be about
 	// the time the next frame begins - when the server starts

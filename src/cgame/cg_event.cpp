@@ -1,5 +1,6 @@
 // cg_event.c -- handle entity events at snapshot or playerstate transitions
 
+#include "hud_runtime.h"
 #include <bgame/impl.h> 
 
 extern void CG_StartShakeCamera( float param );
@@ -138,79 +139,58 @@ static int CG_ModToWeapon( int mod ) {
     return -1;
 }
 
-/*
-=============
-CG_GetCustomKillMessage
-Get custom kill message from weaponscript if available
-Returns qtrue if custom message was found, with message and message2 set
-=============
-*/
-static qboolean CG_GetCustomKillMessage( int mod, char **message, char **message2 ) {
-    int weapon = CG_ModToWeapon( mod );
-    
-    if ( weapon < 0 || weapon >= WP_NUM_WEAPONS ) {
-        return qfalse;
-    }
-    
-    // Check if we have a custom kill message for this weapon
-    if ( cgs.weaponScripts[weapon].killMessage[0] ) {
-        *message = cgs.weaponScripts[weapon].killMessage;
-        if ( cgs.weaponScripts[weapon].killMessage2[0] ) {
-            *message2 = cgs.weaponScripts[weapon].killMessage2;
-        } else {
-            *message2 = "";
+// Capture the script variant once, while both the names and the server's
+// weapon scripts still belong to this event. The editor uses the same path.
+void CG_FormatWeaponObituary(char *out,int size,int weapon,const char *victim,const char *attacker,bool teamKill,
+                             const char *defaultVerb, const char *defaultTail) {
+    out[0]=0;
+    if(weapon<=WP_NONE||weapon>=WP_NUM_WEAPONS)return;
+    const auto &script=cgs.weaponScripts[weapon];
+    if(!attacker){
+        if(!script.selfKillMessage[0])return;
+        const char *body=CG_TranslateString(script.selfKillMessage);
+        // Some scripts supply punctuation immediately before a color reset.
+        char last=0;
+        for(const char *s=body;*s;++s){
+            if(Q_IsColorString(s))++s;
+            else if(*s!=' ')last=*s;
         }
-        return qtrue;
+        if(last)Com_sprintf(out,size,"%s %s%s",victim,body,last=='.'||last=='!'||last=='?'?"":".");
+    }else if(script.killMessage[0] || script.killMessage2[0]){
+        const char *verb=CG_TranslateString(script.killMessage[0] ? script.killMessage : defaultVerb);
+        const char *tail=CG_TranslateString(script.killMessage2[0] ? script.killMessage2 : defaultTail);
+        Com_sprintf(out,size,"%s%s %s %s%s",teamKill?"^1TEAM KILL: ^7":"",victim,verb,attacker,tail);
     }
-    
-    return qfalse;
+    if(char *end=strpbrk(out,"\r\n"))*end=0;
 }
 
-/*
-=============
-CG_GetCustomSelfKillMessage
-Get custom self-kill message from weaponscript if available
-Returns the custom message or NULL if none
-=============
-*/
-static char* CG_GetCustomSelfKillMessage( int mod ) {
-    int weapon = CG_ModToWeapon( mod );
-    
-    if ( weapon < 0 || weapon >= WP_NUM_WEAPONS ) {
-        return NULL;
-    }
-    
-    // Check if we have a custom self kill message for this weapon
-    if ( cgs.weaponScripts[weapon].selfKillMessage[0] ) {
-        return cgs.weaponScripts[weapon].selfKillMessage;
-    }
-    
-    return NULL;
-}
-
-/*
-=============
-CG_Obituary
-=============
-*/
-static void CG_ShowObituary(const char *text, const char *victim, const char *attacker, int mod, int flags) {
+static void CG_ShowObituary(const char *text, const char *victim, const char *attacker, int mod, int flags,
+                            int target,int killer,bool stockConsole=false, bool knifePoison=false,
+                            const char *defaultVerb="was killed by", const char *defaultTail="") {
+    const int weapon = (knifePoison || mod == MOD_THROWING_KNIFE) ? WP_KNIFE : CG_ModToWeapon(mod);
+    char weaponText[384]={};
+    // Neither the direct hit nor the syringe script describes a delayed knife kill.
+    if(!knifePoison && (attacker || target==killer))
+        CG_FormatWeaponObituary(weaponText,sizeof(weaponText),weapon,victim,attacker,flags==2,defaultVerb,defaultTail);
+    // Keep chat and the single console copy independent of the four HUDs.
+    const bool printWeapon=!stockConsole&&*weaponText;
+    const char *logText=printWeapon?weaponText:text;
     switch (cg_obituaryLocation.integer) {
     case OBIT_CHAT:
-        CG_AddToTeamChat(text, -1, 5);
+        CG_AddToTeamChat(logText, -1, 5);
         // Fall through to the console copy.
     case OBIT_CONSOLE:
-        CG_Printf("%s\n", text);
+        CG_Printf("%s\n", logText);
         break;
     case OBIT_ATTACKER_FIRST:
     case OBIT_VICTIM_FIRST: {
         const bool attackerFirst = attacker && cg_obituaryLocation.integer == OBIT_ATTACKER_FIRST;
-        const int weapon = mod == MOD_THROWING_KNIFE ? WP_KNIFE : CG_ModToWeapon(mod);
         const qhandle_t icon = weapon > WP_NONE && weapon < WP_NUM_WEAPONS ? cg_weapons[weapon].weaponIcon[1] : 0;
-        CG_AddPMItem(PM_DEATH, text, icon, flags, attackerFirst ? attacker : victim, attackerFirst ? victim : attacker);
+        CG_AddPMItem(PM_DEATH, text, icon, flags, attackerFirst ? attacker : victim, attackerFirst ? victim : attacker,target,killer,weapon,0,weaponText,printWeapon);
         break;
     }
     default:
-        CG_AddPMItem(PM_DEATH, text, 0, flags);
+        CG_AddPMItem(PM_DEATH,text,0,flags,NULL,NULL,target,killer,weapon,0,weaponText,printWeapon);
         break;
     }
 }
@@ -229,6 +209,7 @@ static void CG_Obituary( entityState_t *ent ) {
 	target = ent->otherEntityNum;
 	attacker = ent->otherEntityNum2;
 	mod = ent->eventParm;
+	const bool knifePoison = mod == MOD_POISON_SYRINGE && ent->weapon == WP_KNIFE;
 
 	if ( target < 0 || target >= MAX_CLIENTS ) {
 		CG_Error( "CG_Obituary: target out of range" );
@@ -243,6 +224,8 @@ static void CG_Obituary( entityState_t *ent ) {
 	}
 
 	const bool teamKill = cgs.gametype != GT_WOLF_DM && ca && ca->team == ci->team;
+	// Add once per obituary, independently of popup routing and text filters.
+	CG_AddIconFeed(attacker, target, mod, teamKill);
 	if (ca && attacker != target) {
 		const int knife = mod == MOD_KNIFE ? 1 : mod == MOD_THROWING_KNIFE ? 2 : 0;
 		if ((cg_goatSound.integer & knife) &&
@@ -254,6 +237,28 @@ static void CG_Obituary( entityState_t *ent ) {
 			trap_S_StartLocalSound(cgs.media.hitsound_ftorso, CHAN_AUTO);
 		}
 	}
+
+    // The Legacy presets use centerprint for kills. Xmod's separate xkill
+    // notification is sent only to the attacker, never to a following client.
+    bool legacyNotice = false;
+    if (ca && attacker != target && mod != MOD_SWITCHTEAM &&
+        (attacker == cg.clientNum || attacker == cg.snap->ps.clientNum)) {
+        const auto &hud = XmodHud::ActiveProfile();
+        const auto &center = hud.items[XmodHud::FindComponent("center")];
+        const bool self = attacker == cg.clientNum;
+        const bool separate = hud.items[XmodHud::FindComponent("kill_notification")].visible;
+        legacyNotice = center.placement.legacyFrame;
+        if (legacyNotice && center.visible && (teamKill || !self || !separate)) {
+            const char *verb = mod == MOD_SWAP_PLACES ? (self ? "You swapped places with" : "^7swapped places with") :
+                               teamKill ? (self ? "^1You killed teammate^7" : "^1killed teammate^7") :
+                                          (self ? "You killed" : "^7killed");
+            const char *action = CG_TranslateString(verb);
+            const char *cause = knifePoison ? "^7 with a poisoned throwing knife" : "";
+            const char *notice = self ? va("%s %s%s", action, ci->name, cause) :
+                                        va("%s %s %s%s", ca->name, action, ci->name, cause);
+            CG_PriorityCenterPrint(notice, int(SCREEN_HEIGHT * .75f), int(BIGCHAR_WIDTH * .6f), 1);
+        }
+    }
 
 	// Jaybird - Obituary Filter
 	if( cg_obituaryFilter.integer == 2)
@@ -299,7 +304,10 @@ static void CG_Obituary( entityState_t *ent ) {
 		break;
 	}
 
+    bool stockSelf=false;
 	if( attacker == target ) {
+        // Explicit self-kill cases have always used stock text in chat.
+        stockSelf=true;
 		switch (mod) {
 		case MOD_DYNAMITE:
 			message = "dynamited himself to pieces";
@@ -366,29 +374,23 @@ static void CG_Obituary( entityState_t *ent ) {
 		case MOD_MOLOTOV:
 			message = "died in his own inferno";
 			break;
-		default: {
-			// Check for custom self-kill message from weaponscript
-			char* customMsg = CG_GetCustomSelfKillMessage( mod );
-			if ( customMsg ) {
-				message = customMsg;
-			} else {
-				message = "killed himself";
-			}
-			break;
-		}
-		}
+		default:
+            stockSelf=false;
+            message="killed himself";
+            break;
+        }
 	}
 
 	if (message) {
 		flags = 1;
 		message = CG_TranslateString( message );
-		CG_ShowObituary(va("%s %s.", targetName, message), targetName, NULL, mod, flags);
+		CG_ShowObituary(va("%s %s.", targetName, message), targetName, NULL, mod, flags,target,attacker,stockSelf);
 		return;
 	}
 
 	// check for kill messages from the current clientNum
-	// NOTE: Old centerprint "You killed" message removed - now using custom xkill notification
-	if( attacker == cg.snap->ps.clientNum ) {
+	// Native Xmod displays ordinary kills in its custom xkill notification.
+	if( !legacyNotice && attacker == cg.snap->ps.clientNum ) {
 		char	*s;
 
 		// Only show centerprint for team kills and swap places
@@ -397,7 +399,7 @@ static void CG_Obituary( entityState_t *ent ) {
 				s = va("%s %s", CG_TranslateString( "You swapped places with" ), targetName );
 				CG_PriorityCenterPrint( s, int(SCREEN_HEIGHT * 0.75f), int(BIGCHAR_WIDTH * 0.6f), 1 );
 			} else {
-				s = va("%s %s", CG_TranslateString( "You killed ^1TEAMMATE^7" ), targetName );
+				s = va("%s %s%s", CG_TranslateString( "You killed ^1TEAMMATE^7" ), targetName, knifePoison ? " with a poisoned throwing knife" : "" );
 				CG_PriorityCenterPrint( s, int(SCREEN_HEIGHT * 0.75f), int(BIGCHAR_WIDTH * 0.6f), 1 );
 			}
 		}
@@ -419,9 +421,6 @@ static void CG_Obituary( entityState_t *ent ) {
 	}
 
 	if( ca ) {
-		// First check for custom kill messages from weaponscripts
-		if ( !CG_GetCustomKillMessage( mod, &message, &message2 ) ) {
-		// No custom message found, use hardcoded messages
 		switch( mod ) {
 		case MOD_KNIFE:
 			message = "was stabbed by";
@@ -613,8 +612,8 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 
 		case MOD_POISON_SYRINGE:
-			message = "took a drink of";
-			message2 = "'s poison";
+			message = knifePoison ? "was poisoned by" : "took a drink of";
+			message2 = knifePoison ? "'s throwing knife" : "'s poison";
 			break;
 
 		case MOD_THROWING_KNIFE:
@@ -641,7 +640,6 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = "was killed by";
 			break;
 		}
-		} // end of else block for custom kill message check
 
 		if (teamKill) {
 			teamkill = "^1TEAM KILL: ^7";
@@ -649,17 +647,16 @@ static void CG_Obituary( entityState_t *ent ) {
 		}
 
 		if (message) {
-			message = CG_TranslateString( message );
-			if ( message2 ) {
-				message2 = CG_TranslateString( message2 );
-				CG_ShowObituary(va("%s%s %s %s%s", teamkill, targetName, message, attackerName, message2),
-                                targetName, attackerName, mod, flags);
-			}
+			const char *verb = CG_TranslateString(message);
+			const char *tail = CG_TranslateString(message2 ? message2 : "");
+			CG_ShowObituary(va("%s%s %s %s%s", teamkill, targetName, verb, attackerName, tail),
+			                targetName, attackerName, mod, flags, target, attacker, false, knifePoison,
+			                message, message2 ? message2 : "");
 			return;
 		}
 	}
 
-	CG_ShowObituary(va("%s died.", targetName), targetName, ca ? attackerName : NULL, mod, flags);
+	CG_ShowObituary(va("%s died.", targetName), targetName, ca ? attackerName : NULL, mod, flags,target,attacker);
 }
 
 //==========================================================================
@@ -681,7 +678,16 @@ static void CG_ItemPickup( int itemNum ) {
 	
 	itemid = bg_itemlist[itemNum].giTag;
 
-	CG_AddPMItem( PM_MESSAGE, va( "Picked up %s", CG_PickupItemText( itemNum ) ), cgs.media.pmImages[PM_MESSAGE], 0 );
+    // Objectives use the mission filter. The pickup filter covers weapons,
+    // health and ammunition only, including the Field Ops' ammo pack.
+    const auto kind = bg_itemlist[itemNum].giType;
+    const bool pack = kind == IT_HEALTH || kind == IT_AMMO || (kind == IT_WEAPON && itemid == WP_AMMO);
+    const auto popup = kind == IT_TEAM ? PM_OBJECTIVE : PM_MESSAGE;
+    const int category = pack || kind == IT_WEAPON ? 8 : 0;
+    const qhandle_t shader = pack ? cgs.media.ccFilterPics[4] : cgs.media.pmImages[popup];
+    const char *name = CG_TranslateString(CG_PickupItemText(itemNum));
+    CG_AddPMItem(popup, va(CG_TranslateString("Picked up %s"), name), shader, 0,
+                 NULL, NULL, -1, -1, -1, category);
 
 //	cg.itemPickup			= itemNum;
 //	cg.itemPickupTime		= cg.time;
@@ -3006,11 +3012,15 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 				CG_PlayPMItemSound(cent);
 				break;
 			}
-			const char* str = CG_GetPMItemText( cent );
-			qhandle_t shader = CG_GetPMItemIcon( cent );
-			if( str ) {
-				CG_AddPMItem( (popupMessageType_t)cent->currentState.effect1Time, str, shader, 0 );
-			}
+            const auto type = static_cast<popupMessageType_t>(cent->currentState.effect1Time);
+            if (type < 0 || type >= PM_NUM_TYPES) break;
+            const char *str = CG_GetPMItemText(cent);
+            if (str) {
+                // Older servers encode disconnect as a subtype of PM_TEAM.
+                const bool left = type == PM_TEAM && cent->currentState.density == 1;
+                CG_AddPMItem(type, str, CG_GetPMItemIcon(cent), left ? 3 : 0,
+                             NULL, NULL, -1, -1, -1, left ? 1 : 0);
+            }
 			CG_PlayPMItemSound( cent );
 		}
 		break;

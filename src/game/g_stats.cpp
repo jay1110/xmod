@@ -451,7 +451,7 @@ static bool G_ResetAtMaxXP(gentity_t *ent, float award) {
 		client->sess.startxptotal = 0;
 		client->sess.rank = 0;
 		client->ps.persistant[PERS_SCORE] = 0;
-		client->ps.stats[STAT_XP] = 0;
+		BG_SetSnapshotXP(&client->ps, 0);
 		const int slot = ent - g_entities;
 		ClientUserinfoChanged(slot);
 		if (G_XpSaveEnabled() && connectedUsers[slot])
@@ -511,9 +511,17 @@ float G_AddSkillPoints( gentity_t *ent, skillType_t skill, float points ) {
 
 	if (G_ResetAtMaxXP(ent, points)) return 0;
 
-	const float previous = ent->client->sess.skillpoints[skill];
+	const int beforeAward = G_TotalSkillXP(ent->client);
+    const float previous = ent->client->sess.skillpoints[skill];
 	ent->client->sess.skillpoints[skill] = xpScore::add(previous, points);
 	const float awarded = ent->client->sess.skillpoints[skill] - previous;
+    const long long gain = static_cast<long long>(G_TotalSkillXP(ent->client)) - beforeAward;
+    if (gain > 0) {
+        auto &stats = ent->client->ps.stats;
+        int &seq = stats[STAT_HUD_XP_SEQUENCE];
+        seq = (seq + 1) & 32767;
+        stats[STAT_HUD_XP_FIRST + (seq & 3)] = gain <= 4095 ? (int(gain) << 3) | int(skill) : 0;
+    }
 
 	if (g_gametype.integer == GT_WOLF_TDM) {
 		if (!(g_TDMOptions.integer & 1))

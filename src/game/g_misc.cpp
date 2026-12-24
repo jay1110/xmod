@@ -6,6 +6,7 @@
 */
 
 #include <bgame/impl.h>
+#include <game/g_weaponscripts.h>
 
 extern void AimAtTarget ( gentity_t * self );
 extern float AngleDifference(float ang1, float ang2);
@@ -1134,7 +1135,8 @@ void flakPuff (vec3_t origin) {
 	vec3_t		point;
 
 	VectorCopy( origin, point );
-	tent = G_TempEntity( point, EV_SMOKE );
+	tent = G_TryTempEntity(point, EV_SMOKE);
+	if (!tent) return;
 	VectorCopy( point, tent->s.origin );
 	VectorSet( tent->s.origin2, 0, 0, 32 );
 	tent->s.time = 500;
@@ -1169,48 +1171,38 @@ void Fire_Lead_Ext( gentity_t *ent, gentity_t *actor, float spread, int damage, 
     if (!AbstractBulletModel::fireWorld( trx ))
         return;
 
-    // Didn't really hit anything, we're done
-    if (trx.data.surfaceFlags & SURF_NOIMPACT) {
-        gentity_t& fx = *G_TempEntity( trx.data.endpos, EV_MG42BULLET_HIT_WALL );
-        fx.s.otherEntityNum  = ent->s.number;
-        fx.s.otherEntityNum2 = actor->s.number;
-        fx.s.effect1Time     = seed;
-        return;
-    }
+    // Keep the original tracer on no-impact surfaces when budget permits.
+    const bool noImpact = (trx.data.surfaceFlags & SURF_NOIMPACT) != 0;
+    gentity_t& traceEnt = g_entities[trx.data.entityNum];
+    if (!noImpact) SnapVectorTowards(trx.data.endpos, muzzle);
+    const bool flesh = !noImpact && traceEnt.takedamage && traceEnt.client;
+    gentity_t* fx = flesh
+        ? G_TryTempEntity(trx.data.endpos, EV_MG42BULLET_HIT_FLESH)
+        : G_TryWallImpact(trx.data, EV_MG42BULLET_HIT_WALL, actor->s.number, trx.water);
+    if (fx) {
+        fx->s.otherEntityNum = ent->s.number;
+        fx->s.otherEntityNum2 = actor->s.number;
+        fx->s.effect1Time = seed;
+        if (flesh) {
+            fx->s.eventParm = traceEnt.s.number;
+        } else if (!noImpact) {
+            vec3_t reflect;
+            const float dot = DotProduct(forward, trx.data.plane.normal);
+            VectorMA(forward, -2 * dot, trx.data.plane.normal, reflect);
+            VectorNormalize(reflect);
+            fx->s.eventParm = DirToByte(reflect);
 
-    gentity_t& traceEnt = g_entities[ trx.data.entityNum ];
-    SnapVectorTowards( trx.data.endpos, muzzle );
-
-    // Send bullet impact
-    if (traceEnt.takedamage && traceEnt.client) {
-        gentity_t& fx = *G_TempEntity( trx.data.endpos, EV_MG42BULLET_HIT_FLESH );
-        fx.s.eventParm       = traceEnt.s.number;
-        fx.s.otherEntityNum  = ent->s.number;
-        fx.s.otherEntityNum2 = actor->s.number;
-        fx.s.effect1Time     = seed;
-    } else {
-        // Ridah, bullet impact should reflect off surface
-        float dot = DotProduct( forward, trx.data.plane.normal );
-
-        vec3_t reflect;
-        VectorMA( forward, -2*dot, trx.data.plane.normal, reflect );
-        VectorNormalize( reflect );
-
-        gentity_t& fx = *G_TempEntity( trx.data.endpos, EV_MG42BULLET_HIT_WALL );
-        fx.s.eventParm       = DirToByte( reflect );
-        fx.s.otherEntityNum  = ent->s.number;
-        fx.s.otherEntityNum2 = actor->s.number;
-        fx.s.effect1Time     = seed;
-
-        // If the trace hit water, send that info to client to render the effect
-        if (trx.water) {
-            vec3_t v;
-            VectorSubtract( trx.data.endpos, trx.start, v );
-            fx.s.origin2[0] = (8192 * trx.wdata.fraction) / VectorLength( v );
+            if (trx.water) {
+                vec3_t v;
+                VectorSubtract(trx.data.endpos, trx.start, v);
+                const float length = VectorLength(v);
+                if (length > 0) fx->s.origin2[0] = (8192 * trx.wdata.fraction) / length;
+            }
         }
     }
+    if (noImpact) return;
 
-    // Damage
+    // Damage and accuracy are independent of whether the optional effect fit.
     if (trx.resultIsPlayer())
         g_clientObjects[traceEnt.s.number].takeBulletDamageFrom( trx, g_clientObjects[actor->s.number], damage, 0, mod );
     else if (traceEnt.takedamage)
@@ -2467,7 +2459,6 @@ than 10 left.
 
 "angle"		landmine orientation
 */
-extern int G_GetWeaponDamage( int weapon );
 extern void G_LandmineThink( gentity_t *self );
 
 static void landmine_setup( gentity_t *ent ) {
@@ -2503,13 +2494,11 @@ static void landmine_setup( gentity_t *ent ) {
 	ent->s.weapon		= WP_LANDMINE;
 	ent->r.ownerNum		= ENTITYNUM_WORLD;
 
-	ent->damage			= G_GetWeaponDamage(WP_LANDMINE); // overridden for dynamite
-	ent->splashDamage	= G_GetWeaponDamage(WP_LANDMINE);
+	ent->splashDamage	= G_DefaultWeaponDamage(WP_LANDMINE);
 
 	ent->accuracy		= 0; 
 	ent->classname		= "landmine";
 	ent->damage			= 0;
-	ent->splashRadius	= 225;	// was: 400
 	ent->methodOfDeath	= MOD_LANDMINE;
 	ent->splashMethodOfDeath	= MOD_LANDMINE;
 	ent->s.eFlags		= (EF_BOUNCE | EF_BOUNCE_HALF);
@@ -2517,10 +2506,8 @@ static void landmine_setup( gentity_t *ent ) {
 	ent->takedamage		= qtrue;
 	ent->r.contents		= CONTENTS_CORPSE;	// (player can walk through)
 
-	ent->splashRadius	= G_GetWeaponDamage(WP_LANDMINE);
-    ent->damage = (int)BG_WeaponScriptValue(WP_LANDMINE, WSF_DAMAGE, ent->damage);
-    ent->splashDamage = (int)BG_WeaponScriptValue(WP_LANDMINE, WSF_SPLASH_DAMAGE, ent->splashDamage);
-    ent->splashRadius = (int)BG_WeaponScriptValue(WP_LANDMINE, WSF_SPLASH_RADIUS, ent->splashRadius);
+	ent->splashRadius	= ent->splashDamage;
+	G_ApplyWeaponProjectileOverrides(ent, WP_LANDMINE);
 
 	ent->health			= 0;
 	ent->s.modelindex2	= 0;

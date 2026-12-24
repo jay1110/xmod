@@ -3496,8 +3496,12 @@ SnapVectorTowards( vec3_t v, const vec3_t to )
 // KLUDGE/FIXME: also modded #defines below to become macros that call this fn for minimal impact elsewhere
 //
 int G_GetWeaponDamage( int weapon ) {
-	if (BG_WeaponScriptHas(weapon, WSF_DAMAGE))
-		return (int)BG_WeaponScriptValue(weapon, WSF_DAMAGE, 0);
+	return (int)BG_WeaponScriptValue(weapon, WSF_DAMAGE, G_DefaultWeaponDamage(weapon));
+}
+
+// Projectiles also derive stock splash damage and radius from this table.
+// A script's direct-hit override must not become the default for those fields.
+int G_DefaultWeaponDamage( int weapon ) {
 		switch (weapon) {
 		default:
 			return 1;
@@ -3739,25 +3743,15 @@ RubbleFlagCheck( const gentity_t& ent, const trace_t& tr )
     if (!type || !ent.client || !ent.client->ps.persistant[PERS_HWEAPON_USE] || !(rand() % 100 > 75))
         return;
 
-    gentity_t& fx = *G_Spawn();
-    fx.s.density = type;
-    fx.s.frame   = 3 + (rand() % 3);
-    fx.think     = G_FreeEntity;
-    fx.nextthink = level.time + 1000;
-
-    vec3_t start;
-    VectorCopy( tr.endpos, start );
-
+    // The client simulates the shards. Only the initial event needs a slot.
+    const int count = 3 + (rand() % 3);
+    gentity_t* fx = G_TryTempEntity(tr.endpos, EV_SHARD);
+    if (!fx) return;
+    fx->s.density = type;
+    fx->s.frame = count;
     vec3_t dir;
-    VectorCopy( __muzzleTrace, dir );
-    VectorNegate( dir, dir );
-
-    G_SetOrigin( &fx, start );
-    G_SetAngle( &fx, dir );
-
-    G_AddEvent( &fx, EV_SHARD, DirToByte( dir ));
-
-    trap_LinkEntity( &fx );
+    VectorNegate(__muzzleTrace, dir);
+    fx->s.eventParm = DirToByte(dir);
 }
 
 /*
@@ -3868,28 +3862,23 @@ Bullet_Fire_Extended(
 
             if (AccuracyHit( &traceEnt, actor ))
                 hitClient = true;
-        } else {
-            // Ridah, bullet impact should reflect off surface
-            gentity_t* optionalFx = G_TryTempEntity(trx.data.endpos, EV_BULLET_HIT_WALL);
-            if (optionalFx) {
-            gentity_t& fx = *optionalFx;
-            fx.s.otherEntityNum  = actor->s.number;
-            fx.s.otherEntityNum2 = ENTITYNUM_NONE;
+        } else if (gentity_t* fx = G_TryWallImpact(trx.data, EV_BULLET_HIT_WALL, actor->s.number, trx.water)) {
+            fx->s.otherEntityNum = actor->s.number;
+            fx->s.otherEntityNum2 = ENTITYNUM_NONE;
 
             if (trx.water) {
                 vec3_t v;
-                VectorSubtract( trx.data.endpos, start, v );
-                fx.s.origin2[0] = (8192 * trx.wdata.fraction) / VectorLength( v );
+                VectorSubtract(trx.data.endpos, start, v);
+                const float length = VectorLength(v);
+                if (length > 0) fx->s.origin2[0] = (8192 * trx.wdata.fraction) / length;
             }
 
-            float dot = DotProduct( __forward, trx.data.plane.normal );
-
-            vec3_t  reflect;
-            VectorMA( __forward, -2*dot, trx.data.plane.normal, reflect );
-            VectorNormalize( reflect );
-
-            fx.s.eventParm = DirToByte( reflect );
-            }
+            // Reflect the impact off the surface.
+            const float dot = DotProduct(__forward, trx.data.plane.normal);
+            vec3_t reflect;
+            VectorMA(__forward, -2 * dot, trx.data.plane.normal, reflect);
+            VectorNormalize(reflect);
+            fx->s.eventParm = DirToByte(reflect);
         }
     }
 
@@ -4239,7 +4228,7 @@ gentity_t *weapon_grenadelauncher_fire (gentity_t *ent, int grenType) {
 
 	m = fire_grenade (ent, tosspos, __forward, grenType);
 
-	m->damage = (int)BG_WeaponScriptValue(grenType, WSF_DAMAGE, 0); // Default grenades have no direct impact damage.
+	m->damage = (int)BG_WeaponScriptValue(grenType, WSF_DAMAGE, 0); // Contact detonation is decided separately in G_MissileImpact.
 
     switch (grenType) {
         case WP_LANDMINE:
@@ -4847,9 +4836,11 @@ void FireWeapon( gentity_t *ent ) {
 		G_PlaceTripmine(ent);
 		break;
 
-	case WP_MOBILE_MG42_SET:
-		Bullet_Fire( ent, MOBILE_MG42_SPREAD*0.05f*aimSpreadScale, MOBILE_MG42_DAMAGE, qfalse );
+	case WP_MOBILE_MG42_SET: {
+		const int weapon = G_WeaponHasScript(WP_MOBILE_MG42_SET) ? WP_MOBILE_MG42_SET : WP_MOBILE_MG42;
+		Bullet_Fire( ent, G_GetWeaponSpread(weapon)*0.05f*aimSpreadScale, G_GetWeaponDamage(weapon), qfalse );
 		break;
+	}
 		
 	case WP_MOBILE_MG42:
 		if( ent->client->ps.pm_flags & PMF_DUCKED || ent->client->ps.eFlags & EF_PRONE ) {

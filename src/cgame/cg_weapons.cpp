@@ -131,7 +131,7 @@ void CG_MachineGunEjectBrassNew( centity_t *cent ) {
 	le->angles.trDelta[1] = 1;
 	le->angles.trDelta[2] = 0;
 
-	le->leFlags = LEF_TUMBLE;
+	le->leFlags = LEF_TUMBLE | LEF_COSMETIC;
 
 	
 	{
@@ -165,7 +165,7 @@ void CG_MachineGunEjectBrass( centity_t *cent ) {
 	float			waterScale = 1.0f;
 	vec3_t			v[3];
 
-	if ( cg_brassTime.integer <= 0 ) {
+	if (cg_brassTime.integer <= 0 || !CG_CosmeticCount(cent->lerpOrigin, 1)) {
 		return;
 	}
 
@@ -277,7 +277,7 @@ void CG_MachineGunEjectBrass( centity_t *cent ) {
 	le->angles.trType = TR_LINEAR;
 	le->angles.trTime = cg.time;
 
-	le->leFlags = LEF_TUMBLE;
+	le->leFlags = LEF_TUMBLE | LEF_COSMETIC;
 	
 	{
 		int		contents;
@@ -312,6 +312,7 @@ static void CG_PanzerFaustEjectBrass( centity_t *cent ) {
 	float			waterScale = 1.0f;
 	vec3_t			v[3];
 
+	if (!CG_CosmeticCount(cent->lerpOrigin, 1)) return;
 	le = CG_AllocLocalEntity();
 	re = &le->refEntity;
 
@@ -382,7 +383,7 @@ static void CG_PanzerFaustEjectBrass( centity_t *cent ) {
 	le->angles.trDelta[1] = 0;
 	le->angles.trDelta[2] = 0;
 
-	le->leFlags = LEF_TUMBLE|LEF_SMOKING;	// (SA) probably doesn't need to be 'tumble' since it doesn't really rotate much when flying
+	le->leFlags = LEF_TUMBLE | LEF_SMOKING | LEF_COSMETIC;	// (SA) probably doesn't need to be 'tumble' since it doesn't really rotate much when flying
 	
 	le->leBounceSoundType = LEBS_NONE;
 
@@ -4725,7 +4726,8 @@ void CG_MortarEFX(centity_t *cent) {
 	if(cent->currentState.density & 2) {
 		// light
 		//%	trap_R_AddLightToScene( cent->currentState.origin, 200 + (rand()&31), 1.0, 1.0, 1.0, 0 );
-		trap_R_AddLightToScene( cent->currentState.origin, 256, 0.75 + 8.0 / (rand() & 31), 1.0, 1.0, 1.0, 0, 0 );
+		const int divisor = rand() & 31;
+		trap_R_AddLightToScene( cent->currentState.origin, 256, 0.75f + 8.0f / (divisor ? divisor : 1), 1.0, 1.0, 1.0, 0, 0 );
 
 		// muzzle flash
 		memset (&flash, 0, sizeof (flash));
@@ -4808,8 +4810,9 @@ void CG_WeaponFireRecoil( int weapon ) {
 		return;
 	}
     // Custom recoil is applied by shared movement prediction, including explicit zero.
-    if (BG_WeaponScriptHas(weapon, WSF_RECOIL_DURATION) || BG_WeaponScriptHas(weapon, WSF_RECOIL_YAW) ||
-        BG_WeaponScriptHas(weapon, WSF_RECOIL_PITCH)) return;
+    // Shared prediction replaces only explicitly configured recoil axes.
+    if (BG_WeaponScriptHas(weapon, WSF_RECOIL_YAW)) yawRandom = 0;
+    if (BG_WeaponScriptHas(weapon, WSF_RECOIL_PITCH)) pitchAdd = 0;
 	// calc the recoil
 	recoil[YAW] = crandom()*yawRandom;
 	recoil[ROLL] = -recoil[YAW];	// why not
@@ -5037,6 +5040,7 @@ CG_AddSparks
 */
 void CG_AddSparks( vec3_t origin, vec3_t dir, int speed, int duration, int count, float randScale ) {
 	if (!cg_impactparticles.integer) return;
+	count = CG_CosmeticCount(origin, count);
 	localEntity_t	*le;
 	refEntity_t		*re;
 	vec3_t	velocity;
@@ -5050,6 +5054,7 @@ void CG_AddSparks( vec3_t origin, vec3_t dir, int speed, int duration, int count
 		VectorScale( velocity, (float)speed, velocity );
 
 		le->leType = LE_SPARK;
+		le->leFlags = LEF_COSMETIC;
 		le->startTime = cg.time;
 		le->endTime = le->startTime + duration - (int)(0.5 * random() * duration);
 		le->lastTrailTime = cg.time;
@@ -5078,6 +5083,7 @@ CG_AddBulletParticles
 */
 void CG_AddBulletParticles( vec3_t origin, vec3_t dir, int speed, int duration, int count, float randScale ) {
 	if (!cg_impactparticles.integer) return;
+	count = CG_CosmeticCount(origin, count);
 //	localEntity_t	*le;
 //	refEntity_t		*re;
 	vec3_t	velocity, pos;
@@ -5135,6 +5141,7 @@ CG_AddDirtBulletParticles
 */
 void CG_AddDirtBulletParticles( vec3_t origin, vec3_t dir, int speed, int duration, int count, float randScale, float width, float height, float alpha, qhandle_t shader) {
 	if (!cg_impactparticles.integer) return;
+	count = CG_CosmeticCount(origin, count);
 	vec3_t	velocity, pos;
 	int	i;
 
@@ -5161,6 +5168,7 @@ void CG_AddDebris( vec3_t origin, vec3_t dir, int speed, int duration, int count
 	float timeAdd;
 	int	i;
 
+	count = CG_CosmeticCount(origin, count);
 	for (i=0; i<count; i++) {
 		le = CG_AllocLocalEntity();
 		re = &le->refEntity;
@@ -5169,6 +5177,7 @@ void CG_AddDebris( vec3_t origin, vec3_t dir, int speed, int duration, int count
 		VectorScale( unitvel, (float)speed + (float)speed * 0.5 * crandom(), velocity );
 
 		le->leType = LE_DEBRIS;
+		le->leFlags = LEF_COSMETIC;
 		le->startTime = cg.time;
 		le->endTime = le->startTime + duration + (int)((float)duration * 0.8 * crandom());
 		le->lastTrailTime = cg.time;
@@ -6175,6 +6184,8 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 	static int	lastBloodSpat;
 	centity_t *cent;
 	
+	if (sourceEntityNum < 0 || sourceEntityNum >= MAX_GENTITIES ||
+		fleshEntityNum < 0 || fleshEntityNum >= MAX_GENTITIES) return;
 	cent = &cg_entities[fleshEntityNum];
 
 	// JPW NERVE -- don't ever shoot if we're binoced in
@@ -6206,10 +6217,12 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 		VectorCopy( tr.endpos, end );
 	}	
 
-	// if the shooter is currently valid, calc a source point and possibly
-	// do trail effects
-	if ( sourceEntityNum >= 0 && cg_tracerChance.value > 0 ) {
-		if ( CG_CalcMuzzlePoint( sourceEntityNum, start ) ) {
+	// Puff direction also needs a source when tracers are off. A remote
+	// mounted gun can be absent from this snapshot, so seed the fallback.
+	VectorCopy(cg_entities[sourceEntityNum].currentState.pos.trBase, start);
+	const bool hasMuzzle = CG_CalcMuzzlePoint(sourceEntityNum, start);
+	if (cg_tracerChance.value > 0) {
+		if (hasMuzzle) {
 			sourceContentType = CG_PointContents( start, 0 );
 			destContentType = CG_PointContents( end, 0 );
 
@@ -6265,8 +6278,10 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 		VectorSubtract(tmpv, origin, tmpv2);
 		headshot = (VectorLength(tmpv2) < 10);
 
-		if (headshot && cg_blood.integer) {
-			for (i=0;i<5;i++) {
+		const bool bloody = headshot && cg_blood.integer;
+		const int puffs = CG_CosmeticCount(origin, bloody ? 5 : 10);
+		if (bloody) {
+			for (i = 0; i < puffs; ++i) {
 				rnd = random();
 				VectorScale(smokedir,25.0+random()*25,tmpv);
 				tmpv[0] += crandom()*25.0f;
@@ -6276,11 +6291,11 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 				VectorScale(tmpv2,35,tmpv2); // was 75, before that 55
 				tmpv2[2] = 0;
 				VectorAdd(tmpv,tmpv2,tmpv);
-				CG_SmokePuff( origin, tmpv, 5+rnd*10, 1, rnd*0.8, rnd*0.8, 0.5, 500+(rand()%800), cg.time, 0, 0, cgs.media.fleshSmokePuffShader);
+				CG_SmokePuff( origin, tmpv, 5+rnd*10, 1, rnd*0.8, rnd*0.8, 0.5, 500+(rand()%800), cg.time, 0, LEF_COSMETIC, cgs.media.fleshSmokePuffShader);
 			}
 		} else {
 			// puff out the front (more dust no blood)
-			for (i=0;i<10;i++) {
+			for (i = 0; i < puffs; ++i) {
 				rnd = random();
 				VectorScale(smokedir,-35.0+random()*25,tmpv);
 				tmpv[0] += crandom()*25.0f;
@@ -6290,7 +6305,7 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 				VectorScale(tmpv2,35,tmpv2); // was 75, before that 55
 				tmpv2[2] = 0;
 				VectorAdd(tmpv,tmpv2,tmpv);
-				CG_SmokePuff( origin, tmpv, 5+rnd*10,	rnd*0.3f+0.5f, rnd*0.3f+0.5f, rnd*0.3f+0.5f, 0.125f, 500+(rand()%300), cg.time, 0, 0, cgs.media.smokePuffShader);
+				CG_SmokePuff( origin, tmpv, 5+rnd*10,	rnd*0.3f+0.5f, rnd*0.3f+0.5f, rnd*0.3f+0.5f, 0.125f, 500+(rand()%300), cg.time, 0, LEF_COSMETIC, cgs.media.smokePuffShader);
 			}
 		}
 // jpw
@@ -6311,7 +6326,7 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 			vec4_t	color;
 			
 			
-			if ( CG_CalcMuzzlePoint( sourceEntityNum, start ) ) {
+			if (hasMuzzle) {
 				VectorSubtract( end, start, dir );
 				VectorNormalize( dir );
 				VectorMA( end, 128, dir, trend );
@@ -6373,7 +6388,7 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 			cg_entities[sourceEntityNum].currentState.eFlags & EF_MOUNTEDTANK )	// mounted
 			fromweap = WP_MP40;
 
-		if( CG_CalcMuzzlePoint( sourceEntityNum, start ) || cg.snap->ps.persistant[PERS_HWEAPON_USE]) {
+		if (hasMuzzle || cg.snap->ps.persistant[PERS_HWEAPON_USE]) {
 			if( waterfraction ) {
 				vec3_t dist;
 				vec3_t end2;

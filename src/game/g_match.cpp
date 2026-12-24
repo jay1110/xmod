@@ -387,6 +387,7 @@ static const mod_ws_convert_t aWeapMOD[MOD_NUM_MODS] = {
 	{ MOD_POISON_GAS,			WS_POISON_GAS },
     { MOD_GOOMBA,               WS_GOOMBA },
     { MOD_MOLOTOV,              WS_MOLOTOV },
+    { MOD_BOMB,                 WS_BOMB },
 
     { MOD_SHOVED,               WS_MAX },
 

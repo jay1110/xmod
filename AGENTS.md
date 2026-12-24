@@ -11,3 +11,5 @@
 - Offene Prüfungen zügig in möglichst großen parallelen Gruppen abarbeiten und den Matrixstand nach jedem Bündel melden. Keine weiteren Prüfungen auf italyfp3 ausführen.
 
 - Build- und Testverzeichnisse wiederverwenden und temporaere Ausgaben nach Abschluss bereinigen. Nur die aktuelle Testumgebung und kompakte Pruefberichte behalten; keine verstreuten Build-Kopien auf weiteren Laufwerken ansammeln.
+- Nach abgeschlossenen Xmod-Arbeiten die ETGAME-Umgebung mit Bots und einem sichtbaren Spielclient starten, die Verbindung und Botzahl prüfen und das Spiel zum Testen geöffnet lassen. Bereits laufende passende Instanzen weiterverwenden, sofern der Nutzer nichts anderes vorgibt.
+- ETGAME-Server immer mit sichtbarer, bedienbarer Serverkonsole starten und offen lassen. Für Server und Clients nur freie Ports ab 27970 verwenden. 27960 bis 27969 sind für den Nutzer reserviert. Vor Übergabe den laufenden Spielbetrieb anhand mehrerer Zeitstände und aktiver Bots prüfen.

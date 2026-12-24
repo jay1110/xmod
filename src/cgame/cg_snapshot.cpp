@@ -1,6 +1,8 @@
 // cg_snapshot.c -- things that happen on snapshot transition,
 // not necessarily every single rendered frame
 
+#include <climits>
+#include "hud_runtime.h"
 #include <bgame/impl.h> 
 
 // rain - minor optimization - we only want to reset ents that were valid
@@ -165,6 +167,9 @@ void CG_SetInitialSnapshot( snapshot_t *snap ) {
 	char			buff[16];
 
 	cg.snap = snap;
+	if (snap->ps.clientNum == cg.clientNum) {
+		cg.xp = BG_SnapshotXP(&snap->ps);
+	}
 	memcpy( cg.previousWeapons, snap->ps.weapons, sizeof(cg.previousWeapons) );
 
 //	trap_S_ClearSounds( qtrue );
@@ -254,7 +259,8 @@ static void CG_TransitionSnapshot( void ) {
 	}
 
 	// execute any server string commands before transitioning entities
-	CG_ExecuteNewServerCommands( cg.nextSnap->serverCommandSequence );
+	cg.pendingGainReason[0] = 0;
+    CG_ExecuteNewServerCommands( cg.nextSnap->serverCommandSequence );
 
 	// if we had a map_restart, set everthing with initial
 	
@@ -291,11 +297,84 @@ static void CG_TransitionSnapshot( void ) {
 	memcpy( cg.previousWeapons, prior->weapons, sizeof(cg.previousWeapons) );
 
 	if( cg.snap->ps.clientNum == cg.clientNum ) {
-		if( cg.xp < cg.snap->ps.stats[STAT_XP] ) {
-			cg.xpChangeTime = cg.time;
-            cg.hudXpGain = cg.snap->ps.stats[STAT_XP] - cg.xp;
+		const int totalXp = BG_SnapshotXP(&cg.snap->ps);
+		if (oldFrame->ps.clientNum != cg.clientNum) {
+			// Returning from follow mode establishes a new local baseline.
+			memset(cg.hudGainValues, 0, sizeof(cg.hudGainValues));
+			cg.hudXpGain = 0;
+		} else if (totalXp > cg.xp) {
+            const auto &stats=cg.snap->ps.stats;
+            const long long change = static_cast<long long>(totalXp) - cg.xp;
+            const int delta = change > INT_MAX ? INT_MAX : static_cast<int>(change);
+            const int seq=stats[STAT_HUD_XP_SEQUENCE];
+            const int count=(seq-prior->stats[STAT_HUD_XP_SEQUENCE])&32767;
+            int sum=0;
+            bool valid=count>0 && count<=4;
+            for(int j=0;valid && j<count;++j){
+                const int item=stats[STAT_HUD_XP_FIRST+((seq-j)&3)];
+                valid=item>=8 && (item&7)<SK_NUM_SKILLS;
+                sum+=item>>3;
+            }
+            // Old server, lost snapshots or non-skill XP: show the authoritative delta once.
+            valid=valid && sum==delta;
+            const int slot=XmodHud::FindComponent("xp_gain");
+            const bool legacy=slot>=0 && XmodHud::ActiveProfile().items[slot].placement.legacyFrame;
+            const int flags=legacy?XmodHud::Options("xp_gain",1):4;
+            const int interval=legacy?int(XmodHud::CustomFeedTime("xp_gain",0,200)):0;
+            const int lifetime=interval+int(XmodHud::CustomFeedTime("xp_gain",1,1000))
+                                       +int(XmodHud::CustomFeedTime("xp_gain",2,250));
+            if(cg.time<cg.xpChangeTime)
+                memset(cg.hudGainValues,0,sizeof(cg.hudGainValues));
+            if(legacy && count<=1){
+                size_t len=strlen(cg.pendingGainReason);
+                while(len && strchr(".\r\n",cg.pendingGainReason[len-1]))cg.pendingGainReason[--len]=0;
+            }
+            for(int j=valid?count-1:0;j>=0;--j){
+                const int item=stats[STAT_HUD_XP_FIRST+((seq-j)&3)];
+                const int skill=valid?item&7:-1;
+                const int amount=valid?item>>3:delta;
+                const char *reason=valid?skillNames[skill]:"";
+                if(count<=1 && cg.pendingGainReason[0])reason=cg.pendingGainReason;
+
+                // Only stack onto the currently displayed notification. The
+                // newest entries in the array may still be waiting their turn.
+                int shownAt=cg.time;
+                if(legacy && cg.hudGainValues[0]){
+                    int active=0;
+                    while(active<6 && cg.hudGainValues[active] && cg.hudGainTimes[active]>cg.time)++active;
+                    const bool force=!Q_stricmpn(reason,"repairing",9)||!Q_stricmpn(reason,"constructing",12);
+                    if((force || !(flags&4)) && *reason && active<6 && cg.hudGainValues[active] &&
+                       cg.time-cg.hudGainTimes[active]<lifetime && cg.hudGainSkills[active]==skill &&
+                       !Q_stricmp(reason,cg.hudGainReasons[active])){
+                        if(force || !(flags&8) || amount!=cg.hudGainValues[active]) {
+                            int &value = cg.hudGainValues[active];
+                            value = value > INT_MAX - amount ? INT_MAX : value + amount;
+                        }
+                        if(!force)++cg.hudGainCounts[active];
+                        for(int n=active;n>=0;--n)cg.hudGainTimes[n]=cg.time+(active-n)*interval;
+                        continue;
+                    }
+                    // Never evict the only visible row for a queued one.
+                    if(active>=5)continue;
+                    shownAt=max(cg.time,cg.hudGainTimes[0]+interval);
+                }
+                for(int i=5;i>0;--i){
+                    Q_strncpyz(cg.hudGainReasons[i],cg.hudGainReasons[i-1],sizeof(cg.hudGainReasons[i]));
+                    cg.hudGainTimes[i]=cg.hudGainTimes[i-1];
+                    cg.hudGainValues[i]=cg.hudGainValues[i-1];
+                    cg.hudGainSkills[i]=cg.hudGainSkills[i-1];
+                    cg.hudGainCounts[i]=cg.hudGainCounts[i-1];
+                }
+                Q_strncpyz(cg.hudGainReasons[0],reason,sizeof(cg.hudGainReasons[0]));
+                cg.hudGainTimes[0]=shownAt;
+                cg.hudGainValues[0]=amount;
+                cg.hudGainSkills[0]=skill;
+                cg.hudGainCounts[0]=1;
+            }
+            cg.xpChangeTime = cg.time;
+            cg.hudXpGain = delta;
 		}
-		cg.xp = cg.snap->ps.stats[STAT_XP];
+		cg.xp = totalXp;
 	}
 
 	BG_PlayerStateToEntityState( &cg.snap->ps, &cg_entities[ cg.snap->ps.clientNum ].currentState, cg.time, qfalse );

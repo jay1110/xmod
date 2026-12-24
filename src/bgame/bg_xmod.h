@@ -136,6 +136,7 @@
 typedef struct poison_s {
 	int poisoner;
 	int fireTime;
+	bool fromKnife;
 } poison_t;
 
 // Shotgun

@@ -244,18 +244,26 @@ void CG_DrawPlayerWeaponIcon( rectDef_t *rect, qboolean drawHighlighted, int ali
 	VectorCopy(*refcolor, hcolor);
 	hcolor[3] = 1.f;
 
-	if( cg.predictedPlayerEntity.currentState.eFlags & EF_MG42_ACTIVE ||
-		cg.predictedPlayerEntity.currentState.eFlags & EF_MOUNTEDTANK )
+    // A sample must never tick an armed grenade or update cg.grenLastTime.
+    const bool preview=XmodHud::IsSamplePass();
+    const int mounted = preview?0:cg.predictedPlayerEntity.currentState.eFlags;
+    const bool legacy = XmodHud::ActiveComponent() >= 0 &&
+                        XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()].placement.legacyFrame;
+    if ((mounted & (EF_MG42_ACTIVE | EF_MOUNTEDTANK)) || (legacy && (mounted & EF_AAGUN_ACTIVE)))
 		realweap = WP_MOBILE_MG42;
 	else
-		realweap = cg.predictedPlayerState.weapon;
+		realweap = preview?((XmodHud::Options("weapon_icon")&2)?WP_GRENADE_LAUNCHER:WP_MP40)
+                          :cg.predictedPlayerState.weapon;
 
 	size = weapIconDrawSize(realweap);
 
 	if(!size)
 		return;
 
-	if( cg.predictedPlayerEntity.currentState.eFlags & EF_MOUNTEDTANK && cg_entities[cg_entities[ cg_entities[ cg.snap->ps.clientNum ].tagParent ].tankparent].currentState.density & 8 ) {
+    // A snapshot can arrive before both links of the tank attachment are valid.
+    const int tag = (mounted & EF_MOUNTEDTANK) ? cg_entities[cg.snap->ps.clientNum].tagParent : -1;
+    const int tank = tag >= 0 && tag < MAX_GENTITIES ? cg_entities[tag].tankparent : -1;
+    if (tank >= 0 && tank < MAX_GENTITIES && (cg_entities[tank].currentState.density & 8)) {
 		icon = cgs.media.browningIcon;
 	} else {
 		if( drawHighlighted ) {
@@ -266,7 +274,13 @@ void CG_DrawPlayerWeaponIcon( rectDef_t *rect, qboolean drawHighlighted, int ali
 		}
 	}
 
-	if (realweap == WP_KNIFE && cg.pmext.a2_throwingKnife.state == A2_THROWINGKNIFE_ARMING) {
+	if (preview) {
+        if(!icon)icon=cg_weapons[WP_MP40].weaponIcon[0];
+        if(!icon)icon=cgs.media.browningIcon;
+        scale=realweap==WP_GRENADE_LAUNCHER?(cg.time%1000)*.01f:0.f;
+        halfScale=scale*.5f;
+    }
+    else if (realweap == WP_KNIFE && cg.pmext.a2_throwingKnife.state == A2_THROWINGKNIFE_ARMING) {
 		float f;
 		int delta = cg.time - cg.pmext.a2_throwingKnife.depressedTime;
 		if (delta < 0)
@@ -403,20 +417,24 @@ CG_DrawCursorHints
 
 ==============
 */
-void CG_DrawCursorhint(rectDef_t *rect) {
-    XmodHud::ComponentScope hudScope("cursor_hint");
-	float		*color;
-	qhandle_t	icon, icon2 = 0;
-	float		scale, halfscale;
-	//qboolean	redbar = qfalse;
-	qboolean	yellowbar = qfalse;
+void CG_DrawLegacyCounter(const XmodHud::Rect &frame,const char *text,float hardScale,vec4_t color);
+void CG_DrawCursorhint(rectDef_t *rect,const char *sampleId) {
+    if(!sampleId){
+        if(!cg_cursorHints.integer)return;
+        CG_CheckForCursorHints();
+    }
 
-	if(!cg_cursorHints.integer)
-		return;
-
-	CG_CheckForCursorHints();
-
-	switch(cg.cursorHintIcon) {
+    // Keep sample data local. A preview must not leave a stale interaction
+    // icon or progress value on screen after leaving the editor.
+    const int hintTime=sampleId?cg.time:cg.cursorHintTime;
+    const int value=sampleId?32+int((cg.time%5000)*.044f):cg.cursorHintValue;
+    if(!sampleId&&(!hintTime||cg.time<hintTime||
+        cg.time-hintTime>=max(cg.cursorHintFade,cg_cursorHintsFade.integer)))return;
+    const auto &hud=XmodHud::ActiveProfile();
+    const auto &hint=hud.items[XmodHud::FindComponent("cursor_hint")];
+    qhandle_t icon;
+    qboolean yellowbar=qfalse;
+	switch(sampleId?HINT_BREAKABLE:cg.cursorHintIcon) {
 
 		case HINT_NONE:
 		case HINT_FORCENONE:
@@ -432,7 +450,8 @@ void CG_DrawCursorhint(rectDef_t *rect) {
 			icon = cgs.media.doorLockHintShader;
 			break;
 		case HINT_DOOR_ROTATING_LOCKED:
-			icon = cgs.media.doorRotateLockHintShader;
+			icon = hint.placement.legacyFrame
+                ? cgs.media.doorLockHintShader : cgs.media.doorRotateLockHintShader;
 			break;
 		case HINT_MG42:
 			icon = cgs.media.mg42HintShader;
@@ -576,67 +595,59 @@ void CG_DrawCursorhint(rectDef_t *rect) {
 	}
 
 
-	if(!icon)
-		return;
-
-
-	// color
-	color = CG_FadeColor( cg.cursorHintTime, cg.cursorHintFade );
-	if ( !color ) {
-		trap_R_SetColor( NULL );
-		return;
-	}
-
-	if(cg_cursorHints.integer == 3) {
-		color[3] *= 0.5+0.5*sin((float)cg.time/150.0);
-	}
-
-
-	// size
-	if(cg_cursorHints.integer >= 3) {	// no size pulsing
-		scale = halfscale = 0;
-	} else {
-		if(cg_cursorHints.integer == 2)
-			scale = (float)((cg.cursorHintTime)%1000) / 100.0f;	// one way size pulse
-		else
-			scale = CURSORHINT_SCALE * (0.5+0.5*sin((float)cg.time/150.0));	// sin pulse
-
-		halfscale = scale * 0.5f;
-	}
-
-	// set color and draw the hint
-	trap_R_SetColor( color );
-	CG_DrawPic( rect->x - halfscale, rect->y - halfscale, rect->w + scale, rect->h + scale, icon );
-
-	if( icon2 ) {
-		CG_DrawPic( rect->x - halfscale, rect->y - halfscale, rect->w + scale, rect->h + scale, icon2 );
-	}
-
-	trap_R_SetColor( NULL );
-
-	// draw status bar under the cursor hint
-	if(cg.cursorHintValue) {
-		if (yellowbar) {
-			Vector4Set(color, 1, 1, 0, 1.0f);
-		} else {
-			Vector4Set(color, 0, 0, 1, 0.5f);
-		}
-        // The bar keeps its original location unless the profile repositions it.
-        const float fraction=Com_Clamp(0.f,1.f,cg.cursorHintValue/255.f);
-        const auto &hud=XmodHud::ActiveProfile();
-        if(hud.items[XmodHud::FindComponent("cursor_bar")].visible){
-            XmodHud::ComponentScope bar("cursor_bar");
-            XmodHud::SetCaptureHint("cursor_bar",{rect->x,rect->y+rect->h+4,rect->w,8});
-            CG_FilledBar(rect->x,rect->y+rect->h+4,rect->w,8,color,NULL,NULL,fraction,0);
+    const auto &bar=hud.items[XmodHud::FindComponent("cursor_bar")];
+    const auto &label=hud.items[XmodHud::FindComponent("cursor_text")];
+    // Legacy uses a visibility window with constant alpha. Native Xmod
+    // keeps the original timer and fade, including in mixed custom HUDs.
+    const bool legacyActive=hintTime&&cg_cursorHintsFade.integer>0&&
+        cg.time-hintTime<cg_cursorHintsFade.integer&&cg.snap->ps.persistant[PERS_TEAM]!=TEAM_SPECTATOR;
+    const float alpha=Com_Clamp(0.f,1.f,cg_cursorHintsAlpha.value);
+    const float *fade=sampleId?colorWhite:CG_FadeColor(hintTime,cg.cursorHintFade);
+    const auto draw=[&](const char *id,const XmodHud::Properties &part,bool progress){
+        if(sampleId)return !strcmp(sampleId,id);
+        if(!part.visible)return false;
+        if(!part.placement.legacyFrame)return icon&&fade;
+        return legacyActive&&(!progress||(!cgs.clientinfo[cg.clientNum].shoutcaster&&cg.snap->ps.stats[STAT_HEALTH]>0));
+    };
+    if(icon&&draw("cursor_hint",hint,false)){
+        XmodHud::ComponentScope scope("cursor_hint");
+        XmodHud::Rect frame={rect->x,rect->y,rect->w,rect->h};
+        if(hint.placement.legacyFrame)XmodHud::BeginComponentFrame("cursor_hint",frame);
+        vec4_t color={1,1,1,hint.placement.legacyFrame?alpha:fade[3]};
+        const int pulse=XmodHud::Options("cursor_hint",XmodHud::StyleDefault("cursor_hint"));
+        const float wave=.5f+.5f*sinf(cg.time/150.f);
+        if(pulse&4)color[3]*=wave;
+        const float extra=(pulse&2)?(hintTime%1000)/100.f:(pulse&1)?CURSORHINT_SCALE*wave:0.f;
+        trap_R_SetColor(color);
+        CG_DrawPic(frame.x-extra*.5f,frame.y-extra*.5f,frame.w+extra,frame.h+extra,icon);
+        trap_R_SetColor(NULL);
+    }
+    if(!value)return;
+    const float fraction=Com_Clamp(0.f,1.f,value/255.f);
+    if(draw("cursor_bar",bar,true)){
+        XmodHud::ComponentScope scope("cursor_bar");
+        XmodHud::Rect frame={rect->x,rect->y+rect->h+4,rect->w,8};
+        vec4_t color={0,0,1,.5f};
+        if(bar.placement.legacyFrame){
+            XmodHud::BeginComponentFrame("cursor_bar",frame);
+            Vector4Set(color,1,1,1,1);
+        }else if(yellowbar){
+            Vector4Set(color,1,1,0,1);
         }
-        const auto &label=hud.items[XmodHud::FindComponent("cursor_text")];
-        if(label.visible){
-            XmodHud::ComponentScope text("cursor_text");
+        XmodHud::SetCaptureHint("cursor_bar",frame);
+        CG_FilledBar(frame.x,frame.y,frame.w,frame.h,color,NULL,NULL,fraction,0);
+    }
+    if(draw("cursor_text",label,true)){
+        XmodHud::ComponentScope scope("cursor_text");
+        XmodHud::Rect frame;
+        if(label.placement.legacyFrame&&XmodHud::BeginComponentFrame("cursor_text",frame)){
+            vec4_t color={1,1,1,alpha};
+            CG_DrawLegacyCounter(frame,va("%.0f%s",fraction*100,(label.style&1)?" %":""),.19f,color);
+        }else{
             CG_DrawHudText(rect->x+rect->w+3,rect->y+rect->h-12,
                 va(label.style&1?"%d%%":"%d",int(fraction*100+.5f)),.18f,colorWhite,qtrue);
         }
-	}
-
+    }
 }
 
 float CG_GetValue(int ownerDraw, int type) {
@@ -674,8 +685,21 @@ void CG_DrawWeapStability( rectDef_t *rect ) {
 	if(!cg_drawSpreadScale.integer)
 		return;
 
-	if( cg_drawSpreadScale.integer == 1 && !BG_IsScopedWeapon( cg.predictedPlayerState.weapon ) ) {
-		// cg_drawSpreadScale of '1' means only draw for scoped weapons, '2' means draw all the time (for debugging)
+    if (XmodHud::ActiveProfile().items[XmodHud::FindComponent("weapon_stability")].placement.legacyFrame) {
+        const auto &ps = cg.snap->ps;
+        const int anim = ps.weapAnim & ~ANIM_TOGGLEBIT;
+        if (ps.persistant[PERS_TEAM] == TEAM_SPECTATOR || cg.renderingThirdPerson ||
+            (!(XmodHud::Options("weapon_stability", 0) & 1) && !cg.zoomed) ||
+            anim == WEAP_ALTSWITCHFROM || anim == WEAP_ALTSWITCHTO) return;
+        const float spread = cg.predictedPlayerState.groundEntityNum == ENTITYNUM_NONE ?
+                             1.f : ps.aimSpreadScale / 255.f;
+        CG_FilledBar(rect->x, rect->y, rect->w, rect->h, goodColor, badColor, NULL, spread, 2|4|256);
+        return;
+    }
+
+	// Use the original cvar mode until the profile explicitly sets the Always option.
+	if (!(XmodHud::Options("weapon_stability", cg_drawSpreadScale.integer > 1 ? 1 : 0) & 1)
+	    && !BG_IsScopedWeapon(cg.predictedPlayerState.weapon)) {
 		return;
 	}
 
@@ -702,6 +726,9 @@ CG_DrawWeapHeat
 */
 void CG_DrawWeapHeat(rectDef_t *rect, int align) {
     XmodHud::ComponentScope hudScope("weapon_heat");
+    if (XmodHud::ActiveProfile().items[XmodHud::FindComponent("weapon_heat")].placement.legacyFrame &&
+        (cgs.clientinfo[cg.clientNum].shoutcaster || cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ||
+         cg.snap->ps.stats[STAT_HEALTH] <= 0)) return;
 	vec4_t	color = {1, 0, 0, 0.2f}, color2 = {1, 0, 0, 0.5f};
 	int flags = 0;
 
@@ -739,7 +766,82 @@ void CG_OwnerDraw(float x, float y, float w, float h, float text_x, float text_y
 	rect.h = h;
 }
 
+// This is an input overlay, not a binding change. With mouse bypass set,
+// the engine asks CG_CHECKEXECKEY before routing a key to cgame. Unclaimed
+// keys (including empty slots and Shift+Fn) still run their usual bindings.
+static char casterPreviousBypass[32];
+static unsigned casterKeyDown;
+
+bool CG_CasterVotePending(){
+    return (cgs.voteTime>0 && cg.time-cgs.voteTime<VOTE_TIME) ||
+           cgs.complaintEndTime>cg.time || cgs.applicationEndTime>cg.time ||
+           cgs.invitationEndTime>cg.time || cgs.propositionEndTime>cg.time ||
+           cgs.autoFireteamEndTime>cg.time || cgs.autoFireteamCreateEndTime>cg.time ||
+           cgs.autoFireteamJoinEndTime>cg.time;
+}
+
+static bool CasterCanFollow(){
+    if(!cg.snap||cg.demoPlayback||cg.snap->ps.pm_type==PM_INTERMISSION||cg.intermissionStarted||
+       cg.showScores||cg.showGameView||cg.showFireteamMenu||cg.editingSpeakers||
+       XmodHud::EditorActive()||cgs.topshots.show==SHOW_ON||!cg_draw2D.integer)return false;
+    const auto &viewer=cgs.clientinfo[cg.clientNum];
+    return viewer.team==TEAM_SPECTATOR&&viewer.shoutcaster;
+}
+
+static bool CasterListShown(int team){
+    const int id=XmodHud::FindComponent(team==TEAM_AXIS?"sc_axis":"sc_allies");
+    XmodHud::Rect rect;
+    return id>=0 && XmodHud::ActiveProfile().items[id].placement.legacyFrame &&
+           XmodHud::LiveComponent(id) && XmodHud::DisplayRect(id,rect);
+}
+
+void CG_UpdateCasterInput(){
+    if(cgs.eventHandling!=CGAME_EVENT_NONE&&cgs.eventHandling!=CGAME_EVENT_SHOUTCAST)return;
+    const bool active=cgs.eventHandling==CGAME_EVENT_SHOUTCAST;
+    if(!active&&!CasterCanFollow())return;
+    const int catcher=trap_Key_GetCatcher();
+    const bool wanted=catcher==(active?KEYCATCH_CGAME:0) && CasterCanFollow() &&
+                      (CasterListShown(TEAM_AXIS)||CasterListShown(TEAM_ALLIES));
+    if(wanted==active)return;
+    if(wanted){
+        trap_Cvar_VariableStringBuffer("cl_bypassMouseInput",casterPreviousBypass,sizeof(casterPreviousBypass));
+        casterKeyDown=0;
+        cgs.eventHandling=CGAME_EVENT_SHOUTCAST;
+        trap_Cvar_Set("cl_bypassMouseInput","1");
+        trap_Key_SetCatcher(KEYCATCH_CGAME);
+    }else{
+        // Preserve the key catcher if the debriefing took it over this frame.
+        const bool debrief=cg.snap&&cg.snap->ps.pm_type==PM_INTERMISSION;
+        CG_EventHandling(CGAME_EVENT_NONE,qfalse);
+        if(debrief&&catcher&KEYCATCH_CGAME)trap_Key_SetCatcher(catcher);
+    }
+}
+
+static int CasterKeyTarget(int key){
+    if(key<K_F1||key>K_F12||!CasterCanFollow()||trap_Key_GetCatcher()!=KEYCATCH_CGAME||
+       trap_Key_IsDown(K_SHIFT)||(key<=K_F2&&CG_CasterVotePending()))return -1;
+    const int slot=key-K_F1;
+    const int team=slot<6?TEAM_AXIS:TEAM_ALLIES;
+    return CasterListShown(team)?CG_CasterPlayer(team,slot%6):-1;
+}
+
+qboolean CG_CasterExecKey(int key){
+    return CasterKeyTarget(key)>=0?qtrue:qfalse;
+}
+
+static void CasterKeyEvent(int key,qboolean down){
+    if(key<K_F1||key>K_F12)return;
+    const unsigned bit=1u<<(key-K_F1);
+    if(!down){casterKeyDown&=~bit;return;}
+    if(casterKeyDown&bit)return;
+    const int target=CasterKeyTarget(key);
+    if(target<0)return;
+    casterKeyDown|=bit;
+    trap_SendClientCommand(va("follow %d",target));
+}
+
 void CG_MouseEvent(int x, int y) {
+    if(cgs.eventHandling==CGAME_EVENT_SHOUTCAST)return;
     if(XmodHud::EditorActive()) {
         XmodHud::EditorMouseDelta(x,y);return;
     }
@@ -815,6 +917,11 @@ CG_EventHandling
 */
 void CG_EventHandling( int type, qboolean fForced )
 {
+    if(cgs.eventHandling==CGAME_EVENT_SHOUTCAST){
+        casterKeyDown=0;
+        cgs.eventHandling=CGAME_EVENT_NONE;
+        trap_Cvar_Set("cl_bypassMouseInput",casterPreviousBypass);
+    }
 	// Original clients route Escape here before CG_KeyEvent. Keep the editor's
 	// field/drag/unsaved-change handling instead of silently discarding edits.
 	if(XmodHud::EditorActive() && type==CGAME_EVENT_NONE && !cg.demoPlayback){
@@ -917,6 +1024,7 @@ void CG_EventHandling( int type, qboolean fForced )
 
 void CG_KeyEvent(int key, qboolean down) {
     if(XmodHud::EditorActive()){XmodHud::EditorKey(key,down!=0);return;}
+    if(cgs.eventHandling==CGAME_EVENT_SHOUTCAST){CasterKeyEvent(key,down);return;}
 	switch(cgs.eventHandling) {
 		// Demos get their own keys
 		case CGAME_EVENT_DEMO:

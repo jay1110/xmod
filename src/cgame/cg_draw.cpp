@@ -1,6 +1,7 @@
 // cg_draw.c -- draw all of the graphical elements during
 // active (after loading) gameplay
 
+#include <climits>
 #include "hud_runtime.h"
 #include "hud_stats_metrics.h"
 #include "hud_editor.h"
@@ -78,7 +79,7 @@ void CG_Text_SetActiveFont( int font ) {
 	activeFont = font;
 }
 
-int CG_Text_Width_Ext( const char *text, float scale, int limit, fontInfo_t* font ) {
+static float TextWidthFloat( const char *text, float scale, int limit, fontInfo_t* font ) {
 	int count, len;
 	glyphInfo_t *glyph;
 	const char *s = text;
@@ -104,7 +105,11 @@ int CG_Text_Width_Ext( const char *text, float scale, int limit, fontInfo_t* fon
 		}
 	}
 
-	return int(out * useScale);
+	return out * useScale;
+}
+
+int CG_Text_Width_Ext( const char *text, float scale, int limit, fontInfo_t* font ) {
+    return int(TextWidthFloat(text,scale,limit,font));
 }
 
 int CG_Text_Width( const char *text, float scale, int limit ) {
@@ -173,7 +178,7 @@ void CG_Text_Paint_Centred_Ext( float x, float y, float scalex, float scaley, ve
 }
 
 void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t color, const char *text, float adjust, int limit, int style, fontInfo_t* font ) {
-	XmodHud::PaintScope textPass(XmodHud::PaintRole::Text);
+	XmodHud::PaintScope textPass(XmodHud::PaintRole::Text,scalex*font->glyphScale,scaley*font->glyphScale);
 	int len, count;
 	vec4_t newColor;
 	glyphInfo_t *glyph;
@@ -225,6 +230,9 @@ void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t col
 
 // HUD body text uses the UI style, independently of the HUD arrangement.
 static fontInfo_t *CG_HudBodyFont() {
+    const int id=XmodHud::ActiveComponent();
+    if(id>=0 && XmodHud::ActiveProfile().items[id].placement.legacyFrame)
+        return &cgs.media.legacyHudMono;
     return cg_uiStyle.integer ? &cgs.media.popupFont : &cgs.media.spectatorFont;
 }
 
@@ -265,7 +273,73 @@ void CG_DrawHudText(float x, float top, const char *text, float scale, vec4_t co
                       shadow ? ITEM_TEXTSTYLE_SHADOWED : ITEM_TEXTSTYLE_NORMAL, font);
 }
 
+// Legacy text lives inside the component frame. Fit the entire block, so
+// multi-line hints and colour-coded names never change the widget's anchor.
+static bool LegacyMeter();
+static void DrawFrameLines(const XmodHud::Rect &r,const char *text,float baseScale,vec4_t color,
+                           fontInfo_t *font=&cgs.media.legacyHudMono,bool forceColor=false) {
+    const auto &p=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    char copy[MAX_STRING_CHARS];
+    Q_strncpyz(copy,text,sizeof(copy));
+    if(forceColor)Q_CleanStr(copy);
+    char *lines[32]={copy};
+    int count=1;
+    for(char *q=copy;*q;++q){
+        if(*q!='\n')continue;
+        *q=0;
+        if(!q[1]||count==32)break;
+        lines[count++]=q+1;
+    }
+    float scale=baseScale*p.scale;
+    int widest=1;
+    for(int i=0;i<count;++i)widest=max(widest,CG_Text_Width_Ext(lines[i],scale,0,font));
+    if(count>1 && p.placement.legacyFrame){
+        // Legacy distributes multiline baselines across the entire frame.
+        // AutoAdjust only contracts the occupied height when the lines fit.
+        float height=0;
+        for(int i=0;i<count;++i)height+=CG_Text_Height_Ext(lines[i],1,0,font);
+        scale*=min(1.f,min(r.w/widest,r.h/max(1.f,height*scale)));
+        height*=scale;
+        float width=0;
+        for(int i=0;i<count;++i)width=max(width,TextWidthFloat(lines[i],scale,0,font));
+        const float padX=Com_Clamp(0.f,TextWidthFloat("A",scale,0,font)*.5f,(r.w-width)*.5f);
+        const float padY=Com_Clamp(0.f,CG_Text_Height_Ext("A",scale,0,font)*.75f,(r.h-height)*.75f);
+        const bool fit=p.placement.widthMode==XmodHud::WidthMode::Content;
+        const float block=fit?min(r.h,height+padY*(count+1)):r.h;
+        const float baseline=r.y+(r.h-block)*.5f+(block+height)*.5f/count;
+        for(int i=0;i<count;++i){
+            const float length=TextWidthFloat(lines[i],scale,0,font);
+            const float x=p.alignment==1?(r.w-length)*.5f:p.alignment==2?r.w-length-padX:padX;
+            CG_Text_Paint_Ext(r.x+x,baseline+i*block/count,scale,scale,color,lines[i],0,0,0,font);
+        }
+        return;
+    }
+    const float height=max(1,CG_Text_Height_Ext("Ag",scale,0,font));
+    scale*=min(1.f,min(r.w/widest,r.h/(height*count+(count-1)*2.f*p.scale)));
+    const float cap=max(1,CG_Text_Height_Ext("A",scale,0,font));
+    const float advance=CG_Text_Height_Ext("Ag",scale,0,font)+2.f*scale/baseScale;
+    const float baseline=r.y+(r.h+cap-(count-1)*advance)*.5f;
+    widest=0;
+    for(int i=0;i<count;++i)widest=max(widest,CG_Text_Width_Ext(lines[i],scale,0,font));
+    for(int i=0;i<count;++i){
+        const float width=CG_Text_Width_Ext(lines[i],scale,0,font);
+        const float pad=max(0.f,min((r.w-width)*.5f,CG_Text_Width_Ext("A",scale,0,font)*.5f));
+        const float x=p.alignment==0?pad:p.alignment==2?r.w-width-pad:
+                      (r.w-(p.alignment==3?widest:width))*.5f;
+        CG_Text_Paint_Ext(r.x+x,baseline+i*advance,scale,scale,color,lines[i],0,0,0,font);
+    }
+}
+
+static bool DrawFrameText(const char *id,const char *text,float baseScale,vec4_t color,
+                          bool forceColor=false) {
+    XmodHud::Rect r;
+    if(!LegacyMeter()||!XmodHud::BeginComponentFrame(id,r))return false;
+    DrawFrameLines(r,text,baseScale,color,&cgs.media.legacyHudMono,forceColor);
+    return true;
+}
+
 static void CG_DrawCrosshairLabel(const char *text, vec4_t color, qboolean forceColor = qfalse) {
+    if(DrawFrameText("crosshair_name",text,.25f,color,forceColor))return;
     CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 170, text, .18f, color,
                    forceColor, true, 0, min(320.f, Ccg_WideX(SCREEN_WIDTH)-16));
 }
@@ -276,7 +350,7 @@ static void CG_DrawCrosshairMeter(float fraction, vec4_t color, vec4_t backgroun
     const float x = Ccg_WideX(SCREEN_WIDTH)*.5f - 45.f;
     const float y = 184.f;
     fraction = Com_Clamp(0.f, 1.f, fraction);
-    if (!cg_uiStyle.integer||XmodHud::CustomBarFlags(-1)>=0) {
+    if (LegacyMeter()||!cg_uiStyle.integer||XmodHud::CustomBarFlags(-1)>=0) {
         CG_FilledBar(x, y, 90, 6, color, NULL, background, fraction, 16);
     } else {
         vec4_t track, border;
@@ -585,6 +659,9 @@ static void CG_DrawGameState() {
             return;
     }
 
+    // Keep countdown sounds and recording side effects. Legacy displays
+    // match state in its own title and round timer instead of a corner badge.
+    if(XmodHud::ActiveProfile().items[XmodHud::FindComponent("warmup_title")].placement.legacyFrame)return;
     {
         float bx = Ccg_WideX(SCREEN_WIDTH) - iconSize[0];
         float by = 0;
@@ -721,6 +798,12 @@ CG_DrawSnapshot
 */
 static float CG_DrawSnapshot( float y ) {
     XmodHud::ComponentScope hudScope("snapshot");
+    XmodHud::Rect frame;
+    if(LegacyMeter()&&XmodHud::BeginComponentFrame("snapshot",frame)){
+        DrawFrameLines(frame,va("t:%i\nsn:%i\ncmd:%i",cg.snap->serverTime,cg.latestSnapshotNum,
+                       cgs.serverCommandSequence),.19f,colorWhite,&cgs.media.legacyHudFont);
+        return y+16;
+    }
 	char		*s;
 	int			w;
 
@@ -783,10 +866,51 @@ static int WidgetStyle(const char *id,int fallback=0){
     int i=XmodHud::FindComponent(id);
     return i<0||XmodHud::ActiveProfile().items[i].style<0?fallback:XmodHud::ActiveProfile().items[i].style;
 }
+// Imported Legacy meters are independently anchored text frames. The HUD
+// runtime draws the configured background, border, text tint and shadow.
+static bool LegacyMeter() {
+    const int index=XmodHud::ActiveComponent();
+    return index>=0 && XmodHud::ActiveProfile().items[index].placement.legacyFrame;
+}
+
+static bool DrawLegacyMeter(const char *id,const char *first,const char *second=nullptr) {
+    XmodHud::Rect frame;
+    if(!LegacyMeter()||!XmodHud::BeginComponentFrame(id,frame))return false;
+    const auto &p=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    fontInfo_t *font=&cgs.media.legacyHudFont;
+    if(second && p.placement.legacyFrame){
+        DrawFrameLines(frame,va("%s\n%s",first,second),.19f,colorWhite,font);
+        return true;
+    }
+    const char *lines[]={first,second};
+    const int count=second?2:1;
+    float scale=.19f*p.scale;
+    const float maxWidth=max(CG_Text_Width_Ext(first,scale,0,font),
+                             second?CG_Text_Width_Ext(second,scale,0,font):0);
+    const float height=max(1,CG_Text_Height_Ext("Ag",scale,0,font));
+    const float fullHeight=height+(count-1)*(height+2.f*p.scale);
+    // Keep a narrow user frame or an unusually long value inside the box.
+    scale*=min(1.f,min(frame.w/max(1.f,maxWidth),frame.h/fullHeight));
+    const float glyphHeight=max(1,CG_Text_Height_Ext("A",scale,0,font));
+    const float advance=CG_Text_Height_Ext("Ag",scale,0,font)+2.f*scale/.19f;
+    const float baseline=(frame.h+glyphHeight-(count-1)*advance)*.5f;
+    const float widest=max(CG_Text_Width_Ext(first,scale,0,font),
+                           second?CG_Text_Width_Ext(second,scale,0,font):0);
+    for(int i=0;i<count;++i){
+        const float width=CG_Text_Width_Ext(lines[i],scale,0,font);
+        const float padding=max(0.f,min((frame.w-width)*.5f,CG_Text_Width_Ext("A",scale,0,font)*.5f));
+        const float x=p.alignment==0?padding:p.alignment==2?frame.w-width-padding:
+                      (frame.w-(p.alignment==3?widest:width))*.5f;
+        CG_Text_Paint_Ext(x,baseline+i*advance,scale,scale,colorWhite,lines[i],0,0,0,font);
+    }
+    return true;
+}
+
 static float CG_DrawFPS(float y) {
     XmodHud::ComponentScope hudScope("fps");
     const bool suffix=(WidgetStyle("fps",1)&1)!=0;
     const char* text = hudFpsValue < 0 ? (suffix?"-- FPS":"--") : va(suffix?"%i FPS":"%i", hudFpsValue);
+    if(DrawLegacyMeter("fps",hudFpsValue<0?"estimating":text))return y+16;
     const int width = CG_Text_Width_Ext(text, .19f, 0, &cgs.media.roundStatsFont);
     vec4_t background, border;
     vec4_t color = { .625f, .625f, .6f, 1.f };
@@ -818,12 +942,13 @@ static float CG_DrawPing( float y ) {
     const int now = trap_Milliseconds();
     if (updated < 0 || now < updated || (long long)now - updated >= HUD_METER_INTERVAL ||
         subject != cg.snap->ps.clientNum) {
-        shownPing = cg.snap->ping;
+        shownPing = min(999,cg.snap->ping);
         subject = cg.snap->ps.clientNum;
         updated = now;
     }
-    const int style=WidgetStyle("ping",-1);
+    const int style=WidgetStyle("ping",LegacyMeter()?1:-1);
     s = va(style<0?"%i ms":style&1?"Ping %i":"%i", shownPing);
+    if(DrawLegacyMeter("ping",s))return y+16;
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
 
 	const XmodHud::Rect box = XmodHud::MeasureComponent("ping", {UPPERRIGHT_X - w - 2, y, float(w + 5), 14.f});
@@ -881,23 +1006,29 @@ static float CG_DrawSpeed( float y ) {
 	const int mode = cg_drawSpeed.integer;
 	const float divisor = mode == 3 || mode == 4 ? SPEED_US_TO_KPH : mode == 5 || mode == 6 ? SPEED_US_TO_MPH : 1.f;
 	const char *unit = mode == 3 || mode == 4 ? "km/hr" : mode == 5 || mode == 6 ? "mi/hr" : "UPS";
-    const int style=WidgetStyle("speed",mode==2||mode==4||mode==6?3:2);
-    if(!(style&2)){
-        s=va(style&1?"%.1f (max %.1f)":"%.1f",cg.lastSpeed/divisor,shownMaximum/divisor);
-    }else if (style&1) {
-		s = va("%.1f %s (max %.1f)", cg.lastSpeed / divisor, unit, shownMaximum / divisor);
-	} else {
-		s = va("%.1f %s", cg.lastSpeed / divisor, unit);
-	}
-
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
-
-	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
-	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
-
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.roundStatsFont );
-
-	return y + 12 + 4;
+    const int style=WidgetStyle("speed",LegacyMeter()?2:-1);
+    // Keep the original one-line Xmod meter until a layout sets its own flags.
+    const bool stock=style<0;
+    const bool maximum=stock ? mode==2||mode==4||mode==6 : (style&1)!=0;
+    const char *line2=nullptr;
+    if(stock){
+        s=maximum ? va("%.1f %s (max %.1f)",cg.lastSpeed/divisor,unit,shownMaximum/divisor)
+                  : va("%.1f %s",cg.lastSpeed/divisor,unit);
+    }else{
+        const char *suffix=mode==3||mode==4?"KPH":mode==5||mode==6?"MPH":"UPS";
+        s=(style&2)?va("%.1f %s",cg.lastSpeed/divisor,suffix):va("%.1f",cg.lastSpeed/divisor);
+        if(maximum)line2=va((style&2)?"%.1f MAX":"%.1f",shownMaximum/divisor);
+    }
+    if(DrawLegacyMeter("speed",s,line2))return y+(line2?28:16);
+    const int firstWidth=CG_Text_Width_Ext(s,.19f,0,&cgs.media.roundStatsFont);
+    const int lastWidth=line2?CG_Text_Width_Ext(line2,.19f,0,&cgs.media.roundStatsFont):0;
+    const float height=line2?26.f:14.f;
+    w=max(firstWidth,lastWidth);
+    CG_FillRect(UPPERRIGHT_X-w-2,y,w+5,height,timerBackground);
+    CG_DrawRect_FixedBorder(UPPERRIGHT_X-w-2,y,w+5,height,1,timerBorder);
+    CG_Text_Paint_Ext(UPPERRIGHT_X-firstWidth,y+11,.19f,.19f,color,s,0,0,0,&cgs.media.roundStatsFont);
+    if(line2)CG_Text_Paint_Ext(UPPERRIGHT_X-lastWidth,y+23,.19f,.19f,color,line2,0,0,0,&cgs.media.roundStatsFont);
+    return y+height+2;
 }
 
 /*
@@ -917,8 +1048,19 @@ static float CG_DrawClock( float y ) {
 	CG_GetHudBackgroundColor( timerBackground );
 	CG_GetHudBorderColor( timerBorder );
 
-	const int style=WidgetStyle("clock",cg_drawClock.integer==2?1:3);
+	const int style=WidgetStyle("clock",LegacyMeter()?0:cg_drawClock.integer==2?1:3);
     const char *format=style&2?(style&1?"%I:%M:%S%p":"%I:%M%p"):(style&1?"%H:%M:%S":"%H:%M");
+    if(!timestamp_s)return y;
+    if(LegacyMeter()){
+        const int hour=timestamp_s->tm_hour;
+        if(style&2){
+            const int h=hour%12?hour%12:12;
+            const char *suffix=hour<12?"AM":"PM";
+            if(style&1)Com_sprintf(s,sizeof(s),"%d:%02d:%02d %s",h,timestamp_s->tm_min,timestamp_s->tm_sec,suffix);
+            else Com_sprintf(s,sizeof(s),"%d:%02d %s",h,timestamp_s->tm_min,suffix);
+        }else strftime(s,sizeof(s),format,timestamp_s);
+        if(DrawLegacyMeter("clock",s))return y+16;
+    }
     strftime(s,sizeof(s),format,timestamp_s);
 
 	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
@@ -941,68 +1083,112 @@ CG_DrawTimer
 static bool InlineTimerField(const char *name) {
     const auto &hud=XmodHud::ActiveProfile();
     const auto &field=hud.items[XmodHud::FindComponent(name)];
-    return field.visible && !field.positioned && field.style<0 && !field.tint &&
+    return field.visible && !field.positioned && field.style<0 && !field.tint && !field.hideWhen &&
            field.scale==1 && field.shadow<0 && field.background<0 && field.border<0 &&
-           hud.items[XmodHud::FindComponent("timer")].visible && cgs.gamestate==GS_PLAYING;
+           hud.items[XmodHud::FindComponent("timer")].visible;
 }
-static float CG_DrawTimer( float y ) {
-    XmodHud::ComponentScope hudScope("timer");
-	if (cgs.gamestate != GS_PLAYING)
-		return y;
+extern vmCvar_t cg_reinforceWarningTime, cg_reinforceWarningAudio;
 
-	const float limit = cgs.gametype == GT_WOLF_TDM && !(cgs.tdmFlags & 16) ? 0.f : cgs.timelimit;
-	char		*s;
-	int			w;
-	int			mins, seconds, tens;
-	int			msec;
-	const char*	rt;
-	vec4_t		color =				{ 0.625f,	0.625f,	0.6f,	1.0f	};
-	vec4_t		timerBackground;
-	vec4_t		timerBorder;
-	CG_GetHudBackgroundColor( timerBackground );
-	CG_GetHudBorderColor( timerBorder );
+static bool HudWarmup() {
+    return cgs.gamestate==GS_WARMUP || cgs.gamestate==GS_WARMUP_COUNTDOWN;
+}
 
-	// CHRUKER: b018 - Respawn timer shouldn't be shown in spectator mode
-	rt = (InlineTimerField("reinforcement") && cgs.gametype != GT_WOLF_LMS && cgs.gametype != GT_WOLF_DM && (cgs.clientinfo[cg.clientNum].team != TEAM_SPECTATOR || cg.snap->ps.pm_flags & PMF_FOLLOW) && cg_drawReinforcementTime.integer > 0) ?
-							va("^F%d%s", CG_CalculateReinfTime( qfalse ), ((limit <= 0.0f) ? "" : " ")) : "";
+static int WavePeriod(int team) {
+    return team==TEAM_AXIS ? cg_redlimbotime.integer :
+           team==TEAM_ALLIES ? cg_bluelimbotime.integer : 0;
+}
 
-	msec = int( limit * 60.f * 1000.f ) - ( cg.time - cgs.levelStartTime );
+static float WaveSeconds(int team,int lead=0) {
+    const int period=WavePeriod(team);
+    if(period<=0 || cgs.gametype==GT_WOLF_DM)return 0.f;
+    const long long elapsed=(long long)cg.time-cgs.levelStartTime+cgs.aReinfOffset[team]+lead;
+    const int phase=int((elapsed%period+period)%period);
+    return 1.f+(period-phase)*.001f;
+}
 
-	seconds = msec / 1000;
-	mins = seconds / 60;
-	seconds -= mins * 60;
-	tens = seconds / 10;
-	seconds -= tens * 10;
+static bool HudWarmupTitle() {
+    return HudWarmup() && sinf(cg.time/float(BLINK_DIVISOR))>=0.f;
+}
 
-	if (msec < 0 && limit > 0.0f) {
-		s = va( "^N0:00" );
-		color[3] = fabs(sin(cg.time * 0.002));
-	} else {
-		if(limit <= 0.0f) {
-			s = va( "%s", rt);
-		} else {
-			s = va( "%s^*%i:%i%i", rt, mins, tens, seconds);
-		}
+// Both the combined clock and detached fields must use the same phase.
+// The enemy timer is manually anchored for players, live for shoutcasters.
+static int HudSpawnSeconds(bool enemy) {
+    if(cg_paused.integer || cgs.gametype==GT_WOLF_DM || cgs.gametype==GT_WOLF_LMS)return 0;
+    const auto &viewer=cgs.clientinfo[cg.clientNum];
+    const int team=cgs.clientinfo[cg.snap->ps.clientNum].team;
+    const int other=team==TEAM_AXIS?TEAM_ALLIES:TEAM_AXIS;
+    if(HudWarmup())return HudWarmupTitle()?0:WavePeriod(enemy?other:team==TEAM_AXIS?TEAM_AXIS:TEAM_ALLIES)/1000;
+    if(cgs.gamestate!=GS_PLAYING)return 0;
+    if(viewer.shoutcaster)return int(WaveSeconds(enemy?TEAM_AXIS:TEAM_ALLIES));
+    if(viewer.team==TEAM_SPECTATOR && !(cg.snap->ps.pm_flags&PMF_FOLLOW))return 0;
+    if(!enemy)return int(WaveSeconds(team));
+    const int anchor=cg_spawnTimer_set.integer;
+    if(anchor<0 || anchor>cg.time)return 0;
+    const int period=cg_spawnTimer_period.integer>0 ? cg_spawnTimer_period.integer : WavePeriod(other)/1000;
+    return period>0 ? period-((cg.time-anchor)/1000)%period : 0;
+}
 
-		color[3] = 1.f;
-	}
+static bool HudWaveWarning(int seconds) {
+    const auto &viewer=cgs.clientinfo[cg.clientNum];
+    return seconds>0 && seconds<=cg_reinforceWarningTime.integer && cgs.gamestate==GS_PLAYING &&
+           !(cg.snap->ps.pm_flags&PMF_FOLLOW) && viewer.team!=TEAM_SPECTATOR && !viewer.shoutcaster;
+}
 
-    const int anchor = cg_spawnTimer_set.integer;
-    const int period = cg_spawnTimer_period.integer;
-    if (InlineTimerField("spawn_timer") && anchor >= 0 && cg.time >= anchor && period > 0 && period <= 60) {
-        const int remaining = period - (cg.time - anchor) / 1000 % period;
-        s = va("^1%d^7 %s", remaining, s);
+static void UpdateWaveWarning() {
+    static int previous=-1;
+    if(HudWarmup() && cg_spawnTimer_set.integer!=-1)trap_Cvar_Set("cg_spawnTimer_set","-1");
+    if(!cg_reinforceWarningAudio.integer || cg_paused.integer || cgs.gametype==GT_WOLF_LMS || !HudWaveWarning(1)){
+        previous=-1;
+        return;
     }
+    const int remaining=int(WaveSeconds(cgs.clientinfo[cg.clientNum].team,100));
+    if(remaining>0 && remaining==cg_reinforceWarningTime.integer && remaining!=previous)
+        trap_S_StartLocalSound(cgs.media.counterTickSound,CHAN_LOCAL_SOUND);
+    previous=remaining;
+}
 
-	if (!*s) return y;
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
-
-	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
-	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
-
-	CG_Text_Paint_Ext( UPPERRIGHT_X - w, y + 11, 0.19f, 0.19f, color, s, 0, 0, 0, &cgs.media.roundStatsFont );
-
-	return y + 12 + 4;
+static float CG_DrawTimer(float y) {
+    if(cg_paused.integer || (cgs.gamestate!=GS_PLAYING && !HudWarmup()))return y;
+    XmodHud::ComponentScope hudScope("timer");
+    const int flags=WidgetStyle("timer");
+    const bool legacy=LegacyMeter();
+    const bool title=HudWarmupTitle();
+    const float limit=cgs.gametype==GT_WOLF_TDM && !(cgs.tdmFlags&16)?0.f:cgs.timelimit;
+    vec4_t color={.625f,.625f,.6f,1.f},background,border;
+    CG_GetHudBackgroundColor(background);
+    CG_GetHudBorderColor(border);
+    char line[128]={};
+    if(!(flags&1) && !title){
+        // Legacy's Simple flag controls the inline times independently of
+        // the visibility or positioning of the standalone countdown widgets.
+        const int enemy=(legacy||InlineTimerField("spawn_timer"))?HudSpawnSeconds(true):0;
+        const int own=(legacy||(InlineTimerField("reinforcement")&&cg_drawReinforcementTime.integer))?HudSpawnSeconds(false):0;
+        if(enemy>0)Q_strcat(line,sizeof(line),va(flags&2?"^1%02d":"^1%d",enemy));
+        if(own>0){
+            const bool warn=(flags&4) && HudWaveWarning(own);
+            Q_strcat(line,sizeof(line),va(flags&2?"%s%s%02d":"%s%s%d",*line?" ":"",warn?"^3":legacy?"^$":"^F",own));
+        }
+    }
+    if(title)Q_strncpyz(line,CG_TranslateString("WARMUP"),sizeof(line));
+    else if(limit>0){
+        const int ms=int(limit*60000.f)-(cg.time-cgs.levelStartTime);
+        const int seconds=max(0,ms/1000);
+        if(ms<0)color[3]=fabsf(sinf(cg.time*.002f));
+        Q_strcat(line,sizeof(line),va(legacy||WidgetStyle("timer",-1)>=0?"%s^*%02d:%02d":"%s^*%d:%02d",
+                                     *line?" ":"",seconds/60,seconds%60));
+    }
+    if(!*line)return y;
+    const bool showRound=cgs.clientinfo[cg.clientNum].shoutcaster && cgs.gametype==GT_WOLF_STOPWATCH;
+    const char *round=showRound?va("%d/2",cgs.currentRound+1):"";
+    if(legacy&&DrawLegacyMeter("timer",line,showRound?round:nullptr))return y+(showRound?28:16);
+    const int w1=CG_Text_Width_Ext(line,.19f,0,&cgs.media.roundStatsFont);
+    const int w2=showRound?CG_Text_Width_Ext(round,.19f,0,&cgs.media.roundStatsFont):0;
+    const int width=max(w1,w2),height=showRound?26:14;
+    CG_FillRect(UPPERRIGHT_X-width-2,y,width+5,height,background);
+    CG_DrawRect_FixedBorder(UPPERRIGHT_X-width-2,y,width+5,height,1,border);
+    CG_Text_Paint_Ext(UPPERRIGHT_X-w1,y+11,.19f,.19f,color,line,0,0,0,&cgs.media.roundStatsFont);
+    if(showRound)CG_Text_Paint_Ext(UPPERRIGHT_X-w2,y+23,.19f,.19f,color,round,0,0,0,&cgs.media.roundStatsFont);
+    return y+height+2;
 }
 
 // START	xkan, 8/29/2002
@@ -1243,7 +1429,121 @@ static void CG_DrawUpperRight( void ) {
 CG_DrawTeamInfo
 =================
 */
-static void CG_DrawTeamInfo( void ) {
+// Break at a word boundary when possible. Keep color escapes intact across
+// visual rows without rewriting the chat history or the popup queue.
+int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,hudLine_t *lines,int capacity) {
+    int count=0;
+    char color=0;
+    while (*text && count<capacity) {
+        char *out=lines[count++].text;
+        int n=0;
+        if(color){out[n++]=Q_COLOR_ESCAPE;out[n++]=color;}
+        const char *start=text,*space=nullptr;
+        float used=0;
+        while (*text && *text!='\n' && n+(text-start)<int(sizeof(lines->text))-2) {
+            if(Q_IsColorString(text)){text+=2;continue;}
+            if(*text==' ')space=text;
+            const float dx=font->glyphs[(unsigned char)*text].xSkip*scale*font->glyphScale;
+            if(used>0 && used+dx>width){
+                if(space && space>start)text=space;
+                break;
+            }
+            used+=dx;
+            ++text;
+        }
+        for(const char *c=start;c<text;++c)if(Q_IsColorString(c))color=*++c;
+        memcpy(out+n,start,text-start);
+        out[n+(text-start)]=0;
+        if(*text=='\n')++text;
+        else while(*text==' ')++text;
+    }
+    return count;
+}
+
+// The square Competitor map intersects the edge of two readouts and the chat
+// at 4:3. Leave the authored anchors and custom layouts untouched. Restrict
+// just the text to the clear portion of the frame on the narrow viewport.
+static void ClearCompetitorMap(XmodHud::Rect &frame){
+    const auto &hud=XmodHud::ActiveProfile();
+    if(Q_stricmp(hud.name,"Xmod_Competitor"))return;
+    const int compass=XmodHud::FindComponent("compass");
+    XmodHud::Rect map,box;
+    if(!hud.items[compass].visible||!XmodHud::ResolvedRect(compass,map)||
+       !XmodHud::ResolvedRect(XmodHud::ActiveComponent(),box))return;
+    if(box.y>=map.y+map.h||box.y+box.h<=map.y)return;
+    const float left=map.x-box.x-1.f,right=left+map.w+2.f;
+    if(left>0 && left<frame.w)frame.w=left;
+    else if(right>0 && right<frame.w){frame.x+=right;frame.w-=right;}
+}
+
+// Read-only editor examples. Advancing the text does not enqueue chat,
+// reset fade timers or affect which live messages have been consumed.
+static const char *PreviewChat(int row,bool framed=false){
+    static const char *const lines[]={
+        "Allies: ^2Team ready","Axis: ^3Defend the command post!",
+        "Allies: ^2Escort the tank to the bank.","Axis: ^3Medic!"
+    };
+    static const char *const wrapped[]={
+        "Engineers are in position. Cover the path to the command post.",
+        "The west courtyard is clear.",
+        "Escort the tank down the main road, clear the barricade and keep the bridge open for reinforcements.",
+        "Medic needed at the bridge!"
+    };
+    const unsigned index=(row+(unsigned(cg.time)/1500)*2)&3;
+    return framed?wrapped[index]:lines[index];
+}
+
+static void DrawFramedChat(const XmodHud::Properties &p,XmodHud::Rect r,int height,int hold,int fade,bool preview=false) {
+    if(!preview)ClearCompetitorMap(r);
+    struct ChatRow { hudLine_t line; int slot; bool first; float alpha; };
+    ChatRow rows[TEAMCHAT_HEIGHT];
+    auto *font=p.placement.legacyFrame?&cgs.media.legacyHudMono:&cgs.media.limboFont2;
+    const float scale=.2f*p.scale;
+    const float icon=(p.iconSize?p.iconSize:12)*p.scale;
+    const float pad=p.plainIcons||(p.style>=0&&(p.style&1))?0:icon+4*p.scale;
+    const float step=max(1.f,max(CG_Text_Height_Ext("A",scale,0,font)*1.75f,pad?icon*2/3:0.f));
+    const int limit=min(int(r.h/step),p.rows?min(p.rows,height):height);
+    if(limit<=0 || r.w<=pad)return;
+    int count=0;
+    float widest=0;
+    const int first=preview?0:cgs.teamLastChatPos;
+    const int end=preview?height:cgs.teamChatPos;
+    for(int i=end-1;i>=first && count<limit;--i){
+        const int slot=i%height;
+        const int age=preview?0:cg.time-cgs.teamChatMsgTimes[slot];
+        if(age>hold+fade)continue;
+        const float alpha=Com_Clamp(0,1,1.f-(age-hold)/float(max(1,fade)));
+        hudLine_t lines[TEAMCHAT_HEIGHT];
+        const char *text=preview?PreviewChat(slot,true):cgs.teamChatMsgs[slot];
+        const int n=CG_WrapHudText(text,r.w-pad,scale,font,lines,limit);
+        for(int k=0;k<n && count<limit;++k){
+            const int j=p.newestFirst?k:n-1-k;
+            rows[count++]={lines[j],slot,j==0,alpha};
+            widest=max(widest,float(CG_Text_Width_Ext(lines[j].text,scale,0,font)));
+        }
+    }
+    const float align=p.alignment==2?1.f:p.alignment>0?.5f:0.f;
+    const float left=max(0.f,r.w-pad-widest)*align;
+    for(int i=0;i<count;++i){
+        const auto &row=rows[i];
+        const auto team=preview?(cg.snap->ps.persistant[PERS_TEAM]==TEAM_AXIS?TEAM_AXIS:TEAM_ALLIES):cgs.teamChatMsgTeams[row.slot];
+        const auto flag=preview?(team==TEAM_AXIS?cgs.media.axisFlag:cgs.media.alliedFlag):cgs.teamChatMsgIcons[row.slot];
+        const float y=p.newestFirst?(i+1)*step:r.h-i*step;
+        vec4_t color;
+        Vector4Set(color,team==TEAM_AXIS,team!=TEAM_AXIS&&team!=TEAM_ALLIES,team==TEAM_ALLIES,p.backgroundColor[3]*row.alpha);
+        trap_R_SetColor(color);
+        CG_DrawPic(left+pad,y-step,min(r.w-pad-left,widest+2),step,cgs.media.teamStatusBar);
+        Vector4Set(color,1,1,1,row.alpha);
+        trap_R_SetColor(color);
+        if(pad && row.first && flag>=0)
+            CG_DrawPic(left,y-icon*2/3,icon,icon*2/3,flag);
+        CG_Text_Paint_Ext(left+pad,y-p.scale,scale,scale,color,row.line.text,0,0,0,font);
+    }
+    trap_R_SetColor(NULL);
+}
+
+static void CG_DrawTeamInfo(bool preview=false) {
+    if(!preview && XmodHud::EditorSamples())return;
     XmodHud::ComponentScope hudScope("chat");
 	int i;
 	vec4_t		hcolor;
@@ -1255,37 +1555,47 @@ static void CG_DrawTeamInfo( void ) {
 
 	int chatWidth = (int)Ccg_WideX(SCREEN_WIDTH) - CHATLOC_X - 100 + 10;
 
-	if( cg_teamChatHeight.integer < TEAMCHAT_HEIGHT ) {
+	if( !preview && cg_teamChatHeight.integer < TEAMCHAT_HEIGHT ) {
 		chatHeight = cg_teamChatHeight.integer;
 	} else {
 		chatHeight = TEAMCHAT_HEIGHT;
 	}
 
-	if( chatHeight <= 0 || cg_teamChatTime.integer <= 0 ) {
+	if( !preview && (chatHeight <= 0 || cg_teamChatTime.integer <= 0) ) {
 		return; // disabled
 	}
 
-	if( cgs.teamLastChatPos != cgs.teamChatPos ) {
-		if( cg.time - cgs.teamChatMsgTimes[cgs.teamLastChatPos % chatHeight] > cg_teamChatTime.integer ) {
+	const float flagWidth=list.plainIcons||(list.style>=0&&(list.style&1))?0:icon;
+    const int hold=int((list.feedTime+list.feedStay)*1000);
+    const int fade=list.feedFade>0?int(list.feedFade*1000):(hold?0:cg_teamChatTime.integer);
+    if( preview || cgs.teamLastChatPos != cgs.teamChatPos ) {
+		if( !preview && cg.time - cgs.teamChatMsgTimes[cgs.teamLastChatPos % chatHeight] > hold+fade ) {
 			cgs.teamLastChatPos++;
 		}
 
-		const int first=list.rows?max(cgs.teamLastChatPos,cgs.teamChatPos-list.rows):cgs.teamLastChatPos;
-        for( i = cgs.teamChatPos - 1; i >= first; i-- ) {
-			alphapercent = 1.0f - (cg.time - cgs.teamChatMsgTimes[i % chatHeight]) / (float)(cg_teamChatTime.integer);
+        XmodHud::Rect frame;
+        if(XmodHud::BeginComponentFrame("chat",frame)){
+            DrawFramedChat(list,frame,chatHeight,hold,fade,preview);
+            return;
+        }
+        const int end=preview?chatHeight:cgs.teamChatPos;
+        const int start=preview?0:cgs.teamLastChatPos;
+        const int first=list.rows?max(start,end-list.rows):start;
+        for( i = end - 1; i >= first; i-- ) {
+			alphapercent = preview?1.f:1.f-(cg.time-cgs.teamChatMsgTimes[i%chatHeight]-hold)/float(max(1,fade));
 			if( alphapercent > 1.0f ) {
 				alphapercent = 1.0f;
 			} else if( alphapercent < 0.f ) {
 				alphapercent = 0.f;
 			}
 
-			const char *message = cgs.teamChatMsgs[i % chatHeight];
-			const int row=list.newestFirst?i-first+1:cgs.teamChatPos-i;
+			const char *message = preview?PreviewChat(i):cgs.teamChatMsgs[i % chatHeight];
+			const int row=list.newestFirst?i-first+1:end-i;
             const float top=CHATLOC_Y-row*lineHeight;
 			float textScale = .2f;
 			if (cg_uiStyle.integer) {
 				const float ink = CG_Text_Width_Ext(message, textScale, 0, &cgs.media.limboFont2);
-				const float width = min(float(chatWidth), ink + icon + 10.f);
+				const float width = min(float(chatWidth), ink + flagWidth + 10.f);
 				vec4_t surface, edge;
 				CG_GetHudBackgroundColor(surface);
 				CG_GetHudBorderColor(edge);
@@ -1293,7 +1603,7 @@ static void CG_DrawTeamInfo( void ) {
 				edge[3] *= alphapercent;
 				CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
 				CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
-				if (ink > width - icon - 8) textScale *= (width - icon - 8) / ink;
+				if (ink > width - flagWidth - 8) textScale *= (width - flagWidth - 8) / ink;
 			} else {
 				const int team = cg.snap->ps.persistant[PERS_TEAM];
 				Vector4Set(hcolor, team == TEAM_AXIS, team != TEAM_AXIS && team != TEAM_ALLIES,
@@ -1306,13 +1616,19 @@ static void CG_DrawTeamInfo( void ) {
 			trap_R_SetColor( hcolor );
 
             // Jaybird - team flags/icons
-            if (!list.plainIcons && cgs.teamChatMsgIcons[i % chatHeight] >= 0) {
-                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), top+1, icon, icon*.8f, cgs.teamChatMsgIcons[i % chatHeight]);
+
+            const auto flag=preview?(i%2?cgs.media.axisFlag:cgs.media.alliedFlag):cgs.teamChatMsgIcons[i % chatHeight];
+            if (flagWidth && flag >= 0) {
+                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), top+1, icon, icon*.8f, flag);
             }
 
-			CG_Text_Paint_Ext( CHATLOC_TEXT_X + (list.plainIcons?0:icon), top+lineHeight-1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
+			CG_Text_Paint_Ext( CHATLOC_TEXT_X + flagWidth, top+lineHeight-1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
 		}
 	}
+}
+
+void CG_DrawChatSample(){
+    if(XmodHud::IsSamplePass())CG_DrawTeamInfo(true);
 }
 
 const char* CG_PickupItemText( int item ) {
@@ -1488,11 +1804,30 @@ static void CG_DrawDisconnect( void ) {
 
 	// also add text in center of screen
 	s = CG_TranslateString( "Connection Interrupted" ); // bk 010215 - FIXME
+    XmodHud::Rect frame,position;
+    const int active=XmodHud::ActiveComponent();
+    if(LegacyMeter()&&XmodHud::ResolvedRect(active,position)&&XmodHud::BeginComponentFrame("disconnect",frame)){
+        if(cg.intermissionStarted)return;
+        if(!(XmodHud::Options("disconnect")&1)){
+            // The warning stays at screen centre even if the icon is moved.
+            const float scale=.35f*XmodHud::ActiveProfile().items[active].scale;
+            auto *font=&cgs.media.legacyHudMono;
+            const float left=(Ccg_WideX(SCREEN_WIDTH)-CG_Text_Width_Ext(s,scale,0,font))*.5f;
+            CG_Text_Paint_Ext(left-position.x,100-position.y,scale,scale,colorWhite,s,0,0,0,font);
+        }
+        if(!((cg.time>>9)&1)){
+            trap_R_SetColor(NULL);
+            CG_DrawPic(0,0,frame.w,frame.h,cgs.media.disconnectIcon);
+        }
+        return;
+    }
 	w = CG_DrawStrlen( s ) * BIGCHAR_WIDTH;
+    if(!(XmodHud::Options("disconnect")&1)){
     if (cg_uiStyle.integer)
         CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 100, s, .28f, colorWhite, qfalse, true);
     else
         CG_DrawBigString((Ccg_WideX(SCREEN_WIDTH)/2)-w/2, 100, s, 1.f);
+    }
 
 	// blink the icon
 	if ( ( cg.time >> 9 ) & 1 ) {
@@ -1529,14 +1864,18 @@ static void CG_DrawLagometer( void ) {
 	CG_GetHudBorderColor( colorBD );
 
 	if ( !cg_lagometer.integer || cgs.localServer ) {
-		CG_DrawDisconnect();
 		return;
 	}
 
 	//
 	// draw the graph
 	//
-	const rectDef_t graph = CG_RightLagometerRect();
+	rectDef_t graph = CG_RightLagometerRect();
+    XmodHud::Rect frame;
+    const auto &meter=XmodHud::ActiveProfile().items[XmodHud::FindComponent("lagometer")];
+    if(XmodHud::BeginComponentFrame("lagometer",frame)){
+        graph.x=graph.y=0;graph.w=frame.w;graph.h=frame.h;
+    }else XmodHud::SetCaptureHint("lagometer",{graph.x,graph.y,graph.w,graph.h});
     x = graph.x;
     y = graph.y;
 
@@ -1643,9 +1982,7 @@ static void CG_DrawLagometer( void ) {
 		CG_Text_Paint_Ext(x + 2, y + 10, .16f, .16f, colorWhite, "snc", 0, 0, 0, &cgs.media.roundStatsFont);
 	}
 
-	CG_DrawDisconnect();
-
-    // add snapshots/s in top-right corner of meter
+    // Keep graph and snapshots in one capture. A nested component flushes it.
     {
         const int avg = int(stats::snapshot.avg() + 0.5f);
 
@@ -1661,6 +1998,12 @@ static void CG_DrawLagometer( void ) {
         oss << avg;
         const string s = oss.str();
 
+        if(meter.placement.legacyFrame){
+            const float size=.19f*meter.scale;
+            CG_Text_Paint_Centred_Ext(x+graph.w*.5f,y+graph.h*.2f,size,size,
+                color==&colorGreen?colorWhite:*color,s.c_str(),0,0,0,&cgs.media.legacyHudFont);
+            return;
+        }
         const float textScale = .14f;
         const float textWidth = CG_Text_Width_Ext(s.c_str(), textScale, 0, &cgs.media.roundStatsFont);
         CG_Text_Paint_Ext(x + graph.w - textWidth - 2, y + 8, textScale, textScale, *color,
@@ -1671,17 +2014,31 @@ static void CG_DrawLagometer( void ) {
 
 void CG_DrawLivesLeft( void ) {
     XmodHud::ComponentScope hudScope("lives");
-	if( cg_gameType.integer == GT_WOLF_LMS ) {
+	const bool preview=XmodHud::IsSamplePass();
+    if( !preview && cg_gameType.integer == GT_WOLF_LMS ) {
 		return;
 	}
 
-	if( cg.snap->ps.persistant[PERS_RESPAWNS_LEFT] < 0 ) {
+    const int lives=preview?7:cg.snap->ps.persistant[PERS_RESPAWNS_LEFT];
+    if( lives < 0 ) {
 		return;
 	}
 
+    XmodHud::Rect frame;
+    if (XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()].placement.legacyFrame &&
+        XmodHud::BeginComponentFrame("lives", frame)) {
+        if (!preview && cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) return;
+        CG_DrawPic(frame.x, frame.y, frame.w, frame.h, cg.snap->ps.persistant[PERS_TEAM] == TEAM_ALLIES ?
+                   cgs.media.hudAlliedHelmet : cgs.media.hudAxisHelmet);
+        // Keep the number next to the helmet as Legacy does. It is not part
+        // of the measured frame and should not shrink the helmet at 10 lives.
+        CG_DrawField(int(frame.x + frame.w - 4), int(frame.y), 3,
+                     lives, 14, 20, qtrue, qtrue);
+        return;
+    }
 	CG_DrawPic( 4, 360, 48, 24, cg.snap->ps.persistant[PERS_TEAM] == TEAM_ALLIES ? cgs.media.hudAlliedHelmet : cgs.media.hudAxisHelmet );
 
-	CG_DrawField( 44, 360, 3, cg.snap->ps.persistant[PERS_RESPAWNS_LEFT], 14, 20, qtrue, qtrue );
+	CG_DrawField( 44, 360, 3, lives, 14, 20, qtrue, qtrue );
 }
 
 /*
@@ -1873,12 +2230,10 @@ CG_SetKillNotification
 Set kill notification message when player kills someone
 ==============
 */
-void CG_SetKillNotification( const char *victimName, qboolean isRevenge ) {
-	if ( isRevenge ) {
-		Com_sprintf( cg.killNotifyText, sizeof(cg.killNotifyText), "^1Revenge^7: You killed %s^7", victimName );
-	} else {
-		Com_sprintf( cg.killNotifyText, sizeof(cg.killNotifyText), "You killed %s^7", victimName );
-	}
+void CG_SetKillNotification( const char *victimName, qboolean isRevenge, bool knifePoison ) {
+	Com_sprintf(cg.killNotifyText, sizeof(cg.killNotifyText), "%sYou killed %s^7%s",
+	            isRevenge ? "^1Revenge^7: " : "", victimName,
+	            knifePoison ? " with a poisoned throwing knife" : "");
 	cg.killNotifyTime = cg.time;
 	cg.killNotifyIsRevenge = isRevenge;
 }
@@ -1889,7 +2244,7 @@ CG_SetDeathNotification
 Set death notification message when player is killed
 ==============
 */
-void CG_SetDeathNotification( const char *killerName, qboolean wasRevenged, int attackerHP ) {
+void CG_SetDeathNotification( const char *killerName, qboolean wasRevenged, int attackerHP, bool knifePoison ) {
 	const char *hpColor;
 	if ( attackerHP > 100 ) {
 		hpColor = "^2";  // green
@@ -1899,11 +2254,9 @@ void CG_SetDeathNotification( const char *killerName, qboolean wasRevenged, int 
 		hpColor = "^1";  // red
 	}
 
-	if ( wasRevenged ) {
-		Com_sprintf( cg.deathNotifyText, sizeof(cg.deathNotifyText), "^1Revenged^7 by %s^7 / %s%d^7HP left", killerName, hpColor, attackerHP );
-	} else {
-		Com_sprintf( cg.deathNotifyText, sizeof(cg.deathNotifyText), "Killed by %s^7 / %s%d^7HP left", killerName, hpColor, attackerHP );
-	}
+	Com_sprintf(cg.deathNotifyText, sizeof(cg.deathNotifyText), "%s %s^7%s / %s%d^7HP left",
+	            wasRevenged ? "^1Revenged^7 by" : "Killed by", killerName,
+	            knifePoison ? "'s poisoned throwing knife" : "", hpColor, attackerHP);
 	cg.deathNotifyTime = cg.time;
 	cg.deathNotifyIsRevenged = wasRevenged;
 }
@@ -1926,6 +2279,10 @@ Jaybird
 The following 3 functions are derived from their CP counterparts
 ==============
 */
+static bool LegacyBanner(){
+    return XmodHud::ActiveProfile().items[XmodHud::FindComponent("banner")].placement.legacyFrame;
+}
+
 void CG_BPrint( const char *str, int y, int charWidth ) {
 	char	*s;
 	int		i, len;						// NERVE - SMF
@@ -1940,7 +2297,7 @@ void CG_BPrint( const char *str, int y, int charWidth ) {
 	cg.bPrintPriority = priority;	// NERVE - SMF
 
 	// NERVE - SMF - turn spaces into newlines, if we've run over the linewidth
-	len = strlen( cg.bPrint );
+	len = LegacyBanner()?0:strlen( cg.bPrint );
 	for ( i = 0; i < len; i++ ) {
 
 		// NOTE: subtract a few chars here so long words still get displayed properly
@@ -1988,7 +2345,7 @@ void CG_PriorityBPrint( const char *str, int y, int charWidth, int priority ) {
 	cg.bPrintPriority = priority;	// NERVE - SMF
 
 	// NERVE - SMF - turn spaces into newlines, if we've run over the linewidth
-	len = strlen( cg.bPrint );
+	len = LegacyBanner()?0:strlen( cg.bPrint );
 	for ( i = 0; i < len; i++ ) {
 
 		// NOTE: subtract a few chars here so long words still get displayed properly
@@ -2020,8 +2377,21 @@ void CG_PriorityBPrint( const char *str, int y, int charWidth, int priority ) {
 CG_DrawBCenterString
 ===================
 */
+static void DrawLegacyBanner(const XmodHud::Rect &frame,const char *message,vec4_t color) {
+    auto *font=&cgs.media.legacyHudMono;
+    const auto &p=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    hudLine_t lines[12];
+    const int n=CG_WrapHudText(message,frame.w,.23f*p.scale,font,lines,12);
+    char text[MAX_STRING_CHARS]={};
+    for(int i=0;i<n;++i){
+        if(i)Q_strcat(text,sizeof(text),"\n");
+        Q_strcat(text,sizeof(text),lines[i].text);
+    }
+    DrawFrameLines(frame,text,.23f,color,font);
+}
+
+extern vmCvar_t cg_bannerTime;
 static void CG_DrawBCenterString( void ) {
-    XmodHud::ComponentScope hudScope("priority_center");
 	char	*start;
 	int		l;
 	int		x, y, w;
@@ -2031,13 +2401,22 @@ static void CG_DrawBCenterString( void ) {
 		return;
 	}
 
-	color = CG_FadeColor( cg.bPrintTime, int( 1000 * cg_centertime.value ));
+    const bool legacy=LegacyBanner();
+    const int duration=legacy?cg_bannerTime.integer:int(1000*cg_centertime.value);
+    color=duration>0?CG_FadeColor(cg.bPrintTime,duration):nullptr;
 	if ( !color ) {
 		cg.bPrintTime = 0;
 		cg.bPrintPriority = 0;
 		return;
 	}
 
+    XmodHud::ComponentScope hudScope(legacy?"banner":"priority_center");
+    if(legacy){
+        XmodHud::Rect frame;
+        if(!XmodHud::BeginComponentFrame("banner",frame))return;
+        DrawLegacyBanner(frame,cg.bPrint,color);
+        return;
+    }
 	trap_R_SetColor( color );
 
 	start = cg.bPrint;
@@ -2202,6 +2581,7 @@ static void CG_DrawCenterString( void ) {
 		return;
 	}
 
+    if(DrawFrameText("center",cg.centerPrint,.22f,color))return;
 	trap_R_SetColor( color );
 
 	start = cg.centerPrint;
@@ -2797,7 +3177,8 @@ static void CG_DrawCrosshair(void) {
 		return;
 
 	// set color based on health
-	if ( cg_crosshairHealth.integer ) {
+	const int crossFlags=WidgetStyle("crosshair", XmodHud::StyleDefault("crosshair"));
+    if(crossFlags&4){
 		vec4_t		hcolor;
 
 		CG_ColorForHealth( hcolor );
@@ -2809,7 +3190,7 @@ static void CG_DrawCrosshair(void) {
 	w = h = cg_crosshairSize.value;
 
 	// RF, crosshair size represents aim spread
-	f = (float)((cg_crosshairPulse.integer == 0) ? 0 : cg.snap->ps.aimSpreadScale / 255.0);
+	f = (float)((!(crossFlags&1)) ? 0 : cg.snap->ps.aimSpreadScale / 255.0);
 	w *= ( 1 + f*2.0 ) * BG_WeaponScriptStanceSpread(&cg.snap->ps);
 	h *= ( 1 + f*2.0 ) * BG_WeaponScriptStanceSpread(&cg.snap->ps);
 	
@@ -2819,20 +3200,25 @@ static void CG_DrawCrosshair(void) {
 
 	hShader = cgs.media.crosshairShader[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ];
 
-	trap_R_DrawStretchPic( x + 0.5 * (cg.refdef_current->width - w), y + 0.5 * (cg.refdef_current->height - h), w, h, 0, 0, 1, 1, hShader );
+	if (!(crossFlags & 16)) {
+		trap_R_DrawStretchPic( x + 0.5 * (cg.refdef_current->width - w), y + 0.5 * (cg.refdef_current->height - h), w, h, 0, 0, 1, 1, hShader );
+	}
 
-	if ( cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] ) {
-		w = h = cg_crosshairSize.value;
+	if ( !(crossFlags & 32) && cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] ) {
+        w=h=cg_crosshairSize.value*((crossFlags&2)?1.f+2.f*cg.snap->ps.aimSpreadScale/255.f:1.f);
 		x = cg_crosshairX.integer;
 		y = cg_crosshairY.integer;
 		CG_AdjustFrom640( &x, &y, &w, &h );
 
-		if(cg_crosshairHealth.integer == 0) {
+		if(crossFlags&8){
+            vec4_t hp;CG_ColorForHealth(hp);trap_R_SetColor(hp);
+        }else{
 			trap_R_SetColor(cg.xhairColorAlt);
 		}
 
 		trap_R_DrawStretchPic( x + 0.5 * (cg.refdef_current->width - w), y + 0.5 * (cg.refdef_current->height - h), w, h, 0, 0, 1, 1, cg.crosshairShaderAlt[ cg_drawCrosshair.integer % NUM_CROSSHAIRS ] );
 	}
+	trap_R_SetColor(NULL);
 }
 
 static void CG_DrawNoShootIcon( void ) {
@@ -3138,7 +3524,9 @@ static void CG_DrawCrosshairNames( void ) {
     // Killer viewlock
     if (cg.snap->ps.stats[STAT_HEALTH] <= 0 && !(cg.snap->ps.pm_flags & PMF_FOLLOW)) {
         if (!(cg.snap->ps.pm_flags & PMF_LIMBO)) {
-            if (cg.snap->ps.viewlocked == 7 && cgs.clientinfo[cg.snap->ps.viewlocked_entNum].team != cgs.clientinfo[cg.snap->ps.clientNum].team) {
+            if (cg.snap->ps.viewlocked == 7 && cg.snap->ps.viewlocked_entNum>=0 &&
+                cg.snap->ps.viewlocked_entNum<MAX_CLIENTS &&
+                cgs.clientinfo[cg.snap->ps.viewlocked_entNum].team != cgs.clientinfo[cg.snap->ps.clientNum].team) {
 
                 int clientNum = cg.snap->ps.viewlocked_entNum;
 
@@ -3178,7 +3566,7 @@ static void CG_DrawCrosshairNames( void ) {
 
                 // Set colors
 	            c[0] = 1.0f;
-	            c[1] = c[2] = barFrac;
+	            c[1] = c[2] = (WidgetStyle("crosshair_bar",7)&4)?barFrac:1.f;
 	            c[3] = 0.25 + barFrac * 0.5;
 	            Vector4Set( bgcolor, 1.f, 1.f, 1.f, 0.25f );
 
@@ -3240,8 +3628,8 @@ static void CG_DrawCrosshairNames( void ) {
 			qboolean isSpectator = (qboolean)(playerTeam == TEAM_SPECTATOR);
 
 			// Show owner name for teammates and spectators
-			if ( isTeammate || isSpectator ) {
-				s = va("%s^7's dynamite", cgs.clientinfo[ownerClientNum].name);
+			if ((isTeammate||isSpectator)&&(WidgetStyle("crosshair_name",3)&2)&&ownerClientNum>=0&&ownerClientNum<MAX_CLIENTS) {
+                s = va("%s^7's dynamite", cgs.clientinfo[ownerClientNum].name);
 
 				CG_DrawCrosshairLabel(s, color);
 			}
@@ -3279,8 +3667,9 @@ static void CG_DrawCrosshairNames( void ) {
 		return;
 	}
 
+    if(cg.crosshairClientNum<0||cg.crosshairClientNum>=MAX_GENTITIES)return;
     // Non-players
-	if (cg.crosshairClientNum > MAX_CLIENTS) {
+	if (cg.crosshairClientNum >= MAX_CLIENTS) {
 
         // Only players and shoutcasters see this
         if (cgs.clientinfo[cg.snap->ps.clientNum].team == TEAM_SPECTATOR && !cgs.clientinfo[cg.snap->ps.clientNum].shoutcaster)
@@ -3416,11 +3805,13 @@ static void CG_DrawCrosshairNames( void ) {
 		    playerRank = cgs.clientinfo[cg.crosshairClientNum].team == TEAM_AXIS ? rankNames_Axis[cgs.clientinfo[cg.crosshairClientNum].rank] : rankNames_Allies[cgs.clientinfo[cg.crosshairClientNum].rank];
 
             // Construct the name string
-		    s = va( "[%s] %s %s", CG_TranslateString( playerClass ), playerRank, name );
+		    const int elements=WidgetStyle("crosshair_bar",7);
+            const char *prefix=(elements&1)?va("[%s] ",CG_TranslateString(playerClass)):"";
+            s=va("%s%s%s%s",prefix,(elements&2)?playerRank:"",(elements&2)?" ":"",name);
 
 
 		    // Draw the name and class
-		    CG_DrawCrosshairLabel(s, color);
+            CG_DrawCrosshairLabel(LegacyMeter()?name:s,color,(WidgetStyle("crosshair_name",3)&1)?qfalse:qtrue);
 
 		    // Set the health
 		    if( cg.crosshairClientNum == cg.snap->ps.identifyClient ) {
@@ -3477,7 +3868,7 @@ static void CG_DrawCrosshairNames( void ) {
 
     // Set colors
 	c[0] = 1.0f;
-	c[1] = c[2] = barFrac;
+	c[1] = c[2] = (WidgetStyle("crosshair_bar",7)&4)?barFrac:1.f;
 	c[3] = (0.25 + barFrac * 0.5) * color[3];
 	Vector4Set( bgcolor, 1.f, 1.f, 1.f, .25f * color[3] );
 
@@ -3499,8 +3890,24 @@ CG_DrawSpectator
 */
 static void drawHudHint(float x, float y, const char *text, vec4_t color,
                         int limit = 80, qboolean forceColor = qtrue, qboolean shadow = qtrue) {
-	if (!cg_uiStyle.integer) {
-		CG_DrawStringExt(int(x), int(y), text, color, forceColor, shadow, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, limit);
+	const bool vote=XmodHud::ActiveComponent()==XmodHud::FindComponent("vote");
+    const int style=vote?WidgetStyle("vote",5):0;
+    float open=1.f;
+    if(vote && !(style&4)){
+        static int since[9]={}, last[9]={}, keys[9]={};
+        const int row=max(0,min(8,int((214-y)/14)));
+        const int key=cgs.voteTime ^ cgs.invitationEndTime ^ cgs.applicationEndTime ^ cgs.complaintEndTime;
+        if(cg.time<last[row] || cg.time-last[row]>250 || keys[row]!=key)since[row]=cg.time;
+        last[row]=cg.time;keys[row]=key;
+        open=Com_Clamp(0.f,1.f,(cg.time-since[row])/180.f);
+        x+=18.f*(1-open)*(1-open);
+    }
+    if(vote && LegacyMeter()){
+        CG_DrawHudText(x,y,text,.22f,color,forceColor,false,limit,0,shadow);
+        return;
+    }
+    if (!cg_uiStyle.integer || (style&8)) {
+        CG_DrawStringExt(int(x), int(y), text, color, forceColor, shadow, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, limit);
 		return;
 	}
 	const float height = 12.f;
@@ -3510,7 +3917,7 @@ static void drawHudHint(float x, float y, const char *text, vec4_t color,
 	vec4_t back, edge;
 	CG_GetHudBackgroundColor(back);
 	CG_GetHudBorderColor(edge);
-	CG_FillRect(x - 3, y, width + 10, height, back);
+	CG_FillRect(x - 3, y, (width + 10)*open, height, back);
 	CG_FillRect(x - 3, y, 1, height, edge);
 	CG_Text_Paint_Ext(x + 2, y + 9, ink > maxWidth ? .21f * maxWidth / ink : .21f, .21f,
 	                  color, text, 0, 0, 0, &cgs.media.limboFont2);
@@ -3518,6 +3925,7 @@ static void drawHudHint(float x, float y, const char *text, vec4_t color,
 
 static void CG_DrawSpectator(void) {
     XmodHud::ComponentScope hudScope("spectator");
+    if(DrawFrameText("spectator",CG_TranslateString("SPECTATOR"),.35f,colorWhite))return;
     CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 440, CG_TranslateString("SPECTATOR"),
                    .20f, colorWhite, qfalse, true);
 }
@@ -3527,102 +3935,121 @@ static void CG_DrawSpectator(void) {
 CG_DrawVote
 =================
 */
+// Legacy renders the whole vote in one component frame. A preview supplies
+// its own question and counts without touching the live vote state.
+static bool DrawLegacyVote(int seconds,const char *question,int yes,int no,bool voted) {
+    if(!LegacyMeter())return false;
+    const auto &viewer=cgs.clientinfo[cg.clientNum];
+    char lines[MAX_STRING_CHARS],answer[256];
+    if(voted){
+        Com_sprintf(lines,sizeof(lines),CG_TranslateString("YOU VOTED ON: %s"),question);
+        Com_sprintf(answer,sizeof(answer),CG_TranslateString("Y:%i, N:%i"),yes,no);
+    }else{
+        Com_sprintf(lines,sizeof(lines),CG_TranslateString("VOTE(%i): %s"),seconds,question);
+        if(viewer.team==TEAM_AXIS || viewer.team==TEAM_ALLIES){
+            char forKey[32],againstKey[32];
+            Q_strncpyz(forKey,BindingFromName("vote yes"),sizeof(forKey));
+            Q_strncpyz(againstKey,BindingFromName("vote no"),sizeof(againstKey));
+            Com_sprintf(answer,sizeof(answer),CG_TranslateString("YES(%s):%i, NO(%s):%i"),forKey,yes,againstKey,no);
+        }else{
+            Com_sprintf(answer,sizeof(answer),CG_TranslateString("YES:%i, NO:%i"),yes,no);
+            Q_strcat(answer,sizeof(answer),"\n");
+            Q_strcat(answer,sizeof(answer),va(CG_TranslateString("Can't vote as %s"),
+                viewer.shoutcaster?"Shoutcaster":"Spectator"));
+        }
+    }
+    Q_strcat(lines,sizeof(lines),"\n^*");
+    Q_strcat(lines,sizeof(lines),answer);
+    return DrawFrameText("vote",lines,.22f,colorWhite);
+}
+
+bool CG_DrawVoteSample() {
+    if(!XmodHud::IsSamplePass())return false;
+    XmodHud::ComponentScope scope("vote");
+    return DrawLegacyVote(VOTE_TIME/1000,"Do you want cast a vote ?",0,0,false);
+}
+
 static void CG_DrawVote(void) {
     XmodHud::ComponentScope hudScope("vote");
-	char	*s;
-	char str1[32], str2[32];
-	vec4_t color = { .98f, .80f, .43f, 1.f };
-	int		sec;
+    const int voteFlags=WidgetStyle("vote",5);
+    const bool legacy=LegacyMeter();
+    // Legacy has one active prompt. Xmod can also display pending requests.
+    if(!legacy&&!(voteFlags&2)){
+        int slot=0;
+        auto pending=[&](bool enabled,int deadline,const char *label){
+            if(!enabled || deadline<=cg.time || !slot++)return;
+            vec4_t ink={.8f,.86f,.91f,1.f};
+            drawHudHint(8,200-14*(slot-1),va("%s  %ds",CG_TranslateString(label),(deadline-cg.time+999)/1000),ink);
+        };
+        pending((voteFlags&1)&&!cg.demoPlayback&&cg_complaintPopUp.integer>0&&cgs.complaintClient>=0,cgs.complaintEndTime,"Complaint");
+        pending(cgs.applicationClient>=0,cgs.applicationEndTime,"Fireteam application");
+        pending(cgs.propositionClient>=0,cgs.propositionEndTime,"Fireteam proposal");
+        pending(cgs.invitationClient>=0,cgs.invitationEndTime,"Fireteam invitation");
+        pending(cgs.autoFireteamNum==-1,cgs.autoFireteamEndTime,"Private fireteam");
+        pending(cgs.autoFireteamCreateNum==-1,cgs.autoFireteamCreateEndTime,"Create fireteam");
+        pending(cgs.autoFireteamJoinNum==-1,cgs.autoFireteamJoinEndTime,"Join fireteam");
+        pending(cgs.voteTime>0 && Q_stricmpn(cgs.voteString,"kick",4)!=0,cgs.voteTime+VOTE_TIME,"Vote");
+    }
+    vec4_t color = { .98f, .80f, .43f, 1.f };
+    const auto prompt=[&](const char *question){
+        char yes[32],no[32],lines[MAX_STRING_CHARS];
+        Q_strncpyz(lines,question,sizeof(lines));
+        Q_strncpyz(yes,BindingFromName("vote yes"),sizeof(yes));
+        Q_strncpyz(no,BindingFromName("vote no"),sizeof(no));
+        if(legacy){
+            Q_strcat(lines,sizeof(lines),"\n");
+            Q_strcat(lines,sizeof(lines),va(CG_TranslateString("Press '%s' for YES, or '%s' for NO"),yes,no));
+            DrawFrameText("vote",lines,.22f,colorWhite);
+        }else{
+            drawHudHint(8,200,lines,color);
+            drawHudHint(8,214,va(CG_TranslateString("Press '%s' for YES, or '%s' for No"),yes,no),color);
+        }
+    };
+    const auto reply=[&](const char *message,qboolean shadow=qtrue){
+        const char *text=CG_TranslateString(message);
+        if(!DrawFrameText("vote",text,.22f,colorWhite))drawHudHint(8,200,text,color,80,qtrue,shadow);
+    };
+    const auto client=[](int id){return id>=0&&id<MAX_CLIENTS;};
+    if((voteFlags&1)&&cgs.complaintEndTime>cg.time&&!cg.demoPlayback&&cg_complaintPopUp.integer>0&&client(cgs.complaintClient)){
+        const char *name=cgs.clientinfo[cgs.complaintClient].name;
+        if(legacy)prompt(va(CG_TranslateString("File complaint against ^7%s^* for %s?"),name,
+                            cgs.complaintClient==CG_LastAttacker()?"team-killing":"team-bleeding"));
+        else prompt(va(CG_TranslateString("File complaint against %s for team-killing?"),name));
+        return;
+    }
+    if(cgs.applicationEndTime>cg.time&&client(cgs.applicationClient)){
+        prompt(va(CG_TranslateString(legacy?"Accept ^7%s^*'s application to join your fireteam?":
+                                           "Accept %s's application to join your fireteam?"),cgs.clientinfo[cgs.applicationClient].name));
+        return;
+    }
+    if(cgs.propositionEndTime>cg.time&&client(cgs.propositionClient)&&client(cgs.propositionClient2)){
+        prompt(va(CG_TranslateString(legacy?"Accept ^7%s^*'s proposition to invite ^7%s^* to join your fireteam?":
+                                           "Accept %s's proposition to invite %s to join your fireteam?"),
+                  cgs.clientinfo[cgs.propositionClient2].name,cgs.clientinfo[cgs.propositionClient].name));
+        return;
+    }
+    if(cgs.invitationEndTime>cg.time&&client(cgs.invitationClient)){
+        prompt(va(CG_TranslateString(legacy?"Accept ^7%s^*'s invitation to join their fireteam?":
+                                           "Accept %s's invitation to join their fireteam?"),cgs.clientinfo[cgs.invitationClient].name));
+        return;
+    }
+    if(cgs.autoFireteamEndTime>cg.time&&cgs.autoFireteamNum==-1){
+        prompt(legacy?CG_TranslateString("Make Fireteam private?"):"Make Fireteam private?");
+        return;
+    }
+    if(cgs.autoFireteamCreateEndTime>cg.time&&cgs.autoFireteamCreateNum==-1){
+        prompt(legacy?CG_TranslateString("Create a Fireteam?"):"Create a Fireteam?");
+        return;
+    }
+    if(cgs.autoFireteamJoinEndTime>cg.time&&cgs.autoFireteamJoinNum==-1){
+        prompt(legacy?CG_TranslateString("Join a Fireteam?"):"Join a Fireteam?");
+        return;
+    }
 
-	if( cgs.complaintEndTime > cg.time && !cg.demoPlayback && cg_complaintPopUp.integer > 0 && cgs.complaintClient >= 0 ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = va( CG_TranslateString( "File complaint against %s for team-killing?" ), cgs.clientinfo[cgs.complaintClient].name);
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-
-	if( cgs.applicationEndTime > cg.time && cgs.applicationClient >= 0 ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = va( CG_TranslateString( "Accept %s's application to join your fireteam?" ), cgs.clientinfo[cgs.applicationClient].name);
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-
-	if( cgs.propositionEndTime > cg.time && cgs.propositionClient >= 0) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = va( CG_TranslateString( "Accept %s's proposition to invite %s to join your fireteam?" ), cgs.clientinfo[cgs.propositionClient2].name, cgs.clientinfo[cgs.propositionClient].name);
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-
-	if ( cgs.invitationEndTime > cg.time && cgs.invitationClient >= 0 ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = va( CG_TranslateString( "Accept %s's invitation to join their fireteam?" ), cgs.clientinfo[cgs.invitationClient].name);
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-
-	if ( cgs.autoFireteamEndTime > cg.time && cgs.autoFireteamNum == -1 ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = "Make Fireteam private?";
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-
-	if ( cgs.autoFireteamCreateEndTime > cg.time && cgs.autoFireteamCreateNum == -1 ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = "Create a Fireteam?";
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-	
-	if ( cgs.autoFireteamJoinEndTime > cg.time && cgs.autoFireteamJoinNum == -1 ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
-		s = "Join a Fireteam?";
-		drawHudHint(8, 200, s, color);
-
-		s = va( CG_TranslateString( "Press '%s' for YES, or '%s' for No" ), str1, str2 );
-		drawHudHint(8, 214, s, color);
-		return;
-	}
-	
-
+    char *s;
+    char str1[32],str2[32];
+    int sec;
 	if( cgs.voteTime ) {
-		Q_strncpyz( str1, BindingFromName( "vote yes" ), 32 );
-		Q_strncpyz( str2, BindingFromName( "vote no" ), 32 );
-
 		// play a talk beep whenever it is modified
 		if( cgs.voteModified ) {
 			cgs.voteModified = qfalse;
@@ -3654,7 +4081,10 @@ static void CG_DrawVote(void) {
 			}
 		}
 
-		if ( !(cg.snap->ps.eFlags & EF_VOTED) ) {
+        if(DrawLegacyVote(sec,cgs.voteString,cgs.voteYes,cgs.voteNo,(cg.snap->ps.eFlags&EF_VOTED)!=0))return;
+        Q_strncpyz(str1,BindingFromName("vote yes"),sizeof(str1));
+        Q_strncpyz(str2,BindingFromName("vote no"),sizeof(str2));
+        if ( !(cg.snap->ps.eFlags & EF_VOTED) ) {
 			s = va( CG_TranslateString( "VOTE(%i): %s" ), sec, cgs.voteString);
 			drawHudHint(8, 200, s, color);
 
@@ -3675,108 +4105,91 @@ static void CG_DrawVote(void) {
 		}
 	}
 
-	if( cgs.complaintEndTime > cg.time && !cg.demoPlayback && cg_complaintPopUp.integer > 0 && cgs.complaintClient < 0 ) {
+	if((voteFlags&1)&&cgs.complaintEndTime > cg.time && !cg.demoPlayback && cg_complaintPopUp.integer > 0 && cgs.complaintClient < 0 ) {
 		if( cgs.complaintClient == -1 ) {
-			s = "Your complaint has been filed";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your complaint has been filed");
 			return;
 		}
 		if( cgs.complaintClient == -2 ) {
-			s = "Complaint dismissed";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Complaint dismissed");
 			return;
 		}
 		if( cgs.complaintClient == -3 ) {
-			s = "Server Host cannot be complained against";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Server Host cannot be complained against");
 			return;
 		}
 		if( cgs.complaintClient == -4 ) {
-			s = "You were team-killed by the Server Host";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("You were team-killed by the Server Host");
 			return;
 		}
 		if( cgs.complaintClient == -5 ) {
-			s = "You were team-killed by a bot.";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("You were team-killed by a bot.");
 			return;
 		}
 	}
 
 	if( cgs.applicationEndTime > cg.time && cgs.applicationClient < 0 ) {
 		if( cgs.applicationClient == -1 ) {
-			s = "Your application has been submitted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your application has been submitted");
 			return;
 		}
 
 		if( cgs.applicationClient == -2 ) {
-			s = "Your application failed";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your application failed");
 			return;
 		}
 
 		if( cgs.applicationClient == -3 ) {
-			s = "Your application has been approved";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your application has been approved");
 			return;
 		}
 
 		if( cgs.applicationClient == -4 ) {
-			s = "Your application reply has been sent";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your application reply has been sent");
 			return;
 		}
 	}
 
 	if( cgs.propositionEndTime > cg.time && cgs.propositionClient < 0) {
 		if( cgs.propositionClient == -1 ) {
-			s = "Your proposition has been submitted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your proposition has been submitted");
 			return;
 		}
 
 		if( cgs.propositionClient == -2 ) {
-			s = "Your proposition was rejected";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your proposition was rejected");
 			return;
 		}
 
 		if( cgs.propositionClient == -3 ) {
-			s = "Your proposition was accepted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your proposition was accepted");
 			return;
 		}
 
 		if( cgs.propositionClient == -4 ) {
-			s = "Your proposition reply has been sent";
-			drawHudHint(8, 200, CG_TranslateString( s ), color);
+			reply("Your proposition reply has been sent");
 			return;
 		}
 	}
 
 	if( cgs.invitationEndTime > cg.time && cgs.invitationClient < 0 ) {
 		if( cgs.invitationClient == -1 ) {
-			s = "Your invitation has been submitted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
+			reply("Your invitation has been submitted",qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -2 ) {
-			s = "Your invitation was rejected";
-			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
+			reply("Your invitation was rejected",qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -3 ) {
-			s = "Your invitation was accepted";
-			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
+			reply("Your invitation was accepted",qfalse);
 			return;
 		}
 
 		if( cgs.invitationClient == -4 ) {
-			s = "Your invitation reply has been sent";
-			drawHudHint(8, 200, CG_TranslateString( s ), color, 80, qtrue, qfalse);
+			reply("Your invitation reply has been sent",qfalse);
 			return;
 		}
 
@@ -3786,8 +4199,7 @@ static void CG_DrawVote(void) {
 	}
 
 	if( (cgs.autoFireteamEndTime > cg.time && cgs.autoFireteamNum == -2) || (cgs.autoFireteamCreateEndTime > cg.time && cgs.autoFireteamCreateNum == -2) || (cgs.autoFireteamJoinEndTime > cg.time && cgs.autoFireteamJoinNum == -2)) {
-		s = "Response Sent";
-		drawHudHint(8, 200, CG_TranslateString( s ), color);
+		reply("Response Sent");
 		return;
 	}
 }
@@ -3873,6 +4285,30 @@ static void CG_ActivateLimboMenu(void) {
 	}*/
 }
 
+static void DrawLegacySpectatorHint(const XmodHud::Rect &frame,const char *key) {
+    char lines[MAX_STRING_CHARS];
+    Com_sprintf(lines,sizeof(lines),CG_TranslateString("Press %s to open Limbo Menu"),key);
+    Q_strcat(lines,sizeof(lines),"\n");
+    const int target=cg.crosshairClientNum;
+    const char *attack=BindingFromName("+attack");
+    if(!cg.crosshairNotLookingAtClient && cg.crosshairClientTime>0 &&
+       cg.snap->ps.persistant[PERS_TEAM]==TEAM_SPECTATOR && target>=0 &&
+       target<MAX_CLIENTS && cgs.clientinfo[target].infoValid)
+        Q_strcat(lines,sizeof(lines),va(CG_TranslateString("Press %s to follow %s"),attack,cgs.clientinfo[target].name));
+    else
+        Q_strcat(lines,sizeof(lines),va(CG_TranslateString("Press %s to follow next player"),attack));
+    Q_strcat(lines,sizeof(lines),"\n");
+    Q_strcat(lines,sizeof(lines),va(CG_TranslateString("^*Press %s to follow previous player"),BindingFromName("weapalt")));
+#ifdef MV_SUPPORT
+    if(cgs.clientinfo[cg.clientNum].team==TEAM_SPECTATOR){
+        Q_strcat(lines,sizeof(lines),"\n");
+        Q_strcat(lines,sizeof(lines),va(CG_TranslateString("Press %s to %s multiview mode"),
+                 BindingFromName("mvactivate"),cg.mvTotalClients>0?"disable":"activate"));
+    }
+#endif
+    DrawFrameLines(frame,lines,.22f,colorWhite);
+}
+
 /*
 =================
 CG_DrawSpectatorMessage
@@ -3884,10 +4320,12 @@ static void CG_DrawSpectatorMessage( void ) {
 	const char *str, *str2;
 	static int lastconfigGet = 0;
 
-	if ( !cg_descriptiveText.integer )
-		return;
+    if(LegacyMeter()?cgs.clientinfo[cg.clientNum].shoutcaster:!cg_descriptiveText.integer)
+        return;
 
-	if ( !( cg.snap->ps.pm_flags & PMF_LIMBO || cgs.clientinfo[cg.clientNum].team == TEAM_SPECTATOR ) )
+    const bool spectator=LegacyMeter()?cg.snap->ps.persistant[PERS_TEAM]==TEAM_SPECTATOR:
+                                       cgs.clientinfo[cg.clientNum].team==TEAM_SPECTATOR;
+    if (!(cg.snap->ps.pm_flags & PMF_LIMBO) && !spectator)
 		return;
 
 	if(cg.time - lastconfigGet > 1000) {
@@ -3900,6 +4338,11 @@ static void CG_DrawSpectatorMessage( void ) {
 	if ( !Q_stricmp( str2, "(openlimbomenu)" ) ) {
 		str2 = "ESCAPE";
 	}
+    XmodHud::Rect frame;
+    if(LegacyMeter()&&XmodHud::BeginComponentFrame("spectator_hint",frame)){
+        DrawLegacySpectatorHint(frame,str2);
+        return;
+    }
 	str = va( CG_TranslateString( "Press %s to open Limbo Menu" ), str2 );
     CG_Text_Paint_Ext(8, 154, .20f, .20f, colorWhite, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
 
@@ -3918,7 +4361,6 @@ static void CG_DrawSpectatorMessage( void ) {
 float CG_CalculateReinfTime_Float( qboolean menu ) {
 	if (cgs.gametype == GT_WOLF_DM) return 0.f;
 	team_t team; 
-	int dwDeployTime; 
 
 	if( menu ) {
 		if(cgs.clientinfo[cg.clientNum].team == TEAM_SPECTATOR) {
@@ -3930,14 +4372,37 @@ float CG_CalculateReinfTime_Float( qboolean menu ) {
 		team = cgs.clientinfo[cg.snap->ps.clientNum].team;
 	}
 
-	dwDeployTime = (team == TEAM_AXIS) ? cg_redlimbotime.integer : cg_bluelimbotime.integer;
-	return (1 + (dwDeployTime - ((cgs.aReinfOffset[team] + cg.time - cgs.levelStartTime) % dwDeployTime)) * 0.001f);
+    return WaveSeconds(team);
 }
 
 int CG_CalculateReinfTime( qboolean menu ) {
 	return((int)CG_CalculateReinfTime_Float( menu ));
 }
 
+
+static void DrawLegacyLimboHint(const XmodHud::Rect &frame,bool preview) {
+    const bool details=!(WidgetStyle("limbo_hint")&1);
+    const char *wounded=CG_TranslateString("You are wounded and waiting for a medic.");
+    if(!preview && cgs.gametype==GT_WOLF_LMS){
+        if(details)DrawFrameLines(frame,wounded,.22f,colorWhite);
+        return;
+    }
+    char lines[MAX_STRING_CHARS];
+    if(!preview && cg.snap->ps.persistant[PERS_RESPAWNS_LEFT]==0)
+        Q_strncpyz(lines,CG_TranslateString("No more reinforcements this round."),sizeof(lines));
+    else{
+        const int sec=preview?15-(cg.time/1000)%15:CG_CalculateReinfTime(qfalse);
+        const char *warning=sec<=2&&cgs.clientinfo[cg.clientNum].health==0?"^1":"^3";
+        Com_sprintf(lines,sizeof(lines),CG_TranslateString(sec>1?"Deploying in %s%d ^*seconds":"Deploying in %s%d ^*second"),warning,sec);
+    }
+    if(details){
+        Q_strcat(lines,sizeof(lines),"\n");
+        Q_strcat(lines,sizeof(lines),wounded);
+        Q_strcat(lines,sizeof(lines),"\n");
+        Q_strcat(lines,sizeof(lines),va(CG_TranslateString("Press %s to go into reinforcement queue."),BindingFromName("+moveup")));
+    }
+    DrawFrameLines(frame,lines,.22f,colorWhite);
+}
 
 /*
 =================
@@ -3966,12 +4431,19 @@ static void CG_DrawLimboMessage( void ) {
 
 	if (cgs.gametype == GT_WOLF_DM) return;
 
-	if( cg_descriptiveText.integer ) {
-		str = CG_TranslateString( "You are wounded and waiting for a medic." );
-        drawHudHint(INFOTEXT_STARTX, y, str, colorWhite);
-		y += 12;
+    XmodHud::Rect frame;
+    if(LegacyMeter()&&XmodHud::BeginComponentFrame("limbo_hint",frame)){
+        DrawLegacyLimboHint(frame,false);
+        return;
+    }
 
-		if( cgs.gametype == GT_WOLF_LMS ) {
+	if( cg_descriptiveText.integer ) {
+		if(!(WidgetStyle("limbo_hint")&1)){
+        str = CG_TranslateString( "You are wounded and waiting for a medic." );
+        drawHudHint(INFOTEXT_STARTX, y, str, colorWhite);
+        y+=12;}
+
+        if( cgs.gametype == GT_WOLF_LMS ) {
 			trap_R_SetColor( NULL );
 			return;
 		}
@@ -3999,6 +4471,64 @@ static void CG_DrawLimboMessage( void ) {
 CG_DrawFollow
 =================
 */
+static void DrawFramedFollow(const XmodHud::Rect &frame,const clientInfo_t *sample=nullptr) {
+    const auto &ps=cg.snap->ps;
+    if(!sample&&(cgs.clientinfo[cg.clientNum].shoutcaster || ps.clientNum<0 || ps.clientNum>=MAX_CLIENTS))return;
+    const auto &ci=sample?*sample:cgs.clientinfo[ps.clientNum];
+    if(!ci.infoValid)return;
+    const auto &p=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    const bool limbo=!sample&&(ps.pm_flags&PMF_LIMBO)!=0;
+    const float h=frame.h*.5f;
+    float y=0;
+    if(limbo && !(WidgetStyle("follow")&1) && cgs.gametype!=GT_WOLF_LMS && cgs.gametype!=GT_WOLF_DM){
+        const int remaining=ps.persistant[PERS_RESPAWNS_LEFT],penalty=ps.persistant[PERS_RESPAWNS_PENALTY];
+        int sec=CG_CalculateReinfTime(qfalse);
+        if(!remaining && penalty>=0)
+            sec+=penalty*((ci.team==TEAM_AXIS?cg_redlimbotime.integer:cg_bluelimbotime.integer)/1000);
+        const char *line;
+        if(!remaining && penalty<0)line=CG_TranslateString("No more deployments this round");
+        else if(!remaining)line=va(CG_TranslateString("Bonus Life! Deploying in ^3%d ^*seconds"),sec);
+        else line=va(CG_TranslateString(sec==1?"Deploying in ^3%d ^*second":"Deploying in ^3%d ^*seconds"),sec);
+        DrawFrameLines({0,0,frame.w,h},line,.22f,colorWhite);
+        y+=h;
+    }else if(sample || (cg.clientNum!=ps.clientNum && cgs.clientinfo[cg.clientNum].team==TEAM_SPECTATOR)){
+        trap_R_SetColor(NULL);
+        const float fw=min(1.5f*h,frame.w);
+        CG_DrawPic(1,0,fw,h,ci.team==TEAM_ALLIES?cgs.media.alliedFlag:cgs.media.axisFlag);
+        vec4_t border={.4f,.4f,.4f,.85f};
+        CG_DrawRect_FixedBorder(0,-1,fw+2,h+2,1,border);
+        y+=h;
+    }
+    if(!sample&&ps.clientNum==cg.clientNum)return;
+    fontInfo_t *font=&cgs.media.legacyHudMono;
+    const char *label=va("%s%s",limbo?"(":"",CG_TranslateString("Following"));
+    const bool showClass=ci.cls>=PC_SOLDIER && ci.cls<NUM_PLAYER_CLASSES;
+    const bool showRank=ci.rank>0 && ci.rank<NUM_EXPERIENCE_LEVELS;
+    float scale=.22f*p.scale;
+    float icon=CG_Text_Height_Ext("A",scale,0,font)*2.5f;
+    float gap=CG_Text_Width_Ext("A",scale,0,font);
+    const float full=CG_Text_Width_Ext(label,scale,0,font)+CG_Text_Width_Ext(ci.name,scale,0,font)+
+        (limbo?CG_Text_Width_Ext(")",scale,0,font):0)+gap+showClass*(icon+gap);
+    const float fit=min(1.f,frame.w/max(1.f,full+showRank*icon));
+    scale*=fit;icon*=fit;gap*=fit;
+    float x=(frame.w-full*fit)*(p.alignment==0?0.f:p.alignment==2?1.f:.5f);
+    const float baseline=y+(h+CG_Text_Height_Ext("A",scale,0,font))*.5f;
+    const float iconY=y+(h-icon)*.5f;
+    CG_Text_Paint_Ext(x,baseline,scale,scale,colorWhite,label,0,0,0,font);
+    x+=CG_Text_Width_Ext(label,scale,0,font)+gap;
+    if(showClass){
+        CG_DrawPic(x,iconY,icon,icon,cgs.media.skillPics[BG_ClassSkillForClass(ci.cls)]);
+        x+=icon+gap;
+    }
+    CG_Text_Paint_Ext(x,baseline,scale,scale,colorWhite,ci.name,0,0,0,font);
+    x+=CG_Text_Width_Ext(ci.name,scale,0,font);
+    if(showRank){
+        CG_DrawPic(x,iconY,icon,icon,rankicons[ci.rank][0].shader);
+        x+=icon;
+    }
+    if(limbo)CG_Text_Paint_Ext(x,baseline,scale,scale,colorWhite,")",0,0,0,font);
+}
+
 static qboolean CG_DrawFollow(void)
 {
     XmodHud::ComponentScope hudScope("follow");
@@ -4013,6 +4543,12 @@ static qboolean CG_DrawFollow(void)
 	if(!(cg.snap->ps.pm_flags & PMF_FOLLOW)) {
 		return(qfalse);
 	}
+
+    XmodHud::Rect frame;
+    if(LegacyMeter()&&XmodHud::BeginComponentFrame("follow",frame)){
+        DrawFramedFollow(frame);
+        return qtrue;
+    }
 
 	// if in limbo, show different follow message 
 	if(cg.snap->ps.pm_flags & PMF_LIMBO) {
@@ -4031,7 +4567,7 @@ static qboolean CG_DrawFollow(void)
 				sprintf(deploytime, CG_TranslateString("^7Deploying in ^3%d ^7seconds"), CG_CalculateReinfTime(qfalse));
 			}
 
-			drawHudHint(INFOTEXT_STARTX, 118, deploytime, colorWhite, 80, qfalse);
+			if(!(WidgetStyle("follow")&1))drawHudHint(INFOTEXT_STARTX, 118, deploytime, colorWhite, 80, qfalse);
 		}
 
 		// Don't display if you're following yourself
@@ -4071,150 +4607,45 @@ static qboolean CG_DrawFollow(void)
 CG_DrawWarmup
 =================
 */
+static void DrawLegacyReadyPrompt(bool ready) {
+    const char *action=ready?"notready":"ready";
+    const char *key=BindingFromName(action);
+    char prompt[256];
+    if(!key||!*key||*key=='(')
+        Com_sprintf(prompt,sizeof(prompt),CG_TranslateString(ready?"^*Type ^3\\%s^* in the console to unready":"^*Type ^3\\%s^* in the console to start"),action);
+    else
+        Com_sprintf(prompt,sizeof(prompt),CG_TranslateString(ready?"^*Press ^3%s^* to unready":"^*Press ^3%s^* to start"),key);
+    DrawFrameText("warmup",va(" \n%s\n%s",ready?CG_TranslateString("^2Ready"):" ",prompt),.22f,colorWhite);
+}
+
 static void CG_DrawWarmup( void ) {
     XmodHud::ComponentScope hudScope("warmup");
-#if 0 // MIKE TODO: delete this crud once warmup overhaul complete
-	int			w;
-	int			sec;
-	int			cw;
-	const char	*s, *s1, *s2;
-
-	sec = cg.warmup;
-	if(!sec) {
-		if((cgs.gamestate == GS_WARMUP && !cg.warmup) || cgs.gamestate == GS_WAITING_FOR_PLAYERS) {
-			cw = 10;
-
-			s1 = va( CG_TranslateString( "^3WARMUP:^7 Waiting on ^2%i^7 %s" ), cgs.minclients, cgs.minclients == 1 ? "player" : "players" );
-			w = CG_DrawStrlen( s1 );
-			CG_DrawStringExt(320 - w * 12/2, 188, s1, colorWhite, qfalse, qtrue, 12, 18, 0);
-
-			if(!cg.demoPlayback && cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR &&
-			  (!(cg.snap->ps.pm_flags & PMF_FOLLOW) || (cg.snap->ps.pm_flags & PMF_LIMBO))) {
-				char str1[32];
-				Q_strncpyz( str1, BindingFromName( "ready" ), 32 );
-				if( !Q_stricmp( str1, "(?" "?" "?)" ) ) {
-					s2 = CG_TranslateString( "Type ^3\\ready^* in the console to start" );
-				} else {
-					s2 = va( "Press ^3%s^* to start", str1 );
-					s2 = CG_TranslateString( s2 );
-				}				
-				w = CG_DrawStrlen( s2 );
-				CG_DrawStringExt(320 - w * cw/2, 208, s2, colorWhite, qfalse, qtrue, cw, (int)(cw * 1.5), 0);
-			}
-	
-/*	if ( !sec ) {
-		if ( cgs.gamestate == GS_WAITING_FOR_PLAYERS ) {
-			cw = 10;
-
-			s = CG_TranslateString( "Game Stopped - Waiting for more players" );
-
-			w = CG_DrawStrlen( s );
-			CG_DrawStringExt( 320 - w * 6, 120, s, colorWhite, qfalse, qtrue, 12, 18, 0 );
-
-			if( cg_gameType.integer != GT_WOLF_LMS ) {
-			s1 = va( CG_TranslateString( "Waiting for %i players" ), cgs.minclients );
-			s2 = CG_TranslateString( "or call a vote to start the match" );
-
-			w = CG_DrawStrlen( s1 );
-			CG_DrawStringExt( 320 - w * cw/2, 160, s1, colorWhite, 
-				qfalse, qtrue, cw, (int)(cw * 1.5), 0 );
-
-			w = CG_DrawStrlen( s2 );
-			CG_DrawStringExt( 320 - w * cw/2, 180, s2, colorWhite, 
-				qfalse, qtrue, cw, (int)(cw * 1.5), 0 );
-			}
-*/
-			return;
-		}
-
-		return;
-	}
-
-	sec = ( sec - cg.time ) / 1000;
-	if ( sec < 0 ) {
-		sec = 0;
-	}
-
-		s = va( "%s %i", CG_TranslateString( "(WARMUP) Match begins in:" ), sec + 1 );
-
-	w = CG_DrawStrlen( s );
-	CG_DrawStringExt( 320 - w * 6, 120, s, colorYellow, qfalse, qtrue, 12, 18, 0 );
-
-	// NERVE - SMF - stopwatch stuff
-	s1 = "";
-	s2 = "";
-
-	if ( cgs.gametype == GT_WOLF_STOPWATCH ) {
-		const char	*cs;
-		int		defender;
-
-		s = va( "%s %i", CG_TranslateString( "Stopwatch Round" ), cgs.currentRound + 1 );
-
-		cs = CG_ConfigString( CS_MULTI_INFO );
-		defender = atoi( Info_ValueForKey( cs, "defender" ) );
-
-		if ( !defender ) {
-			if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_AXIS ) {
-				if ( cgs.currentRound == 1 ) {
-					s1 = "You have been switched to the Axis team";
-					s2 = "Keep the Allies from beating the clock!";
-				}
-				else {
-					s1 = "You are on the Axis team";
-				}
-			}
-			else if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_ALLIES ) {
-				if ( cgs.currentRound == 1 ) {
-					s1 = "You have been switched to the Allied team";
-					s2 = "Try to beat the clock!";
-				}
-				else {
-					s1 = "You are on the Allied team";
-				}
-			}
-		}
-		else {
-			if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_AXIS ) {
-				if ( cgs.currentRound == 1 ) {
-					s1 = "You have been switched to the Axis team";
-					s2 = "Try to beat the clock!";
-				}
-				else {
-					s1 = "You are on the Axis team";
-				}
-			}
-			else if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_ALLIES ) {
-				if ( cgs.currentRound == 1 ) {
-					s1 = "You have been switched to the Allied team";
-					s2 = "Keep the Axis from beating the clock!";
-				}
-				else {
-					s1 = "You are on the Allied team";
-				}
-			}
-		}
-
-		if ( strlen( s1 ) )
-			s1 = CG_TranslateString( s1 );
-
-		if ( strlen( s2 ) )
-			s2 = CG_TranslateString( s2 );
-
-		cw = 10;
-
-		w = CG_DrawStrlen( s );
-		CG_DrawStringExt( 320 - w * cw/2, 140, s, colorWhite, 
-			qfalse, qtrue, cw, (int)(cw * 1.5), 0 );
-
-		w = CG_DrawStrlen( s1 );
-		CG_DrawStringExt( 320 - w * cw/2, 160, s1, colorWhite, 
-			qfalse, qtrue, cw, (int)(cw * 1.5), 0 );
-
-		w = CG_DrawStrlen( s2 );
-		CG_DrawStringExt( 320 - w * cw/2, 180, s2, colorWhite, 
-			qfalse, qtrue, cw, (int)(cw * 1.5), 0 );
-	}
-#endif
+    if(!LegacyMeter()||cg.serverRespawning)return;
+    const auto &ps=cg.snap->ps;
+    const int team=ps.persistant[PERS_TEAM];
+    if(cgs.gamestate==GS_WARMUP||cgs.gamestate==GS_WAITING_FOR_PLAYERS){
+        if(cg.demoPlayback||team==TEAM_SPECTATOR||((ps.pm_flags&PMF_FOLLOW)&&!(ps.pm_flags&PMF_LIMBO)))return;
+        const bool ready=(ps.eFlags&EF_READY)!=0;
+        DrawLegacyReadyPrompt(ready);
+    }else if(cgs.gamestate==GS_WARMUP_COUNTDOWN&&cgs.gametype==GT_WOLF_STOPWATCH){
+        const bool axis=team==TEAM_AXIS;
+        const bool switched=cgs.currentRound==1;
+        const bool defending=axis==(atoi(Info_ValueForKey(CG_ConfigString(CS_MULTI_INFO),"defender"))==0);
+        char lines[MAX_STRING_CHARS];
+        Com_sprintf(lines,sizeof(lines),"%s %d",CG_TranslateString("STOPWATCH ROUND"),cgs.currentRound+1);
+        if(team==TEAM_AXIS||team==TEAM_ALLIES){
+            Q_strcat(lines,sizeof(lines),"\n");
+            Q_strcat(lines,sizeof(lines),CG_TranslateString(axis?
+                (switched?"You have been switched to the Axis team":"You are on the Axis team"):
+                (switched?"You have been switched to the Allied team":"You are on the Allied team")));
+            if(switched){
+                Q_strcat(lines,sizeof(lines),"\n");
+                Q_strcat(lines,sizeof(lines),CG_TranslateString(!defending?"Try to beat the clock!":
+                    axis?"Keep the Allies from beating the clock!":"Keep the Axis from beating the clock!"));
+            }
+        }
+        DrawFrameText("warmup",lines,.22f,colorWhite);
+    }
 }
 
 //==================================================================================
@@ -4799,6 +5230,8 @@ static void CG_DrawObjectiveInfo( void ) {
 		return;
 	}
 
+    if(LegacyMeter()&&cgs.clientinfo[cg.clientNum].shoutcaster)return;
+    if(DrawFrameText("objective_text",cg.oidPrint,.22f,color))return;
 	trap_R_SetColor( color );
 
 	start = cg.oidPrint;
@@ -4915,7 +5348,6 @@ static void CG_DrawObjectiveInfo( void ) {
 //==================================================================================
 
 void CG_DrawTimedMenus() {
-    XmodHud::ComponentScope hudScope("banner");
 	if (cg.voiceTime) {
 		int t = cg.time - cg.voiceTime;
 		if ( t > 2500 ) {
@@ -5042,12 +5474,14 @@ static void CG_DrawCompassIcon( float x, float y, float w, float h, vec3_t origi
 	if ( v1[0] == 0 && v1[1] == 0 && v1[2] == 0 )
 		return;
 
-	angles[YAW] = AngleSubtract( cg.predictedPlayerState.viewangles[YAW], angles[YAW] );
-
-    // I don't know WTF this does
-	angle = ( ( angles[YAW] + 180.f ) / 360.f - ( 0.50 / 2.f ) ) * pi2;
-
-    const float offset=XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].compass.radius*.01f;
+    const int flags=WidgetStyle("compass",LegacyMeter()?1118:62);
+    float offset=XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].compass.radius*.01f;
+    const bool north=(flags&256)&&!(flags&1024);
+    const float yaw = LegacyMeter() ? cg.refdefViewAngles[YAW] : cg.predictedPlayerState.viewangles[YAW];
+    angles[YAW]=AngleSubtract(north?90.f:yaw,angles[YAW]);
+    angle=(angles[YAW]+90.f)*pi2/360.f;
+    if(flags&512)offset=min(offset,.62f);
+    if(flags&1)offset/=max(fabsf(cosf(angle)),fabsf(sinf(angle)));
 
 	w /= 2;
 	h /= 2;
@@ -5056,7 +5490,7 @@ static void CG_DrawCompassIcon( float x, float y, float w, float h, vec3_t origi
 	y += h;
 
     x = x + (cos(angle) * w * offset);
-    y = y + (sin(angle) * w * offset);
+    y = y + (sin(angle) * (LegacyMeter()?h:w) * offset);
 
     len = 1 - min(1.f, len / 2000.f);
 
@@ -5067,12 +5501,68 @@ static void CG_DrawCompassIcon( float x, float y, float w, float h, vec3_t origi
     CG_DrawPic( x, y, w, h, shader );
 }
 
-/*
-=================
-CG_DrawNewCompass
-=================
-*/
+void CG_DrawLegacyAutoMap(const XmodHud::Rect &mask, int flags, float zoomScale);
+
+static void DrawLegacyCompassFace(const XmodHud::Rect &r, int flags, float lastangle) {
+    const auto &settings = XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].compass;
+    const bool square = (flags & 1) != 0;
+    const bool decor = (flags & 16) && settings.ring;
+    const bool rotateTicks = (flags & 1024) || !(flags & 256);
+    const bool rotateDirection = !rotateTicks && (flags & 2048);
+    const bool inset = decor || (flags & 64) || !(flags & 512);
+    const float dx = inset ? r.w * .125f : .5f, dy = inset ? r.h * .125f : .5f;
+    const float x = r.x + dx, y = r.y + dy, w = r.w - dx * 2, h = r.h - dy * 2;
+    if (w < 1.f || h < 1.f) return;
+    if (square && decor)
+        CG_DrawPic(r.x + .5f, r.y + .5f, r.w - 1.f, r.h - 1.f, cgs.media.limboObjectiveBack[2]);
+    CG_DrawLegacyAutoMap({x, y, w, h}, flags, settings.zoom * .01f);
+
+    const float yaw = cg.refdefViewAngles[YAW];
+    const auto ring = [&](qhandle_t shader, bool rotate, float angle, float pad) {
+        const float ax = w * pad, ay = h * pad;
+        if (rotate) CG_DrawRotatedPic(x - ax, y - ay, w + ax * 2, h + ay * 2, shader, angle);
+        else CG_DrawPic(x - ax, y - ay, w + ax * 2, h + ay * 2, shader);
+    };
+    if (!square && decor) ring(cgs.media.compassShader, rotateDirection, .25f - lastangle, .125f);
+    else if ((flags & 32) && settings.needle && (!square || (flags & 64)))
+        ring(cgs.media.compassDirectionShader, rotateDirection,
+             square ? (-yaw - 45.f) / 360.f : .25f - lastangle, .125f);
+    if (!(flags & 64)) return;
+    if (!square) {
+        trap_R_SetColor(colorLtGrey);
+        ring(decor ? cgs.media.compass2Shader : cgs.media.compassCircleTickShader,
+             rotateTicks, lastangle, decor ? .1275f : .125f);
+        trap_R_SetColor(nullptr);
+        return;
+    }
+
+    CG_DrawRect_FixedBorder(x - .75f, y - .75f, w + 1.5f, h + 1.5f, 2, colorLtGrey);
+    const char *names[] = {"W","NW","N","NE","E","SE","S","SW"};
+    const int first = rotateTicks ? int(floorf((180.f - yaw + 22.5f) / 45.f)) : 0;
+    const float scale = w * .0022f;
+    auto *font = &cgs.media.limboFont2;
+    for (int i = 0; i < 4; ++i) {
+        const char *name = names[(first + 2 * i) & 7];
+        if (i & 1) {
+            const float length = CG_Text_Width_Ext(name, scale, 0, font);
+            CG_Text_Paint_Ext(i == 1 ? x + 1.03f * w : x - .03f * w - length,
+                              y + .5f * (h + length), scale, scale, colorLtGrey, name,
+                              0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+        } else {
+            const float by = i ? y + h * 1.03f + CG_Text_Height_Ext(name, scale, 0, font) : y - .03f * h;
+            CG_Text_Paint_Centred_Ext(x + .5f * w, by, scale, scale, colorLtGrey, name,
+                                      0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+        }
+    }
+}
+
 static void CG_DrawNewCompass( void ) {
+    const auto &profile = XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")];
+    const int flags = WidgetStyle("compass", profile.placement.legacyFrame ? 1118 : 62);
+    // Keep the command map out of the edited compass transform.
+    if (cgs.autoMapExpanded || cg.time-cgs.autoMapExpandTime<250)
+        CG_DrawExpandedAutoMap();
+    if (!cg_drawCompass.integer) return;
     XmodHud::ComponentScope hudScope("compass");
 	float basex, basey;
 	float basew, baseh;
@@ -5088,8 +5578,10 @@ static void CG_DrawNewCompass( void ) {
 		snap = cg.snap;
 	}
 
-	if ( /*snap->ps.pm_flags & PMF_LIMBO || snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR ||*/ cg.mvTotalClients > 0 )
-		return;
+    // ETLegacy still allows the expanded command map during free flight.
+    if (cg.mvTotalClients > 0 || (profile.placement.legacyFrame &&
+        snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR && !(snap->ps.pm_flags & PMF_FOLLOW) &&
+        !cgs.clientinfo[cg.clientNum].shoutcaster)) return;
 
 	// Arnout: bit larger
     int offset = 16;
@@ -5108,11 +5600,17 @@ static void CG_DrawNewCompass( void ) {
 	}
 
 	// Moving markers and the map key hint must never resize the placement.
-    const auto &settings=XmodHud::ActiveProfile().items[XmodHud::FindComponent("compass")].compass;
-    XmodHud::SetCaptureHint("compass",{basex+4,basey+4,basew-8,baseh-8});
-    CG_DrawAutoMap(settings.zoom*.01f);
+    const auto &settings = profile.compass;
+    XmodHud::Rect frame;
+    const bool custom = profile.placement.legacyFrame && XmodHud::BeginComponentFrame("compass", frame);
+    if (custom) {
+        basex = frame.x; basey = frame.y; basew = frame.w; baseh = frame.h;
+    } else {
+        XmodHud::SetCaptureHint("compass",{basex+4,basey+4,basew-8,baseh-8});
+        CG_DrawAutoMap(settings.zoom*.01f);
+    }
 
-	if( cgs.autoMapExpanded ) {
+    if (!(flags&128) && cgs.autoMapExpanded ) {
 		if( cg.time - cgs.autoMapExpandTime < 100.f ) {
 			// Jaybird - Alternate Hud
 			if (!cg_althud.integer)
@@ -5123,7 +5621,7 @@ static void CG_DrawNewCompass( void ) {
 			//basey -= 128.f;
 			return;
 		}
-	} else {
+	} else if(!(flags&128)) {
 		if( cg.time - cgs.autoMapExpandTime <= 150.f ) {
 			//basey -= 128.f;
 			return;
@@ -5136,13 +5634,17 @@ static void CG_DrawNewCompass( void ) {
 		} else {
 			rectDef_t compassHintRect = { (float)(Ccg_WideX(SCREEN_WIDTH) - 22), 128.0f, 20.0f, 20.0f };
 
-			CG_DrawKeyHint( &compassHintRect, "+mapexpand" );
+			if (!custom) CG_DrawKeyHint( &compassHintRect, "+mapexpand" );
 		}
 	}
 
-	if(settings.ring)CG_DrawPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compassShader );
+    const bool north=(flags&256)&&!(flags&1024);
+    const float cx=basex+basew*.5f,cy=basey+baseh*.5f;
+    if(!custom&&(flags&16)&&settings.ring&&(flags&1))CG_DrawRect_FixedBorder(basex+4,basey+4,basew-8,baseh-8,1,colorWhite);
+    const bool dynamicDirection=north && (flags&2048);
+    const bool decorated=(flags&16) && settings.ring && !(flags&1);
 
-	angle = ( cg.predictedPlayerState.viewangles[YAW] + 180.f ) / 360.f - ( 0.125f );	
+    angle = ((custom ? cg.refdefViewAngles[YAW] : cg.predictedPlayerState.viewangles[YAW]) + 180.f) / 360.f - .125f;
 	diff = AngleSubtract( angle * 360, lastangle * 360 ) / 360.f;
 	anglespeed /= 1.08f;
 	anglespeed += diff * 0.01f;
@@ -5150,7 +5652,38 @@ static void CG_DrawNewCompass( void ) {
 		anglespeed = 0;
 	}
 	lastangle += anglespeed;
-	if(settings.needle)CG_DrawRotatedPic( basex + 4, basey + 4, basew - 8, baseh - 8, cgs.media.compass2Shader, lastangle );
+    if (custom) {
+        DrawLegacyCompassFace({basex,basey,basew,baseh},flags,lastangle);
+    } else {
+        if(decorated){
+            if(dynamicDirection)CG_DrawRotatedPic(basex+4,basey+4,basew-8,baseh-8,cgs.media.compassShader,-lastangle+.25f);
+            else CG_DrawPic(basex+4,basey+4,basew-8,baseh-8,cgs.media.compassShader);
+        }
+        // Preserve the original Xmod compass for profiles without a custom style.
+        const bool stock=WidgetStyle("compass",-1)<0;
+        if(decorated && settings.needle && (stock || (flags&64)))
+            CG_DrawRotatedPic(basex+4,basey+4,basew-8,baseh-8,cgs.media.compass2Shader,north?0.f:lastangle);
+        const float yaw=cg.predictedPlayerState.viewangles[YAW];
+        if(!decorated && (flags&64)){
+            const char *names[]={"E","N","W","S"};
+            for(int i=0;i<24;i++){
+                const float a=(i*15.f-(north?90.f:yaw)+90.f)*M_PI/180.f;
+                const float x=cx+cosf(a)*basew*.35f,y=cy-sinf(a)*baseh*.35f;
+                if((flags&64)&&!(i%6))CG_DrawHudText(x,y-4,names[i/6],.15f,colorWhite,qtrue,true);
+                else if(flags&1024)CG_FillRect(x,y,1.3f,1.3f,colorWhite);
+            }
+        }
+        if(!decorated && settings.needle && (flags&32)){
+            const float heading=(dynamicDirection?yaw:90.f)*M_PI/180.f;
+            for(int j=0;j<6;++j){
+                float dx=cosf(heading),dy=-sinf(heading);
+                float spread=j*.55f;
+                for(int side=-1;side<=1;side+=2)
+                    CG_FillRect(cx+dx*(basew*.29f-j)+dy*side*spread,
+                                cy+dy*(baseh*.29f-j)-dx*side*spread,1.5f,1.5f,colorWhite);
+            }
+        }
+    }
 
 	if (!settings.markers || cgs.gametype == GT_WOLF_DM) return;
 
@@ -5219,7 +5752,7 @@ static void CG_DrawNewCompass( void ) {
 	}
 
 	// Dropped flag (objective item) icons on compass
-	{
+    if(flags&2){
 		int playerTeam = cg.predictedPlayerState.persistant[PERS_TEAM];
 		if ( playerTeam == TEAM_AXIS || playerTeam == TEAM_ALLIES ) {
 			for (int i = 0; i < snap->numEntities; i++) {
@@ -5249,7 +5782,7 @@ static void CG_DrawNewCompass( void ) {
 	}
 
 	// Objective indicator icons on compass
-	if ( cg_drawObjectiveIndicators.integer ) {
+    if (cg_drawObjectiveIndicators.integer && (flags&12)) {
 		int playerTeam = cg.predictedPlayerState.persistant[PERS_TEAM];
 		if ( playerTeam == TEAM_AXIS || playerTeam == TEAM_ALLIES ) {
 			for ( int i = 0; i < snap->numEntities; i++ ) {
@@ -5258,7 +5791,8 @@ static void CG_DrawNewCompass( void ) {
 				qhandle_t      icon  = 0;
 				int            eTeam = (int)ent2->teamNum;
 
-				switch ( ent2->eType ) {
+				if(!(flags&((ent2->eType==ET_WOLF_OBJECTIVE||ent2->eType==ET_TANK_INDICATOR||ent2->eType==ET_TANK_INDICATOR_DEAD)?8:4)))continue;
+                switch ( ent2->eType ) {
 				case ET_EXPLOSIVE_INDICATOR:
 					icon = ( eTeam == playerTeam )
 					       ? cgs.media.objectiveIndicatorDefendShader
@@ -5302,10 +5836,23 @@ static void CG_DrawNewCompass( void ) {
 	}
 }
 
-static bool LowClip(int weapon,int rounds){
-    if(weapon<=WP_NONE||weapon>=WP_NUM_WEAPONS||rounds<0)return false;
-    int capacity=GetAmmoTableData(weapon)->maxclip;
-    return capacity>0&&rounds<=capacity/4;
+// HUD counters and clip bars share the same weapon and ammunition snapshot.
+static float HudClipFraction(int weapon,int rounds,int reserve,int second) {
+    if(weapon<=WP_NONE || weapon>=WP_NUM_WEAPONS || rounds<0)return -1.f;
+    float capacity=GetAmmoTableData(weapon)->maxclip;
+    float current=rounds;
+    if(weapon==WP_M7 || weapon==WP_GPG40){
+        capacity=BG_MaxAmmoForWeapon((weapon_t)weapon,cgs.clientinfo[cg.snap->ps.clientNum].skill);
+        current=reserve;
+    }else if(second>=0){
+        current+=second;
+        capacity*=2;
+    }
+    return capacity>0 && current>=0?Com_Clamp(0.f,1.f,current/capacity):-1.f;
+}
+static float *HudClipColor(float fraction,float *fallback) {
+    if(fraction<0 || fraction>.5f)return fallback;
+    return fraction<=.3f?colorRed:fraction<=.4f?colorOrange:colorYellow;
 }
 static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
 	centity_t		*cent;
@@ -5323,8 +5870,8 @@ static int CG_PlayerAmmoValue( int *ammo, int *clips, int *akimboammo ) {
 
 	weap = cent->currentState.weapon;
 
-	if ( !weap )
-		return weap;
+	if (weap<=WP_NONE || weap>=WP_NUM_WEAPONS)
+		return WP_NONE;
 
 	switch(weap) {		// some weapons don't draw ammo count text
 		case WP_AMMO:
@@ -5458,15 +6005,21 @@ static void drawStatusGauge(const rectDef_t *rect, float fraction, float *fill, 
 	}
 }
 
+static bool HideLegacyPlayerBar() {
+    return LegacyMeter() && (cgs.clientinfo[cg.clientNum].shoutcaster ||
+           cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR || cg.snap->ps.stats[STAT_HEALTH] <= 0);
+}
+
 static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
     XmodHud::ComponentScope hudScope("health_bar");
+    if (HideLegacyPlayerBar() || cg.snap->ps.stats[STAT_MAX_HEALTH] <= 0) return;
 	vec4_t bgcolour;
 	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour;
 	float frac;
 
-	CG_ColorForHealth( colour );
-	colour[3] = cg_uiStyle.integer ? .88f : .5f;
+	if(WidgetStyle("health_bar",1)&1)CG_ColorForHealth(colour);else Vector4Copy(colorGreen,colour);
+    colour[3] = cg_uiStyle.integer ? .88f : .5f;
 
 	if( cgs.clientinfo[ cg.snap->ps.clientNum ].cls == PC_MEDIC && !cgs.sv_customClassMaxHP ) {
 		frac = cg.snap->ps.stats[STAT_HEALTH] / ( (float) cg.snap->ps.stats[STAT_MAX_HEALTH] * 1.12f );
@@ -5484,6 +6037,7 @@ static void CG_DrawPlayerHealthBar( rectDef_t *rect ) {
 static void CG_DrawBreathBar( rectDef_t *rect )
 {
     XmodHud::ComponentScope hudScope("breath_bar");
+    if (HideLegacyPlayerBar()) return;
 	float frac = (float)(cg.waterundertime - cg.time) / (float)HOLDBREATHTIME;
 
 	vec4_t bgcolour;
@@ -5509,6 +6063,7 @@ static void CG_DrawBreathBar( rectDef_t *rect )
 
 static void CG_DrawStaminaBar( rectDef_t *rect ) {
     XmodHud::ComponentScope hudScope("stamina_bar");
+    if (HideLegacyPlayerBar()) return;
 	vec4_t bgcolour;
 	statusGaugeTrack(bgcolour, .3f);
 	vec4_t colour =		{	.34f, .79f, .64f, .9f	};
@@ -5530,7 +6085,7 @@ static void CG_DrawStaminaBar( rectDef_t *rect ) {
 			}
 		}
 	} else {
-		if( frac < 0.25 ) {
+		if((WidgetStyle("stamina_bar",1)&1)&&frac<.25f){
 			color = colourlow;
 		}
 	}
@@ -5543,6 +6098,8 @@ static void CG_DrawStaminaBar( rectDef_t *rect ) {
 
 static void CG_DrawWeapRecharge( rectDef_t *rect ) {
     XmodHud::ComponentScope hudScope("charge_bar");
+    if (HideLegacyPlayerBar()) return;
+    if (cg.snap->ps.persistant[PERS_TEAM] != TEAM_AXIS && cg.snap->ps.persistant[PERS_TEAM] != TEAM_ALLIES) return;
 	float barFrac, chargeTime;
 
 	vec4_t bgcolor;
@@ -5576,7 +6133,7 @@ static void CG_DrawWeapRecharge( rectDef_t *rect ) {
 	trap_R_SetColor( NULL );
 
 	// Jaybird - Colored Field Ops recharge.
-	if (cgs.clientinfo[cg.clientNum].cls == PC_FIELDOPS ) {
+	if (cgs.clientinfo[LegacyMeter()?cg.snap->ps.clientNum:cg.clientNum].cls == PC_FIELDOPS ) {
 		int teamNum = cgs.clientinfo[cg.snap->ps.clientNum].team;
 		const char *info = CG_ConfigString(CS_AVAILABLESTRIKES);
 		const char *key = teamNum == TEAM_AXIS ? "axis" : "allies";
@@ -5643,10 +6200,9 @@ static void CG_DrawObjectiveStatus( void ) {
 	float flagIconHeight       = h * 0.222f;
 	float flagIconHeightOffset = h * 0.777f;
 
-	if ( ps->persistant[PERS_TEAM] == TEAM_SPECTATOR )
-		return;
-
-	if ( !(cg.flagIndicator & (1 << PW_REDFLAG)) && !(cg.flagIndicator & (1 << PW_BLUEFLAG)) && !(cg.flagIndicator & (1 << PW_NUM_POWERUPS)) )
+    const bool sample=XmodHud::IsSamplePass();
+    if(!sample&&ps->persistant[PERS_TEAM]==TEAM_SPECTATOR)return;
+	if ( !sample && !(cg.flagIndicator & (1 << PW_REDFLAG)) && !(cg.flagIndicator & (1 << PW_BLUEFLAG)) && !(cg.flagIndicator & (1 << PW_NUM_POWERUPS)) )
 		return;
 
 	// Pulsing alpha: base 0.67 + amplitude 0.33, period ~1.26s (ET:Legacy parity)
@@ -5654,7 +6210,7 @@ static void CG_DrawObjectiveStatus( void ) {
 	color[3] *= 0.67f + 0.33f * sin(cg.time / 200.0);
 	trap_R_SetColor(color);
 
-	if ( (cg.flagIndicator & (1 << PW_REDFLAG) && cg.flagIndicator & (1 << PW_BLUEFLAG)) || cg.flagIndicator & (1 << PW_NUM_POWERUPS) ) {
+	if ( sample || (cg.flagIndicator & (1 << PW_REDFLAG) && cg.flagIndicator & (1 << PW_BLUEFLAG)) || cg.flagIndicator & (1 << PW_NUM_POWERUPS) ) {
 		if ( cg.redFlagCounter > 0 && cg.blueFlagCounter > 0 ) {
 			CG_DrawPic(x, y, w, h, cgs.media.objectiveBothTEShader);
 		} else if ( cg.redFlagCounter > 0 && !cg.blueFlagCounter ) {
@@ -5716,6 +6272,46 @@ static void CG_DrawObjectiveStatus( void ) {
 	trap_R_SetColor(NULL);
 }
 
+static bool HudUnderwater() {
+    return (CG_PointContents(cg.refdef.vieworg,-1)&(CONTENTS_WATER|CONTENTS_LAVA|CONTENTS_SLIME))!=0;
+}
+
+// Imported Legacy counters are single, uniformly scaled strings. Native
+// Xmod layouts retain their own fonts, split suffixes and anchor points.
+static bool LegacyCounterFrame(const char *id, XmodHud::Rect &frame) {
+    const int index = XmodHud::ActiveComponent();
+    return index >= 0 && XmodHud::ActiveProfile().items[index].placement.legacyFrame &&
+           XmodHud::BeginComponentFrame(id, frame);
+}
+
+void CG_DrawLegacyCounter(const XmodHud::Rect &frame, const char *text, float hardScale, vec4_t color) {
+    if (!XmodHud::IsSamplePass() && (cgs.clientinfo[cg.clientNum].shoutcaster ||
+        cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR)) return;
+    const auto &p = XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    fontInfo_t *font = &cgs.media.legacyHudFont;
+    const float scale = hardScale * p.scale;
+    const float width = CG_Text_Width_Ext(text, scale, 0, font);
+    const float height = CG_Text_Height_Ext(text, scale, 0, font);
+    const float freeWidth = max(0.f, frame.w - width);
+    const float halfGlyph = CG_Text_Width_Ext("A", scale, 0, font) * .5f;
+    const float pad = min(freeWidth * .5f, halfGlyph);
+    const float x = p.alignment == 2 ? freeWidth - pad : p.alignment == 0 ? pad : freeWidth * .5f;
+    const float baseline = (max(frame.h, height) + height) * .5f;
+    CG_Text_Paint_Ext(frame.x + x, frame.y + baseline, scale, scale, color, text,
+                      0, 0, ITEM_TEXTSTYLE_SHADOWED, font);
+}
+
+static const char *LegacyExperience(int xp, bool suffix) {
+    static const char *units[] = {"", "k", "M", "G"};
+    float value = float(xp);
+    int unit = 0;
+    while (value > 10000.f && unit < 3) {
+        value /= 1000.f;
+        ++unit;
+    }
+    return va("%g%s%s", roundf(value * 100.f) / 100.f, units[unit], suffix ? " XP" : "");
+}
+
 static void CG_DrawPlayerStatus( void ) {
 	int				value, value2, value3;
 	char			buffer[32];
@@ -5732,22 +6328,42 @@ static void CG_DrawPlayerStatus( void ) {
 	rect.w = 60;
 	rect.h = 24;
 	CG_DrawWeapHeat( &rect, HUD_HORIZONTAL );
-	const int height=XmodHud::ActiveProfile().items[XmodHud::FindComponent("weapon_icon")].symbols.size;
-    if(height){rect.x+=rect.w-2.5f*height;rect.y+=rect.h-height;rect.w=2.5f*height;rect.h=height;}
-    if( cg.mvTotalClients < 1 && cg_drawWeaponIconFlash.integer == 0 ) {
-		CG_DrawPlayerWeaponIcon(&rect, qtrue, ITEM_ALIGN_RIGHT, &colorWhite);
-	} else {
-		int ws = (cg.mvTotalClients > 0) ? cgs.clientinfo[cg.snap->ps.clientNum].weaponState : BG_simpleWeaponState(cg.snap->ps.weaponstate);
-		CG_DrawPlayerWeaponIcon(&rect, (ws != WSTATE_IDLE) ? qtrue : qfalse, ITEM_ALIGN_RIGHT, ((ws == WSTATE_SWITCH) ? &colorWhite : (ws == WSTATE_FIRE) ? &colorRed : &colorYellow));
-	}
+    const auto &icon = XmodHud::ActiveProfile().items[XmodHud::FindComponent("weapon_icon")];
+    XmodHud::Rect frame;
+    const bool legacy = LegacyCounterFrame("weapon_icon", frame);
+    int alignment = ITEM_ALIGN_RIGHT;
+    if (legacy) {
+        rect = {frame.x, frame.y, frame.w, frame.h};
+        alignment = icon.alignment == 0 ? ITEM_ALIGN_LEFT : icon.alignment == 2 ? ITEM_ALIGN_RIGHT : ITEM_ALIGN_CENTER;
+    } else if (icon.symbols.size) {
+        const float height = icon.symbols.size;
+        rect.x += rect.w - 2.5f * height;
+        rect.y += rect.h - height;
+        rect.w = 2.5f * height;
+        rect.h = height;
+    }
+    const int flash=WidgetStyle("weapon_icon", legacy ? 1 : XmodHud::StyleDefault("weapon_icon"));
+    if((!legacy || !cgs.clientinfo[cg.clientNum].shoutcaster) &&
+       (!(flash&2) || cg.predictedPlayerState.grenadeTimeLeft)){
+        const int ws=cg.mvTotalClients>0 ? cgs.clientinfo[cg.snap->ps.clientNum].weaponState
+                                       : BG_simpleWeaponState(cg.snap->ps.weaponstate);
+        vec4_t *ink=&colorWhite;
+        if(flash&1){
+            if(ws==WSTATE_SWITCH || ws==WSTATE_RELOAD)ink=&colorYellow;
+            else if(ws==WSTATE_FIRE)ink=&colorRed;
+        }
+        CG_DrawPlayerWeaponIcon(&rect,qtrue,alignment,ink);
+    }
 
 	}
     { XmodHud::ComponentScope ammoScope("ammo");
     // Xmod displays the second pistol first for akimbo, and omits the reserve
 	// (or the entire counter) for equipment that does not use it.
-	CG_PlayerAmmoValue(&value, &value2, &value3);
+    const int weapon=CG_PlayerAmmoValue(&value, &value2, &value3);
+    XmodHud::Rect frame;
+    const bool legacy = LegacyCounterFrame("ammo", frame);
 	if (value3 >= 0) {
-		Com_sprintf(buffer, sizeof(buffer), "%i|%i/%i", value3, value, value2);
+		Com_sprintf(buffer, sizeof(buffer), legacy ? "%i:%i/%i" : "%i|%i/%i", value3, value, value2);
 	} else if (value2 >= 0) {
 		Com_sprintf(buffer, sizeof(buffer), "%i/%i", value, value2);
 	} else if (value >= 0) {
@@ -5756,12 +6372,17 @@ static void CG_DrawPlayerStatus( void ) {
 		buffer[0] = '\0';
 	}
 	if (buffer[0]) {
-		const float scale = .25f;
-		float right = Ccg_WideX(SCREEN_WIDTH) - 22;
-		float width = CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.hudAmmoFont);
-		CG_Text_Paint_Ext(right - width, SCREEN_HEIGHT - 10, scale, scale,
-                          (WidgetStyle("ammo")&1)&&LowClip(cg.snap->ps.weapon,value)?colorRed:colorWhite,
-		                  buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.hudAmmoFont);
+        float *ink = (WidgetStyle("ammo") & 1) ?
+            HudClipColor(HudClipFraction(weapon, value, value2, value3), colorWhite) : colorWhite;
+        if (legacy) {
+            CG_DrawLegacyCounter(frame, buffer, .25f, ink);
+        } else {
+            const float scale = .25f;
+            float right = Ccg_WideX(SCREEN_WIDTH) - 22;
+            float width = CG_Text_Width_Ext(buffer, scale, 0, &cgs.media.hudAmmoFont);
+            CG_Text_Paint_Ext(right - width, SCREEN_HEIGHT - 10, scale, scale, ink,
+                              buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.hudAmmoFont);
+        }
 	}
 
 }
@@ -5779,8 +6400,7 @@ static void CG_DrawPlayerStatus( void ) {
 	rect.w = 12;
 	rect.h = 72;
 
-    int contents = CG_PointContents( cg.refdef.vieworg, -1 );
-    if (contents & (CONTENTS_WATER | CONTENTS_LAVA | CONTENTS_SLIME))
+    if (HudUnderwater())
         CG_DrawBreathBar( &rect );
     else
 	    CG_DrawStaminaBar( &rect );
@@ -5859,6 +6479,51 @@ skillType_t CG_ClassSkillForPosition( clientInfo_t* ci, int pos ) {
 	return SK_BATTLE_SENSE;
 }
 
+static void DrawLegacySkills(const XmodHud::Rect &r, clientInfo_t *ci) {
+    if (!XmodHud::IsSamplePass() && cgs.clientinfo[cg.clientNum].shoutcaster) return;
+    const auto &p = XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    const int weapon = cg.snap->ps.weapon;
+    const bool heavy = BG_PlayerMounted(cg.snap->ps.eFlags) || weapon == WP_PANZERFAUST ||
+                       weapon == WP_MORTAR || weapon == WP_MORTAR_SET || weapon == WP_FLAMETHROWER ||
+                       weapon == WP_MOBILE_MG42 || weapon == WP_MOBILE_MG42_SET;
+    for (int i = 0; i < 3; ++i) {
+        const skillType_t skill = i == 2 && ci->cls != PC_SOLDIER && heavy ?
+                                  SK_HEAVY_WEAPONS : CG_ClassSkillForPosition(ci, i);
+        const int level = ci->skill[skill];
+        if (WidgetStyle("skills") & 1) {
+            const float row = r.h / 3.f, h = row * .6f, y = r.y + i * row;
+            int earned = 0;
+            for (int j = 1; j < NUM_SKILL_LEVELS && j <= level; ++j)
+                if (skillLevels[skill][j] >= 0) ++earned;
+            trap_R_SetColor(colorBlack);
+            CG_DrawPic(r.x + r.w * .07f, y + h * .07f, r.w, h, cgs.media.skillPics[skill]);
+            trap_R_SetColor(NULL);
+            CG_DrawPic(r.x, y, r.w, h, cgs.media.skillPics[skill]);
+            const float scale = .25f * p.scale;
+            CG_Text_Paint_Centred_Ext(r.x + r.w * .5f, y + row, scale, scale, colorWhite, va("%d", earned),
+                                      0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.legacyHudFont);
+            continue;
+        }
+        // Keep the original three columns and show Xmod's extra skill level
+        // when enabled. Disabled intermediate levels have a red background.
+        const float side = max(1.f, min(r.h, floorf((r.w - 3.f) / 3.f)));
+        const float x = r.x + i * (side + 1.f);
+        const int levels = skillLevels[skill][NUM_SKILL_LEVELS - 1] < 0 ? NUM_SKILL_LEVELS - 2 : NUM_SKILL_LEVELS - 1;
+        const float block = (r.h - side - levels) / levels;
+        for (int j = 1; j <= levels && block > 0; ++j) {
+            const float y = r.y + r.h - side - j * (block + 1.f) + 1.f;
+            const bool enabled = skillLevels[skill][j] >= 0;
+            vec4_t bg = {1.f, 1.f, 1.f, .15f};
+            if (!enabled) { bg[1] = bg[2] = 0.f; }
+            else if (level >= j) { Vector4Set(bg, 0.f, 0.f, 0.f, .4f); }
+            CG_FillRect(x, y, side, block, bg);
+            if (enabled && level >= j) CG_DrawPicST(x, y, side, block, 0, 0, 1, .5f, cgs.media.limboStar_roll);
+            CG_DrawRect_FixedBorder(x, y, side, block, 1, colorBlack);
+        }
+        CG_DrawPic(x, r.y + r.h - side, side, side, cgs.media.skillPics[skill]);
+    }
+}
+
 static void CG_DrawPlayerStats( void ) {
 	int					value = 0;
 	playerState_t		*ps;
@@ -5872,11 +6537,13 @@ static void CG_DrawPlayerStats( void ) {
 
 	{ XmodHud::ComponentScope healthScope("health");
     const int hpStyle=WidgetStyle("health",2);
-    const int hp=cg.snap->ps.stats[STAT_HEALTH];
-    float *hpColor=(hpStyle&1)?(hp<30?colorRed:hp<60?colorYellow:colorGreen):colorWhite;
+    vec4_t hpColor;
+    if(hpStyle&1)CG_ColorForHealth(hpColor);else Vector4Copy(colorWhite,hpColor);
     str = va( "%i", cg.snap->ps.stats[STAT_HEALTH] );
-	// Jaybird - Alternate Hud
-	if (cg_althud.integer == 0) {
+    XmodHud::Rect frame;
+    if (LegacyCounterFrame("health", frame)) {
+        CG_DrawLegacyCounter(frame, (hpStyle & 2) ? va("%i HP", cg.snap->ps.stats[STAT_HEALTH]) : str, .25f, hpColor);
+    } else if (cg_althud.integer == 0) {
         w = CG_Text_Width_Ext(str, .25f, 0, &cgs.media.limboFont1);
         CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-40-w, SCREEN_HEIGHT-82, .25f, .25f,
                          hpColor, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1);
@@ -5900,10 +6567,12 @@ static void CG_DrawPlayerStats( void ) {
 
 
 	{ XmodHud::ComponentScope skillsScope("skills");
-    for( i = 0; i < 3; i++ ) {
+    XmodHud::Rect frame;
+    if (LegacyCounterFrame("skills", frame)) DrawLegacySkills(frame, ci);
+    else for( i = 0; i < 3; i++ ) {
 		skill = CG_ClassSkillForPosition( ci, i );
 		// Jaybird - Alternate Hud
-		if (cg_althud.integer == 0) {
+		if (!(WidgetStyle("skills", XmodHud::StyleDefault("skills"))&1)) {
 			CG_DrawSkillBar( i * SKILL_BAR_X_SCALE + SKILL_BAR_X, SCREEN_HEIGHT - (5 * SKILL_BAR_Y_SCALE) + SKILL_BAR_Y, SKILL_BAR_WIDTH, 4 * SKILL_ICON_SIZE, ci->skill[skill] );
 			CG_DrawPic( i * SKILL_ICON_X_SCALE + SKILL_ICON_X, SCREEN_HEIGHT + SKILL_ICON_Y, SKILL_ICON_SIZE, SKILL_ICON_SIZE, cgs.media.skillPics[skill] );
 		}
@@ -5925,13 +6594,16 @@ static void CG_DrawPlayerStats( void ) {
 	}
 
 
-	if (cg.snap->ps.stats[STAT_XP] < -535)
-		str = va( "%u", cg.snap->ps.stats[STAT_XP] & 0x0000ffff );
-	else
-		str = va( "%d", cg.snap->ps.stats[STAT_XP] );
+    const int totalXp = BG_SnapshotXP(ps);
+    str = va("%d", totalXp);
 
-	// Jaybird - Alternate Hud
-	if (cg_althud.integer == 0) {
+    XmodHud::Rect frame;
+    if (LegacyCounterFrame("xp", frame)) {
+        const bool gained = ps->clientNum == cg.clientNum && cg.hudXpGain > 0 &&
+                            cg.time >= cg.xpChangeTime && cg.time - cg.xpChangeTime < 1000;
+        CG_DrawLegacyCounter(frame, LegacyExperience(totalXp, (WidgetStyle("xp", 1) & 1) != 0),
+                          .25f, gained ? colorYellow : colorWhite);
+    } else if (cg_althud.integer == 0) {
         const char *xp = (WidgetStyle("xp",1)&1)?va("%s XP", str):str;
         w = CG_Text_Width_Ext(xp, .22f, 0, &cgs.media.limboFont1);
         const float scaleX = w > 46.f ? .22f * 46.f / w : .22f;
@@ -6044,11 +6716,11 @@ void CG_DrawDemoRecording( void ) {
 	char demostatus[128];
 	char wavestatus[128];
 
-	if( !cl_demorecording.integer && !cl_waverecording.integer ) {
+	if( !cl_demorecording.integer && !cl_waverecording.integer && !(LegacyMeter()&&cg.demoPlayback) ) {
 		return;
 	}
 
-	if( !cg_recording_statusline.integer ) {
+	if( !cg_recording_statusline.integer && !LegacyMeter() ) {
 		return;
 	}
 
@@ -6064,8 +6736,11 @@ void CG_DrawDemoRecording( void ) {
 		strncpy( wavestatus, "", sizeof( wavestatus ) );
 	}
 
-	Com_sprintf( status, sizeof( status ), "RECORDING%s%s", demostatus, wavestatus );
+    const char *state=LegacyMeter()?CG_TranslateString(cg.demoPlayback?"REPLAY":"RECORD"):"RECORDING";
+    if(WidgetStyle("demo",1)&1)Com_sprintf(status,sizeof(status),"%s%s%s",state,demostatus,wavestatus);
+    else Q_strncpyz(status,state,sizeof(status));
 
+    if(DrawFrameText("demo",status,.22f,colorWhite))return;
 	CG_Text_Paint_Ext( 5, cg_recording_statusline.integer, 0.2f, 0.2f, colorWhite, status, 0, 0, 0, &cgs.media.limboFont2 );
 }
 
@@ -6112,6 +6787,347 @@ static void CG_DrawWoundedNames() {
 CG_Draw2D
 =================
 */
+static const char *LegacyWarmupTitle(){
+    if(cg.serverRespawning)return CG_TranslateString("^3Server Restarting");
+    if(cgs.gamestate==GS_WARMUP_COUNTDOWN){
+        const int seconds=(cg.warmupEndTime-cg.time)/1000;
+        if(seconds<=0)return CG_TranslateString("^3WARMUP:^* Match begins now!");
+        return va("%s %s%d",CG_TranslateString("^3WARMUP:^* Match begins in"),seconds<4?"^1":"^2",seconds);
+    }
+    if(cgs.gamestate!=GS_WARMUP && cgs.gamestate!=GS_WAITING_FOR_PLAYERS)return nullptr;
+    if(cgs.minclients<1)return CG_TranslateString("^3WARMUP:^* All players ready!");
+    return va(CG_TranslateString("^3WARMUP:^* Waiting on ^2%i^* %s"),cgs.minclients,
+              CG_TranslateString(cgs.minclients==1?"player":"players"));
+}
+
+// Shoutcaster elements share frame-local geometry. Axis reads from the
+// left edge, Allies from the right. The editor supplies its own sample rows.
+static void CasterText(float x,float y,float width,float height,const char *text,float scale,
+                       vec4_t color,float align=.5f) {
+    if(width<=0 || height<=0 || !text || !*text)return;
+    auto *font=&cgs.media.legacyHudMono;
+    scale*=min(1.f,min(width/max(1,CG_Text_Width_Ext(text,scale,0,font)),
+                       height/max(1,CG_Text_Height_Ext("Ag",scale,0,font))));
+    const float left=x+align*(width-CG_Text_Width_Ext(text,scale,0,font));
+    const float baseline=y+(height+CG_Text_Height_Ext("A",scale,0,font))*.5f;
+    CG_Text_Paint_Ext(left,baseline,scale,scale,color,text,0,0,0,font);
+}
+
+static void CasterHealth(float x,float y,float w,float h,int hp,float scale) {
+    if(hp>0){
+        vec4_t ink;
+        CG_GetColorForHealth(hp,ink);
+        CasterText(x,y,w,h,va("%d",hp),scale,ink);
+    }else{
+        const float side=.72f*min(w,h);
+        CG_DrawPic(x+(w-side)*.5f,y+(h-side)*.5f,side,side,
+                   hp==0?cgs.media.medicIcon:cgs.media.scoreEliminatedShader);
+    }
+}
+
+static void CasterClasses(float x,float y,float w,float h,const clientInfo_t &ci,bool mirror){
+    if(ci.cls<PC_SOLDIER||ci.cls>=NUM_PLAYER_CLASSES)return;
+    const float side=min(h,w/3.f);
+    const float top=y+(h-side)*.5f;
+    CG_DrawPic(mirror?x+w-side:x,top,side,side,cgs.media.skillPics[BG_ClassSkillForClass(ci.cls)]);
+    if(ci.latchedClass==ci.cls||ci.latchedClass<PC_SOLDIER||ci.latchedClass>=NUM_PLAYER_CLASSES)return;
+    CasterText(x+side,y,w-2*side,h,mirror?"<-":"->",side*.016f,colorYellow);
+    CG_DrawPic(mirror?x:x+w-side,top,side,side,cgs.media.skillPics[BG_ClassSkillForClass(ci.latchedClass)]);
+}
+
+// Build the editor examples locally. Never replace the live client table,
+// change follow targets, or consult player entities to populate a sample.
+static void CasterExample(clientInfo_t &ci,int team,int row){
+    static const int hp[]={110,82,57,25,0,-1};
+    ci.team=team_t(team);
+    ci.cls=row%NUM_PLAYER_CLASSES;
+    ci.latchedClass=row==1?PC_ENGINEER:ci.cls;
+    ci.health=hp[row];
+    ci.ammo=60;
+    ci.ammoclip=30-row*3;
+    ci.weapon=team==TEAM_AXIS?WP_MP40:WP_THOMPSON;
+    ci.powerups=row==0?1<<PW_INVULNERABLE:row==2?1<<PW_BLUEFLAG:0;
+    ci.kills=18;
+    ci.deaths=7;
+    Com_sprintf(ci.name,sizeof(ci.name),"Player %02d",row+(team==TEAM_AXIS?1:7));
+}
+
+struct CasterLoadout {
+    int team,weapon,ammo,reserve,powerups;
+};
+
+static CasterLoadout CasterEquipment(const clientInfo_t &ci,int client){
+    CasterLoadout data={ci.team,ci.weapon,ci.ammoclip,ci.ammo,ci.powerups};
+    if(client<0)return data; // editor sample
+    const auto &ps=cg.snap->ps;
+    if(client==ps.clientNum){
+        int second=-1;
+        data.ammo=data.reserve=-1;
+        data.weapon=CG_PlayerAmmoValue(&data.ammo,&data.reserve,&second);
+        if(data.weapon==WP_NONE)data.weapon=ps.weapon;
+        data.powerups=0;
+        for(int power : {PW_REDFLAG,PW_BLUEFLAG,PW_OPS_DISGUISED,PW_INVULNERABLE})
+            if(ps.powerups[power])data.powerups|=1<<power;
+    }else{
+        if(cg_entities[client].currentValid)data.weapon=cg_entities[client].currentState.weapon;
+        if(client>=MAX_MVCLIENTS || !(cg.mvClientList&(1u<<client)))data.ammo=data.reserve=-1;
+    }
+    return data;
+}
+
+static void CasterPowerups(float edge,float top,float size,const CasterLoadout &data,bool growRight) {
+    const auto has=[&](int power){return (data.powerups&(1<<power))!=0;};
+    const auto icon=[&](qhandle_t texture){
+        CG_DrawPic(growRight?edge:edge-size,top,size,size,texture);
+        edge+=(growRight?1.f:-1.f)*size*1.1f;
+    };
+    if(has(PW_REDFLAG)||has(PW_BLUEFLAG))icon(cgs.media.objectiveShader);
+    if(has(PW_OPS_DISGUISED))icon(data.team==TEAM_AXIS?cgs.media.alliedUniformShader:cgs.media.axisUniformShader);
+    if(has(PW_INVULNERABLE))icon(cgs.media.spawnInvincibleShader);
+}
+
+static void CasterWeapon(float x,float y,float w,float h,const CasterLoadout &data,bool mirror,float scale,vec4_t ink){
+    const int weapon=data.weapon,ammo=data.ammo,reserve=data.reserve;
+    const float iw=min(w*.38f,h*2.f);
+    if(weapon>WP_NONE&&weapon<WP_NUM_WEAPONS){
+        const auto &icons=cg_weapons[weapon].weaponIcon;
+        const qhandle_t icon=icons[0]?icons[0]:icons[1];
+        if(icon)CG_DrawPic(mirror?x+w-iw:x,y+(h-iw*.5f)*.5f,mirror?iw:-iw,iw*.5f,icon);
+    }
+    if(ammo>0 || reserve>0){
+        const char *label=reserve<0?va("%d",ammo):va("%d/%d",max(0,ammo),reserve);
+        CasterText(mirror?x:x+iw,y,w-iw,h,label,scale,ink);
+    }
+}
+
+// Use the very same slot order for rendering and input. Rebuild on
+// demand so a departed player cannot leave an old (or implicit zero) slot.
+int CG_CasterPlayer(int team,int row){
+    if(row<0||row>=6||(team!=TEAM_AXIS&&team!=TEAM_ALLIES))return -1;
+    for(int i=0;i<MAX_CLIENTS;++i){
+        const auto &ci=cgs.clientinfo[i];
+        if(ci.infoValid&&ci.team==team&&row--==0)return i;
+    }
+    return -1;
+}
+
+static bool DrawCasterTeam(const char *id,int team,XmodHud::Properties &p,bool sample=false){
+    const bool title=strstr(id,"_name")!=NULL;
+    if(!sample&&(title?cgs.gamestats.show:cgs.topshots.show)==SHOW_ON)return false;
+    XmodHud::ComponentScope scope(id);
+    XmodHud::Rect r;
+    if(!XmodHud::BeginComponentFrame(id,r))return false;
+    const bool right=team==TEAM_ALLIES;
+    if(title){
+        const int flags=WidgetStyle(id,right?3:1);
+        const char *label=sample?"":right?cg_shoutcastTeamNameBlue.string:cg_shoutcastTeamNameRed.string;
+        if(!Q_PrintStrlen(label))label=right?"Allies":"Axis";
+        const int score=sample?(right?2:1):right?cg_shoutcastTeamScoreBlue.integer:cg_shoutcastTeamScoreRed.integer;
+        if(flags&1)label=(flags&2)?va("%d %s",score,label):va("%s %d",label,score);
+        // The fixed 4:3 caster layout places the upper-right map over the
+        // end of the blue banner. Keep long custom team names inside it.
+        if(right && !Q_stricmp(XmodHud::ActiveProfile().name,"Xmod_Shoutcaster")){
+            XmodHud::Rect map,titleBox;
+            const int compass=XmodHud::FindComponent("compass");
+            if(XmodHud::ResolvedRect(compass,map) && XmodHud::ActiveProfile().items[compass].visible &&
+               XmodHud::ResolvedRect(XmodHud::ActiveComponent(),titleBox) &&
+               map.x>titleBox.x && map.y<titleBox.y+r.h && map.y+map.h>titleBox.y){
+                const float textWidth=CG_Text_Width_Ext(label,.30f*p.scale,0,&cgs.media.legacyHudMono);
+                const float available=map.x-titleBox.x-3.f;
+                if((r.w+textWidth)*.5f>available)r.w=max(1.f,available);
+            }
+        }
+        const float offset=min(r.h*.045f,r.w*.02f);
+        CasterText(2*offset,2*offset,r.w-2*offset,r.h-2*offset,label,.30f*p.scale,p.secondaryColor);
+        CasterText(offset,offset,r.w-2*offset,r.h-2*offset,label,.30f*p.scale,p.mainColor);
+        return true;
+    }
+    const int limit=6;
+    int maximum=sample?110:100;
+    for(int j=0;!sample&&j<MAX_CLIENTS&&maximum<125;++j){
+        const auto &member=cgs.clientinfo[j];
+        if(member.infoValid&&member.team==team&&member.cls==PC_MEDIC)maximum=min(125,maximum+10);
+    }
+    const float step=r.h/limit;
+    const float gap=min(1.f,step*.05f);
+    const float h=step-gap,half=h*.5f;
+    const float sw=r.w*.2f,body=r.w-sw;
+    const float x=right?0:sw,hpX=right?body:0;
+    const int edge=max(1,min(2,int(min(sw,half)*.15f)));
+    clientInfo_t example={};
+    for(int row=0;row<limit;++row){
+        const int j=sample?-1:CG_CasterPlayer(team,row);
+        if(!sample&&j<0)break;
+        if(sample)CasterExample(example,team,row);
+        const auto &ci=sample?example:cgs.clientinfo[j];
+        const float y=row*step;
+        const bool current=sample?(row==0&&!right):cg.snap->ps.clientNum==j;
+        const int hp=!sample&&current?cg.snap->ps.stats[STAT_HEALTH]:ci.health;
+        int maxHp=maximum+(ci.skill[SK_BATTLE_SENSE]>=3?15:0);
+        if(!sample&&current&&cg.snap->ps.stats[STAT_MAX_HEALTH]>0)maxHp=cg.snap->ps.stats[STAT_MAX_HEALTH];
+        if(ci.cls==PC_MEDIC)maxHp=int(maxHp*1.12f);
+        const float fraction=Com_Clamp(0,1,float(hp)/maxHp);
+        if(p.background==1)CG_FillRect(0,y,r.w,h,p.backgroundColor);
+        CG_FillRect(hpX,y,sw,h,p.secondaryColor);
+        if(fraction>0)CG_FillRect(x+(right?body*(1-fraction):0),y,body*fraction,half,p.secondaryColor);
+        float *border=hp>0?colorLtGrey:p.borderColor;
+        CG_DrawRect_FixedBorder(x,y,body,half,edge,border);
+        CG_DrawRect_FixedBorder(hpX,y,sw,h,edge,border);
+        CG_DrawRect_FixedBorder(0,y,r.w,h,edge,current?colorYellow:border);
+        CasterHealth(hpX+edge,y,sw-2*edge,h,hp,.27f*p.scale);
+        char name[sizeof(ci.name)];Q_strncpyz(name,ci.name,sizeof(name));Q_CleanStr(name);
+        const int functionKey=row+(right?7:1);
+        const bool bound=sample || (!cg.demoPlayback && (functionKey>2 || !CG_CasterVotePending()));
+        const float keyWidth=bound?body*.2f:0;
+        CasterText(x+edge+(right?keyWidth:0),y,body-2*edge-keyWidth,half,name,.16f*p.scale,
+                   hp<0?colorMdGrey:p.mainColor,right?1.f:0.f);
+        if(bound)CasterText(right?x+edge:x+body-keyWidth-edge,y,keyWidth,half,va("(F%d)",functionKey),
+                           .12f*p.scale,hp<0?colorMdGrey:colorWhite,right?0.f:1.f);
+        const float top=y+half;
+        CasterClasses(x+(right?.70f:0.f)*body,top,.30f*body,half,ci,right);
+        const auto equipment=CasterEquipment(ci,j);
+        CasterWeapon(x+(right?.28f:.30f)*body,top,.42f*body,half,equipment,right,.15f*p.scale,p.mainColor);
+        const float side=min(half*.84f,body*.084f);
+        CasterPowerups(right?x+edge:x+body-edge,top+(half-side)*.5f,side,equipment,right);
+    }
+    return true;
+}
+
+static bool DrawCasterStatus(const char *id,XmodHud::Properties &p,bool sample=false){
+    const auto *ps=sample?nullptr:&cg.snap->ps;
+    if(!sample&&(cgs.topshots.show==SHOW_ON||!(ps->pm_flags&PMF_FOLLOW)||
+       (!cgs.clientinfo[cg.clientNum].shoutcaster&&!cg.demoPlayback)))return false;
+    const int client=sample?-1:ps->clientNum;
+    if(!sample&&(client<0||client>=MAX_CLIENTS))return false;
+    clientInfo_t example={};
+    if(sample)CasterExample(example,TEAM_AXIS,0);
+    const auto &ci=sample?example:cgs.clientinfo[client];
+    if(!sample&&(!ci.infoValid || (ci.team!=TEAM_AXIS && ci.team!=TEAM_ALLIES)))return false;
+    XmodHud::ComponentScope scope(id);
+    XmodHud::Rect r;
+    if(!XmodHud::BeginComponentFrame(id,r))return false;
+    const float nameW=r.w/1.5f,left=(r.w-nameW)*.5f;
+    const float top=r.h/2.25f,h=r.h-top;
+    const int edge=max(1,min(2,int(min(top,nameW)*.125f)));
+    if(p.background==1){
+        CG_FillRect(left,0,nameW,top,p.backgroundColor);
+        CG_FillRect(0,top,r.w,h,p.backgroundColor);
+    }
+    if(p.border==1){
+        CG_DrawRect_FixedBorder(left,0,nameW,top,edge,p.borderColor);
+        CG_DrawRect_FixedBorder(0,top,r.w,h,edge,p.borderColor);
+    }
+    trap_R_SetColor(NULL);
+    const float flag=min(top*.85f,nameW*.11f);
+    CG_DrawPic(left+edge,(top-flag*.65f)*.5f,flag,flag*.65f,
+               ci.team==TEAM_AXIS?cgs.media.axisFlag:cgs.media.alliedFlag);
+    const char *country=sample?"1":Info_ValueForKey(CG_ConfigString(CS_PLAYERS+client),"u");
+    const int number=atoi(country);
+    if(*country&&number>=0&&number<MAX_COUNTRY_NUM){
+        const float u=(number%16)/16.f,v=(number/16)/16.f;
+        CG_DrawPicST(left+nameW-edge-flag,(top-flag)*.5f,flag,flag,u,v,u+1/16.f,v+1/16.f,cgs.media.countryFlags);
+    }
+    const float scale=.19f*p.scale;
+    char name[sizeof(ci.name)];Q_strncpyz(name,ci.name,sizeof(name));Q_CleanStr(name);
+    CasterText(left+flag+edge,0,nameW-2*(edge+flag),top,name,scale,p.mainColor);
+    const int health=sample?ci.health:(ps->pm_flags&PMF_LIMBO)?-1:ps->stats[STAT_HEALTH];
+    CasterHealth(0,top,.09f*r.w,h,health,scale);
+    CasterClasses(.09f*r.w,top,.16f*r.w,h,ci,false);
+    const auto equipment=CasterEquipment(ci,client);
+    CasterWeapon(.76f*r.w,top,.23f*r.w,h,equipment,false,scale,p.mainColor);
+    CasterPowerups(r.w+edge,top,h,equipment,true);
+    const char *labels[]={"K","D","SK","DG","DR"};
+    const int values[]={ci.kills,ci.deaths,sample?1:ps->persistant[PERS_HUD_SUICIDES],
+                        sample?1920:ps->persistant[PERS_HUD_DAMAGE_GIVEN],
+                        sample?840:ps->persistant[PERS_HUD_DAMAGE_TAKEN]};
+    float x=.26f*r.w;
+    for(int j=0;j<5;++j){
+        const float w=r.w*(j<3?.08f:.125f);
+        CasterText(x,top,w,h*.5f,labels[j],scale*.842f,p.secondaryColor);
+        CasterText(x,top+h*.5f,w,h*.5f,va("%d",values[j]),scale,
+                   j==3?colorMdGreen:j==4?colorRed:colorWhite);
+        x+=w;
+    }
+    float charge=.75f,stamina=.6f;
+    if(!sample){
+        const int t=ci.team-TEAM_AXIS;
+        const int duration=ci.cls==PC_ENGINEER?cg.engineerChargeTime[t]:ci.cls==PC_MEDIC?cg.medicChargeTime[t]:
+            ci.cls==PC_FIELDOPS?cg.ltChargeTime[t]:ci.cls==PC_COVERTOPS?cg.covertopsChargeTime[t]:cg.soldierChargeTime[t];
+        charge=duration>0?Com_Clamp(0,1,float(cg.time-ps->classWeaponTime)/duration):1.f;
+        stamina=Com_Clamp(0,1,cg.pmext.sprintTime/float(SPRINTTIME));
+    }
+    if(p.background==1)CG_FillRect(0,r.h,r.w,edge,p.backgroundColor);
+    if(charge>0)CG_FillRect(r.w*.5f*(1-charge),r.h,r.w*.5f*charge,edge,colorWhite);
+    if(stamina>0)CG_FillRect(r.w*.5f,r.h,r.w*.5f*stamina,edge,stamina<.25f?colorRed:colorGreen);
+    return true;
+}
+
+bool CG_DrawCasterSample(const char *id){
+    if(!id||!XmodHud::IsSamplePass())return false;
+    const bool axis=!strcmp(id,"sc_axis")||!strcmp(id,"sc_axis_name");
+    const bool allies=!strcmp(id,"sc_allies")||!strcmp(id,"sc_allies_name");
+    if(!axis&&!allies&&strcmp(id,"player_stats"))return false;
+    const int index=XmodHud::FindComponent(id);
+    if(index<0)return false;
+    auto &p=XmodHud::ActiveProfile().items[index];
+    if(!p.placement.legacyFrame)return false;
+    if(axis||allies)return DrawCasterTeam(id,axis?TEAM_AXIS:TEAM_ALLIES,p,true);
+    return DrawCasterStatus(id,p,true);
+}
+
+static bool DrawLegacyGain(const XmodHud::Rect &r,float &edge,int flags,int value,
+                           const char *reason,int skill,int count,float alpha) {
+    const auto &gain=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
+    const float scale=.22f*gain.scale;
+    const float height=max(1.f,float(CG_Text_Height_Ext("A",scale,0,&cgs.media.legacyHudMono)));
+    const float step=height*1.75f;
+    char amount[32],detail[128]={};
+    Com_sprintf(amount,sizeof(amount)," %2d XP ",value);
+    if(!(flags&2)&&*reason){
+        const char *translated=CG_TranslateString(reason);
+        if(count>1)
+            Com_sprintf(detail,sizeof(detail),"%s (x%d)",translated,count);
+        else Q_strncpyz(detail,translated,sizeof(detail));
+    }
+    auto *numbers=&cgs.media.legacyHudFont;
+    auto *body=&cgs.media.legacyHudMono;
+    const qhandle_t icon=skill>=0&&skill<SK_NUM_SKILLS?cgs.media.skillPics[skill]:0;
+    const float side=icon?2*height:0.f;
+    const float available=r.w-side;
+    if(available<=0)return false;
+    const float numWidth=CG_Text_Width_Ext(amount,scale,0,numbers);
+    const float detailWidth=CG_Text_Width_Ext(detail,scale*.75f,0,body);
+    const bool split=*detail&&numWidth+detailWidth>available-side;
+    hudLine_t lines[6];
+    const int extra=split?CG_WrapHudText(detail,available,scale*.75f,body,lines,6):0;
+    const float advance=step*(1.25f+extra);
+    if((flags&1)?edge+advance>r.h:edge<advance)return false;
+    const float fit=min(1.f,available/max(1.f,numWidth));
+    const float width=split?max(numWidth*fit,min(available,detailWidth)):numWidth+detailWidth;
+    const float x=gain.alignment==2?available-width:side+(gain.alignment?(available-width)*.5f:0);
+    const float y=(flags&1)?edge+step:edge-extra*step;
+    vec4_t mainInk,detailInk;
+    Vector4Copy(gain.mainColor,mainInk);
+    Vector4Copy(gain.secondaryColor,detailInk);
+    mainInk[3]*=alpha;
+    detailInk[3]*=alpha;
+    if(icon){
+        trap_R_SetColor(mainInk);
+        CG_DrawPic(gain.alignment==2?r.w-side:0,y-side,side,side,icon);
+        trap_R_SetColor(NULL);
+    }
+    CG_Text_Paint_Ext(x,y-step*.25f,scale*fit,scale*fit,mainInk,amount,0,0,0,numbers);
+    if(*detail){
+        const float dx=x+(split?0:numWidth);
+        const float dy=y-step*.375f;
+        if(!split)CG_Text_Paint_Ext(dx,dy,scale*.75f,scale*.75f,detailInk,detail,0,0,0,body);
+        for(int k=0;k<extra;++k)
+            CG_Text_Paint_Ext(dx,dy+(k+1)*step,scale*.75f,scale*.75f,detailInk,lines[k].text,0,0,0,body);
+    }
+    edge+=(flags&1)?advance:-advance;
+    return true;
+}
+
 // Independent optional HUD fields use the same snapshot as the stock gauges.
 static void CG_DrawExtraWidgets() {
     static const int first=XmodHud::FindComponent("sprint_text");
@@ -6131,22 +7147,45 @@ static void CG_DrawExtraWidgets() {
             const auto &viewer=cgs.clientinfo[cg.clientNum];
             if(viewer.team!=TEAM_SPECTATOR||!viewer.shoutcaster)continue;
             const int team=strstr(id,"axis")?TEAM_AXIS:TEAM_ALLIES;
+            if(hud.items[i].placement.legacyFrame){
+                DrawCasterTeam(id,team,XmodHud::ActiveProfile().items[i]);
+                continue;
+            }
             XmodHud::ComponentScope scope(id);
             XmodHud::SetCaptureHint(id,r);
             if(strstr(id,"_name")){
-                CG_DrawHudText(r.x,r.y,team==TEAM_AXIS?"AXIS":"ALLIES",.2f,colorWhite,qtrue);
+                const int flags=WidgetStyle(id);
+                const char *name=team==TEAM_AXIS?"AXIS":"ALLIES";
+                int score=cg.teamScores[team-TEAM_AXIS];
+                if(flags&1)name=(flags&2)?va("%d  %s",score,name):va("%s  %d",name,score);
+                CG_DrawHudText(r.x,r.y,name,.2f,colorWhite,qtrue);
             }else{
                 int n=0;
                 for(int j=0;j<MAX_CLIENTS;j++){
                     const auto &player=cgs.clientinfo[j];
                     if(player.infoValid&&player.team==team)++n;
                 }
-                const float step=min(10.f,r.h/max(n,1));
+                const float step=min(15.f,r.h/max(n,1));
                 float y=r.y;
                 for(int j=0;j<MAX_CLIENTS;j++){
                     const auto &player=cgs.clientinfo[j];
                     if(!player.infoValid||player.team!=team)continue;
-                    CG_DrawHudText(r.x,y,player.name,step*.015f,colorWhite,qtrue);
+                    const bool followed=ps.clientNum==j;
+                    const int hp=followed?ps.stats[STAT_HEALTH]:player.health;
+                    const float size=step*.8f;
+                    if(player.cls>=0&&player.cls<NUM_PLAYER_CLASSES)
+                        CG_DrawPic(r.x,y,size,size,cgs.media.limboClassButtons[player.cls]);
+                    CG_DrawHudText(r.x+size+2,y,player.name,step*.013f,colorWhite,qfalse,false,22,r.w*.45f);
+                    CG_DrawHudText(r.x+r.w*.57f,y,hp<0?"--":va("%d",hp),step*.013f,hp>50?colorWhite:colorYellow,qtrue);
+                    const int weapon=followed?ps.weapon:cg_entities[j].currentValid?cg_entities[j].currentState.weapon:player.weapon;
+                    if(weapon>WP_NONE&&weapon<WP_NUM_WEAPONS&&cg_weapons[weapon].weaponIcon[0])
+                        CG_DrawPic(r.x+r.w*.71f,y,r.w*.13f,size,cg_weapons[weapon].weaponIcon[0]);
+                    int clip=-1,reserve=-1,second=-1;
+                    if(followed)CG_PlayerAmmoValue(&clip,&reserve,&second);
+                    else if(j<MAX_MVCLIENTS && (cg.mvClientList&(1u<<j))){
+                        clip=player.ammoclip;reserve=player.ammo;
+                    }
+                    if(clip>=0)CG_DrawHudText(r.x+r.w*.85f,y,va("%d/%d",clip,max(0,reserve)),step*.011f,colorWhite,qtrue,false,10,r.w*.15f);
                     y+=step;
                 }
             }
@@ -6154,55 +7193,133 @@ static void CG_DrawExtraWidgets() {
         }
         if(!strcmp(id,"hud_head")){
             if(ci.team!=TEAM_AXIS&&ci.team!=TEAM_ALLIES)continue;
-            if(!ci.character||!XmodHud::ResolvedRect(i,r))continue;
-            if(XmodHud::EditorActive()){
-                XmodHud::Rect canvas=XmodHud::EditorCanvas();
-                const float f=canvas.w/XmodHud::CurrentViewport().width;
-                r={canvas.x+r.x*f,canvas.y+r.y*f,r.w*f,r.h*f};
-            }
-            if(r.w<4||r.h<4||r.x<0||r.y<0||r.x+r.w>XmodHud::CurrentViewport().width||r.y+r.h>480)continue;
+            const bool legacy = hud.items[i].placement.legacyFrame;
+            if(legacy && (ps.stats[STAT_HEALTH]<=0 || cgs.clientinfo[cg.clientNum].shoutcaster))continue;
+            if(!ci.character||!XmodHud::ResolveSceneRect(i,r,4.f))continue;
             rectDef_t rect={r.x,r.y,r.w,r.h};
-            CG_DrawPlayerHead(&rect,ci.character,ci.character,180,0,
-                ps.eFlags&EF_HEADSHOT?qfalse:qtrue,HD_IDLE4,0,ci.rank,qfalse);
+            bg_character_t *character = legacy ? CG_CharacterForPlayerstate(&cg.snap->ps) : ci.character;
+            hudHeadAnimNumber_t anim = HD_IDLE4;
+            qhandle_t damage = 0;
+            if (legacy) {
+                const int hp = ps.stats[STAT_HEALTH];
+                const auto duration = [&](int n) {
+                    const auto &a = ci.character->hudheadanimations[n];
+                    return a.numFrames * a.frameLerp;
+                };
+                if (cg.weaponFireTime > 500) anim = HD_ATTACK;
+                else if (cg.lastFiredWeaponTime && cg.time - cg.lastFiredWeaponTime < 500) anim = HD_ATTACK_END;
+                else if (cg.painTime && cg.time - cg.painTime < duration(HD_PAIN)) anim = HD_PAIN;
+                else {
+                    if (cg.time > cg.nextIdleTime) {
+                        cg.nextIdleTime = cg.time + 7000 + rand() % 1000;
+                        cg.idleAnim = hp < 40 ? HD_DAMAGED_IDLE2 + rand() % 2 : HD_IDLE2 + rand() % 7;
+                        cg.lastIdleTimeEnd = cg.time + duration(cg.idleAnim);
+                    }
+                    if (cg.time >= cg.lastIdleTimeEnd) cg.idleAnim = hp < 40 ? HD_DAMAGED_IDLE1 : HD_IDLE1;
+                    anim = static_cast<hudHeadAnimNumber_t>(cg.idleAnim);
+                }
+                if (hp < 60) damage = cgs.media.hudDamagedStates[hp < 5 ? 3 : hp < 20 ? 2 : hp < 40 ? 1 : 0];
+            }
+            CG_DrawPlayerHead(&rect,character ? character : ci.character,ci.character,180,0,
+                ps.eFlags&EF_HEADSHOT?qfalse:qtrue,anim,damage,ci.rank,qfalse);
             continue;
         }
         if(!strcmp(id,"player_stats")){
             if(ci.team!=TEAM_AXIS&&ci.team!=TEAM_ALLIES)continue;
+            if(hud.items[i].placement.legacyFrame){
+                DrawCasterStatus(id,XmodHud::ActiveProfile().items[i]);
+                continue;
+            }
+            if(cgs.clientinfo[cg.clientNum].shoutcaster){
+                XmodHud::ComponentScope scope(id);
+                XmodHud::SetCaptureHint(id,r);
+                CG_DrawHudText(r.x,r.y,va("%s   K %d   D %d   SK %d",ci.name,ci.kills,ci.deaths,ps.persistant[PERS_HUD_SUICIDES]),.14f,colorWhite,qfalse,false,64,r.w);
+                CG_DrawHudText(r.x,r.y+r.h*.5f,va("HP %d   DMG %d / %d",ps.stats[STAT_HEALTH],ps.persistant[PERS_HUD_DAMAGE_GIVEN],ps.persistant[PERS_HUD_DAMAGE_TAKEN]),.14f,colorWhite,qtrue,false,64,r.w);
+                continue;
+            }
             text=va("K %d   D %d   K/D %.2f",ci.kills,ci.deaths,float(ci.kills)/max(1,ci.deaths));
-        }else if(!strcmp(id,"spawn_timer")){
-            const int anchor=cg_spawnTimer_set.integer,period=cg_spawnTimer_period.integer;
-            if(anchor<0||cg.time<anchor||period<=0||period>60)continue;
-            text=va(WidgetStyle(id)&1?"%02d":"%d",period-(cg.time-anchor)/1000%period);
-            textColor=colorRed;
+        }else if(!strcmp(id,"spawn_timer")||!strcmp(id,"reinforcement")){
+            const bool enemy=!strcmp(id,"spawn_timer");
+            const int seconds=HudSpawnSeconds(enemy),style=WidgetStyle(id);
+            if(seconds<=0)continue;
+            text=va(style&1?"%02d":"%d",seconds);
+            if(enemy)textColor=colorRed;
+            else if((style&2)&&HudWaveWarning(seconds))textColor=colorYellow;
         }else if(!strcmp(id,"spectator_status")){
             if(cgs.clientinfo[cg.clientNum].team!=TEAM_SPECTATOR)continue;
             text=CG_TranslateString(ps.pm_flags&PMF_FOLLOW?"Following":"Free spectator");
         }else if(!strcmp(id,"warmup_title")){
+            if(hud.items[i].placement.legacyFrame){
+                if(const char *title=LegacyWarmupTitle()){
+                    XmodHud::ComponentScope scope(id);
+                    DrawFrameText(id,title,.35f,colorWhite);
+                }
+                continue;
+            }
             if(cgs.gamestate!=GS_WARMUP&&cgs.gamestate!=GS_WARMUP_COUNTDOWN)continue;
             text=CG_TranslateString("Warmup");
         }else{
             if(ci.team!=TEAM_AXIS&&ci.team!=TEAM_ALLIES)continue;
-            if(!strcmp(id,"reinforcement")){
-                if(cgs.gametype==GT_WOLF_LMS||cgs.gametype==GT_WOLF_DM)continue;
-                const int seconds=CG_CalculateReinfTime(qfalse),style=WidgetStyle(id);
-                text=va(style&1?"%02ds":"%ds",seconds);
-                if((style&2)&&seconds<=3)textColor=colorRed;
-            }else if(!strcmp(id,"rank_text")){
+            if(!strcmp(id,"rank_text")){
                 int rank=max(0,min(ci.rank,NUM_EXPERIENCE_LEVELS-1));
-                text=ci.team==TEAM_ALLIES?rankNames_Allies[rank]:rankNames_Axis[rank];
+                if(cgs.gametype==GT_WOLF_LMS || ps.stats[STAT_HEALTH]<=0)continue;
+                text=ci.team==TEAM_ALLIES?miniRankNames_Allies[rank]:miniRankNames_Axis[rank];
             }else if(!strcmp(id,"xp_gain")){
-                if(ps.clientNum!=cg.clientNum||cg.hudXpGain<=0||cg.time-cg.xpChangeTime>=2000)continue;
-                text=va("+%d XP",cg.hudXpGain);
+                if(ps.clientNum!=cg.clientNum||cg.hudXpGain<=0)continue;
+                const auto &gain=hud.items[i];
+                const bool legacy=gain.placement.legacyFrame;
+                const float hold=XmodHud::CustomFeedTime(id,0,legacy?200:2000)+XmodHud::CustomFeedTime(id,1,legacy?1000:0);
+                const float fade=XmodHud::CustomFeedTime(id,2,legacy?250:0);
+                const int flags=WidgetStyle(id,legacy?1:14);
+                vec4_t ink={1,1,1,1};
+                XmodHud::ComponentScope scope(id);
+                const bool framed=legacy&&XmodHud::BeginComponentFrame(id,r);
+                float edge=(flags&1)?0.f:r.h;
+                int rows=0;
+                bool consumed[6]={};
+                for(int j=0;j<6;++j){
+                    float elapsed=cg.time-cg.hudGainTimes[j];
+                    if(!cg.hudGainValues[j]||elapsed>=hold+fade)break;
+                    if(elapsed<0||consumed[j])continue;
+                    int value=cg.hudGainValues[j];
+                    const char *reason=cg.hudGainReasons[j];
+                    if(!legacy&&!(flags&4)){
+                        for(int k=j+1;k<6;++k){
+                            if(!cg.hudGainValues[k]||cg.time-cg.hudGainTimes[k]>=hold+fade)break;
+                            if(!strcmp(reason,cg.hudGainReasons[k]) && (!(flags&8)||value==cg.hudGainValues[k])){
+                                consumed[k]=true;
+                                if (!(flags & 8)) {
+                                    const int amount = cg.hudGainValues[k];
+                                    value = value > INT_MAX - amount ? INT_MAX : value + amount;
+                                }
+                            }
+                        }
+                    }
+                    ink[3]=elapsed>hold&&fade>0?1-(elapsed-hold)/fade:1;
+                    if(framed){
+                        if(!DrawLegacyGain(r,edge,flags,value,reason,cg.hudGainSkills[j],cg.hudGainCounts[j],ink[3]))break;
+                        continue;
+                    }
+                    const char *line=(flags&2)||!*reason?va("+%d XP",value):va("+%d XP  %s",value,reason);
+                    CG_DrawHudText(r.x,r.y+((flags&1)?1:-1)*rows*r.h,line,.18f,ink,qtrue);
+                    ++rows;
+                }
+                if(rows&&!framed)XmodHud::SetCaptureHint(id,{r.x,r.y-((flags&1)?0:rows-1)*r.h,r.w,r.h*rows});
+                continue;
             }else if(ps.stats[STAT_HEALTH]<=0)continue;
             else if(!strcmp(id,"clip_bar")){
-                int ammo,reserve,second;CG_PlayerAmmoValue(&ammo,&reserve,&second);
-                if(ammo<0||ps.weapon<=WP_NONE||ps.weapon>=WP_NUM_WEAPONS)continue;
-                int capacity=GetAmmoTableData(ps.weapon)->maxclip;
-                if(capacity<=0)continue;
-                frac=ammo/float(capacity);
-            }else if(!strcmp(id,"sprint_text"))frac=cg.pmext.sprintTime/float(SPRINTTIME);
-            else if(!strcmp(id,"breath_text")){
-                if(cg.waterundertime<=cg.time||cg.waterundertime-cg.time>=HOLDBREATHTIME)continue;
+                if(hud.items[i].placement.legacyFrame && cgs.clientinfo[cg.clientNum].shoutcaster)continue;
+                int ammo,reserve,second;
+                const int weapon=CG_PlayerAmmoValue(&ammo,&reserve,&second);
+                frac=HudClipFraction(weapon,ammo,reserve,second);
+                if(frac<0)continue;
+            }else if(!strcmp(id,"sprint_text")){
+                if(HudUnderwater())continue;
+                if(ps.powerups[PW_ADRENALINE]>cg.time){
+                    text=va(WidgetStyle(id,1)&1?"%d s":"%d",(ps.powerups[PW_ADRENALINE]-cg.time)/1000);
+                }else frac=cg.pmext.sprintTime/float(SPRINTTIME);
+            }else if(!strcmp(id,"breath_text")){
+                if(!HudUnderwater())continue;
                 frac=(cg.waterundertime-cg.time)/float(HOLDBREATHTIME);
             }else if(!strcmp(id,"charge_text")){
                 int t=ci.team-1;
@@ -6214,17 +7331,36 @@ static void CG_DrawExtraWidgets() {
             }else continue;
         }
         XmodHud::ComponentScope scope(id);
+        if (hud.items[i].placement.legacyFrame) {
+            if(!strcmp(id,"reinforcement") || !strcmp(id,"spawn_timer")){
+                if(XmodHud::BeginComponentFrame(id,r))
+                    DrawFrameLines(r,text,.19f,textColor,&cgs.media.legacyHudFont);
+                continue;
+            }
+            if((!strcmp(id,"rank_text") || !strcmp(id,"charge_text") ||
+                !strcmp(id,"sprint_text") || !strcmp(id,"breath_text")) && LegacyCounterFrame(id,r)){
+                if(!strcmp(id,"charge_text")||!strcmp(id,"sprint_text"))ClearCompetitorMap(r);
+                if(!text)text=va(WidgetStyle(id,1)&1?"%d %%":"%d",int(Com_Clamp(0,1,frac)*100+.5f));
+                CG_DrawLegacyCounter(r,text,!strcmp(id,"rank_text")?.20f:.25f,textColor);
+                continue;
+            }
+        }
         XmodHud::SetCaptureHint(id,r);
         frac=Com_Clamp(0,1,frac);
         if(d[i].kind==XmodHud::Kind::Bar){
             vec4_t bg={0,0,0,.5f},fill={.68f,.86f,.76f,1};
-            if(!strcmp(id,"clip_bar")&&(WidgetStyle(id)&1)&&frac<=.25f)Vector4Copy(colorRed,fill);
+            if(!strcmp(id,"clip_bar")&&(WidgetStyle(id)&1)){
+                if (hud.items[i].placement.legacyFrame) Vector4Copy(hud.items[i].mainColor,fill);
+                float *ink=HudClipColor(frac,fill);
+                Vector4Copy(ink,fill);
+            }
             CG_FilledBar(r.x,r.y,r.w,r.h,fill,fill,bg,frac,16|64);
-        }else CG_DrawHudText(r.x,r.y,text?text:va(WidgetStyle(id,1)&1?"%d%%":"%d",int(frac*100+.5f)),.18f,textColor,qtrue);
+        }else CG_DrawHudText(r.x,r.y,text?text:va(WidgetStyle(id,1)&1?"%d %%":"%d",int(frac*100+.5f)),.18f,textColor,qtrue);
     }
 }
 
 static void CG_Draw2D( void ) {
+    UpdateWaveWarning();
     XmodHud::BeginFrame(cgs.glconfig.vidWidth, cgs.glconfig.vidHeight);
     XmodHud::RuntimeBeginFrame(cgs.glconfig.vidWidth, cgs.glconfig.vidHeight);
 	CG_ScreenFade();
@@ -6307,13 +7443,13 @@ static void CG_Draw2D( void ) {
 	// don't draw center string if scoreboard is up
 	if ( !CG_DrawScoreboard() ) {
 		CG_DrawDeathmatchHUD();
-        CG_DrawExtraWidgets();
 		CG_DrawWoundedNames();
 		// World-space player labels belong to the live HUD.
 		const clientInfo_t &viewer = cgs.clientinfo[cg.snap->ps.clientNum];
 		if (viewer.team == TEAM_SPECTATOR && (viewer.shoutcaster || cgs.spectatorNames)) {
 			CG_ShoutcasterItems();
 		}
+        CG_DrawExtraWidgets();
 		if( cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR ) {
 			rectDef_t rect;
 
@@ -6348,6 +7484,7 @@ static void CG_Draw2D( void ) {
 		}
 
 		CG_DrawLagometer();
+		CG_DrawDisconnect();
         if (!cg_paused.integer) CG_DrawRoundStats(0);
 
 		CG_DrawCenterString();
@@ -6363,7 +7500,7 @@ static void CG_Draw2D( void ) {
 
 		CG_DrawNotify();
 
-		if ( cg_drawCompass.integer ) {
+		if ( cg_drawCompass.integer || cgs.autoMapExpanded || cg.time-cgs.autoMapExpandTime<250 ) {
 			CG_DrawNewCompass();
 		}
 
@@ -6399,6 +7536,7 @@ static void CG_Draw2D( void ) {
 	CG_DrawFlashBlend();
 
 	CG_DrawDemoRecording();
+    CG_DrawMissileCamera();
     XmodHud::EditorDraw();
 }
 
@@ -6459,14 +7597,34 @@ void CG_DrawMiscGamemodels( void ) {
 	ent.renderfx = RF_NOSHADOW;
 	
 	for( i = 0; i < cg.numMiscGameModels; i++ ) {
-		if( cgs.miscGameModels[i].radius ) {
-			if( CG_CullPointAndRadius( cgs.miscGameModels[i].org, cgs.miscGameModels[i].radius ) ) {
- 				continue;
+		const auto &model = cgs.miscGameModels[i];
+		if (!model.model) continue;
+		if( model.radius ) {
+			// Small margin for camera shake applied after the frustum was set up.
+			if( CG_CullPointAndRadius( model.org, model.radius + 8.0f ) ) {
+				++cgRenderBudget.miscCull;
+				continue;
 			}
 		}
 
-		if( !trap_R_inPVS( cg.refdef_current->vieworg, cgs.miscGameModels[i].org ) ) {
-			continue;
+		if (!trap_R_inPVS(cg.refdef_current->vieworg, model.org)) {
+			// Only static decoration can use bounds as a fallback. Never resurrect
+			// hidden snapshot entities, players, or destroyed objectives.
+			bool visible = false;
+			const float range = 1024.0f + model.radius;
+			if (model.radius > 0 && DistanceSquared(cg.refdef_current->vieworg, model.org) <= range * range) {
+				for (const auto &point : model.visibilityPoints) {
+					if (trap_R_inPVS(cg.refdef_current->vieworg, point)) {
+						visible = true;
+						break;
+					}
+				}
+			}
+			if (!visible) {
+				++cgRenderBudget.miscPvs;
+				continue;
+			}
+			++cgRenderBudget.miscSaved;
 		}
 
 		VectorCopy( cgs.miscGameModels[i].org, ent.origin );
@@ -6513,6 +7671,7 @@ void CG_DrawMiscGamemodels( void ) {
 
 		drawn++;
 	}
+	cgRenderBudget.misc += drawn;
 }
 
 /*
@@ -6523,6 +7682,38 @@ Draws a picture-in-picture view from a missile's perspective.
 Controlled by server cvar g_missileCams and client cvar cg_drawCam.
 =====================
 */
+static void DrawMissileOverlay(float x,float y,float w,float h,int weapon) {
+	// Draw standard white crosshair in center of camera window
+	{
+		float chSize = min(64.f,min(w,h));
+		float cx = x + w * 0.5f - chSize * 0.5f;
+		float cy = y + h * 0.5f - chSize * 0.5f;
+		trap_R_SetColor( colorWhite );
+		CG_DrawPic( cx, cy, chSize, chSize, cgs.media.crosshairShader[0] );
+		trap_R_SetColor( NULL );
+	}
+
+	// Draw label text
+    if(w<110||y<16)return;
+	const char *label;
+	if ( weapon == WP_PANZERFAUST ) {
+		label = "MISSILE CAM";
+	} else if ( weapon == WP_GPG40 || weapon == WP_M7 ) {
+		label = "RIFLENADE CAM";
+	} else {
+		label = "MORTAR CAM";
+	}
+
+	vec4_t colorShade = { 0, 0, 0, 0.8f };
+	vec4_t color = { 1, 1, 1, 0.8f };
+    if (cg_uiStyle.integer)
+        CG_DrawHudText(x+33, y-15, label, .18f, color, qtrue);
+    else {
+        CG_DrawSmallStringColor((int)x+32, (int)y-14, label, colorShade);
+        CG_DrawSmallStringColor((int)x+33, (int)y-15, label, color);
+    }
+}
+
 void CG_DrawMissileCamera( void ) {
 	if ( !cg.latestMissile || !cg_drawCam.integer || !cgs.sv_missileCams ) {
 		return;
@@ -6549,14 +7740,8 @@ void CG_DrawMissileCamera( void ) {
 
     static const int camera=XmodHud::FindComponent("missile_camera");
     XmodHud::Rect rect;
-    if(!XmodHud::ActiveProfile().items[camera].visible||!XmodHud::ResolvedRect(camera,rect))return;
+    if(!XmodHud::ResolveSceneRect(camera,rect,8.f))return;
     const auto view=XmodHud::CurrentViewport();
-    if(XmodHud::EditorActive()){
-        auto canvas=XmodHud::EditorCanvas();
-        float ratio=canvas.w/view.width;
-        rect={canvas.x+rect.x*ratio,canvas.y+rect.y*ratio,rect.w*ratio,rect.h*ratio};
-    }
-    if(rect.w<8||rect.h<8||rect.x<0||rect.y<0||rect.x+rect.w>view.width+.01f||rect.y+rect.h>480.01f)return;
     x=rect.x;y=rect.y;w=rect.w;h=rect.h;
     const auto pixels=view.ToPixels(rect);
     float ax=pixels.x,ay=pixels.y,aw=pixels.w,ah=pixels.h;
@@ -6621,35 +7806,7 @@ void CG_DrawMissileCamera( void ) {
 	// Restore render state
 	trap_R_RestoreViewParms();
 
-	// Draw standard white crosshair in center of camera window
-	{
-		float chSize = min(64.f,min(w,h));
-		float cx = x + w * 0.5f - chSize * 0.5f;
-		float cy = y + h * 0.5f - chSize * 0.5f;
-		trap_R_SetColor( colorWhite );
-		CG_DrawPic( cx, cy, chSize, chSize, cgs.media.crosshairShader[0] );
-		trap_R_SetColor( NULL );
-	}
-
-	// Draw label text
-    if(w<110||y<16)return;
-	const char *label;
-	if ( s1->weapon == WP_PANZERFAUST ) {
-		label = "MISSILE CAM";
-	} else if ( s1->weapon == WP_GPG40 || s1->weapon == WP_M7 ) {
-		label = "RIFLENADE CAM";
-	} else {
-		label = "MORTAR CAM";
-	}
-
-	vec4_t colorShade = { 0, 0, 0, 0.8f };
-	vec4_t color = { 1, 1, 1, 0.8f };
-    if (cg_uiStyle.integer)
-        CG_DrawHudText(x+33, y-15, label, .18f, color, qtrue);
-    else {
-        CG_DrawSmallStringColor((int)x+32, (int)y-14, label, colorShade);
-        CG_DrawSmallStringColor((int)x+33, (int)y-15, label, color);
-    }
+    DrawMissileOverlay(x,y,w,h,s1->weapon);
 }
 
 /*
@@ -6724,10 +7881,20 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 	CG_PB_RenderPolyBuffers(); // Gordon
 
 	// Gordon
-	CG_DrawMiscGamemodels();
+	if (!cgRenderBudget.miscSubmitted) CG_DrawMiscGamemodels();
 
 	if( !(cg.limboEndCinematicTime > cg.time && cg.showGameView) ) {
-		trap_R_RenderScene( cg.refdef_current );
+        if(XmodHud::EditorActive() && !cg.showGameView){
+            // Preserve the main view's FOV and offsets in the editor canvas.
+            const auto canvas=XmodHud::EditorCanvas();
+            const float factor=canvas.w/Ccg_WideX(SCREEN_WIDTH);
+            refdef_t preview=*cg.refdef_current;
+            preview.x=int(preview.x*factor);
+            preview.y=int(preview.y*factor);
+            preview.width=int(preview.width*factor+.5f);
+            preview.height=int(preview.height*factor+.5f);
+            trap_R_RenderScene(&preview);
+        }else trap_R_RenderScene(cg.refdef_current);
 	}
 
 	// restore original viewpoint if running stereo
@@ -6777,7 +7944,7 @@ void CG_ShoutcasterItems() {
 	memset( cg.scItems, 0, MAX_SCITEMS * sizeof( cg.scItems[0] ));
 	cg.numSCItems = 0;
 
-	for( i = 0; i < MAX_ENTITIES; i++ ) {
+	for( i = 0; i < MAX_ENTITIES && cg.numSCItems < MAX_SCITEMS; i++ ) {
 		cent = &cg_entities[i];
 
 		if( !cent->currentValid )
@@ -6799,8 +7966,11 @@ void CG_ShoutcasterItems() {
 	qsort( cg.scItems, cg.numSCItems, sizeof( cg.scItems[0] ), CG_SCSortDistance );
 
 	// Draw
+    auto *font = LegacyMeter() ? &cgs.media.legacyHudMono : &cgs.media.limboFont1;
 	for( i = 0; i < cg.numSCItems; i++ ) {
-		CG_Text_Paint_Ext( cg.scItems[i].position[0], cg.scItems[i].position[1], cg.scItems[i].scale, cg.scItems[i].scale, cg.scItems[i].color, cg.scItems[i].text, 0, 0, ITEM_TEXTSTYLE_NORMAL, &cgs.media.limboFont1 );
+        auto &item=cg.scItems[i];
+        const float left=item.position[0]-.5f*CG_Text_Width_Ext(item.text,item.scale,0,font);
+        CG_Text_Paint_Ext(left,item.position[1],item.scale,item.scale,item.color,item.text,0,0,ITEM_TEXTSTYLE_NORMAL,font);
 	}
 }
 /*
@@ -6843,7 +8013,7 @@ void CG_ShoutcasterDynamite( int num ) {
 
 	// Distance to player
 	cg.scItems[cg.numSCItems].dist = VectorDistance(cg.predictedPlayerState.origin, origin);
-	cg.scItems[cg.numSCItems].scale = 600 / cg.scItems[cg.numSCItems].dist * 0.2f;
+	cg.scItems[cg.numSCItems].scale = 120.f / max(1.f,cg.scItems[cg.numSCItems].dist);
 
 	// Figure out color
 	CG_ColorForPercent(100*(cg.dynamiteTime-cg.time+cent->currentState.effect1Time+1000)/cg.dynamiteTime, cg.scItems[cg.numSCItems].color);
@@ -6851,7 +8021,6 @@ void CG_ShoutcasterDynamite( int num ) {
 
 	// Center text
 	cg.scItems[cg.numSCItems].text = va("%i",((cg.dynamiteTime-cg.time+cent->currentState.effect1Time)/1000)+1);
-	cg.scItems[cg.numSCItems].position[0] -= CG_Text_Width_Ext( cg.scItems[cg.numSCItems].text, cg.scItems[cg.numSCItems].scale, 0, &cgs.media.limboFont1 ) / 2;
 
 	// Paint the text.
 	//CG_Text_Paint_Ext( position[0], position[1], scale, scale, color, str, 0, 0, ITEM_TEXTSTYLE_NORMAL, &cgs.media.limboFont1 );
@@ -6905,15 +8074,14 @@ void CG_ShoutcasterPlayer( int num ) {
 
 	// Distance to player
 	cg.scItems[cg.numSCItems].dist = VectorDistance(cg.predictedPlayerState.origin, origin);
-	cg.scItems[cg.numSCItems].scale = 600 / cg.scItems[cg.numSCItems].dist * 0.2f;
+	cg.scItems[cg.numSCItems].scale = 120.f / max(1.f,cg.scItems[cg.numSCItems].dist);
 
 	// Figure out color
 	cg.scItems[cg.numSCItems].color[0] = cg.scItems[cg.numSCItems].color[1] = cg.scItems[cg.numSCItems].color[2] = 1.f;
 	cg.scItems[cg.numSCItems].color[3] = 1 - ((float)(cg.time - cent->lastSeenTime)/1000.f);
 
 	// Center text
-	cg.scItems[cg.numSCItems].text = va( "%s", cgs.clientinfo[num].name );
-	cg.scItems[cg.numSCItems].position[0] -= CG_Text_Width_Ext( cg.scItems[cg.numSCItems].text, cg.scItems[cg.numSCItems].scale, 0, &cgs.media.limboFont1 ) / 2;
+	cg.scItems[cg.numSCItems].text = cgs.clientinfo[num].name;
 
 	// Paint the text.
 	//CG_Text_Paint_Ext( position[0], position[1], scale, scale, color, str, 0, 0, ITEM_TEXTSTYLE_NORMAL, &cgs.media.limboFont1 );
@@ -6932,4 +8100,175 @@ qboolean PointVisible( vec3_t point ) {
 		return qfalse;
 	}
 	return qtrue;
+}
+
+// Preview transient fields through the same component frame and font path as
+// live events. No temporary snapshot, command, timer or queue changes.
+bool CG_DrawHudEventSample(const char *id) {
+    if(!id || !cg.snap || !XmodHud::IsSamplePass())return false;
+    const int slot=XmodHud::FindComponent(id);
+    if(slot<0)return false;
+    const auto is=[id](const char *key){return !strcmp(id,key);};
+    const auto &props=XmodHud::ActiveProfile().items[slot];
+    const bool legacy=props.placement.legacyFrame;
+    if(is("missile_camera")){
+        // Render the map from a copy of the current view. Do not synthesize
+        // a missile or run entity/particle simulation a second time.
+        XmodHud::Rect rect;
+        if(!cg.refdef_current||!XmodHud::ResolveSceneRect(slot,rect,8.f))return false;
+        const auto pixels=XmodHud::CurrentViewport().ToPixels(rect);
+        refdef_t view=*cg.refdef_current;
+        view.x=int(pixels.x);view.y=int(pixels.y);
+        view.width=int(pixels.w);view.height=int(pixels.h);
+        view.time=cg.time;
+        trap_R_SaveViewParms();
+        trap_R_ClearScene();
+        trap_R_RenderScene(&view);
+        trap_R_RestoreViewParms();
+        DrawMissileOverlay(rect.x,rect.y,rect.w,rect.h,WP_PANZERFAUST);
+        return true;
+    }
+    if(is("lives")){CG_DrawLivesLeft();return true;}
+    if(is("spectator")){CG_DrawSpectator();return true;}
+    if(is("crosshair_name")){
+        XmodHud::ComponentScope scope(id);
+        CG_DrawCrosshairLabel(legacy?"^3Example_Player":"[E] General ^3Example_Player",colorWhite,
+                              WidgetStyle(id,3)&1?qfalse:qtrue);
+        return true;
+    }
+    if(is("objective_status")){CG_DrawObjectiveStatus();return true;}
+    if(is("crosshair_bar")){
+        vec4_t bg={.05f,.05f,.05f,.6f};
+        CG_DrawCrosshairMeter(.65f+.25f*sinf(cg.time*.001f),colorGreen,bg);
+        return true;
+    }
+    if(is("weapon_icon")||is("skills")||is("health_bar")||is("stamina_bar")||
+       is("charge_bar")||is("breath_bar")||is("weapon_heat")||is("weapon_stability")||is("clip_bar")){
+        if(!legacy&&is("skills"))return false;
+        XmodHud::ComponentScope scope(id);
+        XmodHud::Rect r;
+        if(!(legacy&&XmodHud::BeginComponentFrame(id,r))){
+            if(!XmodHud::RealBaseRect(slot,r)&&!XmodHud::InitialRect(slot,r))return false;
+            XmodHud::SetCaptureHint(id,r);
+        }
+        if(is("weapon_icon")){
+            rectDef_t box={r.x,r.y,r.w,r.h};
+            const int alignment=legacy?(props.alignment==0?ITEM_ALIGN_LEFT:props.alignment==2?ITEM_ALIGN_RIGHT:ITEM_ALIGN_CENTER):ITEM_ALIGN_RIGHT;
+            if(!legacy&&props.symbols.size){
+                box.x+=box.w-2.5f*props.symbols.size;box.y+=box.h-props.symbols.size;
+                box.w=2.5f*props.symbols.size;box.h=props.symbols.size;
+            }
+            const bool flash=(WidgetStyle(id,legacy?1:XmodHud::StyleDefault(id))&1) && (cg.time/800)%2;
+            CG_DrawPlayerWeaponIcon(&box,qtrue,alignment,flash?&colorYellow:&colorWhite);
+            trap_R_SetColor(NULL);
+        }else if(is("skills")){
+            clientInfo_t sample={};
+            sample.cls=PC_MEDIC;
+            for(int j=0;j<SK_NUM_SKILLS;++j)sample.skill[j]=1+j%4;
+            DrawLegacySkills(r,&sample);
+        }else{
+            const float fraction=.55f+.34f*sinf(cg.time*.0011f+slot);
+            vec4_t bg;statusGaugeTrack(bg,.3f);
+            if(is("health_bar")||is("stamina_bar")||is("charge_bar")||is("breath_bar")){
+                rectDef_t box={r.x,r.y,r.w,r.h};
+                float *fill=is("health_bar")?((WidgetStyle(id,1)&1)&&fraction<.4f?colorRed:colorGreen):
+                            is("charge_bar")?colorWhite:is("breath_bar")?colorBlue:colorYellow;
+                if(!legacy && box.w>box.h)CG_FilledBar(r.x,r.y,r.w,r.h,fill,NULL,bg,fraction,16|64);
+                else drawStatusGauge(&box,fraction,fill,bg,is("charge_bar"));
+            }else{
+                const int flags=XmodHud::DefaultBarFlags(id,0);
+                if(is("clip_bar")){
+                    float *fill=WidgetStyle(id)&1?HudClipColor(fraction,colorWhite):colorWhite;
+                    CG_FilledBar(r.x,r.y,r.w,r.h,fill,NULL,bg,fraction,flags);
+                }else CG_FilledBar(r.x,r.y,r.w,r.h,colorGreen,colorRed,bg,fraction,flags);
+            }
+        }
+        return true;
+    }
+    if(!legacy)return false;
+    if(is("disconnect")||is("powerups")){
+        XmodHud::ComponentScope scope(id);
+        XmodHud::Rect frame;
+        if(!XmodHud::BeginComponentFrame(id,frame))return false;
+        trap_R_SetColor(nullptr);
+        CG_DrawPic(0,0,frame.w,frame.h,is("powerups")?cgs.media.objectiveShader:cgs.media.disconnectIcon);
+        if(is("disconnect")&&!(WidgetStyle(id,0)&1)){
+            XmodHud::Rect position;
+            if(XmodHud::ResolvedRect(slot,position)){
+                const auto &p=XmodHud::ActiveProfile().items[slot];
+                // A preview must not be mistaken for an actual network failure.
+                const char *s=va("[Sample] %s",CG_TranslateString("Connection Interrupted"));
+                const float scale=.35f*p.scale;
+                auto *font=&cgs.media.legacyHudMono;
+                const float left=(Ccg_WideX(SCREEN_WIDTH)-CG_Text_Width_Ext(s,scale,0,font))*.5f;
+                CG_Text_Paint_Ext(left-position.x,100-position.y,scale,scale,colorWhite,s,0,0,0,font);
+            }
+        }
+        return true;
+    }
+    const bool percent=is("charge_text")||is("sprint_text")||is("breath_text");
+    const bool counter=percent||is("health")||is("xp")||is("ammo")||is("rank_text");
+    if(!counter && !is("xp_gain") && !is("reinforcement") && !is("spawn_timer") &&
+       !is("center") && !is("banner") && !is("objective_text") && !is("spectator_hint") &&
+       !is("limbo_hint") && !is("follow") && !is("warmup") &&
+       !is("warmup_title") && !is("demo"))return false;
+
+    XmodHud::ComponentScope scope(id);
+    XmodHud::Rect frame;
+    if(!XmodHud::BeginComponentFrame(id,frame))return false;
+    if(counter){
+        float *ink=colorWhite;
+        const char *text;
+        if(percent)text=(WidgetStyle(id,1)&1)?"85 %":"85";
+        else if(is("health"))text=(WidgetStyle(id,2)&2)?"120 HP":"120";
+        else if(is("xp"))text=LegacyExperience(12345,(WidgetStyle(id,1)&1)!=0);
+        else if(is("ammo")){
+            text="9/60";
+            if(WidgetStyle(id)&1)ink=HudClipColor(.3f,colorWhite);
+        }else text=miniRankNames_Allies[NUM_EXPERIENCE_LEVELS-1];
+        CG_DrawLegacyCounter(frame,text,is("rank_text")?.20f:.25f,ink);
+    }else if(is("xp_gain")){
+        const int flags=WidgetStyle(id,1);
+        float edge=(flags&1)?0.f:frame.h;
+        const int count=(flags&4)?1:1+(cg.time/1000)%3;
+        const int value=(flags&8)?3:count*3;
+        const char *reason=skillNames[SK_LIGHT_WEAPONS];
+        if(DrawLegacyGain(frame,edge,flags,value,reason,SK_LIGHT_WEAPONS,count,1.f))
+            DrawLegacyGain(frame,edge,flags,3,flags&4?reason:skillNames[SK_BATTLE_SENSE],
+                           flags&4?SK_LIGHT_WEAPONS:SK_BATTLE_SENSE,1,1.f);
+    }else if(is("reinforcement")||is("spawn_timer")){
+        const int flags=WidgetStyle(id);
+        const bool enemy=is("spawn_timer");
+        DrawFrameLines(frame,(flags&1)?"03":"3",.19f,enemy?colorRed:(flags&2)?colorYellow:colorWhite,
+                       &cgs.media.legacyHudFont);
+    }else if(is("spectator_hint")){
+        const char *key=BindingFromName("openlimbomenu");
+        DrawLegacySpectatorHint(frame,Q_stricmp(key,"(openlimbomenu)")?key:"ESCAPE");
+    }else if(is("limbo_hint")){
+        DrawLegacyLimboHint(frame,true);
+    }else if(is("follow")){
+        clientInfo_t subject={};
+        subject.infoValid=qtrue;
+        subject.team=TEAM_ALLIES;
+        subject.cls=PC_MEDIC;
+        subject.rank=1;
+        Q_strncpyz(subject.name,"^3Example_Player",sizeof(subject.name));
+        DrawFramedFollow(frame,&subject);
+    }else if(is("banner")){
+        DrawLegacyBanner(frame,"Welcome to Enemy Territory! Join your squad and prepare to escort the tank.",colorWhite);
+    }else if(is("warmup")){
+        DrawLegacyReadyPrompt(true);
+    }else if(is("warmup_title")){
+        const int seconds=10-(cg.time/1000)%10;
+        DrawFrameLines(frame,va("%s %s%d",CG_TranslateString("^3WARMUP:^* Match begins in"),
+                              seconds<4?"^1":"^2",seconds),.35f,colorWhite);
+    }else if(is("demo")){
+        const char *state=CG_TranslateString("RECORD");
+        DrawFrameLines(frame,(WidgetStyle(id,1)&1)?va("%s demo test: 1024k ",state):state,.22f,colorWhite);
+    }else if(is("objective_text")){
+        DrawFrameLines(frame,CG_TranslateString("Escort the Tank to the Bank."),.22f,colorWhite);
+    }else{
+        DrawFrameLines(frame,"The Allies have stolen the tank!\nEscort it to the bank.",.22f,colorWhite);
+    }
+    return true;
 }

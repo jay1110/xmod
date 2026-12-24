@@ -2309,7 +2309,7 @@ void ClientEndFrame( gentity_t *ent ) {
 
 		if (ent->client->pers.adminBlinded) ent->client->ps.powerups[PW_BLACKOUT] = BLACKOUT_ADMIN;
 
-		ent->client->ps.stats[STAT_XP] = G_TotalSkillXP(ent->client);
+		BG_SetSnapshotXP(&ent->client->ps, G_TotalSkillXP(ent->client));
 
 		// OSP - If we're paused, make sure other timers stay in sync
 		//		--> Any new things in ET we should worry about?
@@ -2366,7 +2366,11 @@ void ClientEndFrame( gentity_t *ent ) {
 */
 //unlagged - smooth clients #1
 
-	ent->client->ps.stats[STAT_HEALTH] = ent->health;	// FIXME: get rid of ent->health...
+	auto &hudStats=ent->client->ps.persistant;
+    hudStats[PERS_HUD_DAMAGE_GIVEN]=int(Com_Clamp(0,32767,ent->client->sess.damage_given));
+    hudStats[PERS_HUD_DAMAGE_TAKEN]=int(Com_Clamp(0,32767,ent->client->sess.damage_received));
+    hudStats[PERS_HUD_SUICIDES]=int(Com_Clamp(0,32767,ent->client->sess.suicides));
+    ent->client->ps.stats[STAT_HEALTH] = ent->health;	// FIXME: get rid of ent->health...
 															// Gordon: WHY? other ents use it.
 	G_SetClientSound (ent);
 

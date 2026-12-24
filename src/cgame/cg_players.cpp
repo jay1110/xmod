@@ -173,6 +173,12 @@ void CG_NewClientInfo( int clientNum ) {
 	// team
 	v = Info_ValueForKey( configstring, "t" );
 	newInfo.team = (team_t)atoi( v );
+    // tinfo is sent on change. A rename alone will not refresh these fields.
+    if (newInfo.team == ci->team) {
+        newInfo.hudSpawn = ci->hudSpawn;
+        newInfo.hudMinorSpawn = ci->hudMinorSpawn;
+        newInfo.powerups = ci->powerups;
+    }
 
 	// class
 	v = Info_ValueForKey( configstring, "c" );
@@ -1680,6 +1686,37 @@ static void CG_PlayerSplash( centity_t *cent ) {
 
 //==========================================================================
 
+// Every burning part already has a base model in the scene. Defer the
+// translucent copies until players, pickups and map models have their slots.
+// With half the slots already used by bases we can never need more copies
+// of distinct parts than this.
+static constexpr int maxWorldFlames = CG_RENDER_REF_LIMIT / 2;
+static refEntity_t worldFlames[maxWorldFlames];
+
+void CG_SubmitWorldFlames(int limit) {
+	const int count = cgRenderBudget.flamesPending;
+	cgRenderBudget.flamesPending = 0;
+	if (!count) return;
+
+	int remaining = limit - cgRenderBudget.refs;
+	if (remaining < 0) remaining = 0;
+	const bool crowded = remaining < 2 * count;
+	if (crowded) cgRenderBudget.flameSkipped += 2 * count - remaining;
+	// In a crowd give visible parts one layer each before adding a second.
+	const int passes = crowded ? 2 : 1;
+	for (int pass = 0; pass < passes && remaining; ++pass) {
+		for (int layer = 0; layer < 2 && remaining; ++layer) {
+			for (int i = 0; i < count && remaining; ++i) {
+				auto &flame = worldFlames[i];
+				if (crowded && CG_CullPointAndRadius(flame.origin, 96.f) != pass) continue;
+				flame.customShader = layer ? cgs.media.onFireShader2 : cgs.media.onFireShader;
+				trap_R_AddRefEntityToScene(&flame);
+				--remaining;
+			}
+		}
+	}
+}
+
 /*
 ===============
 CG_AddRefEntityWithPowerups
@@ -1739,11 +1776,12 @@ void CG_AddRefEntityWithPowerups( refEntity_t *ent, int powerups, int team, enti
 		if (VectorCompare(ent->fireRiseDir, vec3_origin)) {
 			VectorSet( ent->fireRiseDir, 0, 0, 1 );
 		}
-		ent->customShader = cgs.media.onFireShader;
-		trap_R_AddRefEntityToScene( ent );
-
-		ent->customShader = cgs.media.onFireShader2;
-		trap_R_AddRefEntityToScene( ent );
+		if (ent->hModel > 0 && ent->shaderRGBA[3]) {
+			if (cgRenderBudget.flamesPending < maxWorldFlames)
+				worldFlames[cgRenderBudget.flamesPending++] = *ent;
+			else
+				cgRenderBudget.flameSkipped += 2;
+		}
 
 		if (ent->hModel == cent->pe.bodyRefEnt.hModel)
 			trap_S_AddLoopingSound( ent->origin, vec3_origin, cgs.media.flameCrackSound, (int)(255.0*alpha), 0 );
@@ -1887,7 +1925,7 @@ void CG_AddPlayerGlowEffects( centity_t *cent ) {
 		clientNum = clientNum >> 3;
 	} while ((r + b + g) == 0.f);
 
-	trap_R_AddLightToScene( cent->lerpOrigin, 400, 1.0, r, g, b, 0, REF_FORCE_DLIGHT );
+	trap_R_AddLightToScene( cent->lerpOrigin, 400, 1.0, r, g, b, 0, REF_FORCE_DLIGHT, true );
 
 }
 

@@ -2,6 +2,7 @@ weaponDef
 {
     both {
         // Available parameters.
+        explodeOnImpact 0 // 1 = detonate on hitting a damageable target
         name "Bomb"
         damage 400
         splashdamage 400

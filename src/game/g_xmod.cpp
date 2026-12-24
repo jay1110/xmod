@@ -4,6 +4,7 @@
 #include <game/g_weaponscripts.h>
 #include <game/jxac/jxac_server.h>
 #include <bgame/chat_text.h>
+#include <algorithm>
 #include <omnibot/et/g_etbot_interface.h>
 
 /*
@@ -417,23 +418,29 @@ void G_PrivateMessage( gentity_t *ent )
     }
     // Get sender info using session helpers
     int senderLevel = ::xmod::getClientLevel(clientIndex);
-    const std::string& senderNamex = ::xmod::getClientNamex(clientIndex);
-    const std::string& senderName = ::xmod::getClientName(clientIndex);
+    string senderNamex = ::xmod::getClientNamex(clientIndex);
+    if (senderNamex.empty()) senderNamex = ent->client->pers.netname;
+    const string& senderName = ::xmod::getClientName(clientIndex);
     Client& actor = g_clientObjects[clientIndex];
 
 	// Disallow when muted - use session helper
 	if (::xmod::isClientMuted(clientIndex))
 		return;
 
-	// Get the arguments (this part sucks)
     vector<string> args;
-    Engine::args( args );
-
-    // Chop off first arg if say
-    string s = args[0];
-    str::toLower( s );
-    if (s.find( "say" ) != string::npos)
-        args.erase( args.begin() );
+    if (!Engine::args(args)) return;
+    if (!Q_stricmp(args[0].c_str(), "say")) {
+        // Chat entry can arrive as one quoted argument or as separate words.
+        if (args.size() == 2) {
+            string line = args[1];
+            std::replace(line.begin(), line.end(), '\t', ' ');
+            args.clear();
+            Engine::args(args, line);
+        } else {
+            args.erase(args.begin());
+        }
+    }
+    if (args.empty()) return;
 
     using namespace text;
     Buffer ebuf;
@@ -449,6 +456,7 @@ void G_PrivateMessage( gentity_t *ent )
     // Find matching clients
     vector<Client*> clients;
     if (cmd::matchClients( args[1], clients, ebuf )) {
+        ebuf << " (0 recipients)";
         cmd::printChat( &actor, ebuf );
         return;
     }
@@ -471,10 +479,11 @@ void G_PrivateMessage( gentity_t *ent )
         subscribers.insert( c.slot );
     }
 
-    // bail if no subscribers
-    const size_t nsubs = subscribers.size();
-    if (!nsubs)
+    if (subscribers.empty()) {
+        trap_SendServerCommand(clientIndex, XmodChatCommand("tchat", "^3No private message delivered to ",
+            XmodChatText(args[1], 63) + "^3 (0 recipients).", " -1 0 0").c_str());
         return;
+    }
 
     // Build admin list
     set<int> admins;
@@ -511,56 +520,44 @@ void G_PrivateMessage( gentity_t *ent )
     str::concatArgs( args, message, 2 );
     if (message.empty() || !::xmod::checkClientNospam(clientIndex)) return;
 
-    bool delivered = false;
-	// Send to subscribers
-    {
-        const set<int>::iterator max = subscribers.end();
-        for ( set<int>::iterator it = subscribers.begin(); it != max; it++ ) {
-            Client& c = g_clientObjects[*it];
-            int recipientLevel = ::xmod::getClientLevel(*it);
-            const std::string& recipientNamex = ::xmod::getClientNamex(*it);
-
-            // skip if pm-blocked and actor is not higher level
-            if (c.gclient.pers.pmblock && senderLevel <= recipientLevel) {
-                ebuf << xvalue( recipientNamex ) << " is blocking private messages.";
-                cmd::printChat( &actor, ebuf );
-                continue;
-            }
-
-		    // Send message
-            {
-                trap_SendServerCommand(c.slot,
-                    XmodPrivateCommand(senderNamex, recipientNamex, (int)nsubs, message, true).c_str());
-
-		    trap_SendServerCommand(c.slot, XmodChatCommand("cp", "^3Private message from ^7",
-                    senderNamex + "^3.", "").c_str());
-
-                // Store in recipient's PM history
-                c.addPmHistory( senderName, message );
-                delivered = true;
-            }
-
-            // bcc: self
-            {
-                trap_SendServerCommand(actor.slot, XmodChatCommand("tchat",
-                    "PM -> ^7" + recipientNamex + "^7: ", message, " -1 0 0").c_str());
-            }
-        }
-
-	}
-
-    if (!delivered) return;
-
-	// Send to admins
-    {
-        const set<int>::iterator max = admins.end();
-        for ( set<int>::iterator it = admins.begin(); it != max; it++ ) {
-            Client& c = g_clientObjects[*it];
-
-            trap_SendServerCommand(c.slot,
-                XmodPrivateCommand(senderNamex, args[1], (int)nsubs, message, false).c_str());
+    // Exclude blocked matches before counting deliveries. They were also
+    // excluded from the admin list above, so cannot receive a monitor copy.
+    int blocked = 0, lastBlocked = -1;
+    for (auto it = subscribers.begin(); it != subscribers.end(); ) {
+        if (g_clientObjects[*it].gclient.pers.pmblock && senderLevel <= ::xmod::getClientLevel(*it)) {
+            lastBlocked = *it;
+            it = subscribers.erase(it);
+            ++blocked;
+        } else {
+            ++it;
         }
     }
+    const int delivered = (int)subscribers.size();
+    if (blocked) {
+        if (blocked == 1)
+            ebuf << xvalue(::xmod::getClientNamex(lastBlocked)) << " is blocking private messages.";
+        else
+            ebuf << xvalue(blocked) << " players are blocking private messages.";
+        if (!delivered) ebuf << " (0 recipients)";
+        cmd::printChat(&actor, ebuf);
+    }
+    if (!delivered) return;
+
+    const string notice = XmodChatCommand("cp", "^3Private message from ^7", senderNamex + "^3.", "");
+    for (int slot : subscribers) {
+        Client& c = g_clientObjects[slot];
+        string name = ::xmod::getClientNamex(slot);
+        if (name.empty()) name = c.gclient.pers.netname;
+        trap_SendServerCommand(slot, XmodPrivateCommand(senderNamex, name, delivered, message, true).c_str());
+        trap_SendServerCommand(slot, notice.c_str());
+        c.addPmHistory(senderName, message);
+    }
+
+    // One silent receipt for the original filter, even for multiple matches.
+    const string receipt = XmodPrivateCommand(senderNamex, args[1], delivered, message, false);
+    trap_SendServerCommand(actor.slot, receipt.c_str());
+    for (int slot : admins)
+        trap_SendServerCommand(slot, receipt.c_str());
 
     // Also log the chat
 	G_LogPrintf( "pm: %s -> %s: %s\n", senderName.c_str(), args[1].c_str(), message.c_str() );
@@ -1808,8 +1805,7 @@ void G_ProcessPendingCommands( void ) {
 *************************************************/
 void G_ResetPoisonEvent( gentity_t *ent, int eventNum ) {
 	if (eventNum < MAX_POISONEVENTS && eventNum >= 0) {
-		ent->client->pmext.poisonEvents[eventNum].fireTime = 0;
-		ent->client->pmext.poisonEvents[eventNum].poisoner = 0;
+		ent->client->pmext.poisonEvents[eventNum] = {};
 	}
 }
 
@@ -1823,7 +1819,7 @@ void G_ResetPoisonEvents( gentity_t *ent ) {
 	}
 }
 
-void G_AddPoisonEvent( gentity_t *ent, gentity_t *attacker ) {
+void G_AddPoisonEvent( gentity_t *ent, gentity_t *attacker, bool fromKnife ) {
 	int best = -1;
 	int besttime = 0;
 	int i;
@@ -1846,6 +1842,7 @@ void G_AddPoisonEvent( gentity_t *ent, gentity_t *attacker ) {
 
 	ent->client->pmext.poisonEvents[best].fireTime = level.time;
 	ent->client->pmext.poisonEvents[best].poisoner = attacker-g_entities;
+	ent->client->pmext.poisonEvents[best].fromKnife = fromKnife;
 }
 
 void G_RunPoisonEvents( gentity_t *ent ) {
@@ -1870,7 +1867,11 @@ void G_RunPoisonEvents( gentity_t *ent ) {
 
 			// Damage
 			if ((g_friendlyFire.integer & FF_ENABLE) || !OnSameTeam( ent, attacker )) {
+				// Attribute only this tick. A victim may have poison from multiple sources.
+				gclient_t *patient = ent->client;
+				patient->knifePoisonTick = patient->pmext.poisonEvents[i].fromKnife;
 				G_Damage( ent, attacker, attacker, 0, 0, (int)BG_WeaponScriptValue(WP_POISON_SYRINGE, WSF_DAMAGE, POISONDAMAGE), 0, MOD_POISON_SYRINGE );
+				patient->knifePoisonTick = false;
 				// XP
 				if( !OnSameTeam( ent, attacker ) ) {
 					G_AddSkillPoints( attacker, SK_BATTLE_SENSE, 0.5f );

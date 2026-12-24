@@ -833,7 +833,7 @@ Client::xpReset()
 
     // Reset overall stats
     G_CalcRank( &gclient );
-    gclient.ps.stats[STAT_XP] = 0;
+    BG_SetSnapshotXP(&gclient.ps, 0);
     gclient.ps.persistant[PERS_SCORE] = 0;
 
     // Back up current ammo
@@ -897,7 +897,7 @@ Client::xpRestore()
     }
     memcpy(gclient.sess.skillpoints, points, sizeof(points));
     G_CalcRank(&gclient);
-    gclient.ps.stats[STAT_XP] = G_TotalSkillXP(&gclient);
+    BG_SetSnapshotXP(&gclient.ps, G_TotalSkillXP(&gclient));
     BG_PlayerStateToEntityState(&gclient.ps, &gentity.s, level.time, qtrue);
 
     if (saved.xpSavedAt > 0) {

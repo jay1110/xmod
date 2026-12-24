@@ -206,7 +206,7 @@ void CG_FilledBar(float x, float y, float w, float h, float *startColor, float *
 		frac = 0;
 	}
 
-	XmodHud::ObserveBar(frac);
+	XmodHud::ObserveBar(frac, {x,y,w,h}, startColor, endColor, bgColor, flags);
 	if((flags&BAR_BG) && bgColor) {	// BAR_BG set, and color specified, use specified bg color
 		Vector4Copy(bgColor, backgroundcolor);
 	}

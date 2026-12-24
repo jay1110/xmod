@@ -2,9 +2,35 @@
 
 ## English
 
-Updated: 2026-12-20 · Unreleased
+Updated: 2026-12-24 · Unreleased
 
 - **Fixed:**
+  - Prevent RGB axes at the map origin and prioritize burning debris and dynamic lights under heavy load.
+  - Reduce glare where multiple `g_glow` player lights overlap.
+  - Keep map models such as truck wheels visible during heavy gunfire. Handle static models with zero spawn flags and partially visible bounds.
+  - Keep normal fuses and arming steps when weapon scripts specify damage.
+  - Use weapon defaults independently for missing splash damage, radius, recoil, spread and kill message fields.
+  - Use shared MG42 and mortar settings when no deployed mode is defined.
+  - Allow leaning while firing with `g_weapons` bit 8 only when stationary.
+  - Restore PPSH and bomb names in Player Stats and combat logs. Count hits, kills, deaths and accuracy for both teams' bombs.
+  - Identify delayed poison kills from throwing knives in the kill feed and personal notifications.
+  - Keep HUD XP in sync with the scoreboard above 65,535 XP.
+  - Show one private-message receipt with the target filter and actual recipient count.
+  - Keep `/m` private even when messaging is disabled or the command is entered in chat.
+  - Restore the magazine gauge icon and preview enabled HUD elements between events.
+  - Allow hovering enabled HUD elements between events. Match Legacy fireteam details and independent popup filters.
+  - Align HUD previews, cursor hints, XP notices and circular gauges with Legacy 2.86.2. Split long team updates at player boundaries.
+  - Restore Barlow in Modern and use Legacy fonts in Classic on ETLegacy and ET 2.60b.
+  - Align Legacy HUD gauges, compass, player status, messages and spectator panels with 2.86.2.
+  - Fix inverted compass markings on ET 2.60b and missing revive and disguise icons.
+  - Respect inherited HUD settings, colour formats and popup timing on import.
+  - Keep Legacy HUD chat and killfeed text stable, size the lagometer readout correctly and limit the center icons to personal events.
+  - Align the HUD editor preview, hit areas and preset parent labels with Legacy 2.86.2.
+  - Reduce panel rendering work to keep editor controls visible on ET 2.60b.
+  - Keep child HUDs usable after renaming or deleting a parent. Cancel incomplete holds and confirm deletion.
+  - Hide vehicle and objective markers outside the circular compass.
+  - Track the 3D portrait and missile camera for HUD selection and draw editor controls above the camera.
+  - Match HUD editor defaults to active settings and isolate the player head and missile camera in solo view.
   - Anchor the compass to its ring independently of moving markers and key hints.
   - Sync HUD visibility with client settings and export all 74 switches from HUD Studio.
   - Isolate sample geometry from the live HUD; preview the selected hidden component without an overlapping sample grid.
@@ -227,6 +253,9 @@ Updated: 2026-12-20 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Prioritize players and vehicles. Reduce cosmetic effects and repeated wall impacts under load.
+  - Refine HUD resizing, grid controls, ammo warnings, rank labels, circular bars and reinforcement timers.
+  - Update compass, chat, popup filters, bar needles and Legacy HUD migration. Add queued vote previews, XP skill labels, fireteam spawn IDs and caster details.
   - Add Legacy HUD import/export, seven text styles and extra bar options.
   - Skip unused HUD bounds tracking and cache editor label widths.
   - Preview all 74 HUD components in Classic and Modern layouts 0 and 1 with ETGAME scenes and solo views.
@@ -263,6 +292,14 @@ Updated: 2026-12-20 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Add optional diagnostics for entities, fire effects, lights and invalid models with `cg_debugRenderBudget` and `g_debugEntityBudget` (both off by default).
+  - Add the per-weapon setting `explodeOnImpact` (0 by default, 1 for contact detonation).
+  - Add eleven protected HUD presets including the new default Xmod_jay1, Apex and Relay. Support automatic cloning, caster selection and `/editcomponent`.
+  - Animate HUD samples with N and let each of the four popup feeds use custom weapon messages.
+  - Add F1–F12 player selection, custom team names and series scores to the Shoutcaster HUD.
+  - Include Courier Prime Bold and Liberation Sans Bold for Legacy layouts. Add `cg_iconfeedStayTime` and `cg_iconfeedScale`.
+  - Add style checkboxes, grouped text alignment, bar decorations and precise circular gauge settings.
+  - Cycle through overlapping HUD components by clicking again. Add solo view, shape shortcuts and per-component style options with profile support.
   - Add compass controls, multi-selection, grouping, layout tools, position locks and style transfer in game.
   - Filter HUD components while playing, following, spectating or down.
   - Adjust compass markers, weapon icon height and equipment spacing, direction and order.
@@ -336,9 +373,35 @@ Updated: 2026-12-20 · Unreleased
 
 ## Deutsch
 
-Stand: 20.12.2026 · Noch nicht veröffentlicht
+Stand: 24.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - RGB-Achsen am Kartenursprung verhindert und brennende Trümmer und dynamische Lichter bei hoher Last priorisiert.
+  - Überstrahlung durch überlappende Spielerlichter bei `g_glow` reduziert.
+  - Kartenmodelle wie LKW-Räder bleiben bei starkem Beschuss sichtbar. Statische Modelle mit Spawnflags 0 und teilweise sichtbaren Grenzen berücksichtigt.
+  - Zündzeiten und Scharfschaltung bleiben bei gesetztem Waffenschaden erhalten.
+  - Fehlende Angaben zu Explosionsschaden, Radius, Rückstoß, Streuung und Killmeldungen nutzen einzeln die Waffenstandardwerte.
+  - Aufgestelltes MG42 und Mörser verwenden ohne eigenen Abschnitt die gemeinsamen Waffeneinstellungen.
+  - `g_weapons`-Bit 8 erlaubt Anlehnen beim Schießen nur im Stand.
+  - PPSH und Bomben sind in Spielerstatistik und Log korrekt benannt. Treffer, Kills, Tode und Genauigkeit zählen für die Bomben beider Teams.
+  - Killfeed und persönliche Meldungen erkennen Gifttode durch Wurfmesser.
+  - HUD und Scoreboard zeigen auch über 65.535 XP denselben Punktestand.
+  - Private Nachrichten einmal mit Zielfilter und tatsächlicher Empfängerzahl bestätigen.
+  - `/m` bleibt auch bei deaktivierten Privatnachrichten und bei Eingabe im Chat privat.
+  - Magazinsymbol korrigiert und aktive HUD-Elemente auch zwischen Ereignissen in der Vorschau angezeigt.
+  - Aktive HUD-Elemente auch zwischen Ereignissen per Maus erfassen. Fireteam-Details und getrennte Popup-Filter an Legacy angepasst.
+  - HUD-Vorschau, Aktionshinweise, XP-Meldungen und Rundanzeigen an Legacy 2.86.2 angepasst. Lange Teamupdates zwischen Spielereinträgen aufgeteilt.
+  - Barlow in Modern wiederhergestellt und Legacy-Schriften in Classic für ETLegacy und ET 2.60b ergänzt.
+  - Gespiegelte Kompassmarkierungen in ET 2.60b und fehlende Symbole für Wiederbelebung und Tarnung korrigiert.
+  - Balken, Kompass, Spielerstatus, Meldungen und Zuschaueranzeigen der Legacy-HUDs an 2.86.2 angepasst.
+  - Vererbte HUD-Einstellungen, Farbformate und Popup-Zeiten beim Import berücksichtigt.
+  - Schriftgröße von Chat und Killfeed in Legacy-HUDs stabilisiert, Lagometerzahl korrigiert und Symbole in der Mitte auf eigene Ereignisse begrenzt.
+  - Editorvorschau, Trefferflächen und Anzeige der Elternprofile an Legacy 2.86.2 angepasst.
+  - Zeichenaufwand für das Editor-Panel reduziert, damit unter ET 2.60b alle Bedienelemente sichtbar bleiben.
+  - Untergeordnete HUDs bleiben nach Umbenennen oder Löschen des Elternprofils nutzbar. Kurzes Drücken bricht ab, Löschen erfordert Bestätigung.
+  - Fahrzeug- und Zielmarker außerhalb des runden Kompasses ausgeblendet.
+  - 3D-Porträt und Raketenkamera für die HUD-Auswahl erfasst und Editor über der Kamera eingeblendet.
+  - Vorgaben im HUD-Editor an aktive Einstellungen angepasst und Kopf sowie Raketenkamera in der Einzelansicht gefiltert.
   - Kompass am Ring verankern, unabhängig von bewegten Markern und Tastenhinweisen.
   - HUD-Sichtbarkeit mit Client-Einstellungen abgleichen und alle 74 Schalter aus dem HUD-Studio exportieren.
   - Beispielgeometrie vom Live-HUD trennen; ausgewählte unsichtbare Komponenten ohne überlappendes Beispielraster anzeigen.
@@ -561,6 +624,9 @@ Stand: 20.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Spieler und Fahrzeuge priorisiert. Unter Last weniger Ziereffekte und wiederholte Einschlageffekte an Wänden.
+  - Größenänderung, Raster, Munitionswarnungen, Rangnamen, Kreisbalken und Verstärkungstimer im HUD verfeinert.
+  - Kompass, Chat, Popup-Filter, Balkenzeiger und Legacy-HUD-Import verbessert. Wartende Abstimmungen, XP-Kategorien, Fireteam-Spawn-IDs und Caster-Details ergänzt.
   - Legacy-HUD-Import und -Export, sieben Textstile und weitere Balkenoptionen ergänzt.
   - Unnötige HUD-Vermessungen ausgelassen und Breiten der Editorbeschriftungen zwischengespeichert.
   - ETGAME-Szenen und Einzelansichten für alle 74 HUD-Komponenten in Classic und Modern mit HUD 0 und 1 ergänzt.
@@ -597,6 +663,14 @@ Stand: 20.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Optionale Diagnose für Entitäten, Feuereffekte, Lichter und ungültige Modelle mit `cg_debugRenderBudget` und `g_debugEntityBudget` ergänzt (beide standardmäßig aus).
+  - Kontaktzündung pro Waffe mit `explodeOnImpact` einstellbar (0 als Standard, 1 aktiviert).
+  - Elf geschützte HUD-Vorlagen mit neuem Standard Xmod_jay1, Apex und Relay ergänzt. Automatisches Klonen, Shoutcaster-Auswahl und `/editcomponent` unterstützt.
+  - Animierte HUD-Beispiele mit N und eigene Waffenmeldungen pro Popup-Kanal ergänzt.
+  - Im Shoutcaster-HUD Spielerwahl über F1–F12, eigene Teamnamen und Serienstand ergänzt.
+  - Courier Prime Bold und Liberation Sans Bold für Legacy-Layouts sowie `cg_iconfeedStayTime` und `cg_iconfeedScale` ergänzt.
+  - Stil-Schalter, gruppierte Textausrichtung, Balkendekorationen und genaue Kreisparameter ergänzt.
+  - Überlappende HUD-Komponenten durch erneutes Klicken auswählen. Einzelansicht, Formkürzel und individuelle Stiloptionen mit Profilspeicherung ergänzt.
   - Kompassoptionen, Mehrfachauswahl, Gruppen, Ausrichtung, Positionssperren und Stilkopien im Spiel ergänzen.
   - HUD-Komponenten im Spiel, beim Verfolgen, als Zuschauer und nach dem Tod filtern.
   - Kompassmarker, Waffenhöhe sowie Abstände, Richtung und Reihenfolge der Ausrüstung anpassen.

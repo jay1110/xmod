@@ -101,7 +101,8 @@ void G_UpdateFireteamConfigString( fireteamData_t* ft ) {
 		}
 
 //		Com_sprintf(buffer, 128, "\\n\\%s\\l\\%i\\c\\%.8x%.8x", ft->name, ft->joinOrder[0], clnts[1], clnts[0]);
-		Com_sprintf(buffer, 128, "\\id\\%i\\l\\%i\\c\\%.8x%.8x", ft->ident - 1, ft->joinOrder[0], clnts[1], clnts[0]);
+		Com_sprintf(buffer, sizeof(buffer), "\\id\\%i\\l\\%i\\p\\%i\\c\\%.8x%.8x",
+		            ft->ident - 1, ft->joinOrder[0], ft->priv ? 1 : 0, clnts[1], clnts[0]);
 //		G_Printf(va("%s\n", buffer));
 	}
 

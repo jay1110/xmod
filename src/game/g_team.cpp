@@ -1,5 +1,7 @@
 #include <bgame/impl.h>
 #include <game/g_antirush.h>
+#include <string>
+#include <vector>
 #include <omnibot/et/g_etbot_interface.h>
 
 typedef struct teamgame_s
@@ -899,80 +901,120 @@ gentity_t *SelectCTFSpawnPoint ( team_t team, int teamstate, vec3_t origin, vec3
 /*---------------------------------------------------------------------------*/
 
 void GetBotAutonomies(int clientNum, int *weapAutonomy, int *moveAutonomy);
-/*
-==================
-TeamplayLocationsMessage
 
-Format:
-	clientNum location health armor weapon powerups
+// Script auto targets are zero-based, session targets are one-based. Resolve
+// lost and disabled flags for display without changing the saved selection.
+struct TeamInfoSpawns {
+    int count, automatic;
+    bool active[MAX_MULTI_SPAWNTARGETS];
 
-==================
-*/
+    explicit TeamInfoSpawns(team_t team) {
+        count = min(level.numspawntargets, MAX_MULTI_SPAWNTARGETS);
+        automatic = team == TEAM_AXIS ? level.axisAutoSpawn : level.alliesAutoSpawn;
+        for (int i = 0; i < count; ++i) {
+            char cs[MAX_STRING_CHARS];
+            G_XGetConfigstring(CS_MULTI_SPAWNTARGETS + i, cs, sizeof(cs));
+            // Inactive objectives have bit 256 set in addition to the team.
+            active[i] = atoi(Info_ValueForKey(cs, "t")) == team;
+        }
+    }
 
-void TeamplayInfoMessage( team_t team ) {
-if (cvars::g_test.ivalue & G_TEST_SKIP_TINFO)
-    return;
+    int resolve(int point) const {
+        const int target = point > 0 && point <= count ? point - 1 : automatic;
+        const bool valid = target >= 0 && target < count;
+        if (valid && active[target]) return target + 1;
+        int closest = -1;
+        float best = 0;
+        for (int i = 0; i < count; ++i) {
+            if (!active[i]) continue;
+            if (!valid) return i + 1;
+            const float distance = DistanceSquared(level.spawntargets[target], level.spawntargets[i]);
+            if (closest < 0 || distance < best) {
+                best = distance;
+                closest = i + 1;
+            }
+        }
+        return closest;
+    }
+};
 
-	char		entry[1024];
-	char		string[1400];
-	int			stringlength;
-	int			i, j;
-	gentity_t	*player;
-	int			cnt;
-	int			h;
-	char*		bufferedData;
-	char*		tinfo;
+// Each tinfo updates just the clients named in its rows. Keep all six
+// original fields in each row and send the spawn suffixes only to teammates.
+void TeamplayInfoMessage(team_t team) {
+    if (cvars::g_test.ivalue & G_TEST_SKIP_TINFO) return;
 
-	// send the latest information on all clients
-	string[0] = 0;
-	stringlength = 0;
+    const TeamInfoSpawns targets(team);
+    struct Packet { std::string plain, members; };
+    std::vector<Packet> packets;
+    std::string rows, spawn, minor;
+    bool hasMinor = false;
+    auto finish = [&]() {
+        char header[16];
+        Com_sprintf(header, sizeof(header), "tinfo %i", int(spawn.size()));
+        Packet packet;
+        packet.plain = header + rows;
+        packet.members = packet.plain;
+        if (!spawn.empty()) packet.members += " sp:" + spawn;
+        if (hasMinor) packet.members += " ms:" + minor;
+        packets.push_back(packet);
+        rows.clear();
+        spawn.clear();
+        minor.clear();
+        hasMinor = false;
+    };
 
-	for (i = 0, cnt = 0; i < level.numConnectedClients; i++) {
-		player = g_entities + level.sortedClients[i];
-		if (player->inuse && player->client->sess.sessionTeam == team) {
+    for (int i = 0; i < level.numConnectedClients; ++i) {
+        const int num = level.sortedClients[i];
+        const gentity_t &player = g_entities[num];
+        if (!player.inuse || !player.client || player.client->sess.sessionTeam != team ||
+            (player.r.svFlags & SVF_POW)) continue;
 
-			// DHM - Nerve :: If in LIMBO, don't show followee's health
-			if( player->client->ps.pm_flags & PMF_LIMBO ) {
-				h = -1;
-			} else {
-				h = player->client->ps.stats[STAT_HEALTH];
-				if( h < 0 ) {
-					h = 0;
-				}
-			} 
+        const auto &ps = player.client->ps;
+        // A limbo player may be following someone else.
+        const int health = (ps.pm_flags & PMF_LIMBO) ? -1 : max(0, ps.stats[STAT_HEALTH]);
+        const auto &pos = player.client->pers.teamState.location;
+        char entry[96];
+        Com_sprintf(entry, sizeof(entry), " %i %i %i %i %i %i", num, pos[0] / 64, pos[1] / 64,
+                    pos[2] / 64, health, player.s.powerups);
+        const int id = ps.persistant[PERS_HUD_MINOR_SPAWN];
+        // Allow two count digits, both optional tokens and the whole next
+        // row. The first minor spawn also requires four digits for all
+        // previous rows, so test its entire suffix before appending.
+        const size_t count = spawn.size() + 1;
+        const size_t length = sizeof("tinfo 64") - 1 + rows.size() + strlen(entry)
+                            + 4 + count + (hasMinor || id > 0 ? 4 + count * 4 : 0);
+        if (length > MAX_STRING_CHARS - 2 || 2 + count * 6 + 2 > MAX_STRING_TOKENS)
+            finish();
 
-			if(player->r.svFlags & SVF_POW) {
-				continue;
-			}
-			Com_sprintf( entry, sizeof(entry), " %i %i %i %i %i %i", level.sortedClients[i], player->client->pers.teamState.location[0] / 64, player->client->pers.teamState.location[1] / 64, player->client->pers.teamState.location[2] / 64, h, player->s.powerups );
+        rows += entry;
+        const int point = targets.resolve(player.client->sess.spawnObjectiveIndex);
+        spawn += point > 0 ? char('A' + point) : '-';
+        char digits[5];
+        Com_sprintf(digits, sizeof(digits), "%04X", id > 0 ? id & 32767 : 0);
+        minor += digits;
+        hasMinor |= id > 0;
+    }
+    finish();
 
-			j = strlen(entry);
-			if ( (stringlength + j) > int(sizeof(string)) ) {
-				break;
-			}
-			strcpy (string + stringlength, entry);
-			stringlength += j;
-			cnt++;
-		}
-	}
+    // Preserve the level-local change check even for a split roster. A map
+    // restart clears the first packet, forcing a fresh update of every row.
+    char *first = team == TEAM_AXIS ? level.tinfoAxis : level.tinfoAllies;
+    static std::string tails[2];
+    std::string &tail = tails[team == TEAM_ALLIES];
+    std::string rest;
+    for (size_t i = 1; i < packets.size(); ++i) rest += packets[i].members;
+    if (packets[0].members == first && tail == rest) return;
+    Q_strncpyz(first, packets[0].members.c_str(), sizeof(level.tinfoAxis));
+    tail.swap(rest);
 
-	bufferedData = team == TEAM_AXIS ? level.tinfoAxis : level.tinfoAllies;
-
-	tinfo = va("tinfo %i%s", cnt, string);
-	if(!Q_stricmp(bufferedData, tinfo)) { // Gordon: no change so just return
-		return;
-	}
-
-	Q_strncpyz(bufferedData, tinfo, 1400);
-
-	for(i = 0; i < level.numConnectedClients; i++) {
-		player = g_entities + level.sortedClients[i];
-		if (player->inuse) {
-			if( player->client->pers.connected == CON_CONNECTED ) {
-				trap_SendServerCommand( player-g_entities, tinfo);
-			}
-		}
-	}
+    for (int i = 0; i < level.numConnectedClients; ++i) {
+        const int num = level.sortedClients[i];
+        const gentity_t &player = g_entities[num];
+        if (!player.inuse || !player.client || player.client->pers.connected != CON_CONNECTED) continue;
+        const bool sameTeam = player.client->sess.sessionTeam == team;
+        for (const Packet &packet : packets)
+            trap_SendServerCommand(num, (sameTeam ? packet.members : packet.plain).c_str());
+    }
 }
 
 void CheckTeamStatus(void)
@@ -1075,6 +1117,7 @@ placed and/or activated.
 If target is set, point spawnpoint toward target activation
 */
 void SP_team_CTF_redspawn(gentity_t *ent) {
+    G_SpawnInt("id","0",&ent->hudSpawnId);
 // JPW NERVE
 	vec3_t	dir;
 
@@ -1121,6 +1164,7 @@ placed and/or activated.
 If target is set, point spawnpoint toward target activation
 */
 void SP_team_CTF_bluespawn(gentity_t *ent) {
+    G_SpawnInt("id","0",&ent->hudSpawnId);
 // JPW NERVE
 	vec3_t dir;
 

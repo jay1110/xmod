@@ -379,7 +379,7 @@ void     G_BanPlayer             ( gentity_t*, string, string, int );
 // Poison
 void     G_ResetPoisonEvent      ( gentity_t*, int );
 void     G_ResetPoisonEvents     ( gentity_t* );
-void     G_AddPoisonEvent        ( gentity_t*, gentity_t* );
+void     G_AddPoisonEvent        ( gentity_t*, gentity_t*, bool fromKnife = false );
 void     G_RunPoisonEvents       ( gentity_t* );
 void     G_CurePoisonFromHealth(gentity_t *patient, gentity_t *provider, poisonCureSource_t source);
 qboolean G_IsPoisoned            ( gentity_t* );

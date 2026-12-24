@@ -57,9 +57,17 @@ vmMain( int cmd,
 		CG_Shutdown();
 		return 0;
 	case CG_CONSOLE_COMMAND:
+        if(cgs.eventHandling==CGAME_EVENT_SHOUTCAST){
+            // The editor saves the current bypass value on entry, and chat
+            // requires no active cgame menu. Yield before either command runs.
+            const char *cmd=CG_Argv(0);
+            if(!Q_stricmp(cmd,"edithud")||!Q_stricmp(cmd,"hudedit")||!Q_stricmpn(cmd,"messagemode",11))
+                CG_EventHandling(CGAME_EVENT_NONE,qfalse);
+        }
 		return CG_ConsoleCommand();
 	case CG_DRAW_ACTIVE_FRAME:
 		CG_DrawActiveFrame( arg0, (stereoFrame_t)arg1, (qboolean)arg2 );
+        CG_UpdateCasterInput();
 		return 0;
 	case CG_CROSSHAIR_PLAYER:
 		return CG_CrosshairPlayer();
@@ -74,6 +82,14 @@ vmMain( int cmd,
 		CG_MouseEvent(arg0, arg1);
 		return 0;
 	case CG_EVENT_HANDLING:
+        // Escape clears KEYCATCH_CGAME in the engine before reaching here.
+        // With only the caster overlay up, one press should open the menu.
+        if(arg0==CGAME_EVENT_NONE&&cgs.eventHandling==CGAME_EVENT_SHOUTCAST){
+            CG_EventHandling(CGAME_EVENT_NONE,qfalse);
+            if(!trap_Key_GetCatcher()&&cg.snap&&cg.snap->ps.pm_type!=PM_INTERMISSION)
+                trap_UI_Popup(UIMENU_INGAME);
+            return 0;
+        }
 		CG_EventHandling(arg0, qtrue);
 		return 0;
 	case CG_GET_TAG:
@@ -102,6 +118,7 @@ itemInfo_t			cg_items[MAX_ITEMS];
 
 vmCvar_t	cg_railTrailTime;
 vmCvar_t	cg_centertime;
+vmCvar_t    cg_bannerTime;
 vmCvar_t	cg_runpitch;
 vmCvar_t	cg_runroll;
 vmCvar_t	cg_bobup;
@@ -135,6 +152,7 @@ vmCvar_t	cg_drawSpreadScale;
 vmCvar_t	cg_debugAnim;
 vmCvar_t	cg_debugPosition;
 vmCvar_t	cg_debugEvents;
+vmCvar_t	cg_debugRenderBudget;
 vmCvar_t	cg_errorDecay;
 vmCvar_t	cg_nopredict;
 vmCvar_t	cg_noPlayerAnims;
@@ -147,6 +165,8 @@ vmCvar_t	cg_letterbox;//----(SA)	added
 vmCvar_t	cg_drawGun;
 vmCvar_t	cg_drawGunAlpha;
 vmCvar_t	cg_cursorHints;	//----(SA)	added
+vmCvar_t	cg_cursorHintsFade;
+vmCvar_t	cg_cursorHintsAlpha;
 vmCvar_t	cg_gun_frame;
 vmCvar_t	cg_gun_x;
 vmCvar_t	cg_gun_y;
@@ -257,6 +277,7 @@ vmCvar_t	cg_crosshairPulse;
 vmCvar_t cg_TDMScorePos;
 vmCvar_t	cg_drawReinforcementTime;
 vmCvar_t cg_spawnTimer_set, cg_spawnTimer_period;
+vmCvar_t cg_reinforceWarningTime, cg_reinforceWarningAudio;
 vmCvar_t cg_autoexec;
 vmCvar_t	cg_drawWeaponIconFlash;
 vmCvar_t	cg_noAmmoAutoSwitch;
@@ -323,6 +344,8 @@ vmCvar_t	cg_popupTime;
 vmCvar_t	cg_popupFadeTime;
 vmCvar_t	cg_popupWaitTime;
 vmCvar_t	cg_numPopups;
+vmCvar_t	cg_iconfeedStayTime;
+vmCvar_t	cg_iconfeedScale;
 vmCvar_t	cg_drawClock;
 vmCvar_t	cg_muzzleFlash;
 vmCvar_t    cg_mapZoom;
@@ -339,7 +362,11 @@ vmCvar_t cg_tkSounds;
 vmCvar_t cg_goatSound;
 vmCvar_t cg_shoveSounds;
 vmCvar_t cg_drawSpectatorNames;
+vmCvar_t cg_shoutcastTeamNameRed, cg_shoutcastTeamNameBlue;
+vmCvar_t cg_shoutcastTeamScoreRed, cg_shoutcastTeamScoreBlue;
 vmCvar_t    cg_locationMaxChars;
+vmCvar_t    cg_fireteamNameMaxChars;
+vmCvar_t    cg_fireteamNameAlign;
 vmCvar_t    cg_locationJustify;
 
 vmCvar_t    cg_drawSpeed;
@@ -403,6 +430,8 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_drawGunAlpha, "cg_drawGunAlpha", "128", CVAR_ARCHIVE },
 	{ &cg_gun_frame, "cg_gun_frame", "0", CVAR_TEMP },
 	{ &cg_cursorHints, "cg_cursorHints", "1", CVAR_ARCHIVE },
+	{ &cg_cursorHintsFade, "cg_cursorHintsFade", "50", CVAR_ARCHIVE },
+	{ &cg_cursorHintsAlpha, "cg_cursorHintsAlpha", "1.0", CVAR_ARCHIVE },
 	{ &cg_zoomFov, "cg_zoomfov", "22.5", CVAR_ARCHIVE },
 	{ &cg_scopedSensitivityScaler, "cg_scopedSensitivityScaler", "0.6", CVAR_ARCHIVE },
 	{ &cg_zoomDefaultBinoc, "cg_zoomDefaultBinoc", "22.5", CVAR_ARCHIVE },
@@ -446,6 +475,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_gun_y, "cg_gunY", "0", CVAR_CHEAT },
 	{ &cg_gun_z, "cg_gunZ", "0", CVAR_CHEAT },
 	{ &cg_centertime, "cg_centertime", "5", CVAR_CHEAT },		// DHM - Nerve :: changed from 3 to 5
+    { &cg_bannerTime, "cg_bannerTime", "10000", CVAR_ARCHIVE },
 	{ &cg_runpitch, "cg_runpitch", "0.002", CVAR_ARCHIVE},
 	{ &cg_runroll, "cg_runroll", "0.005", CVAR_ARCHIVE },
 	{ &cg_bobup , "cg_bobup", "0.005", CVAR_ARCHIVE },
@@ -474,6 +504,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_debugAnim, "cg_debuganim", "0", CVAR_CHEAT },
 	{ &cg_debugPosition, "cg_debugposition", "0", CVAR_CHEAT },
 	{ &cg_debugEvents, "cg_debugevents", "0", CVAR_CHEAT },
+	{ &cg_debugRenderBudget, "cg_debugRenderBudget", "0", 0 },
 	{ &cg_errorDecay, "cg_errordecay", "100", 0 },
 	{ &cg_nopredict, "cg_nopredict", "0", CVAR_CHEAT },
 	{ &cg_noPlayerAnims, "cg_noplayeranims", "0", CVAR_CHEAT },
@@ -559,6 +590,8 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_TDMScorePos, "cg_TDMScorePos", "0", CVAR_ARCHIVE },
 	{ &cg_drawReinforcementTime, "cg_drawReinforcementTime", "1", CVAR_ARCHIVE },
     { &cg_spawnTimer_set, "cg_spawnTimer_set", "-1", CVAR_TEMP },
+    { &cg_reinforceWarningTime, "cg_reinforceWarningTime", "0", CVAR_ARCHIVE },
+    { &cg_reinforceWarningAudio, "cg_reinforceWarningAudio", "0", CVAR_ARCHIVE },
     { &cg_spawnTimer_period, "cg_spawnTimer_period", "0", CVAR_TEMP },
     { NULL, "cg_spawnTimer_round", "", CVAR_TEMP },
     { &cg_autoexec, "cg_autoexec", "0", CVAR_ARCHIVE },
@@ -613,7 +646,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_uiStyle, "cg_uiStyle", "1", CVAR_ARCHIVE },
     { nullptr, "cg_hudProfile", "", CVAR_ARCHIVE },
 	{ &cg_limboLayout, "cg_limboLayout", "1", CVAR_ARCHIVE },
-	{ &cg_althud,			"cg_althud",			"1",	CVAR_ARCHIVE },
+	{ &cg_althud,			"cg_althud",			"Xmod_jay1",	CVAR_ARCHIVE },
 	{ &cg_pmblock,			"cg_pmblock",			"0",	CVAR_ARCHIVE },
 	{ &cg_jaymiscflags,		"cg_jaymiscflags",		"0",	CVAR_USERINFO|CVAR_ROM },
 	{ &cg_drawDisconnectIcon,"cg_drawDisconnectIcon","0",	CVAR_ARCHIVE },
@@ -621,6 +654,8 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_popupFadeTime,	"cg_popupFadeTime",		"2500",	CVAR_ARCHIVE },
 	{ &cg_popupWaitTime,	"cg_popupWaitTime",		"5000",	CVAR_ARCHIVE },
 	{ &cg_numPopups,		"cg_numPopups",			"10",	CVAR_ARCHIVE },
+	{ &cg_iconfeedStayTime,	"cg_iconfeedStayTime",	"5000",	CVAR_ARCHIVE },
+	{ &cg_iconfeedScale,	"cg_iconfeedScale",		"1.0",	CVAR_ARCHIVE },
 	{ &cg_drawClock,		"cg_drawClock",			"0",	CVAR_ARCHIVE },
 	{ &cg_muzzleFlash,		"cg_muzzleFlash",		"1",	CVAR_ARCHIVE },
     { &cg_mapZoom,          "cg_mapZoom",           "5.159",CVAR_ARCHIVE },
@@ -636,8 +671,14 @@ cvarTable_t		cvarTable[] = {
     { &cg_goatSound, "cg_goatSound", "3", CVAR_ARCHIVE },
     { &cg_shoveSounds, "cg_shoveSounds", "1", CVAR_ARCHIVE },
     { &cg_drawSpectatorNames, "cg_drawSpectatorNames", "1", CVAR_ARCHIVE },
+    { &cg_shoutcastTeamNameRed, "cg_shoutcastTeamNameRed", "Axis", CVAR_ARCHIVE },
+    { &cg_shoutcastTeamNameBlue, "cg_shoutcastTeamNameBlue", "Allies", CVAR_ARCHIVE },
+    { &cg_shoutcastTeamScoreRed, "cg_shoutcastTeamScoreRed", "0", CVAR_ARCHIVE },
+    { &cg_shoutcastTeamScoreBlue, "cg_shoutcastTeamScoreBlue", "0", CVAR_ARCHIVE },
     { &cg_locationMode,     "cg_locationMode",      "0",    CVAR_ARCHIVE },
     { &cg_locationMaxChars, "cg_locationMaxChars",  "25",    CVAR_ARCHIVE },
+    { &cg_fireteamNameMaxChars, "cg_fireteamNameMaxChars", "0", CVAR_ARCHIVE },
+    { &cg_fireteamNameAlign, "cg_fireteamNameAlign", "0", CVAR_ARCHIVE },
     { &cg_locationJustify,  "cg_locationJustify",   "0",    CVAR_ARCHIVE },
 
     { &cg_drawSpeed,        "cg_drawSpeed",         "0",    CVAR_ARCHIVE },
@@ -786,6 +827,31 @@ static void CG_RegisterStyleFonts() {
 	trap_R_RegisterFont("tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.roundStatsFont);
 	trap_R_RegisterFont("tce2_ui/Barlow-SemiBold", 30, &cgs.media.popupFont);
 	trap_R_RegisterFont("courbd", 30, &cgs.media.spectatorFont);
+    // Keep font selection independent of the profile. ET 2.60b uses the
+    // pre-rendered Barlow atlases, ETLegacy can load the same faces from TTF.
+    // Switching back must also replace the last Modern glyphs on 2.60b.
+    cgs.media.legacyHudFont=cgs.media.limboFont1;
+    cgs.media.legacyHudMono=cgs.media.spectatorFont;
+    char version[128]={};
+    // Legacy advertises 2.60b via "version" for compatibility.
+    trap_Cvar_VariableStringBuffer("etVersion",version,sizeof(version));
+    if(!Q_stricmpn(version,"ET Legacy",9)){
+        if(!modern)trap_R_RegisterFont("xmod_legacy/sans",27,&cgs.media.legacyHudFont);
+        trap_R_RegisterFont("xmod_legacy/mono",30,&cgs.media.legacyHudMono);
+    }else{
+        // Separate names keep ETLegacy's resolution-dependent TTF rasterizer
+        // independent of the bitmap atlases used by the original renderer.
+        if(!modern)trap_R_RegisterFont("xmod_legacy/sans_et",27,&cgs.media.legacyHudFont);
+        trap_R_RegisterFont("xmod_legacy/mono_et",30,&cgs.media.legacyHudMono);
+    }
+    if(!cgs.media.legacyHudFont.glyphs['A'].xSkip)trap_R_RegisterFont("ariblk",27,&cgs.media.legacyHudFont);
+    if(!cgs.media.legacyHudMono.glyphs['A'].xSkip)cgs.media.legacyHudMono=cgs.media.spectatorFont;
+    // A style switch changes the face, not the fireteam grid.
+    cgs.media.legacyRosterMetrics=cgs.media.legacyHudMono;
+    if(modern){
+        cgs.media.legacyHudFont=cgs.media.roundStatsFont;
+        cgs.media.legacyHudMono=cgs.media.popupFont;
+    }
 }
 
 /*
@@ -862,6 +928,7 @@ void CG_UpdateCvars( void ) {
         }
     }
 
+    XmodHud::UpdateHudSelector();
     XmodHud::SyncVisibility();
     // Send any relevent updates
     if (needClientFlagsUpdated)
@@ -1768,6 +1835,10 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.compassDestroyShader =		trap_R_RegisterShaderNoMip( "sprites/destroy.tga" );
 	cgs.media.slashShader =					trap_R_RegisterShaderNoMip( "gfx/2d/numbers/slash" );
 	cgs.media.compass2Shader =				trap_R_RegisterShaderNoMip( "gfx/2d/compass2.tga" );
+    cgs.media.compassDirectionShader = trap_R_RegisterShaderNoMip("gfx/2d/xmod_compass_direction.tga");
+    cgs.media.compassCircleTickShader = trap_R_RegisterShaderNoMip("gfx/2d/xmod_compass_ticks.tga");
+    cgs.media.hudSprintBarHorizontal = trap_R_RegisterShaderNoMip("xmod/sprintbar_horizontal");
+    cgs.media.fireteamInvert = trap_R_RegisterShaderNoMip("xmod/fireteam_invert");
 	cgs.media.compassShader =				trap_R_RegisterShaderNoMip( "gfx/2d/compass.tga" );
 	cgs.media.buddyShader =					trap_R_RegisterShaderNoMip( "sprites/buddy.tga" );
 	cgs.media.artilleryHintShader =			trap_R_RegisterShaderNoMip( "sprites/artillery_hint" );
@@ -2307,6 +2378,14 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.hudPowerIcon =					trap_R_RegisterShaderNoMip( "gfx/hud/ic_power"			);
 	cgs.media.hudSprintIcon =					trap_R_RegisterShaderNoMip( "gfx/hud/ic_stamina"		);
 	cgs.media.hudHealthIcon =					trap_R_RegisterShaderNoMip( "gfx/hud/ic_health"			);
+	// 2.60b requires an explicit file extension in shader stages.
+	char clipRenderer[128];
+	trap_Cvar_VariableStringBuffer("etVersion",clipRenderer,sizeof(clipRenderer));
+	cgs.media.hudClipCircleIcon = trap_R_RegisterShaderNoMip(
+	    !Q_stricmpn(clipRenderer,"ET Legacy",9) ? "xmod/clipbar_signal" : "xmod/clipbar_signal_et");
+	if (!cgs.media.hudClipCircleIcon) {
+		cgs.media.hudClipCircleIcon = cgs.media.skillPics[SK_SIGNALS];
+	}
 
 	cgs.media.limboWeaponCard1 =				trap_R_RegisterShaderNoMip( "gfx/limbo/weaponcard01"	);
 	cgs.media.limboWeaponCard2 =				trap_R_RegisterShaderNoMip( "gfx/limbo/weaponcard02"	);
@@ -3485,6 +3564,7 @@ void CG_Shutdown( void ) {
 
 qboolean CG_CheckExecKey( int key ) {
     if(XmodHud::EditorActive())return qtrue;
+    if(cgs.eventHandling==CGAME_EVENT_SHOUTCAST)return CG_CasterExecKey(key);
 	if( !cg.showFireteamMenu ) {
 		return qfalse;
 	}

@@ -26,6 +26,10 @@ struct Placement {
     float minWidth, minHeight, maxWidth, maxHeight;
     bool stacked;
     float gap;
+    // Legacy uses 4:3 horizontal offsets. AutoAdjust fits the painted background
+    // inside the stored rectangle without shrinking the editor selection.
+    bool legacyFrame;
+    bool HasFrame() const { return legacyFrame || widthMode==WidthMode::Fixed; }
 };
 Placement ScreenPlacement(Rect rect, float screenWidth);
 class Layout {

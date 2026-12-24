@@ -153,7 +153,10 @@ void SP_misc_gamemodel( void ) {
 
 	int i;
 
-	if(CG_SpawnString( "targetname", "", &model ) || CG_SpawnString( "scriptname", "", &model ) || CG_SpawnString( "spawnflags", "", &model )) {
+	// Match the server's ownership test even if the map writes "spawnflags" "0".
+	int flags;
+	CG_SpawnInt( "spawnflags", "0", &flags );
+	if(CG_SpawnString( "targetname", "", &model ) || CG_SpawnString( "scriptname", "", &model ) || flags) {
 		// Gordon: this model may not be static, so let the server handle it
 		return;
 	}
@@ -190,6 +193,19 @@ void SP_misc_gamemodel( void ) {
 		vec3_t mins, maxs;
 
 		trap_R_ModelBounds( gamemodel->model, mins, maxs );
+
+		// A wheel or beam can straddle a BSP leaf even when its origin is in solid.
+		// Cache inset face centres in world space. The axes already include scale.
+		vec3_t centre;
+		VectorCopy( org, centre );
+		for (int axis = 0; axis < 3; ++axis) {
+			VectorMA(centre, 0.5f * (mins[axis] + maxs[axis]), gamemodel->axes[axis], centre);
+		}
+		for (int axis = 0; axis < 3; ++axis) {
+			const float dist = 0.45f * (maxs[axis] - mins[axis]);
+			VectorMA(centre,  dist, gamemodel->axes[axis], gamemodel->visibilityPoints[axis * 2]);
+			VectorMA(centre, -dist, gamemodel->axes[axis], gamemodel->visibilityPoints[axis * 2 + 1]);
+		}
 
 		for( i = 0; i < 3; i++ ) {
 			mins[i] *= vScale[i];
