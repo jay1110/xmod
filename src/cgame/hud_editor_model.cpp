@@ -4,19 +4,7 @@
 namespace XmodHud {
 Placement DetachedPlacement(int component,Rect rect,float screenWidth) {
     Placement p=ScreenPlacement(rect,screenWidth);
-    size_t count;const Descriptor *descriptors=Components(count);
-    if(component<0||static_cast<size_t>(component)>=count)return p;
-    const Descriptor &d=descriptors[component];
-    if(!std::strcmp(d.id,"killfeed")||!std::strcmp(d.id,"chat")){
-        // These feeds grow upward. New text must not move their left/bottom edge.
-        p.self=p.target=Anchor::BottomLeft;p.offset.x=rect.x;p.offset.y=rect.y+rect.h-480.f;
-    }else{
-        const char *rightAligned[]={"health","xp","ammo","timer","clock","speed","fps","snapshot","ping","spawn_shield","round_stats","pickup_feed"};
-        bool right=false;for(const char *id:rightAligned)if(!std::strcmp(d.id,id))right=true;
-        if(!right && (d.kind==Kind::Text || d.kind==Kind::Feed || d.kind==Kind::Panel || rect.x+rect.w*.5f<screenWidth*.5f)){
-            p.self=p.target=Anchor::TopLeft;p.offset.x=rect.x;p.offset.y=rect.y;
-        }
-    }
+    if(component>=0)AnchorPlacement(p,rect,{0,0,screenWidth,480},screenWidth,true);
     return p;
 }
 EditorShortcut ResolveEditorShortcut(int key,int bindingA,int bindingB,bool modal) {
@@ -34,7 +22,7 @@ bool SameProperties(const Properties &a,const Properties &b) {
        std::memcmp(&a.gauge,&b.gauge,sizeof(a.gauge)) || std::memcmp(&a.stats,&b.stats,sizeof(a.stats)) || a.barExtras!=b.barExtras || a.barFlags!=b.barFlags || a.symbols.size!=b.symbols.size || a.symbols.gap!=b.symbols.gap || a.symbols.reverse!=b.symbols.reverse || a.symbols.vertical!=b.symbols.vertical || a.rows!=b.rows || a.iconSize!=b.iconSize || a.newestFirst!=b.newestFirst || a.plainIcons!=b.plainIcons || a.feedTime!=b.feedTime || a.feedStay!=b.feedStay || a.feedFade!=b.feedFade)return false;
     for(int i=0;i<4;++i)if(a.arc[i]!=b.arc[i] || a.secondaryColor[i]!=b.secondaryColor[i] || a.mainColor[i]!=b.mainColor[i] || a.backgroundColor[i]!=b.backgroundColor[i] || a.borderColor[i]!=b.borderColor[i])return false;
     const Placement &p=a.placement,&q=b.placement;
-    return !a.positioned || (p.parent==q.parent && p.self==q.self && p.target==q.target && p.legacyFrame==q.legacyFrame && p.offset.x==q.offset.x && p.offset.y==q.offset.y &&
+    return !a.positioned || (p.parent==q.parent && p.self==q.self && p.target==q.target && p.legacyFrame==q.legacyFrame && p.referenceWidth==q.referenceWidth && p.offset.x==q.offset.x && p.offset.y==q.offset.y &&
         p.offset.w==q.offset.w && p.offset.h==q.offset.h && p.widthMode==q.widthMode && p.minWidth==q.minWidth && p.maxWidth==q.maxWidth &&
         p.minHeight==q.minHeight && p.maxHeight==q.maxHeight && p.stacked==q.stacked && p.gap==q.gap);
 }

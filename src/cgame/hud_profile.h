@@ -16,6 +16,8 @@ inline float LegacyCirclePoints(const Rect &r,float thickness,float density){
 inline float LegacyCircleDensity(const Rect &r,float thickness,float points){
     return points/LegacyCircleUnit(r,thickness);
 }
+// Resolve old Xmod screen offsets on a copy, after parent inheritance.
+Placement ProfilePlacement(const Profile &profile, int index);
 bool SafeProfileName(const std::string &name);
 bool LegacyColorToken(const char *token,float *out);
 bool EncodeProfile(const Profile &profile,unsigned generation,std::string &json,bool compact=false);

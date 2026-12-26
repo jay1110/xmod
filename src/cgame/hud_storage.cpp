@@ -169,7 +169,7 @@ static void TransferFields(Properties &v,const Properties &old,const Properties 
         tmp.placement=a;tmp.positioned=old.positioned;
         if(SameProperties(tmp,v))mask[2]=1;
         else if(v.positioned&&old.positioned&&p.parent==a.parent&&p.self==a.self&&p.target==a.target){
-            mask[2]=2u | (p.offset.x==a.offset.x&&p.legacyFrame==a.legacyFrame?4u:0u) | (p.offset.y==a.offset.y?8u:0u)
+            mask[2]=2u | (p.offset.x==a.offset.x&&p.legacyFrame==a.legacyFrame&&p.referenceWidth==a.referenceWidth?4u:0u) | (p.offset.y==a.offset.y?8u:0u)
                 | (p.offset.w==a.offset.w?16u:0u) | (p.offset.h==a.offset.h?32u:0u)
                 | (p.widthMode==a.widthMode?64u:0u) | (p.stacked==a.stacked?128u:0u)
                 | (p.gap==a.gap?256u:0u);
@@ -179,7 +179,7 @@ static void TransferFields(Properties &v,const Properties &old,const Properties 
     if(position&1){p=b;v.positioned=next.positioned;}
     else if((position&2)&&next.positioned&&v.positioned){
         p.parent=b.parent;p.self=b.self;p.target=b.target;
-        if(position&4){p.offset.x=b.offset.x;p.legacyFrame=b.legacyFrame;}
+        if(position&4){p.offset.x=b.offset.x;p.legacyFrame=b.legacyFrame;p.referenceWidth=b.referenceWidth;}
         if(position&8)p.offset.y=b.offset.y;
         if(position&16)p.offset.w=b.offset.w;
         if(position&32)p.offset.h=b.offset.h;
@@ -523,7 +523,7 @@ bool ExportLegacy(const char *name,std::string &error,int version){
         if(!strcmp(d[i].id,"chat")&&v.plainIcons)x["style"]=1;
         else if(v.style>=0)x["style"]=v.style;
         if(v.positioned){
-            const Placement &a=v.placement;
+            const Placement a=ProfilePlacement(p,i);
             Rect r=a.offset;
             if(a.parent>=0&&(!LegacyName(a.parent)||a.stacked)){
                 if(!ResolvedRect(i,r)){error="Unresolved anchor";return false;}
@@ -534,7 +534,7 @@ bool ExportLegacy(const char *name,std::string &error,int version){
                 else x["parent"]["component"]=Json::Value();
                 r.w*=v.scale;r.h*=v.scale;
             }
-            if(!a.legacyFrame || a.stacked || (a.parent>=0&&!LegacyName(a.parent))){
+            if(!a.NormalizedX() || a.stacked || (a.parent>=0&&!LegacyName(a.parent))){
                 const float width=CurrentViewport().width;
                 if(width>0)r.x*=640.f/width;
             }
@@ -786,7 +786,7 @@ static bool DecodeLegacy(const std::string &bytes,const char *name,int index,Pro
                 a.offset.w*=previousScale/v.scale;
                 a.offset.h*=previousScale/v.scale;
             }
-            v.positioned=true;a.legacyFrame=true;
+            v.positioned=true;a.legacyFrame=true;a.referenceWidth=0;
             if(x.isMember("autoAdjust"))a.widthMode=integer("autoAdjust",0)?WidthMode::Content:WidthMode::Fixed;
             a.self=static_cast<Anchor>(integer("anchor",int(a.self)));
             if(parent["anchor"].isInt())a.target=static_cast<Anchor>(parent["anchor"].asInt());

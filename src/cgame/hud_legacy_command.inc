@@ -101,12 +101,10 @@ static bool Field(Arguments &args,const char *name,Properties &p,Rect &r,int id)
             const bool legacy=p.placement.legacyFrame;
             p.placement=DetachedPlacement(id,r,CurrentViewport().width);
             p.placement.widthMode=widthMode;
-            if(legacy){
-                p.placement.legacyFrame=true;
-                p.placement.offset.x*=640.f/CurrentViewport().width;
-            }
+            p.placement.legacyFrame=legacy;
         }else{
             if(!p.positioned)p.placement.self=p.placement.target=Anchor::TopLeft;
+            p.placement.referenceWidth=CurrentViewport().width;
             p.placement.offset=r;
         }
         p.positioned=true;
@@ -116,7 +114,8 @@ static bool Field(Arguments &args,const char *name,Properties &p,Rect &r,int id)
     if(is("parentAnchorComponent")||is("anchorPoint")||is("parentAnchorPoint")||is("autoAdjust")){
         if(!p.positioned){
             p.positioned=true;p.placement.self=p.placement.target=Anchor::TopLeft;
-            p.placement.offset={r.x,r.y,r.w/p.scale,r.h/p.scale};
+            p.placement.referenceWidth=CurrentViewport().width;
+            p.placement.offset={r.x*640.f/CurrentViewport().width,r.y,r.w/p.scale,r.h/p.scale};
         }
         if(is("parentAnchorComponent")){
             char token[64];

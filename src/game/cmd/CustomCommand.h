@@ -19,6 +19,7 @@ protected:
     PostAction doExecute( Context& txt );
 
 private:
+    PostAction handleSetting( Context& txt, string& notice );
     string substituteVariables( const string& str, Context& txt );
     
     string      _exec;     // command to execute

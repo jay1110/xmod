@@ -262,77 +262,178 @@ void G_ApplyCustomRanks( gclient_t *client ) {
 	G_CalcRank(client);
 }
 
-/*
-====================
-G_Banners
-Banner support
-====================
-*/
+// Both files use the same local path and size checks. Only banners have to
+// fit a single HUD message. Rules are delivered through the client console.
 namespace {
 struct ServerTextFile {
     int revision = -1;
     std::vector<std::string> lines;
 };
 ServerTextFile rulesText, bannerText;
+std::vector<int> rulePages; // Start of each optional five-rule page, before wrapping.
 
-void ReadServerText(ServerTextFile &file, const vmCvar_t &setting, bool force) {
-    if (!force && file.revision == setting.modificationCount) return;
-    file.revision = setting.modificationCount;
-    file.lines.clear();
-    if (!*setting.string) return;
+std::string ReadServerText(const vmCvar_t &setting) {
+    if (!*setting.string) return {};
     const std::string path(setting.string);
     if (path.size() < 5 || Q_stricmp(path.c_str() + path.size() - 4, ".txt") ||
         path[0] == '/' || path.find("..") != std::string::npos ||
         path.find_first_of(":\\") != std::string::npos) {
         G_Printf("[Server text] Expected a relative .txt file: %s\n", setting.string);
-        return;
+        return {};
     }
     fileHandle_t handle = 0;
     const int size = trap_FS_FOpenFile(path.c_str(), &handle, FS_READ);
     if (size < 0 || size > 65536 || !handle) {
         if (handle) trap_FS_FCloseFile(handle);
         G_Printf("[Server text] Missing or oversized file: %s\n", setting.string);
-        return;
+        return {};
     }
     std::string content(size, ' ');
     if (size) trap_FS_Read(&content[0], size, handle);
     trap_FS_FCloseFile(handle);
-    std::istringstream input(content);
+    return content;
+}
+
+void ReadBanners(bool force) {
+    if (!force && bannerText.revision == g_bannerFile.modificationCount) return;
+    bannerText.revision = g_bannerFile.modificationCount;
+    bannerText.lines.clear();
+    std::istringstream input(ReadServerText(g_bannerFile));
     std::string line;
     while (std::getline(input, line)) {
         const size_t first = line.find_first_not_of(" \t\r");
         if (first == std::string::npos || line[first] == '#' || line.compare(first, 2, "//") == 0) continue;
         line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
-        if (line.size() > 240 || file.lines.size() == 256) {
-            file.lines.clear();
-            G_Printf("[Server text] %s exceeds 256 lines or 240 bytes per line\n", setting.string);
+        if (line.size() > 240 || bannerText.lines.size() == 256) {
+            bannerText.lines.clear();
+            G_Printf("[Server text] %s exceeds 256 lines or 240 bytes per line\n", g_bannerFile.string);
             return;
         }
-        file.lines.push_back(XmodChatText(line, 240));
+        bannerText.lines.push_back(XmodChatText(line, 240));
     }
+}
+
+// Leave space for the print envelope and client notification prefixes in
+// the 1024-byte buffers. The console handles wrapping to its actual width.
+constexpr size_t RULE_BLOCK_BYTES = 940;
+constexpr size_t RULE_LINE_BYTES = 1024;
+constexpr int RULES_PER_PAGE = 5;
+
+void AppendRule(std::string line) {
+    line = XmodChatText(line, RULE_LINE_BYTES);
+    // Keep literal localization switches in rule text from changing the print mode.
+    for (const char *marker : {"[lon]", "[lof]"}) {
+        size_t pos = 0;
+        while ((pos = line.find(marker, pos)) != std::string::npos) {
+            line[pos] = '(';
+            line[pos + 4] = ')';
+        }
+    }
+    while (line.size() + 3 > RULE_BLOCK_BYTES) {
+        std::string part = XmodChatText(line, RULE_BLOCK_BYTES - 3);
+        const size_t space = part.find_last_of(" \t");
+        if (space != std::string::npos && space > part.size() / 2) part.resize(space + 1);
+        // A hard break must not cut a color escape or drop the active color.
+        std::string color;
+        for (size_t i = 0; i < part.size(); ++i) {
+            if (!Q_IsColorString(line.c_str() + i)) continue;
+            if (i + 1 == part.size()) {
+                part.resize(i);
+                break;
+            }
+            color = line.substr(i, 2);
+            ++i;
+        }
+        rulesText.lines.push_back(part + "^7\n");
+        line = color + line.substr(part.size());
+    }
+    rulesText.lines.push_back(line + "^7\n");
+}
+
+void ReadRules(bool force) {
+    if (!force && rulesText.revision == g_rulesFile.modificationCount) return;
+    rulesText.revision = g_rulesFile.modificationCount;
+    rulesText.lines.clear();
+    rulePages.clear();
+    for (int i = 0; i < level.maxclients; ++i) {
+        auto &pers = level.clients[i].pers;
+        pers.nextRuleLine = pers.ruleEndLine = pers.nextRuleSendTime = 0;
+    }
+    std::istringstream input(ReadServerText(g_rulesFile));
+    std::string line;
+    int number = 0, count = 0;
+    while (std::getline(input, line)) {
+        ++number;
+        if (number == 1 && line.compare(0, 3, "\xef\xbb\xbf") == 0) line.erase(0, 3);
+        const size_t first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos) {
+            if (count && rulesText.lines.back() != "\n") rulesText.lines.push_back("\n");
+            continue;
+        }
+        if (line[first] == '#' || line.compare(first, 2, "//") == 0) continue;
+        line = line.substr(first, line.find_last_not_of(" \t\r") - first + 1);
+        if (line.size() > RULE_LINE_BYTES) {
+            G_Printf("[Server text] %s:%d: skipping rule longer than 1024 bytes\n", g_rulesFile.string, number);
+            continue;
+        }
+        if (count == 256) {
+            G_Printf("[Server text] %s:%d: stopping after 256 rules\n", g_rulesFile.string, number);
+            break;
+        }
+        if (count++ % RULES_PER_PAGE == 0) rulePages.push_back(static_cast<int>(rulesText.lines.size()));
+        AppendRule(line);
+    }
+}
+
+void SendPendingRules(int slot) {
+    auto &pers = level.clients[slot].pers;
+    if (pers.nextRuleLine >= pers.ruleEndLine || level.time < pers.nextRuleSendTime) return;
+    if (rulesText.revision != g_rulesFile.modificationCount) {
+        ReadRules(false); // A path change cancels all old cursors.
+        return;
+    }
+    std::string block;
+    while (pers.nextRuleLine < pers.ruleEndLine) {
+        const auto &line = rulesText.lines[pers.nextRuleLine];
+        if (block.size() + line.size() > RULE_BLOCK_BYTES) break;
+        block += line;
+        ++pers.nextRuleLine;
+    }
+    trap_SendServerCommand(slot, va("print \"[lof][skipnotify]%s\"", block.c_str()));
+    pers.nextRuleSendTime = level.time + 100;
 }
 }
 
 void G_ReloadServerText() {
-    ReadServerText(rulesText, g_rulesFile, true);
-    ReadServerText(bannerText, g_bannerFile, true);
+    ReadRules(true);
+    ReadBanners(true);
     level.iBanner = 1;
 }
 
 void G_PrintServerRules(int slot) {
-    ReadServerText(rulesText, g_rulesFile, false);
-    char arg[16];
-    trap_Argv(1, arg, sizeof(arg));
-    const int page = trap_Argc() == 1 ? 1 : (strlen(arg) <= 2 ? atoi(arg) : 0);
-    const int pages = static_cast<int>((rulesText.lines.size() + 4) / 5);
-    if (!pages) trap_SendServerCommand(slot, "print \"No server rules have been published.\n\"");
-    else if (trap_Argc() > 2 || strlen(arg) > 2 || strspn(arg, "0123456789") != strlen(arg) || page < 1 || page > pages)
-        trap_SendServerCommand(slot, va("print \"Usage: rules [1-%d]\n\"", pages));
-    else {
-        trap_SendServerCommand(slot, va("print \"Server rules (%d/%d)\n\"", page, pages));
-        for (size_t i = (page - 1) * 5; i < rulesText.lines.size() && i < static_cast<size_t>(page * 5); ++i)
-            trap_SendServerCommand(slot, va("print \"%d. %s\n\"", static_cast<int>(i + 1), rulesText.lines[i].c_str()));
+    if (slot < 0 || slot >= level.maxclients || (g_entities[slot].r.svFlags & SVF_BOT)) return;
+    ReadRules(false);
+    auto &pers = level.clients[slot].pers;
+    if (pers.nextRuleLine < pers.ruleEndLine || level.time < pers.nextRuleSendTime) return;
+    if (rulePages.empty()) {
+        trap_SendServerCommand(slot, "print \"No server rules have been published.\n\"");
+        return;
     }
+    int first = 0, end = static_cast<int>(rulesText.lines.size());
+    if (trap_Argc() > 1) {
+        char arg[16];
+        trap_Argv(1, arg, sizeof(arg));
+        const int page = strlen(arg) <= 2 && strspn(arg, "0123456789") == strlen(arg) ? atoi(arg) : 0;
+        const int pages = static_cast<int>(rulePages.size());
+        if (trap_Argc() != 2 || page < 1 || page > pages) {
+            trap_SendServerCommand(slot, va("print \"Usage: rules [1-%d]\n\"", pages));
+            return;
+        }
+        first = rulePages[page - 1];
+        if (page < pages) end = rulePages[page];
+    }
+    pers.nextRuleLine = first;
+    pers.ruleEndLine = end;
 }
 
 void G_Banners(void)
@@ -340,7 +441,7 @@ void G_Banners(void)
 	char banner[BANNER_MAXLEN]; // use multiple banners if you want it longer!
 	char *bannercmd;
 
-	ReadServerText(bannerText, g_bannerFile, false);
+	ReadBanners(false);
     const bool useFile = *g_bannerFile.string != 0;
     const int count = useFile ? static_cast<int>(bannerText.lines.size()) : g_banners.integer;
     if (count < 1)
@@ -1739,8 +1840,12 @@ void G_ProcessPendingCommands( void ) {
             }
             continue;
         }
-        if ((!sync.remaining && level.xcsPendingPhase[c] < 0) ||
-            (!sync.supportsAck && level.time < sync.nextSendTime)) continue;
+        if (!sync.remaining && level.xcsPendingPhase[c] < 0) {
+            // Use one free reliable slot, without adding to the NCS ACK window.
+            SendPendingRules(c);
+            continue;
+        }
+        if (!sync.supportsAck && level.time < sync.nextSendTime) continue;
         // Bound the combined XCS/NCS window. At most four 1022-byte data
         // commands may await acknowledgement, leaving room for snapshots and chat.
         const int blockSize = 4;

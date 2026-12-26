@@ -26,6 +26,9 @@ Swap::doExecute( Context& txt )
     if (txt._args.size() > 1)
         return PA_USAGE;
 
+    // An immediate warmup swap already announces itself to all players.
+    if (_restart || (cvars::gameState.ivalue != GS_INITIALIZE && cvars::gameState.ivalue != GS_WARMUP))
+        replyChat( txt, "Team swap and map restart queued." );
     Svcmd_SwapTeams_f(_restart);
     return PA_NONE;
 }

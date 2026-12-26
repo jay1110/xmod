@@ -721,54 +721,45 @@ void SpectatorThink( gentity_t *ent, usercmd_t *ucmd ) {
 	client->oldwbuttons = client->wbuttons;
 	client->wbuttons = ucmd->wbuttons;
 
-	// MV clients use these buttons locally for other things
-	if(client->pers.mvCount < 1) {
+	// MV clients use these buttons locally for other things.
+	if (client->pers.mvCount > 0) return;
 
-		// attack button cycles through spectators
-		// Jaybird - set up flags 1 and 2 for g_spectator
-		if (((client->buttons & BUTTON_ATTACK ) && !( client->oldbuttons & BUTTON_ATTACK)) ||
-            ((client->wbuttons & WBUTTON_ATTACK2) && !(client->oldwbuttons & WBUTTON_ATTACK2))) {
-			// If they are NOT following someone
-			if( client->sess.spectatorState != SPECTATOR_FOLLOW ) {
-
-				// Click and spec
-				if( g_spectator.integer & SPEC_CLICK ) {
-					vec3_t forward, right, up, offset, end;
-
-					AngleVectors(ent->client->ps.viewangles, forward, right, up);
-					VectorCopy(ent->client->ps.origin, offset);
-					offset[2] += ent->client->ps.viewheight;
-					VectorMA(offset, 8192, forward, end);
-
-                    TraceContext trx(*ent, *ent, MASK_PLAYERSOLID, reinterpret_cast<vec_t(&)[3]>(*offset), reinterpret_cast<vec_t(&)[3]>(*end) );
-                    if (AbstractBulletModel::fireWorld( trx ) && trx.resultIsPlayer()) {
-					    ent->client->sess.spectatorState = SPECTATOR_FOLLOW;
-					    ent->client->sess.spectatorClient = trx.data.entityNum;
-					    return;
-                    }
-				}
-			}
-			
-			// Miss and spec (or normal operation if you're already following)
-			if (!(g_spectator.integer & SPEC_CLICKMISS))
-				return;
-				
-			// Use the correct direction
-            if (client->buttons & BUTTON_ATTACK)
-			    Cmd_FollowCycle_f(ent, 1);
-            else
-                Cmd_FollowCycle_f(ent, -1);
-				
-        } else if ( 
-			( client->sess.sessionTeam == TEAM_SPECTATOR ) && // don't let dead team players do free fly
-			( client->sess.spectatorState == SPECTATOR_FOLLOW ) && 
-			( ( ( client->buttons & BUTTON_ACTIVATE ) && 
-			! ( client->oldbuttons & BUTTON_ACTIVATE )) || ucmd->upmove > 0 ) &&
-			G_allowFollow(ent, TEAM_AXIS) && G_allowFollow(ent, TEAM_ALLIES) )
-		{
-			// code moved to StopFollowing
+	const bool attack = (client->buttons & BUTTON_ATTACK) && !(client->oldbuttons & BUTTON_ATTACK);
+	const bool attack2 = (client->wbuttons & WBUTTON_ATTACK2) && !(client->oldwbuttons & WBUTTON_ATTACK2);
+	if (client->sess.sessionTeam == TEAM_SPECTATOR) {
+		const bool jump = ucmd->upmove > 0 && client->pers.oldcmd.upmove <= 0;
+		const bool activate = (client->buttons & BUTTON_ACTIVATE) && !(client->oldbuttons & BUTTON_ACTIVATE);
+		if (client->sess.spectatorState == SPECTATOR_FOLLOW && (jump || activate) &&
+		    G_allowFollow(ent, TEAM_AXIS) && G_allowFollow(ent, TEAM_ALLIES)) {
 			StopFollowing(ent);
+			return;
 		}
+
+		// Jump takes priority. The buttons above still track presses during
+		// ascent, so releasing jump cannot turn a held mouse button into a click.
+		if (ucmd->upmove > 0) return;
+	}
+
+	if (!attack && !attack2) return;
+
+	// Click a player directly from free flight, or cycle on a miss.
+	if (client->sess.spectatorState != SPECTATOR_FOLLOW && (g_spectator.integer & SPEC_CLICK)) {
+		vec3_t forward, offset, end;
+		AngleVectors(client->ps.viewangles, forward, NULL, NULL);
+		VectorCopy(client->ps.origin, offset);
+		offset[2] += client->ps.viewheight;
+		VectorMA(offset, 8192, forward, end);
+
+		TraceContext trx(*ent, *ent, MASK_PLAYERSOLID, offset, end);
+		if (AbstractBulletModel::fireWorld(trx) && trx.resultIsPlayer()) {
+			client->sess.spectatorState = SPECTATOR_FOLLOW;
+			client->sess.spectatorClient = trx.data.entityNum;
+			return;
+		}
+	}
+
+	if (g_spectator.integer & SPEC_CLICKMISS) {
+		Cmd_FollowCycle_f(ent, attack ? 1 : -1);
 	}
 }
 
@@ -2053,6 +2044,11 @@ void SpectatorClientEndFrame( gentity_t *ent )
 				} else {
 					int savedScore = ent->client->ps.persistant[PERS_SCORE];
 
+					// Keep the spectator's own state across all subsequent target changes.
+					if (ent->client->sess.sessionTeam == TEAM_SPECTATOR && !ent->client->hasFreeSpectatorPS) {
+						ent->client->freeSpectatorPS = ent->client->ps;
+						ent->client->hasFreeSpectatorPS = true;
+					}
 					ent->client->ps = cl->ps;
 					ent->client->ps.pm_flags |= PMF_FOLLOW;
 					ent->client->ps.persistant[PERS_SCORE] = savedScore;			// put score back
@@ -2066,8 +2062,12 @@ void SpectatorClientEndFrame( gentity_t *ent )
 			} else {
 				// drop them to free spectators unless they are dedicated camera followers
 				if ( ent->client->sess.spectatorClient >= 0 ) {
-					ent->client->sess.spectatorState = SPECTATOR_FREE;
-					ClientBegin( ent->client - level.clients );
+					if (ent->client->sess.sessionTeam == TEAM_SPECTATOR) {
+						StopFollowing(ent);
+					} else {
+						ent->client->sess.spectatorState = SPECTATOR_FREE;
+						ClientBegin( ent->client - level.clients );
+					}
 				}
 			}
 		}

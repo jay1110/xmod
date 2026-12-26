@@ -295,20 +295,6 @@ void CG_InitPM( void ) {
 	cg_pmWaitingListBig =	NULL;
 }
 
-/*
-=================
-CG_PopupNumPopups
-=================
-*/
-int CG_PopupNumPopups() {
-	if( cg_numPopups.integer < 0 )
-		return 0;
-	else if( cg_numPopups.integer > 20 )
-		return 20;
-	else
-		return cg_numPopups.integer;
-}
-
 #define PM_FADETIME_BIG (int)XmodHud::CustomFeedTime("pickup_feed",2,1000)
 #define PM_WAITTIME_BIG (int)XmodHud::CustomFeedTime("pickup_feed",1,3500)
 
@@ -327,6 +313,10 @@ void CG_UpdatePMLists( void ) {
 	pendingDynamiteCount = waiting;
     for (int i = 0; i < PopupChannelCount; ++i) {
         if (!popupLists[i].count) continue;
+        if(cg_numPopups.integer<=0){
+            popupLists[i].head=popupLists[i].count=popupLists[i].displayed=0;
+            continue;
+        }
         const PopupTimes times = ChannelTimes(popupChannels[i]);
         popupLists[i].Update(times.interval, times.hold + times.fade);
     }
@@ -443,7 +433,7 @@ void CG_AddPMItem(popupMessageType_t type, const char *message, qhandle_t shader
 	}
 
 	// rain - don't eat popups for empty lines
-    if (!*item.message) return;
+    if (!*item.message || cg_numPopups.integer<=0) return;
     item.time = cg.time;
     const auto &profile = XmodHud::ActiveProfile();
     for (int i = 0; i < PopupChannelCount; ++i) {
@@ -622,13 +612,33 @@ static int FeedWeaponAspect(const pmListItem_t &row) {
     }
 }
 
+// One set of metrics for the live feed, samples and the editor's height fit.
+// Wrapped messages consume extra vertical space but still count as one event.
+namespace {
+struct PopupMetrics {
+    fontInfo_t *font;
+    float scale, glyph, line;
+    float Step() const { return max(glyph,1.25f*line); }
+};
+PopupMetrics MeasurePopup(const XmodHud::Properties &p) {
+    const bool legacy=p.placement.legacyFrame;
+    auto *font=legacy?&cgs.media.legacyHudMono:
+        cg_uiStyle.integer?&cgs.media.popupFont:&cgs.media.limboFont2;
+    const float scale=(legacy ? .22f : cg_uiStyle.integer ? .2f : .18f)*p.scale;
+    const float height=max(1.f,float(CG_Text_Height_Ext("A",scale,0,font)));
+    return {font,scale,p.iconSize?p.iconSize*p.scale:2*height,height*1.75f};
+}
+}
+float XmodHud::PopupFrameHeight(const Properties &p,int rows) {
+    return ceilf(MeasurePopup(p).Step()*rows);
+}
 static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
     const auto &p=XmodHud::ActiveProfile().items[XmodHud::FindComponent(id)];
-    if(!preview&&!p.visible)return;
+    const int count=XmodHud::PopupRows(p.rows,cg_numPopups.integer);
+    if(!count || (!preview&&!p.visible))return;
     XmodHud::ComponentScope hudScope(id);
     XmodHud::Rect rect={};
     if(channel&&!XmodHud::InitialRect(XmodHud::FindComponent(id),rect))return;
-    const int count = CG_PopupNumPopups();
     const int size = p.iconSize?p.iconSize:(cg_drawSmallPopupIcons.integer ? PM_ICON_SIZE_SMALL : PM_ICON_SIZE_NORMAL);
     const int pitch=max(size,12)+2;
     // Lower the feed while keeping its bottom edge above the status HUD.
@@ -648,6 +658,21 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
     // Lay out framed feeds before capture. The width of the longest current
     // message and the number of visible rows must never determine text scale.
     const bool framed=XmodHud::BeginComponentFrame(id,rect);
+    if (framed && !channel && p.alignment == 0) {
+        // The artillery warning is drawn before the feed during play, but
+        // samples can be painted in either order. Wrap long lines in the free
+        // space without moving the feed, changing its anchor or scaling text.
+        const int index = XmodHud::FindComponent("artillery_hint");
+        XmodHud::Rect hint, feed;
+        const bool showing = XmodHud::DisplayRect(index, hint) ||
+            (preview && XmodHud::EditorSamples() && XmodHud::EditorShows(index) &&
+             XmodHud::ActiveProfile().items[index].visible && XmodHud::ResolvedRect(index, hint));
+        if (showing && XmodHud::ResolvedRect(XmodHud::ActiveComponent(), feed) &&
+            hint.y < feed.y + feed.h && hint.y + hint.h > feed.y) {
+            const float available = hint.x - feed.x - 2.f;
+            if (available >= 128.f && available < rect.w) rect.w = available;
+        }
+    }
     if(framed && !channel && p.placement.legacyFrame && !preview){
         const auto &hud=XmodHud::ActiveProfile();
         const auto &viewer=cgs.clientinfo[cg.clientNum];
@@ -667,39 +692,36 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
                 rect.h=min(rect.h,anchor.y-feed.y-2.f);
         }
     }
-    if(framed && p.placement.legacyFrame)font=&cgs.media.legacyHudMono;
-    const float scale=(p.placement.legacyFrame?.22f:textScale)*p.scale;
-    const float height=max(1.f,float(CG_Text_Height_Ext("A",scale,0,font)));
-    const float glyph=p.iconSize?p.iconSize*p.scale:2*height;
-    const float line=height*1.75f;
+    const auto metrics=MeasurePopup(p);
+    if(framed)font=metrics.font;
+    const float scale=metrics.scale, glyph=metrics.glyph, line=metrics.line;
     float edge=downward?0.f:rect.h;
     const pmListItem_t *visible[NUM_PM_STACK_ITEMS];
     float opacity[NUM_PM_STACK_ITEMS];
     int total=0;
     auto &queue = popupLists[channel];
     const PopupTimes times = ChannelTimes(id);
-    pmListItem_t sample[5];
+    static_assert(XmodHud::MaxPopupRows<=NUM_PM_STACK_ITEMS,"Popup limit exceeds the event queue");
+    static const struct { popupMessageType_t type; int category; const char *text; } examples[]={
+        {PM_DEATH,16,"Alex^7 was killed by Sam^7's MP40"},
+        {PM_CONSTRUCTION,4,"Command post constructed."},
+        {PM_MESSAGE,2048,"The match has started."},
+        {PM_MESSAGE,8,"Picked up ammunition."},
+        {PM_TEAM,2,"Alex joined the Allies."},
+        {PM_MESSAGE,1,"Sam connected."},
+        {PM_MESSAGE,32,"Example message"}
+    };
+    constexpr int kinds=int(sizeof(examples)/sizeof(*examples));
+    pmListItem_t sample[kinds];
     if(preview){
-        // A mission-only or notice-only channel must still be editable.
-        // Match live categories but never inject sample rows into the queue.
-        static const struct { popupMessageType_t type; int category; const char *text; } examples[]={
-            {PM_DEATH,16,"Alex^7 was killed by Sam^7's MP40"},
-            {PM_CONSTRUCTION,4,"Command post constructed."},
-            {PM_MESSAGE,2048,"The match has started."},
-            {PM_MESSAGE,8,"Picked up ammunition."},
-            {PM_TEAM,2,"Alex joined the Allies."},
-            {PM_MESSAGE,1,"Sam connected."},
-            {PM_MESSAGE,32,"Example message"}
-        };
         // Keep a death row available to preview the weapon script switch.
         // Rotate the other examples independently of the real popup queues.
-        const int kinds=int(sizeof(examples)/sizeof(*examples));
         // Legacy emits three messages on 100 ms ticks followed by a pause.
         // Derive the phase directly so even low FPS never builds a backlog.
         const unsigned tick=unsigned(cg.time)/100;
         const int shift=int(((tick/5)*3+min(tick%5,3u)+channel)%(kinds-1));
         for(int i=0;i<kinds;++i){
-            if(total>=5 || total>=NUM_PM_STACK_ITEMS || (p.rows && total>=p.rows))break;
+            if(total>=count)break;
             const auto &event=examples[i ? 1+(i-1+shift)%(kinds-1) : 0];
             if(event.category&flags)continue;
             auto &item=sample[total];
@@ -724,6 +746,13 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
             visible[total]=&item;
             opacity[total++]=1.f;
         }
+        // Repeat only categories allowed by the channel, including single-
+        // category feeds. Reuse the strings without touching live events.
+        const int cycle=total;
+        while(cycle && total<count){
+            visible[total]=visible[total%cycle];
+            opacity[total++]=1.f;
+        }
         if(!total){
             sample[0]={};
             sample[0].shader=cgs.media.pmImages[PM_MESSAGE];
@@ -732,7 +761,7 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
             opacity[total++]=1.f;
         }
     }
-    for (int j = queue.displayed - 1; !preview && j >= 0 && total < count && (!p.rows || total < p.rows); --j) {
+    for (int j = queue.displayed - 1; !preview && j >= 0 && total < count; --j) {
         const auto &event = queue.At(j);
         if (event.category & flags) continue;
         const long long age = static_cast<long long>(cg.time) - event.time;
@@ -740,10 +769,17 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
         visible[total] = &event;
         opacity[total++] = age <= times.hold ? 1.f : 1.f - float(age - times.hold) / times.fade;
     }
-    if (downward) {
-        // Pin the newest row to the top, even as older messages expire.
-        const int capacity = p.rows ? min(int(p.rows), count) : count;
-        y = channel ? rect.y : y - max(0, capacity - 1) * pitch;
+    if (!framed) {
+        // Reserve the entire list at its native anchor. Using the requested
+        // capacity keeps the newest message still as older messages expire.
+        const float span=float((count-1)*pitch);
+        if(downward)y=channel?rect.y:y-span;
+        if(!p.positioned){
+            const float last=max(0.f,480.f-max(size,16)*p.scale);
+            const float extent=min(last,span*p.scale);
+            const float top=Com_Clamp(0.f,last-extent,downward?y:y-span);
+            y=downward?top:top+span;
+        }
     }
     const float start=y;
     const float bottom=y+max(size,16);
@@ -813,8 +849,8 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
             const int n=max(1,CG_WrapHudText(message,max(1.f,wrapWidth),scale,font,lines,16));
             if(!*message)lines[0].text[0]=0;
             const float extra = (n - 1 + int(newLine)) * line;
-            const float step = max(glyph, 1.25f * line) + extra;
-            if(downward?edge+step>rect.h:edge<step)break;
+            const float step = metrics.Step() + extra;
+            if(downward?edge+step>rect.h+.001f:edge+.001f<step)break;
             const float base = downward ? edge + max(glyph, line) : edge - extra;
             const float align=p.alignment==2?1.f:p.alignment?.5f:0.f;
             float widest=0;

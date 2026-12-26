@@ -26,6 +26,7 @@ Restart::doExecute( Context& txt )
         return PA_USAGE;
 
     Svcmd_ResetMatch_f( qfalse, qtrue );
+    replyChat( txt, "Map restart queued." );
     return PA_NONE;
 }
 

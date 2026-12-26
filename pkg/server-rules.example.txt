@@ -1,3 +1,3 @@
 # Copy to server-rules.txt and set g_rulesFile "server-rules.txt".
-# One public rule per line. /rules displays five lines per page.
+# /rules shows all rules. Use one line per rule (up to 1024 bytes), with optional colors and numbering.
 Treat other players with respect.

@@ -30,9 +30,127 @@ CustomCommand::hasPermission( const Context& txt )
 
 ///////////////////////////////////////////////////////////////////////////////
 
+// Only act on a single, trusted commands.db assignment. Never infer a cvar
+// name from a player's arguments, or echo arbitrary values from commands.db.
+AbstractCommand::PostAction
+CustomCommand::handleSetting( Context& txt, string& notice )
+{
+    istringstream input( _exec );
+    string key, arg, extra;
+    if (!(input >> key))
+        return _PA_UNDEFINED;
+
+    // Bot batches get one private acknowledgement. Other macros may already
+    // print their own message, so leave their dispatch untouched.
+    if (!Q_stricmp( key.c_str(), "bot" )) {
+        string part;
+        while (getline( input, part, ';' ) && !input.eof()) {
+            if (!(input >> key) || Q_stricmp( key.c_str(), "bot" ))
+                return _PA_UNDEFINED;
+        }
+        notice = "Bot command queued.";
+        return _PA_UNDEFINED;
+    }
+    if (_exec.find( ';' ) != string::npos)
+        return _PA_UNDEFINED;
+
+    str::toLower( key );
+    if (key == "exec" || key == "makesc" || key == "removeshoutcaster" ||
+        key == "map" || key == "devmap") {
+        notice = "Command queued.";
+        return _PA_UNDEFINED;
+    }
+    if (key == "set") {
+        if (!(input >> key))
+            return _PA_UNDEFINED;
+        str::toLower( key );
+    }
+    if (!(input >> arg) || (input >> extra))
+        return _PA_UNDEFINED;
+    if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"')
+        arg = arg.substr( 1, arg.size() - 2 );
+
+    // Legacy aliases may be handled by external scripts. Forward them without
+    // reporting a successful Xmod setting change.
+    if (key == "n_dynamitetimer" || key == "g_debugbullets" || key == "setnextmap" || key == "randomnextmap") {
+        notice = key == "n_dynamitetimer"
+            ? "Unsupported n_dynamiteTimer. Xmod uses g_dynamiteTime in seconds."
+            : "No built-in Xmod support for " + key + ".";
+        return _PA_UNDEFINED;
+    }
+
+    const bool parameter = arg == "[1]";
+    const bool query = parameter && txt._args.size() == 1;
+    const bool weapons = key == "g_weaponscriptsdir";
+    if (parameter && (weapons || key == "timelimit" || key == "g_speed" || key == "g_gravity")) {
+        char current[MAX_CVAR_VALUE_STRING];
+        trap_Cvar_VariableStringBuffer( key.c_str(), current, sizeof(current) );
+        if (query) {
+            replyChat( txt, weapons && !*current ? "weapons (default)" : current );
+            return PA_NONE;
+        }
+
+        // Tracked settings already announce changes to everyone. The script
+        // directory is latched and must go through the normal console queue.
+        if (weapons)
+            notice = "Weapon script change queued for the next map.";
+        else if (txt._args[1] == current)
+            notice = "Current value: " + string( current ) + ".";
+        return _PA_UNDEFINED;
+    }
+
+    // Only the following non-latched numeric settings can be applied and
+    // checked immediately. No argument reads the live state, even in one frame.
+    const bool toggle = key == "g_noreload" || key == "g_nocharge" || key == "g_instantspawn";
+    const bool headshot = key == "g_headshot";
+    const bool medics = key == "g_medics";
+    if (!toggle && !headshot && !medics)
+        return _PA_UNDEFINED;
+
+    int requested = 0;
+    if (!query) {
+        if (parameter)
+            arg = txt._args[1];
+
+        istringstream number( arg );
+        const bool valid = (number >> requested) && number.eof() && requested >= 0 &&
+            arg.find_first_not_of( "0123456789" ) == string::npos &&
+            (medics || (arg.size() == 1 && requested <= (headshot ? 3 : 1)));
+        if (!parameter && !valid)
+            return _PA_UNDEFINED;
+
+        if (!valid || (parameter && txt._args.size() != 2)) {
+            txt._ebuf << (medics ? "Expected a numeric medic mask." :
+                          headshot ? "Expected a mask from 0 to 3." : "Expected 0 or 1.");
+            return PA_ERROR;
+        }
+        trap_Cvar_Set( key.c_str(), arg.c_str() );
+    }
+
+    const int value = trap_Cvar_VariableIntegerValue( key.c_str() );
+    if (!query && value != requested) {
+        txt._ebuf << "The server did not apply this setting.";
+        return PA_ERROR;
+    }
+    if (medics)
+        replyChat( txt, va( "Own medpack pickup %s (mask %d).", (value & MEDIC_NOSELFMEDPACK) ? "disabled" : "enabled", value ) );
+    else if (headshot)
+        replyChat( txt, value ? va( "enabled (mask %d).", value ) : "disabled." );
+    else
+        replyChat( txt, value ? "enabled." : "disabled." );
+    return PA_NONE;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
 AbstractCommand::PostAction
 CustomCommand::doExecute( Context& txt )
 {
+    string notice;
+    const PostAction result = handleSetting( txt, notice );
+    if (result != _PA_UNDEFINED)
+        return result;
+
     // Substitute variables in the exec string
     string cmdStr = substituteVariables( _exec, txt );
     
@@ -81,6 +199,9 @@ CustomCommand::doExecute( Context& txt )
         // Move past the semicolon (or end of string)
         start = pos + 1;
     }
+
+    if (!notice.empty())
+        replyChat( txt, notice );
     
     return PA_NONE;
 }

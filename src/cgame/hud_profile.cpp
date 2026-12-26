@@ -24,6 +24,9 @@ Properties DefaultProperties() {
 Profile DefaultProfile(int layout) {
     Profile p={};p.version=1;p.baseLayout=layout?1:0;p.name[0]=layout?'1':'0';
     for(int i=0;i<MaxComponents;++i) p.items[i]=DefaultProperties();
+    auto &banner=p.items[FindComponent("banner")];
+    banner.alignment=1;
+    banner.shadow=1;
     for(const char *id:{"clock","speed","fps","snapshot","ping","lagometer","round_stats"}){
         int i=FindComponent(id);if(i>=0)p.items[i].visible=false;
     }
@@ -118,6 +121,67 @@ int BuiltinIndex(const char *name){
     return -1;
 }
 bool BuiltinProfile(const char *name){return BuiltinIndex(name)>=0;}
+Placement ProfilePlacement(const Profile &profile,int index) {
+    if(index<0 || index>=MaxComponents)return {};
+    const auto &item=profile.items[index];
+    Placement a=item.placement;
+    if(!item.positioned || a.referenceWidth>0 || a.parent>=0)return a;
+    // The Competitor preset put HP below the canvas and cut off the
+    // fireteam title. Only adjust the original, unedited inherited frames.
+    if(a.legacyFrame && (profile.inherit[index] || BuiltinIndex(profile.name)==4 ||
+                         BuiltinIndex(profile.parentName)==4) && a.self==a.target) {
+        if(index==FindComponent("health") && a.self==Anchor::Bottom &&
+           a.offset.x==0 && a.offset.y==109.39999389648438f && a.offset.w==57 && a.offset.h==14) {
+            a.offset.y=-115.f; // between the clock and the health bar
+            return a;
+        }
+        if(index==FindComponent("fireteam") && a.self==Anchor::TopRight &&
+           a.offset.y==-14.f && a.offset.w==320 && a.offset.h==103) {
+            a.offset.y=2.f;
+            return a;
+        }
+    }
+    // The disabled charge label inherited from ETmain has its midpoint
+    // beyond the right edge. Correct just this original slot when enabled.
+    if(a.legacyFrame && index==FindComponent("charge_text") && a.self==Anchor::Bottom &&
+       a.target==Anchor::BottomRight && a.offset.x==12.5f && a.offset.w==57.f) {
+        a.self=Anchor::BottomRight;
+        a.offset.x=-3.f;
+        return a;
+    }
+    // The original Xmod presets and their native editor snapshots used a
+    // 16:9 canvas without recording its width. Imported Legacy layouts have
+    // their own canonical 640-wide offsets and must not be reinterpreted.
+    if(a.legacyFrame && BuiltinIndex(profile.name)<8 && BuiltinIndex(profile.parentName)<8) {
+        // Older standalone copies can have lost the parent name. Mixed
+        // native and Legacy positions identify an Xmod-authored snapshot.
+        bool mixed=false;
+        for(const auto &v:profile.items)if(v.positioned && !v.placement.legacyFrame &&
+            !v.placement.referenceWidth){mixed=true;break;}
+        if(!mixed)return a;
+    }
+    constexpr float width=480.f*16.f/9.f;
+    const float w=a.offset.w*item.scale, h=a.offset.h*item.scale;
+    // Only the two automatic Xmod screen anchors (and upward-growing
+    // feeds) need conversion. Preserve explicit anchors exactly.
+    if(a.self!=a.target || (a.self!=Anchor::TopLeft && a.self!=Anchor::TopRight &&
+       a.self!=Anchor::BottomLeft))return a;
+    const float x=a.offset.x*(a.legacyFrame?width/640.f:1.f);
+    Rect box={a.self==Anchor::TopRight?width+x-w:x,
+              a.self==Anchor::BottomLeft?480.f+a.offset.y-h:a.offset.y,w,h};
+    // Keep upward-growing feeds attached to their bottom edge. For the
+    // hint, the old editor measured just the text in some snapshots.
+    const bool feed=a.self==Anchor::BottomLeft && !a.HasFrame();
+    AnchorPlacement(a,box,{0,0,width,480},width,!feed);
+    if(index==FindComponent("artillery_hint")){
+        const float dx=box.x+.5f*(box.w-width);
+        if(dx>=-1.f && dx<=1.f) {
+            a.self=a.target=Anchor::Top;
+            a.offset.x=0;a.offset.y=box.y;
+        }
+    }
+    return a;
+}
 bool SafeProfileName(const std::string &name) {
     if(name.empty() || name.size()>32)return false;
     std::string folded=name;for(char &c:folded)if(c>='A'&&c<='Z')c+='a'-'A';if(folded=="default")return false;
@@ -176,6 +240,7 @@ bool EncodeProfile(const Profile &p,unsigned generation,std::string &text,bool c
         if(v.positioned) {
             Json::Value &pos=o["position"];const Placement &a=v.placement;
             if(a.legacyFrame)pos["legacyFrame"]=true;
+            if(a.referenceWidth>0)pos["refWidth"]=a.referenceWidth;
             pos["x"]=a.offset.x;pos["y"]=a.offset.y;pos["w"]=a.offset.w;pos["h"]=a.offset.h;
             pos["self"]=static_cast<int>(a.self);pos["target"]=static_cast<int>(a.target);pos["contentSize"]=a.widthMode==WidthMode::Content;
             pos["stacked"]=a.stacked;pos["gap"]=a.gap;
@@ -277,7 +342,7 @@ bool DecodeProfile(const std::string &text,Profile &out,unsigned &generation,std
             if(presetBase)v.placement=DefaultProperties().placement;
             const Json::Value &pos=o["position"];if(!pos.isObject()){error="Invalid HUD position object";return false;}v.positioned=true;int self=0,target=0;bool content=true;
             ok=ok&&pos.isObject()&&Float(pos,"x",v.placement.offset.x)&&Float(pos,"y",v.placement.offset.y)&&Float(pos,"w",v.placement.offset.w)&&Float(pos,"h",v.placement.offset.h)&&
-                Int(pos,"self",self)&&Int(pos,"target",target)&&Bool(pos,"legacyFrame",v.placement.legacyFrame)&&Bool(pos,"contentSize",content)&&Bool(pos,"stacked",v.placement.stacked)&&Float(pos,"gap",v.placement.gap);
+                Int(pos,"self",self)&&Int(pos,"target",target)&&Float(pos,"refWidth",v.placement.referenceWidth)&&Bool(pos,"legacyFrame",v.placement.legacyFrame)&&Bool(pos,"contentSize",content)&&Bool(pos,"stacked",v.placement.stacked)&&Float(pos,"gap",v.placement.gap);
             v.placement.self=static_cast<Anchor>(self);v.placement.target=static_cast<Anchor>(target);v.placement.widthMode=content?WidthMode::Content:WidthMode::Fixed;
             if(pos.isMember("parent")&&!pos["parent"].isNull()) {
                 if(!pos["parent"].isString())ok=false;else{const std::string parent=pos["parent"].asString();

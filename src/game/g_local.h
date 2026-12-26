@@ -824,6 +824,7 @@ typedef struct {
 	roundAwardCounters_t roundAwards;
 	int killspreekills;
     int nextStatsHudTime;
+    int nextRuleLine, ruleEndLine, nextRuleSendTime; // Private /rules delivery, reset on connect.
 	int dmFrags; // Individual round score, independent of skill XP and followed players.
 	int losespreekills;
 	int multikills;
@@ -1058,6 +1059,10 @@ struct gclient_s {
 
 	// Drop objective tracking (per life)
 	int				dropObjCount;      // Number of times objective dropped this life
+
+	// Server-only state, discarded on respawn or team change.
+	playerState_t freeSpectatorPS;
+	bool hasFreeSpectatorPS;
 };
 
 typedef struct {

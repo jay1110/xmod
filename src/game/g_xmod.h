@@ -442,6 +442,7 @@ void G_DisplayLastKill           ( );
 
 // Killing Sprees
 void G_InitKillSpreeLevels       ( );
+int  G_CurrentSpree              ( const gclient_t& client );
 void G_AddKillSpree              ( gentity_t* );
 void G_EndKillSpree              ( gentity_t*, gentity_t*, int );
 void G_AddLoseSpree              ( gentity_t* );

@@ -277,7 +277,8 @@ void CG_DrawHudText(float x, float top, const char *text, float scale, vec4_t co
 // multi-line hints and colour-coded names never change the widget's anchor.
 static bool LegacyMeter();
 static void DrawFrameLines(const XmodHud::Rect &r,const char *text,float baseScale,vec4_t color,
-                           fontInfo_t *font=&cgs.media.legacyHudMono,bool forceColor=false) {
+                           fontInfo_t *font=&cgs.media.legacyHudMono,bool forceColor=false,
+                           bool scaleInFrame=true) {
     const auto &p=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
     char copy[MAX_STRING_CHARS];
     Q_strncpyz(copy,text,sizeof(copy));
@@ -290,7 +291,9 @@ static void DrawFrameLines(const XmodHud::Rect &r,const char *text,float baseSca
         if(!q[1]||count==32)break;
         lines[count++]=q+1;
     }
-    float scale=baseScale*p.scale;
+    // Content-sized widgets are already scaled by the HUD compositor.
+    const float widgetScale=scaleInFrame?p.scale:1.f;
+    float scale=baseScale*widgetScale;
     int widest=1;
     for(int i=0;i<count;++i)widest=max(widest,CG_Text_Width_Ext(lines[i],scale,0,font));
     if(count>1 && p.placement.legacyFrame){
@@ -315,7 +318,7 @@ static void DrawFrameLines(const XmodHud::Rect &r,const char *text,float baseSca
         return;
     }
     const float height=max(1,CG_Text_Height_Ext("Ag",scale,0,font));
-    scale*=min(1.f,min(r.w/widest,r.h/(height*count+(count-1)*2.f*p.scale)));
+    scale*=min(1.f,min(r.w/widest,r.h/(height*count+(count-1)*2.f*widgetScale)));
     const float cap=max(1,CG_Text_Height_Ext("A",scale,0,font));
     const float advance=CG_Text_Height_Ext("Ag",scale,0,font)+2.f*scale/baseScale;
     const float baseline=r.y+(r.h+cap-(count-1)*advance)*.5f;
@@ -1429,9 +1432,24 @@ static void CG_DrawUpperRight( void ) {
 CG_DrawTeamInfo
 =================
 */
+// Do not leave a sender alone on a line. If a word cannot fit even on
+// an empty row, split it at the last fitting glyph on this row instead.
+static bool ChatWordFits(const char *space, float width, float scale, const fontInfo_t *font) {
+    if (space[-1] == ':') return false;
+    float used = 0;
+    for (const char *c = space + 1; *c && *c != ' ' && *c != '\n'; ++c) {
+        if (Q_IsColorString(c)) { ++c; continue; }
+        used += font->glyphs[(unsigned char)*c].xSkip * scale * font->glyphScale;
+        if (used > width) return false;
+    }
+    return true;
+}
+
 // Break at a word boundary when possible. Keep color escapes intact across
 // visual rows without rewriting the chat history or the popup queue.
-int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,hudLine_t *lines,int capacity) {
+template<typename Line>
+static int WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,
+                       Line *lines,int capacity,bool chat) {
     int count=0;
     char color=0;
     while (*text && count<capacity) {
@@ -1445,7 +1463,9 @@ int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *fo
             if(*text==' ')space=text;
             const float dx=font->glyphs[(unsigned char)*text].xSkip*scale*font->glyphScale;
             if(used>0 && used+dx>width){
-                if(space && space>start)text=space;
+                if (space && space > start &&
+                    (!chat || space == text || ChatWordFits(space, width, scale, font)))
+                    text = space;
                 break;
             }
             used+=dx;
@@ -1458,6 +1478,10 @@ int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *fo
         else while(*text==' ')++text;
     }
     return count;
+}
+
+int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,hudLine_t *lines,int capacity) {
+    return WrapHudText(text,width,scale,font,lines,capacity,false);
 }
 
 // The square Competitor map intersects the edge of two readouts and the chat
@@ -1493,10 +1517,41 @@ static const char *PreviewChat(int row,bool framed=false){
     return framed?wrapped[index]:lines[index];
 }
 
+// Messages are visited newest first. For bottom-up drawing the last
+// visual row belongs at the bottom, but only row zero gets a team icon.
+int CG_ChatRows(chatRow_t *rows, int limit, float width, float scale, const fontInfo_t *font,
+                bool newestFirst, int hold, int fade, bool preview, bool framed) {
+    if (width <= 0 || limit <= 0) return 0;
+    limit = min(limit, TEAMCHAT_HEIGHT);
+    const int first = preview ? 0 : cgs.teamLastChatPos;
+    const int end = preview ? TEAMCHAT_HEIGHT : cgs.teamChatPos;
+    int count = 0;
+    chatRow_t lines[TEAMCHAT_HEIGHT];
+    for (int i = end - 1; i >= first && count < limit; --i) {
+        const int slot = i % TEAMCHAT_HEIGHT;
+        float alpha = 1.f;
+        if (!preview && (hold || fade)) {
+            const int age = cg.time - cgs.teamChatMsgTimes[slot];
+            if (age > hold + fade) break;
+            alpha = Com_Clamp(0, 1, 1.f - (age - hold) / float(max(1, fade)));
+        }
+        const char *text = preview ? PreviewChat(slot, framed) : cgs.teamChatMsgs[slot];
+        const int n = WrapHudText(text, width, scale, font, lines, limit, true);
+        for (int k = 0; k < n && count < limit; ++k) {
+            const int j = newestFirst ? k : n - 1 - k;
+            chatRow_t &row = rows[count++];
+            Q_strncpyz(row.text, lines[j].text, sizeof(row.text));
+            row.slot = slot;
+            row.first = j == 0;
+            row.alpha = alpha;
+        }
+    }
+    return count;
+}
+
 static void DrawFramedChat(const XmodHud::Properties &p,XmodHud::Rect r,int height,int hold,int fade,bool preview=false) {
     if(!preview)ClearCompetitorMap(r);
-    struct ChatRow { hudLine_t line; int slot; bool first; float alpha; };
-    ChatRow rows[TEAMCHAT_HEIGHT];
+    chatRow_t rows[TEAMCHAT_HEIGHT];
     auto *font=p.placement.legacyFrame?&cgs.media.legacyHudMono:&cgs.media.limboFont2;
     const float scale=.2f*p.scale;
     const float icon=(p.iconSize?p.iconSize:12)*p.scale;
@@ -1504,24 +1559,10 @@ static void DrawFramedChat(const XmodHud::Properties &p,XmodHud::Rect r,int heig
     const float step=max(1.f,max(CG_Text_Height_Ext("A",scale,0,font)*1.75f,pad?icon*2/3:0.f));
     const int limit=min(int(r.h/step),p.rows?min(p.rows,height):height);
     if(limit<=0 || r.w<=pad)return;
-    int count=0;
+    const int count=CG_ChatRows(rows,limit,r.w-pad,scale,font,p.newestFirst,hold,fade,preview,true);
     float widest=0;
-    const int first=preview?0:cgs.teamLastChatPos;
-    const int end=preview?height:cgs.teamChatPos;
-    for(int i=end-1;i>=first && count<limit;--i){
-        const int slot=i%height;
-        const int age=preview?0:cg.time-cgs.teamChatMsgTimes[slot];
-        if(age>hold+fade)continue;
-        const float alpha=Com_Clamp(0,1,1.f-(age-hold)/float(max(1,fade)));
-        hudLine_t lines[TEAMCHAT_HEIGHT];
-        const char *text=preview?PreviewChat(slot,true):cgs.teamChatMsgs[slot];
-        const int n=CG_WrapHudText(text,r.w-pad,scale,font,lines,limit);
-        for(int k=0;k<n && count<limit;++k){
-            const int j=p.newestFirst?k:n-1-k;
-            rows[count++]={lines[j],slot,j==0,alpha};
-            widest=max(widest,float(CG_Text_Width_Ext(lines[j].text,scale,0,font)));
-        }
-    }
+    for(int i=0;i<count;++i)
+        widest=max(widest,TextWidthFloat(rows[i].text,scale,0,font));
     const float align=p.alignment==2?1.f:p.alignment>0?.5f:0.f;
     const float left=max(0.f,r.w-pad-widest)*align;
     for(int i=0;i<count;++i){
@@ -1532,99 +1573,84 @@ static void DrawFramedChat(const XmodHud::Properties &p,XmodHud::Rect r,int heig
         vec4_t color;
         Vector4Set(color,team==TEAM_AXIS,team!=TEAM_AXIS&&team!=TEAM_ALLIES,team==TEAM_ALLIES,p.backgroundColor[3]*row.alpha);
         trap_R_SetColor(color);
-        CG_DrawPic(left+pad,y-step,min(r.w-pad-left,widest+2),step,cgs.media.teamStatusBar);
+        CG_DrawPic(r.x+left+pad,y-step,min(r.w-pad-left,widest+2),step,cgs.media.teamStatusBar);
         Vector4Set(color,1,1,1,row.alpha);
         trap_R_SetColor(color);
         if(pad && row.first && flag>=0)
-            CG_DrawPic(left,y-icon*2/3,icon,icon*2/3,flag);
-        CG_Text_Paint_Ext(left+pad,y-p.scale,scale,scale,color,row.line.text,0,0,0,font);
+            CG_DrawPic(r.x+left,y-icon*2/3,icon,icon*2/3,flag);
+        CG_Text_Paint_Ext(r.x+left+pad,y-p.scale,scale,scale,color,row.text,0,0,0,font);
     }
     trap_R_SetColor(NULL);
+}
+
+static float DefaultChatLineHeight(const XmodHud::Properties &chat) {
+    const int icon = chat.iconSize ? chat.iconSize : 10;
+    return max(cg_uiStyle.integer ? 11.f : 9.f, icon * .8f + 1.f);
 }
 
 static void CG_DrawTeamInfo(bool preview=false) {
     if(!preview && XmodHud::EditorSamples())return;
     XmodHud::ComponentScope hudScope("chat");
-	int i;
-	vec4_t		hcolor;
-	int		chatHeight;
-	float	alphapercent;
-	const auto &list=XmodHud::ActiveProfile().items[XmodHud::FindComponent("chat")];
-    const int icon=list.iconSize?list.iconSize:10;
-    const float lineHeight=max(cg_uiStyle.integer?11.f:9.f,icon*.8f+1.f);
+    const auto &list=XmodHud::ActiveProfile().items[XmodHud::FindComponent("chat")];
+    const int chatHeight = preview ? TEAMCHAT_HEIGHT : min(cg_teamChatHeight.integer, TEAMCHAT_HEIGHT);
+    if (!preview && (chatHeight <= 0 || cg_teamChatTime.integer <= 0)) return;
 
-	int chatWidth = (int)Ccg_WideX(SCREEN_WIDTH) - CHATLOC_X - 100 + 10;
-
-	if( !preview && cg_teamChatHeight.integer < TEAMCHAT_HEIGHT ) {
-		chatHeight = cg_teamChatHeight.integer;
-	} else {
-		chatHeight = TEAMCHAT_HEIGHT;
-	}
-
-	if( !preview && (chatHeight <= 0 || cg_teamChatTime.integer <= 0) ) {
-		return; // disabled
-	}
-
-	const float flagWidth=list.plainIcons||(list.style>=0&&(list.style&1))?0:icon;
     const int hold=int((list.feedTime+list.feedStay)*1000);
     const int fade=list.feedFade>0?int(list.feedFade*1000):(hold?0:cg_teamChatTime.integer);
-    if( preview || cgs.teamLastChatPos != cgs.teamChatPos ) {
-		if( !preview && cg.time - cgs.teamChatMsgTimes[cgs.teamLastChatPos % chatHeight] > hold+fade ) {
-			cgs.teamLastChatPos++;
-		}
+    if (!preview) {
+        while (cgs.teamLastChatPos < cgs.teamChatPos &&
+               cg.time - cgs.teamChatMsgTimes[cgs.teamLastChatPos % TEAMCHAT_HEIGHT] > hold + fade)
+            ++cgs.teamLastChatPos;
+        if (cgs.teamLastChatPos == cgs.teamChatPos) return;
+    }
 
-        XmodHud::Rect frame;
-        if(XmodHud::BeginComponentFrame("chat",frame)){
-            DrawFramedChat(list,frame,chatHeight,hold,fade,preview);
-            return;
+    XmodHud::Rect frame;
+    if (XmodHud::BeginComponentFrame("chat",frame)) {
+        DrawFramedChat(list,frame,chatHeight,hold,fade,preview);
+        return;
+    }
+
+    const int icon = list.iconSize ? list.iconSize : 10;
+    const float lineHeight = DefaultChatLineHeight(list);
+    const float flagWidth = list.plainIcons || (list.style >= 0 && (list.style & 1)) ? 0 : icon;
+    const float chatWidth = Ccg_WideX(SCREEN_WIDTH) - CHATLOC_X - 90;
+    const float textWidth = chatWidth - (CHATLOC_TEXT_X - CHATLOC_X) - flagWidth - 2;
+    const int limit = list.rows ? min(list.rows, chatHeight) : chatHeight;
+    chatRow_t rows[TEAMCHAT_HEIGHT];
+    auto *font = &cgs.media.limboFont2;
+    const int count = CG_ChatRows(rows, limit, textWidth, .2f, font, list.newestFirst, hold, fade, preview);
+
+    for (int i = 0; i < count; ++i) {
+        const auto &row = rows[i];
+        const float top = CHATLOC_Y - (list.newestFirst ? count - i : i + 1) * lineHeight;
+        vec4_t color;
+        if (cg_uiStyle.integer) {
+            const float ink = TextWidthFloat(row.text, .2f, 0, font);
+            const float width = min(chatWidth, ink + flagWidth + 10.f);
+            vec4_t surface, edge;
+            CG_GetHudBackgroundColor(surface);
+            CG_GetHudBorderColor(edge);
+            surface[3] *= row.alpha;
+            edge[3] *= row.alpha;
+            CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
+            CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
+        } else {
+            const int team = cg.snap->ps.persistant[PERS_TEAM];
+            Vector4Set(color, team == TEAM_AXIS, team != TEAM_AXIS && team != TEAM_ALLIES,
+                       team == TEAM_ALLIES, .33f * row.alpha);
+            trap_R_SetColor(color);
+            CG_DrawPic(CHATLOC_X, top, chatWidth, lineHeight, cgs.media.teamStatusBar);
         }
-        const int end=preview?chatHeight:cgs.teamChatPos;
-        const int start=preview?0:cgs.teamLastChatPos;
-        const int first=list.rows?max(start,end-list.rows):start;
-        for( i = end - 1; i >= first; i-- ) {
-			alphapercent = preview?1.f:1.f-(cg.time-cgs.teamChatMsgTimes[i%chatHeight]-hold)/float(max(1,fade));
-			if( alphapercent > 1.0f ) {
-				alphapercent = 1.0f;
-			} else if( alphapercent < 0.f ) {
-				alphapercent = 0.f;
-			}
+        Vector4Set(color, 1, 1, 1, row.alpha);
+        trap_R_SetColor(color);
+        const auto flag = preview ? (row.slot % 2 ? cgs.media.axisFlag : cgs.media.alliedFlag)
+                                  : cgs.teamChatMsgIcons[row.slot];
+        if (row.first && flagWidth && flag >= 0)
+            CG_DrawPic(CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), top + 1, icon, icon * .8f, flag);
 
-			const char *message = preview?PreviewChat(i):cgs.teamChatMsgs[i % chatHeight];
-			const int row=list.newestFirst?i-first+1:end-i;
-            const float top=CHATLOC_Y-row*lineHeight;
-			float textScale = .2f;
-			if (cg_uiStyle.integer) {
-				const float ink = CG_Text_Width_Ext(message, textScale, 0, &cgs.media.limboFont2);
-				const float width = min(float(chatWidth), ink + flagWidth + 10.f);
-				vec4_t surface, edge;
-				CG_GetHudBackgroundColor(surface);
-				CG_GetHudBorderColor(edge);
-				surface[3] *= alphapercent;
-				edge[3] *= alphapercent;
-				CG_FillRect(CHATLOC_X, top, width, lineHeight, surface);
-				CG_FillRect(CHATLOC_X, top, 1, lineHeight, edge);
-				if (ink > width - flagWidth - 8) textScale *= (width - flagWidth - 8) / ink;
-			} else {
-				const int team = cg.snap->ps.persistant[PERS_TEAM];
-				Vector4Set(hcolor, team == TEAM_AXIS, team != TEAM_AXIS && team != TEAM_ALLIES,
-				           team == TEAM_ALLIES, .33f * alphapercent);
-				trap_R_SetColor(hcolor);
-				CG_DrawPic(CHATLOC_X, top, chatWidth, lineHeight, cgs.media.teamStatusBar);
-			}
-			hcolor[0] = hcolor[1] = hcolor[2] = 1.0;
-			hcolor[3] = alphapercent;
-			trap_R_SetColor( hcolor );
-
-            // Jaybird - team flags/icons
-
-            const auto flag=preview?(i%2?cgs.media.axisFlag:cgs.media.alliedFlag):cgs.teamChatMsgIcons[i % chatHeight];
-            if (flagWidth && flag >= 0) {
-                CG_DrawPic( CHATLOC_X + (cg_uiStyle.integer ? 2 : 0), top+1, icon, icon*.8f, flag);
-            }
-
-			CG_Text_Paint_Ext( CHATLOC_TEXT_X + flagWidth, top+lineHeight-1, textScale, .2f, hcolor, message, 0, 0, 0, &cgs.media.limboFont2 );
-		}
-	}
+        CG_Text_Paint_Ext(CHATLOC_TEXT_X + flagWidth, top + lineHeight - 1, .2f, .2f, color,
+                          row.text, 0, 0, 0, font);
+    }
 }
 
 void CG_DrawChatSample(){
@@ -2272,190 +2298,49 @@ void CG_SetAssistNotification( const char *message ) {
 	cg.assistNotifyTime = cg.time;
 }
 
-/*
-==============
-CG_BPrint
-Jaybird
-The following 3 functions are derived from their CP counterparts
-==============
-*/
-static bool LegacyBanner(){
-    return XmodHud::ActiveProfile().items[XmodHud::FindComponent("banner")].placement.legacyFrame;
+// Keep the original text so a HUD switch or resize reflows a live banner.
+void CG_BPrint(const char *str, int priority) {
+    if (cg.bPrintTime && priority < cg.bPrintPriority) return;
+    Q_strncpyz(cg.bPrint, str, sizeof(cg.bPrint));
+    cg.bPrintPriority = priority;
+    cg.bPrintTime = cg.time + (priority > 0 ? 2000 : 0);
 }
 
-void CG_BPrint( const char *str, int y, int charWidth ) {
-	char	*s;
-	int		i, len;						// NERVE - SMF
-	qboolean neednewline = qfalse;		// NERVE - SMF
-	int priority = 0;
-
-	// NERVE - SMF - don't draw if this print message is less important
-	if ( cg.bPrintTime && priority < cg.bPrintPriority )
-		return;
-
-	Q_strncpyz( cg.bPrint, str, sizeof(cg.bPrint) );
-	cg.bPrintPriority = priority;	// NERVE - SMF
-
-	// NERVE - SMF - turn spaces into newlines, if we've run over the linewidth
-	len = LegacyBanner()?0:strlen( cg.bPrint );
-	for ( i = 0; i < len; i++ ) {
-
-		// NOTE: subtract a few chars here so long words still get displayed properly
-		if ( i % ( CP_LINEWIDTH - 20 ) == 0 && i > 0 )
-			neednewline = qtrue;
-		if ( cg.bPrint[i] == ' ' && neednewline ) {
-			cg.bPrint[i] = '\n';
-			neednewline = qfalse;
-		}
-	}
-	// -NERVE - SMF
-
-	cg.bPrintTime = cg.time;
-	cg.bPrintY = y;
-	cg.bPrintCharWidth = charWidth;
-
-	// count the number of lines for centering
-	cg.bPrintLines = 1;
-	s = cg.bPrint;
-	while( *s ) {
-		if (*s == '\n')
-			cg.bPrintLines++;
-		s++;
-	}
-}
-
-/*
-==============
-CG_PriorityBPrint
-
-Called for important messages that should stay in the top center of the screen
-for a few moments
-==============
-*/
-void CG_PriorityBPrint( const char *str, int y, int charWidth, int priority ) {
-	char	*s;
-	int		i, len;						// NERVE - SMF
-	qboolean neednewline = qfalse;		// NERVE - SMF
-
-	// NERVE - SMF - don't draw if this print message is less important
-	if( cg.bPrintTime && priority < cg.bPrintPriority )
-		return;
-
-	Q_strncpyz( cg.bPrint, str, sizeof(cg.bPrint) );
-	cg.bPrintPriority = priority;	// NERVE - SMF
-
-	// NERVE - SMF - turn spaces into newlines, if we've run over the linewidth
-	len = LegacyBanner()?0:strlen( cg.bPrint );
-	for ( i = 0; i < len; i++ ) {
-
-		// NOTE: subtract a few chars here so long words still get displayed properly
-		if ( i % ( CP_LINEWIDTH - 20 ) == 0 && i > 0 )
-			neednewline = qtrue;
-		if ( cg.bPrint[i] == ' ' && neednewline ) {
-			cg.bPrint[i] = '\n';
-			neednewline = qfalse;
-		}
-	}
-	// -NERVE - SMF
-
-	cg.bPrintTime = cg.time + 2000;
-	cg.bPrintY = y;
-	cg.bPrintCharWidth = charWidth;
-
-	// count the number of lines for centering
-	cg.bPrintLines = 1;
-	s = cg.bPrint;
-	while( *s ) {
-		if (*s == '\n')
-			cg.bPrintLines++;
-		s++;
-	}
-}
-
-/*
-===================
-CG_DrawBCenterString
-===================
-*/
-static void DrawLegacyBanner(const XmodHud::Rect &frame,const char *message,vec4_t color) {
-    auto *font=&cgs.media.legacyHudMono;
-    const auto &p=XmodHud::ActiveProfile().items[XmodHud::ActiveComponent()];
-    hudLine_t lines[12];
-    const int n=CG_WrapHudText(message,frame.w,.23f*p.scale,font,lines,12);
-    char text[MAX_STRING_CHARS]={};
-    for(int i=0;i<n;++i){
-        if(i)Q_strcat(text,sizeof(text),"\n");
-        Q_strcat(text,sizeof(text),lines[i].text);
+static void DrawBanner(const char *message, vec4_t color) {
+    XmodHud::ComponentScope scope("banner");
+    XmodHud::Rect frame;
+    const bool framed = XmodHud::BeginComponentFrame("banner", frame);
+    const int slot = XmodHud::ActiveComponent();
+    if (!framed) {
+        // Native HUDs start without a saved frame. Anchor the whole box,
+        // not the bounds of the current text, for stable editor hit testing.
+        if (!XmodHud::InitialRect(slot, frame)) return;
+        XmodHud::SetCaptureHint("banner", frame);
     }
-    DrawFrameLines(frame,text,.23f,color,font);
+    const auto &p = XmodHud::ActiveProfile().items[slot];
+    auto *font = CG_HudBodyFont();
+    const float baseScale = p.placement.legacyFrame ? .23f : .20f;
+    const float scale = framed ? baseScale * p.scale : baseScale;
+    hudLine_t lines[12];
+    const int count = CG_WrapHudText(message, frame.w, scale, font, lines, 12);
+    char text[MAX_STRING_CHARS] = {};
+    for (int i = 0; i < count; ++i) {
+        if (i) Q_strcat(text, sizeof(text), "\n");
+        Q_strcat(text, sizeof(text), lines[i].text);
+    }
+    DrawFrameLines(frame, text, baseScale, color, font, false, framed);
 }
 
 extern vmCvar_t cg_bannerTime;
-static void CG_DrawBCenterString( void ) {
-	char	*start;
-	int		l;
-	int		x, y, w;
-	float	*color;
-
-	if ( !cg.bPrintTime ) {
-		return;
-	}
-
-    const bool legacy=LegacyBanner();
-    const int duration=legacy?cg_bannerTime.integer:int(1000*cg_centertime.value);
-    color=duration>0?CG_FadeColor(cg.bPrintTime,duration):nullptr;
-	if ( !color ) {
-		cg.bPrintTime = 0;
-		cg.bPrintPriority = 0;
-		return;
-	}
-
-    XmodHud::ComponentScope hudScope(legacy?"banner":"priority_center");
-    if(legacy){
-        XmodHud::Rect frame;
-        if(!XmodHud::BeginComponentFrame("banner",frame))return;
-        DrawLegacyBanner(frame,cg.bPrint,color);
+static void CG_DrawBCenterString() {
+    if (!cg.bPrintTime) return;
+    float *color = cg_bannerTime.integer > 0 ? CG_FadeColor(cg.bPrintTime, cg_bannerTime.integer) : nullptr;
+    if (!color) {
+        cg.bPrintTime = 0;
+        cg.bPrintPriority = 0;
         return;
     }
-	trap_R_SetColor( color );
-
-	start = cg.bPrint;
-
-	y = cg.bPrintY;// - cg.bPrintLines * BIGCHAR_HEIGHT / 2;
-
-	while ( 1 ) {
-		char linebuffer[1024];
-
-		for ( l = 0; l < CP_LINEWIDTH; l++ ) {			// NERVE - SMF - added CP_LINEWIDTH
-			if ( !start[l] || start[l] == '\n' ) {
-				break;
-			}
-			linebuffer[l] = start[l];
-		}
-		linebuffer[l] = 0;
-
-		w = cg.bPrintCharWidth * CG_DrawStrlen( linebuffer );
-
-		x = ( Ccg_WideX(SCREEN_WIDTH) - w ) / 2;
-
-		if (cg_uiStyle.integer)
-            CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, y, linebuffer,
-                           Com_Clamp(.18f, .32f, cg.bPrintCharWidth*.025f), color, qfalse, true);
-        else
-            CG_DrawStringExt( x, y, linebuffer, color, qfalse, qtrue, cg.bPrintCharWidth, (int)(cg.centerPrintCharWidth * 1.5), 0 );
-
-		y += int(cg.bPrintCharWidth * 1.5);
-
-		while ( *start && ( *start != '\n' ) ) {
-			start++;
-		}
-		if ( !*start ) {
-			break;
-		}
-		start++;
-	}
-
-	trap_R_SetColor( NULL );
+    DrawBanner(cg.bPrint, color);
 }
 
 /*
@@ -2628,40 +2513,61 @@ static void CG_DrawCenterString( void ) {
 CG_DrawArtilleryHint
 ===================
 */
-static void CG_DrawArtilleryHint( void ) {
+static constexpr char artilleryText[] = "friendly artillery area";
+static constexpr int artilleryIcon = 32;
+static constexpr int artilleryBottom = SCREEN_HEIGHT * 4 / 5;
+static constexpr float artilleryScale = .18f;
+
+// Before the first sample or event, hit testing needs the same icon, glyph
+// and one-unit shadow bounds that the renderer records for the whole hint.
+rectDef_t CG_ArtilleryHintBounds(bool legacyFrame) {
+    const float mid = Ccg_WideX(SCREEN_WIDTH) * .5f;
+    const float top = artilleryBottom - artilleryIcon;
+    if (!cg_uiStyle.integer) {
+        const int width = CG_DrawStrlen(artilleryText) * TINYCHAR_WIDTH;
+        return {mid - width * .5f - 1.f, top, width + 2.f, artilleryIcon + 2.f + TINYCHAR_HEIGHT + 1.f};
+    }
+
+    auto *font = legacyFrame ? &cgs.media.legacyHudMono : &cgs.media.popupFont;
+    const float sx = CG_HudTextScaleX(artilleryScale);
+    float x = mid - CG_Text_Width_Ext(artilleryText, sx, 0, font) * .5f;
+    const float baseline = artilleryBottom + 2.f + CG_Text_Height_Ext("Hg", artilleryScale, 0, font);
+    float left = mid - artilleryIcon * .5f, right = left + artilleryIcon;
+    float bottom = artilleryBottom;
+    for (const char *s = artilleryText; *s; ++s) {
+        const auto &g = font->glyphs[(unsigned char)*s];
+        const float gx = x + g.pitch * sx * font->glyphScale;
+        left = min(left, gx);
+        right = max(right, gx + g.imageWidth * sx * font->glyphScale + 1.f);
+        bottom = max(bottom, baseline + (g.imageHeight - g.top) * artilleryScale * font->glyphScale + 1.f);
+        x += g.xSkip * sx * font->glyphScale;
+    }
+    // Include the shadow without letting asymmetric glyphs shift the icon.
+    const float half = max(mid - left, right - mid);
+    return {mid - half, top, 2.f * half, bottom - top};
+}
+
+static void CG_DrawArtilleryHint() {
+    if (!XmodHud::IsSamplePass() &&
+        (!cg_artilleryHints.integer || !cg.artilleryHintTime || cg.time - cg.artilleryHintTime > 3000)) return;
+
     XmodHud::ComponentScope hudScope("artillery_hint");
-	vec4_t hintColor;
-	int iconSize = 32;
-	int x, y, w;
-	const char *text = "friendly artillery area";
-
-	if ( !cg_artilleryHints.integer || !cg.artilleryHintTime || cg.time - cg.artilleryHintTime > 3000 ) {
-		return;
-	}
-
-	// yellow with slight transparency
-	hintColor[0] = 1.0f;
-	hintColor[1] = 1.0f;
-	hintColor[2] = 0.0f;
-	hintColor[3] = 0.7f;
-
-	trap_R_SetColor( hintColor );
-
-	// draw icon centered on screen
-	x = ( Ccg_WideX(SCREEN_WIDTH) - iconSize ) / 2;
-	y = int(SCREEN_HEIGHT - (SCREEN_HEIGHT * 0.20f)) - iconSize;
-	CG_DrawPic( x, y, iconSize, iconSize, cgs.media.artilleryHintShader );
-
-	// draw text below icon
-	w = CG_DrawStrlen( text ) * TINYCHAR_WIDTH;
-	x = ( Ccg_WideX(SCREEN_WIDTH) - w ) / 2;
-	y += iconSize + 2;
-    if (cg_uiStyle.integer)
-        CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, y, text, .18f, hintColor, qfalse, true);
-    else
-        CG_DrawStringExt(x, y, text, hintColor, qfalse, qtrue, TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0);
-
-	trap_R_SetColor( NULL );
+    const auto &item = XmodHud::ActiveProfile().items[XmodHud::FindComponent("artillery_hint")];
+    const auto bounds = CG_ArtilleryHintBounds(item.placement.legacyFrame);
+    XmodHud::SetCaptureHint("artillery_hint", {bounds.x, bounds.y, bounds.w, bounds.h});
+    vec4_t hintColor = {1.f, 1.f, 0.f, .7f};
+    const float mid = Ccg_WideX(SCREEN_WIDTH) * .5f;
+    trap_R_SetColor(hintColor);
+    CG_DrawPic(mid - artilleryIcon * .5f, artilleryBottom - artilleryIcon,
+               artilleryIcon, artilleryIcon, cgs.media.artilleryHintShader);
+    if (cg_uiStyle.integer) {
+        CG_DrawHudText(mid, artilleryBottom + 2, artilleryText, artilleryScale, hintColor, qfalse, true);
+    } else {
+        const int x = int(mid - CG_DrawStrlen(artilleryText) * TINYCHAR_WIDTH * .5f);
+        CG_DrawStringExt(x, artilleryBottom + 2, artilleryText, hintColor, qfalse, qtrue,
+                         TINYCHAR_WIDTH, TINYCHAR_HEIGHT, 0);
+    }
+    trap_R_SetColor(NULL);
 }
 
 
@@ -3926,7 +3832,17 @@ static void drawHudHint(float x, float y, const char *text, vec4_t color,
 static void CG_DrawSpectator(void) {
     XmodHud::ComponentScope hudScope("spectator");
     if(DrawFrameText("spectator",CG_TranslateString("SPECTATOR"),.35f,colorWhite))return;
-    CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, 440, CG_TranslateString("SPECTATOR"),
+    // Reserve the configured rows, so incoming lines cannot cover or move
+    // the default label. Explicit HUD placements always take precedence.
+    const auto &hud = XmodHud::ActiveProfile();
+    const auto &chat = hud.items[XmodHud::FindComponent("chat")];
+    float top = 440.f;
+    if (!hud.items[XmodHud::FindComponent("spectator")].positioned && !chat.positioned &&
+        chat.visible && cg_teamChatTime.integer > 0) {
+        const int rows = min(cg_teamChatHeight.integer, chat.rows ? min(chat.rows, TEAMCHAT_HEIGHT) : TEAMCHAT_HEIGHT);
+        top = min(top, CHATLOC_Y - rows * DefaultChatLineHeight(chat) - 14.f);
+    }
+    CG_DrawHudText(Ccg_WideX(SCREEN_WIDTH)*.5f, top, CG_TranslateString("SPECTATOR"),
                    .20f, colorWhite, qfalse, true);
 }
 
@@ -6312,22 +6228,10 @@ static const char *LegacyExperience(int xp, bool suffix) {
     return va("%g%s%s", roundf(value * 100.f) / 100.f, units[unit], suffix ? " XP" : "");
 }
 
-static void CG_DrawPlayerStatus( void ) {
-	int				value, value2, value3;
-	char			buffer[32];
-	playerState_t	*ps;
-	rectDef_t		rect;
-//	vec4_t			colorFaded = { 1.f, 1.f, 1.f, 0.3f };
-
-	ps = &cg.snap->ps;
-	
-	{ XmodHud::ComponentScope weaponScope("weapon_icon");
-    // Draw weapon icon and overheat bar
-	rect.x = Ccg_WideX(SCREEN_WIDTH) - 82;
-	rect.y = SCREEN_HEIGHT - 48;
-	rect.w = 60;
-	rect.h = 24;
-	CG_DrawWeapHeat( &rect, HUD_HORIZONTAL );
+static void DrawHudWeaponIcon(bool sample) {
+    XmodHud::ComponentScope scope("weapon_icon");
+    rectDef_t rect = {Ccg_WideX(SCREEN_WIDTH) - 82.f, SCREEN_HEIGHT - 48.f, 60.f, 24.f};
+    if (!sample) CG_DrawWeapHeat(&rect, HUD_HORIZONTAL);
     const auto &icon = XmodHud::ActiveProfile().items[XmodHud::FindComponent("weapon_icon")];
     XmodHud::Rect frame;
     const bool legacy = LegacyCounterFrame("weapon_icon", frame);
@@ -6342,7 +6246,13 @@ static void CG_DrawPlayerStatus( void ) {
         rect.w = 2.5f * height;
         rect.h = height;
     }
-    const int flash=WidgetStyle("weapon_icon", legacy ? 1 : XmodHud::StyleDefault("weapon_icon"));
+    const int flash = WidgetStyle("weapon_icon", legacy ? 1 : XmodHud::StyleDefault("weapon_icon"));
+    if (!legacy) XmodHud::SetCaptureHint("weapon_icon", {rect.x, rect.y, rect.w, rect.h});
+    if (sample) {
+        CG_DrawPlayerWeaponIcon(&rect, qtrue, alignment, (flash & 1) && (cg.time / 800) % 2 ? &colorYellow : &colorWhite);
+        trap_R_SetColor(NULL);
+        return;
+    }
     if((!legacy || !cgs.clientinfo[cg.clientNum].shoutcaster) &&
        (!(flash&2) || cg.predictedPlayerState.grenadeTimeLeft)){
         const int ws=cg.mvTotalClients>0 ? cgs.clientinfo[cg.snap->ps.clientNum].weaponState
@@ -6354,12 +6264,15 @@ static void CG_DrawPlayerStatus( void ) {
         }
         CG_DrawPlayerWeaponIcon(&rect,qtrue,alignment,ink);
     }
+}
 
-	}
-    { XmodHud::ComponentScope ammoScope("ammo");
+static void DrawHudAmmo(bool sample) {
+    XmodHud::ComponentScope scope("ammo");
     // Xmod displays the second pistol first for akimbo, and omits the reserve
-	// (or the entire counter) for equipment that does not use it.
-    const int weapon=CG_PlayerAmmoValue(&value, &value2, &value3);
+    // (or the entire counter) for equipment that does not use it.
+    char buffer[32];
+    int value = 9, value2 = 60, value3 = -1;
+    const int weapon = sample ? WP_MP40 : CG_PlayerAmmoValue(&value, &value2, &value3);
     XmodHud::Rect frame;
     const bool legacy = LegacyCounterFrame("ammo", frame);
 	if (value3 >= 0) {
@@ -6384,8 +6297,13 @@ static void CG_DrawPlayerStatus( void ) {
                               buffer, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.hudAmmoFont);
         }
 	}
-
 }
+
+static void CG_DrawPlayerStatus(void) {
+    DrawHudWeaponIcon(false);
+    DrawHudAmmo(false);
+
+    rectDef_t rect;
 // ==
 	rect.x = 24;
 	rect.y = SCREEN_HEIGHT - 92;
@@ -6524,25 +6442,16 @@ static void DrawLegacySkills(const XmodHud::Rect &r, clientInfo_t *ci) {
     }
 }
 
-static void CG_DrawPlayerStats( void ) {
-	int					value = 0;
-	playerState_t		*ps;
-	clientInfo_t		*ci;
-	skillType_t			skill;
-	int					i;
-	const char*			str;
-	float				w;
-	float				h;
-	vec_t*				clr;
-
-	{ XmodHud::ComponentScope healthScope("health");
+static void DrawHudHealth(int hp) {
+    XmodHud::ComponentScope scope("health");
+    float w, h;
     const int hpStyle=WidgetStyle("health",2);
     vec4_t hpColor;
-    if(hpStyle&1)CG_ColorForHealth(hpColor);else Vector4Copy(colorWhite,hpColor);
-    str = va( "%i", cg.snap->ps.stats[STAT_HEALTH] );
+    if(!XmodHud::IsSamplePass() && (hpStyle&1))CG_ColorForHealth(hpColor);else Vector4Copy(colorWhite,hpColor);
+    const char *str = va("%i", hp);
     XmodHud::Rect frame;
     if (LegacyCounterFrame("health", frame)) {
-        CG_DrawLegacyCounter(frame, (hpStyle & 2) ? va("%i HP", cg.snap->ps.stats[STAT_HEALTH]) : str, .25f, hpColor);
+        CG_DrawLegacyCounter(frame, (hpStyle & 2) ? va("%i HP", hp) : str, .25f, hpColor);
     } else if (cg_althud.integer == 0) {
         w = CG_Text_Width_Ext(str, .25f, 0, &cgs.media.limboFont1);
         CG_Text_Paint_Ext(Ccg_WideX(SCREEN_WIDTH)-40-w, SCREEN_HEIGHT-82, .25f, .25f,
@@ -6556,21 +6465,14 @@ static void CG_DrawPlayerStats( void ) {
 		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 - w, SCREEN_HEIGHT - 92 + h + 3, 0.2f, 0.2f, hpColor, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 		if(hpStyle&2)CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + h + 3, 0.16f, 0.16f, hpColor, "HP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 	}
-	}
-    CG_DrawPlayerEquipment();
-	if( cgs.gametype == GT_WOLF_LMS ) {
-		return;
-	}
+}
 
-	ps = &cg.snap->ps;
-	ci = &cgs.clientinfo[ ps->clientNum ];
-
-
-	{ XmodHud::ComponentScope skillsScope("skills");
+static void DrawHudSkills(clientInfo_t *ci) {
+    XmodHud::ComponentScope scope("skills");
     XmodHud::Rect frame;
     if (LegacyCounterFrame("skills", frame)) DrawLegacySkills(frame, ci);
-    else for( i = 0; i < 3; i++ ) {
-		skill = CG_ClassSkillForPosition( ci, i );
+    else for (int i = 0; i < 3; ++i) {
+		const auto skill = CG_ClassSkillForPosition( ci, i );
 		// Jaybird - Alternate Hud
 		if (!(WidgetStyle("skills", XmodHud::StyleDefault("skills"))&1)) {
 			CG_DrawSkillBar( i * SKILL_BAR_X_SCALE + SKILL_BAR_X, SCREEN_HEIGHT - (5 * SKILL_BAR_Y_SCALE) + SKILL_BAR_Y, SKILL_BAR_WIDTH, 4 * SKILL_ICON_SIZE, ci->skill[skill] );
@@ -6584,25 +6486,19 @@ static void CG_DrawPlayerStats( void ) {
 			CG_Text_Paint_Ext( 44+3, SCREEN_HEIGHT - 92 + 23 + (i * (SKILL_ICON_SIZE+10)), 0.2f, 0.2f, colorWhite, va("%i", min(ci->skill[skill],5)), 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 		}
 	}
+}
 
-	}
-    { XmodHud::ComponentScope xpScope("xp");
-    if( cg.time - cg.xpChangeTime < 1000 ) {
-		clr = colorYellow;
-	} else {
-		clr = colorWhite;
-	}
-
-
-    const int totalXp = BG_SnapshotXP(ps);
-    str = va("%d", totalXp);
-
+static void DrawHudXP(int totalXp, bool gained) {
+    XmodHud::ComponentScope scope("xp");
+    float w, h;
+    vec_t *clr = gained ? colorYellow : colorWhite;
+    const char *str = va("%d", totalXp);
     XmodHud::Rect frame;
     if (LegacyCounterFrame("xp", frame)) {
-        const bool gained = ps->clientNum == cg.clientNum && cg.hudXpGain > 0 &&
-                            cg.time >= cg.xpChangeTime && cg.time - cg.xpChangeTime < 1000;
+        const bool highlight = gained && cg.snap->ps.clientNum == cg.clientNum &&
+                               cg.hudXpGain > 0 && cg.time >= cg.xpChangeTime;
         CG_DrawLegacyCounter(frame, LegacyExperience(totalXp, (WidgetStyle("xp", 1) & 1) != 0),
-                          .25f, gained ? colorYellow : colorWhite);
+                             .25f, highlight ? colorYellow : colorWhite);
     } else if (cg_althud.integer == 0) {
         const char *xp = (WidgetStyle("xp",1)&1)?va("%s XP", str):str;
         w = CG_Text_Width_Ext(xp, .22f, 0, &cgs.media.limboFont1);
@@ -6616,9 +6512,18 @@ static void CG_DrawPlayerStats( void ) {
 		CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 - w, SCREEN_HEIGHT - 92 + (2 * (h + 3)), 0.2f, 0.2f, clr, str, 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 		if(WidgetStyle("xp",1)&1)CG_Text_Paint_Ext( Ccg_WideX(SCREEN_WIDTH) - 40 + 2, SCREEN_HEIGHT - 92 + (2 * (h + 3)), 0.16f, 0.16f, clr, "XP", 0, 0, ITEM_TEXTSTYLE_SHADOWED, &cgs.media.limboFont1 );
 	}
+}
 
+static void CG_DrawPlayerStats(void) {
+    playerState_t *ps = &cg.snap->ps;
+    DrawHudHealth(ps->stats[STAT_HEALTH]);
+    CG_DrawPlayerEquipment();
+    if (cgs.gametype == GT_WOLF_LMS) return;
 
-	}
+    DrawHudSkills(&cgs.clientinfo[ps->clientNum]);
+    DrawHudXP(BG_SnapshotXP(ps), cg.time - cg.xpChangeTime < 1000);
+
+    const int value = 0;
     XmodHud::ComponentScope powerupScope("powerups");
     // draw treasure icon if we have the flag
 	// rain - #274 - use the playerstate instead of the clientinfo
@@ -8105,7 +8010,13 @@ qboolean PointVisible( vec3_t point ) {
 // Preview transient fields through the same component frame and font path as
 // live events. No temporary snapshot, command, timer or queue changes.
 bool CG_DrawHudEventSample(const char *id) {
-    if(!id || !cg.snap || !XmodHud::IsSamplePass())return false;
+    if(!id || !XmodHud::IsSamplePass())return false;
+    if(!strcmp(id,"artillery_hint")){CG_DrawArtilleryHint();return true;}
+    if(!strcmp(id,"banner")){
+        DrawBanner("Welcome to Enemy Territory! Join your squad and prepare to escort the tank.",colorWhite);
+        return true;
+    }
+    if(!cg.snap)return false;
     const int slot=XmodHud::FindComponent(id);
     if(slot<0)return false;
     const auto is=[id](const char *key){return !strcmp(id,key);};
@@ -8142,31 +8053,26 @@ bool CG_DrawHudEventSample(const char *id) {
         CG_DrawCrosshairMeter(.65f+.25f*sinf(cg.time*.001f),colorGreen,bg);
         return true;
     }
-    if(is("weapon_icon")||is("skills")||is("health_bar")||is("stamina_bar")||
+    if (is("health")) { DrawHudHealth(120); return true; }
+    if (is("xp")) { DrawHudXP(12345, false); return true; }
+    if (is("ammo")) { DrawHudAmmo(true); return true; }
+    if (is("weapon_icon")) { DrawHudWeaponIcon(true); return true; }
+    if (is("skills")) {
+        clientInfo_t sample = {};
+        sample.cls = PC_MEDIC;
+        for (int j = 0; j < SK_NUM_SKILLS; ++j) sample.skill[j] = 1 + j % 4;
+        DrawHudSkills(&sample);
+        return true;
+    }
+    if(is("health_bar")||is("stamina_bar")||
        is("charge_bar")||is("breath_bar")||is("weapon_heat")||is("weapon_stability")||is("clip_bar")){
-        if(!legacy&&is("skills"))return false;
         XmodHud::ComponentScope scope(id);
         XmodHud::Rect r;
         if(!(legacy&&XmodHud::BeginComponentFrame(id,r))){
             if(!XmodHud::RealBaseRect(slot,r)&&!XmodHud::InitialRect(slot,r))return false;
             XmodHud::SetCaptureHint(id,r);
         }
-        if(is("weapon_icon")){
-            rectDef_t box={r.x,r.y,r.w,r.h};
-            const int alignment=legacy?(props.alignment==0?ITEM_ALIGN_LEFT:props.alignment==2?ITEM_ALIGN_RIGHT:ITEM_ALIGN_CENTER):ITEM_ALIGN_RIGHT;
-            if(!legacy&&props.symbols.size){
-                box.x+=box.w-2.5f*props.symbols.size;box.y+=box.h-props.symbols.size;
-                box.w=2.5f*props.symbols.size;box.h=props.symbols.size;
-            }
-            const bool flash=(WidgetStyle(id,legacy?1:XmodHud::StyleDefault(id))&1) && (cg.time/800)%2;
-            CG_DrawPlayerWeaponIcon(&box,qtrue,alignment,flash?&colorYellow:&colorWhite);
-            trap_R_SetColor(NULL);
-        }else if(is("skills")){
-            clientInfo_t sample={};
-            sample.cls=PC_MEDIC;
-            for(int j=0;j<SK_NUM_SKILLS;++j)sample.skill[j]=1+j%4;
-            DrawLegacySkills(r,&sample);
-        }else{
+        {
             const float fraction=.55f+.34f*sinf(cg.time*.0011f+slot);
             vec4_t bg;statusGaugeTrack(bg,.3f);
             if(is("health_bar")||is("stamina_bar")||is("charge_bar")||is("breath_bar")){
@@ -8207,9 +8113,9 @@ bool CG_DrawHudEventSample(const char *id) {
         return true;
     }
     const bool percent=is("charge_text")||is("sprint_text")||is("breath_text");
-    const bool counter=percent||is("health")||is("xp")||is("ammo")||is("rank_text");
+    const bool counter=percent||is("rank_text");
     if(!counter && !is("xp_gain") && !is("reinforcement") && !is("spawn_timer") &&
-       !is("center") && !is("banner") && !is("objective_text") && !is("spectator_hint") &&
+       !is("center") && !is("objective_text") && !is("spectator_hint") &&
        !is("limbo_hint") && !is("follow") && !is("warmup") &&
        !is("warmup_title") && !is("demo"))return false;
 
@@ -8217,16 +8123,9 @@ bool CG_DrawHudEventSample(const char *id) {
     XmodHud::Rect frame;
     if(!XmodHud::BeginComponentFrame(id,frame))return false;
     if(counter){
-        float *ink=colorWhite;
-        const char *text;
-        if(percent)text=(WidgetStyle(id,1)&1)?"85 %":"85";
-        else if(is("health"))text=(WidgetStyle(id,2)&2)?"120 HP":"120";
-        else if(is("xp"))text=LegacyExperience(12345,(WidgetStyle(id,1)&1)!=0);
-        else if(is("ammo")){
-            text="9/60";
-            if(WidgetStyle(id)&1)ink=HudClipColor(.3f,colorWhite);
-        }else text=miniRankNames_Allies[NUM_EXPERIENCE_LEVELS-1];
-        CG_DrawLegacyCounter(frame,text,is("rank_text")?.20f:.25f,ink);
+        const char *text = percent ? ((WidgetStyle(id,1)&1)?"85 %":"85") :
+                                     miniRankNames_Allies[NUM_EXPERIENCE_LEVELS-1];
+        CG_DrawLegacyCounter(frame,text,is("rank_text")?.20f:.25f,colorWhite);
     }else if(is("xp_gain")){
         const int flags=WidgetStyle(id,1);
         float edge=(flags&1)?0.f:frame.h;
@@ -8254,8 +8153,6 @@ bool CG_DrawHudEventSample(const char *id) {
         subject.rank=1;
         Q_strncpyz(subject.name,"^3Example_Player",sizeof(subject.name));
         DrawFramedFollow(frame,&subject);
-    }else if(is("banner")){
-        DrawLegacyBanner(frame,"Welcome to Enemy Territory! Join your squad and prepare to escort the tank.",colorWhite);
     }else if(is("warmup")){
         DrawLegacyReadyPrompt(true);
     }else if(is("warmup_title")){

@@ -258,25 +258,18 @@ static bool ResizeModifier(){
 #endif
 }
 static Rect SelectionRect(){Rect r;if(ResolvedRect(selected,r)||BaseRect(selected,r))return r;return {};}
-static Properties Positioned(Properties p,Rect r){
-    if(p.positioned&&p.placement.parent>=0){
-        Rect parent;
-        if(ResolvedRect(p.placement.parent,parent)){
-            const float xs[]={0,.5f,1,1,1,.5f,0,0,.5f},ys[]={0,0,0,.5f,1,1,1,.5f,.5f};
-            auto &a=p.placement;const int self=int(a.self),target=int(a.target);
-            a.offset.x=r.x-parent.x-xs[target]*parent.w+xs[self]*r.w;
-            if(a.legacyFrame)a.offset.x*=640.f/CurrentViewport().width;
-            Rect visible;
-            a.offset.y=r.y-parent.y-(a.stacked?(DisplayRect(a.parent,visible)?parent.h+a.gap:0):ys[target]*parent.h-ys[self]*r.h);
-            return p;
-        }
-    }
-    const Placement old=p.placement;p.positioned=true;p.placement=DetachedPlacement(selected,r,CurrentViewport().width);
-    p.placement.widthMode=old.widthMode;p.placement.gap=old.gap;
-    p.placement.minWidth=old.minWidth;p.placement.maxWidth=old.maxWidth;
-    p.placement.minHeight=old.minHeight;p.placement.maxHeight=old.maxHeight;
-    if(old.legacyFrame){p.placement.legacyFrame=true;p.placement.offset.x*=640.f/CurrentViewport().width;}
-    if(old.HasFrame()){p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;}
+static Properties Positioned(Properties p,Rect r,bool automatic=true){
+    const float width=CurrentViewport().width;
+    auto &a=p.placement;
+    Rect parent={0,0,width,480},visible;
+    if(a.parent>=0 && !ResolvedRect(a.parent,parent))return p;
+    // Keep an explicitly selected parent/stack. Free dragging snaps the
+    // anchor pair to the nearest screen points, never to another component.
+    AnchorPlacement(a,r,parent,width,automatic && a.parent<0,
+                    a.parent<0 || DisplayRect(a.parent,visible));
+    p.positioned=true;
+    a.offset.w=r.w/p.scale;
+    a.offset.h=r.h/p.scale;
     return p;
 }
 static std::vector<int> selection;
@@ -338,7 +331,10 @@ static void Slide(){
     Profile next=dragProfile;
     Properties &p=next.items[selected];
     if(slider<4)SetChannel(p,slider,f);
-    else if(slider==4)p.scale=.25f+3.75f*f;
+    else if(slider==4){
+        p.placement=ProfilePlacement(model.Current(),selected);
+        p.scale=.25f+3.75f*f;
+    }
     else if(slider==5)p.feedTime=f*30;
     else if(slider==6)p.feedStay=f*30;
     else if(slider==7)p.feedFade=f*30;
@@ -395,8 +391,9 @@ static bool CommitInput() {
     switch(field){case 100:r.x=value;p=Positioned(p,r);break;case 101:r.y=value;p=Positioned(p,r);break;
     case 102:case 103:
         if(value<1||value>4096){Note("Size must be between 1 and 4096 units.");return false;}
-        p=Positioned(p,r);p.placement.widthMode=WidthMode::Fixed;p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;if(field==102)p.placement.offset.w=value/p.scale;else p.placement.offset.h=value/p.scale;break;
-    case 104:p.scale=value;break;case 105:p.placement.gap=value;break;
+        if(field==102)r.w=value;else r.h=value;
+        p=Positioned(p,r);p.placement.widthMode=WidthMode::Fixed;break;
+    case 104:p.placement=ProfilePlacement(model.Current(),selected);p.scale=value;break;case 105:p.placement.gap=value;break;
     case 140:p.feedTime=value;break;case 141:p.feedStay=value;break;case 142:p.feedFade=value;break;
     default:
         if(field>=130&&field<=133){
@@ -421,6 +418,9 @@ static bool Save() {
 static bool MessageList(const char *id){
     return !strcmp(id,"chat") || !strcmp(id,"killfeed") || !strcmp(id,"popup_2") ||
            !strcmp(id,"popup_3") || !strcmp(id,"popup_4");
+}
+static bool PopupList(const char *id){
+    return !strcmp(id,"killfeed") || !strncmp(id,"popup_",6);
 }
 struct OptionSet{const char *id;int initial;const char *labels[17];};
 static const OptionSet *OptionsFor(const char *id){
@@ -502,6 +502,26 @@ static bool Locked(int i){
     for(int j=0;j<MaxComponents;++j)if(locks[j]&&Below(j,i))return true;
     return false;
 }
+static void ChangePopup(Properties p){
+    // Native feeds already grow with their content. For a fixed frame update
+    // only its height, keeping the anchor, scale and parent in the same edit.
+    auto &a=p.placement;
+    const int rows=PopupRows(p.rows,cg_numPopups.integer);
+    if(rows && p.positioned && a.HasFrame() && !Locked(selected)){
+        const Rect old=SelectionRect();
+        const float h=PopupFrameHeight(p,rows);
+        a.offset.h=Com_Clamp(a.minHeight,a.maxHeight,h/p.scale);
+        const float fitted=Com_Clamp(a.minHeight,a.maxHeight,a.offset.h*p.scale);
+        const bool bottom=a.self==Anchor::BottomLeft || a.self==Anchor::Bottom || a.self==Anchor::BottomRight;
+        const bool middle=a.self==Anchor::Left || a.self==Anchor::Center || a.self==Anchor::Right;
+        const float y=old.y+(old.h-fitted)*(a.stacked?0.f:bottom?1.f:middle?.5f:0.f);
+        a.offset.y+=Com_Clamp(0.f,480.f-fitted,y)-y;
+        if(CommitChange(p) && fitted+.001f<h)Note("Height limit reached. Reduce the font or icon size.");
+        return;
+    }
+    Change(p);
+    if(!rows)Note("Popups are off. Set cg_numPopups above zero to display them.");
+}
 static void SelectMore(int id){
     if(!Editable(id))return;
     if(selection.empty()&&Editable(selected))selection.push_back(selected);
@@ -536,17 +556,18 @@ static void Arrange(int action){
         if(action==408)r.y=first.y+first.h-r.h;
         auto &v=next.items[i];auto &a=v.placement;
         const auto mode=a.widthMode;
-        a=DetachedPlacement(i,r,CurrentViewport().width);a.widthMode=mode;
+        const bool legacy=a.legacyFrame;
+        a=DetachedPlacement(i,r,CurrentViewport().width);a.widthMode=mode;a.legacyFrame=legacy;
         v.positioned=true;next.inherit[i]=false;
         a.offset.w=r.w/v.scale;a.offset.h=r.h/v.scale;
         if(action==404||action==410){
             a.self=a.target=Anchor::TopRight;
-            a.offset.x=previous<0?r.x+r.w-CurrentViewport().width:0;
+            a.offset.x=previous<0?(r.x+r.w-CurrentViewport().width)*640.f/CurrentViewport().width:0;
             a.offset.y=previous<0?r.y:0;
             a.parent=previous;a.stacked=previous>=0;a.gap=2;
         }else if(action==402&&previous>=0){
             a.self=a.target=Anchor::TopLeft;a.parent=ids.front();
-            a.offset.x=r.x-first.x;a.offset.y=r.y-first.y;
+            a.offset.x=(r.x-first.x)*640.f/CurrentViewport().width;a.offset.y=r.y-first.y;
         }
         previous=i;
     }
@@ -814,12 +835,14 @@ static void Action(int id) {
         if(id==347)sym.reverse=!sym.reverse;
         Change(p);return;
     }
-    if(id>=340 && id<=343){
-        size_t count; if(!MessageList(Components(count)[selected].id))return;
-        if(id==340)p.rows=(p.rows+1)%21;
+    if((id>=340 && id<=343) || id==352){
+        size_t count; const char *name=Components(count)[selected].id;
+        if(!MessageList(name))return;
+        if(id==340)p.rows=(p.rows+1)%(MaxPopupRows+1);
         if(id==341)p.iconSize=p.iconSize>=32?0:(p.iconSize?p.iconSize+1:6);
         if(id==342)p.newestFirst=!p.newestFirst;
         if(id==343)p.plainIcons=!p.plainIcons;
+        if(PopupList(name) && (id==340 || id==341 || id==352)){ChangePopup(p);return;}
         Change(p);return;
     }
     if(id>=330 && id<=339 && SupportsGauge(selected)){
@@ -877,12 +900,15 @@ static void Action(int id) {
         p.placement.widthMode=fixed?WidthMode::Fixed:WidthMode::Content;
         if(fixed){p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;}break;}
     case 112:case 113:{
-        if(!p.positioned)p=Positioned(p,r);const int n=(static_cast<int>(id==112?p.placement.self:p.placement.target)+1)%9;
-        if(id==112)p.placement.self=static_cast<Anchor>(n);else p.placement.target=static_cast<Anchor>(n);break;}
+        if(!p.positioned)p=Positioned(p,r);
+        else p.placement=ProfilePlacement(model.Current(),selected);
+        const int n=(static_cast<int>(id==112?p.placement.self:p.placement.target)+1)%9;
+        if(id==112)p.placement.self=static_cast<Anchor>(n);else p.placement.target=static_cast<Anchor>(n);
+        p=Positioned(p,r,false);break;}
     case 114:{
         if(!p.positioned)p=Positioned(p,r);size_t count;Components(count);int next=p.placement.parent;
         for(size_t n=0;n<=count;++n){next=(next+2)%static_cast<int>(count+1)-1;if(next<0|| (next!=selected&&Editable(next)&&model.Current().items[next].positioned))break;}
-        p.placement.parent=next;p.placement.stacked=false;break;}
+        p.placement.parent=next;p.placement.stacked=false;p=Positioned(p,r,false);break;}
     case 115:if(!p.positioned)p=Positioned(p,r);if(p.placement.parent<0){Note("Choose a positioned parent before enabling stack mode.");return;}p.placement.stacked=!p.placement.stacked;break;
     case 120:p.background=p.background==1?-1:p.background+1;break;
     case 121:p.border=p.border==1?-1:p.border+1;break;
@@ -988,12 +1014,6 @@ static void DrawSamplePanel(const char *id,const Rect &r){
     }else if(is("notify")){
         CG_DrawHudText(r.x,r.y,"Example_Player joined the Allies.",.16f,ink,qfalse,false,0,r.w);
         CG_DrawHudText(r.x,r.y+11,"Command post constructed.",.16f,ink,qfalse,false,0,r.w);
-    }else if(is("artillery_hint")){
-        const float mid=r.x+r.w*.5f;
-        trap_R_SetColor(colorYellow);
-        CG_DrawPic(mid-16,r.y-32,32,32,cgs.media.artilleryHintShader);
-        trap_R_SetColor(NULL);
-        CG_DrawHudText(mid,r.y+2,"friendly artillery area",.18f,colorYellow,qfalse,true);
     }else if(is("sc_axis")||is("sc_allies")){
         const float step=min(15.f,r.h/6);
         for(int row=0;row<6;++row){
@@ -1079,13 +1099,6 @@ static void DrawSamples() {
         }
         if(!RealBaseRect(int(i),r) && !InitialRect(int(i),r))continue;
         if(d[i].kind==Kind::Feed)r.h=max(r.h,35.f);
-        if(!strcmp(d[i].id,"xp")||!strcmp(d[i].id,"health")){
-            const float scale=cg_althud.integer?.20f:.25f;
-            float w=CG_Text_Width_Ext(SampleText(d[i].id),scale,0,&cgs.media.limboFont1);
-            if(cg_althud.integer||!strcmp(d[i].id,"health"))r.x+=r.w-w;
-            r.w=w;
-        }
-        if(!strcmp(d[i].id,"skills")&&!cg_althud.integer){r.w=max(r.w,40.f);r.h=max(r.h,54.f);}
         if(!strcmp(d[i].id,"equipment")){
             const auto &s=ActiveProfile().items[i].symbols;
             const float size=s.size?s.size:18,span=3*size+2*s.gap;
@@ -1105,13 +1118,6 @@ static void DrawSamples() {
         vec4_t bg={.04f,.07f,.09f,.8f};
         if(meter){CG_GetHudBackgroundColor(bg);CG_FillRect(r.x,r.y,r.w,r.h,bg);CG_Text_Paint_Ext(r.x+2,r.y+11,.19f,.19f,ink,SampleText(d[i].id),0,0,0,&cgs.media.roundStatsFont);}
         else if(!strcmp(d[i].id,"round_stats")){CG_FillRect(r.x,r.y,r.w,r.h,bg);const char *v[]={"Spree:999","BS:999","HS:999","K:999","D:999"};for(int n=0;n<5;++n)CG_Text_Paint_Ext(r.x+3,r.y+9+n*9,.17f,.17f,ink,v[n],0,0,0,&cgs.media.roundStatsFont);}
-        else if(!strcmp(d[i].id,"skills")&&(Options("skills",StyleDefault("skills"))&1)){
-            for(int n=0;n<3;n++){
-                CG_DrawPic(r.x,r.y+n*26,13,13,cgs.media.skillPics[n]);
-                Text(r.x+2,r.y+13+n*26,"5",.15f,ink);
-            }
-        }
-        else if(!strcmp(d[i].id,"skills")){vec4_t green={0,.6f,0,.4f};for(int n=0;n<12;++n){float x=r.x+(n%3)*14,y=r.y+(n/3)*14;CG_FillRect(x,y,12,12,green);CG_DrawPicST(x,y,12,12,0,0,1,.5f,cgs.media.limboStar_roll);}}
         else if(!strcmp(d[i].id,"equipment")){const char *icons[]={"icons/iconw_binoculars_1_select","ui/assets/filter_lives.tga","gfx/flakjacket_axis"};const auto &s=ActiveProfile().items[i].symbols;
             const float size=s.size?s.size:18;
             for(int n=0;n<3;++n){
@@ -1119,7 +1125,6 @@ static void DrawSamples() {
                 CG_DrawPic(r.x+(s.vertical?0:pos),r.y+(s.vertical?pos:0),size,size,trap_R_RegisterShaderNoMip(icons[n]));
             }
         }
-        else if(!strcmp(d[i].id,"health")||!strcmp(d[i].id,"xp")){const float scale=cg_althud.integer?.20f:.25f;CG_Text_Paint_Ext(r.x,r.y+CG_Text_Height_Ext(SampleText(d[i].id),scale,0,&cgs.media.limboFont1),scale,scale,ink,SampleText(d[i].id),0,0,ITEM_TEXTSTYLE_SHADOWED,&cgs.media.limboFont1);}
         else if(!strcmp(d[i].id,"compass")){
             const auto &v=ActiveProfile().items[i];
             if(v.compass.ring)CG_DrawPic(r.x,r.y,r.w,r.h,cgs.media.compassShader);
@@ -1377,6 +1382,13 @@ void EditorDraw() {
                 Box({px+100,261,96,17},p.iconSize?va("Icon %d",p.iconSize):"Icon AUTO",341);
                 Box({px,281,96,17},p.newestFirst?"Newest top":"Newest bottom",342);
                 if(strcmp(d[selected].id,"chat"))Box({px+100,281,96,17},p.plainIcons?"Plain icons":"Team colors",343);
+                if(PopupList(d[selected].id)){
+                    const int rows=PopupRows(p.rows,cg_numPopups.integer);
+                    if(!rows)Text(px,419,"Off (cg_numPopups 0)",.16f,accent,196);
+                    else if(p.positioned && p.placement.HasFrame() && !Locked(selected))
+                        Box({px,419,196,16},va("Fit height (%d)",rows),352);
+                    else Text(px,419,va("Line limit: %d",rows),.16f,muted,196);
+                }
             }
             if(TimedFeed(d[selected].id)){
             const float times[]={p.feedTime,p.feedStay,p.feedFade};
@@ -1409,8 +1421,9 @@ void EditorDraw() {
                 for(int j=0;j<5;j++)Box({px+j*39.f,264,38,18},va("%s%s",p.barExtras&(256<<j)?"+":"",names[j]),720+j);
             }
             const char *anchors[]={"TL","Top","TR","Right","BR","Bottom","BL","Left","Center"};
-            Box({px,291,96,18},va("Self: %s",anchors[static_cast<int>(p.placement.self)]),112);
-            Box({px+100,291,96,18},va("Target: %s",anchors[static_cast<int>(p.placement.target)]),113);
+            const Placement shown=ProfilePlacement(model.Current(),selected);
+            Box({px,291,96,18},va("Self: %s",anchors[static_cast<int>(shown.self)]),112);
+            Box({px+100,291,96,18},va("Target: %s",anchors[static_cast<int>(shown.target)]),113);
             Box({px,314,196,18},p.placement.parent<0?"PARENT: SCREEN":va("PARENT: %s",d[p.placement.parent].id),114);
             Box({px,337,196,18},p.placement.stacked?"STACK ON":"STACK OFF",115);
             Field(px,360,"Gap",105,p.placement.gap,108);
@@ -1512,6 +1525,8 @@ void EditorDraw() {
             else if(a==122)help="Choose a text style or use the component default.";
             else if(a==114)help="Cycle positioned parent components. Cyclic dependencies are rejected.";
             else if(a==115)help="Stack after the parent; hidden parent rows collapse.";
+            else if(a==340 && selected>=0 && PopupList(descriptors[selected].id))help="AUTO uses cg_numPopups. Choose 1 to 20 per feed. A global zero hides all feeds.";
+            else if(a==352)help="Fit the frame to single-line messages. Wrapped messages use extra space.";
             if(help)hint(help);break;
         }
     }
@@ -1694,7 +1709,10 @@ void EditorKey(int key,bool down) {
         if(!Editable(selected)||!Inside(EditorCanvas(),mouseX,mouseY))return;
         Properties p=model.Current().items[selected];
         const float delta=(key==K_MWHEELUP?1.f:-1.f)*(GridActive()?GridStep(480.f):ctrl?.1f:shift?5.f:1.f);
-        if(ResizeModifier())p.scale=Com_Clamp(.25f,4,p.scale+delta*.01f);
+        if(ResizeModifier()){
+            p.placement=ProfilePlacement(model.Current(),selected);
+            p.scale=Com_Clamp(.25f,4,p.scale+delta*.01f);
+        }
         else {
             Rect r=SelectionRect();
             if(r.w+delta<1||r.h+delta<1)return;
@@ -1839,6 +1857,14 @@ void EditorCommand() {
     if(!Q_stricmp(action,"select")){focus=-1;int i=FindComponent(arg);if(i>=0)Action(1000+i);return;}
     if(!Q_stricmp(action,"set")){
         if(!Editable(selected))return;
+        if(!Q_stricmp(arg,"lines")){
+            size_t count;
+            if(!PopupList(Components(count)[selected].id))return;
+            char *end=nullptr;
+            const long n=strtol(value,&end,10);
+            if(!*value || *end || n<0 || n>MaxPopupRows){Note("Enter 0 for AUTO or 1 to 20 lines.");return;}
+            Properties p=model.Current().items[selected];p.rows=int(n);ChangePopup(p);return;
+        }
         if(selected==FindComponent("compass")){
             auto v=model.Current().items[selected];
             const char *names[]={"zoom","radius","markers","ring","needle","markerSize"};

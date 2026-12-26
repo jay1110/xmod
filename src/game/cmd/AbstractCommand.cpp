@@ -69,6 +69,16 @@ AbstractCommand::execute( Context& txt )
 
 ///////////////////////////////////////////////////////////////////////////////
 
+void
+AbstractCommand::replyChat( const Context& txt, const string& message ) const
+{
+    Buffer buf;
+    buf << xvalue( "!" + _name ) << ": " << message;
+    printChat( txt._client, buf );
+}
+
+///////////////////////////////////////////////////////////////////////////////
+
 bool
 AbstractCommand::hasPermission( const Context& txt )
 {

@@ -29,9 +29,15 @@ struct Placement {
     // Legacy uses 4:3 horizontal offsets. AutoAdjust fits the painted background
     // inside the stored rectangle without shrinking the editor selection.
     bool legacyFrame;
+    // Width of the canvas when edited, in 480-high HUD units. Zero keeps
+    // original Xmod/Legacy coordinates for unmodified or imported frames.
+    float referenceWidth;
+    bool NormalizedX() const { return referenceWidth>0 || legacyFrame; }
     bool HasFrame() const { return legacyFrame || widthMode==WidthMode::Fixed; }
 };
 Placement ScreenPlacement(Rect rect, float screenWidth);
+void AnchorPlacement(Placement &p, Rect rect, Rect parent, float screenWidth,
+                     bool automatic, bool parentVisible=true);
 class Layout {
 public:
     Layout();

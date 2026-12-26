@@ -35,6 +35,9 @@ protected:
 
     virtual PostAction doExecute( Context& ) = 0;
 
+    // Private feedback for the admin, or terminal output for a console command.
+    void replyChat( const Context& txt, const string& message ) const;
+
     Buffer __usage;
     Buffer __descr;
 

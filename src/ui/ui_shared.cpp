@@ -94,6 +94,38 @@ qboolean g_editingField = qfalse;
 itemDef_t *g_bindItem = NULL;
 itemDef_t *g_editItem = NULL;
 
+// Both menu styles bind Player Alias directly to the networked name cvar.
+// Keep partial edits local. Only the active field owns the draft.
+static char nameDraft[MAX_EDITFIELD];
+
+static bool Item_IsPlayerName(const itemDef_t *item) {
+	return item && item->type == ITEM_TYPE_EDITFIELD && item->cvar && !Q_stricmp(item->cvar, "name");
+}
+
+static void Item_BeginEdit(itemDef_t *item) {
+	g_editingField = qtrue;
+	g_editItem = item;
+	if (Item_IsPlayerName(item)) {
+		DC->getCVarString(item->cvar, nameDraft, sizeof(nameDraft));
+	}
+}
+
+static void Item_GetEditText(itemDef_t *item, char *buffer, int size) {
+	if (item == g_editItem && Item_IsPlayerName(item)) {
+		Q_strncpyz(buffer, nameDraft, size);
+	} else {
+		DC->getCVarString(item->cvar, buffer, size);
+	}
+}
+
+static void Item_SetEditText(itemDef_t *item, const char *value) {
+	if (Item_IsPlayerName(item)) {
+		Q_strncpyz(nameDraft, value, sizeof(nameDraft));
+	} else {
+		DC->setCVar(item->cvar, value);
+	}
+}
+
 menuDef_t Menus[MAX_MENUS];      // defined menus
 int menuCount = 0;               // how many
 
@@ -1180,6 +1212,10 @@ void Menus_CloseByName(const char *p) {
 
 void Menus_CloseAll() {
 	int i;
+	if (Item_IsPlayerName(g_editItem)) {
+		g_editingField = qfalse;
+		g_editItem = NULL;
+	}
 	for (i = 0; i < menuCount; i++) {
 		Menu_RunCloseScript(&Menus[i]);
 		Menus[i].window.flags &= ~(WINDOW_HASFOCUS | WINDOW_VISIBLE | WINDOW_MOUSEOVER);
@@ -1901,8 +1937,7 @@ void Script_SetEditFocus( itemDef_t *item, qboolean *bAbort, char **args ) {
 				editPtr->paintOffset = 0;
 
 			editItem->cursorPos = 0;
-			g_editingField = qtrue;
-			g_editItem = editItem;
+			Item_BeginEdit(editItem);
 
 			// the stupidest idea ever, let's just override the console, every ui element, user choice, etc
 			// nuking this
@@ -2904,7 +2939,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 	if (item->cvar) {
 
 		memset(buff, 0, sizeof(buff));
-		DC->getCVarString(item->cvar, buff, sizeof(buff));
+		Item_GetEditText(item, buff, sizeof(buff));
 		len = strlen(buff);
 		
 
@@ -2930,7 +2965,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 					}
 					buff[len] = '\0';
 				}
-				DC->setCVar(item->cvar, buff);
+				Item_SetEditText(item, buff);
 	    		return qtrue;
 			}
 
@@ -2961,7 +2996,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 
 			buff[item->cursorPos] = key;
 
-			DC->setCVar(item->cvar, buff);
+			Item_SetEditText(item, buff);
 
 			if (item->cursorPos < len + 1) {
 				item->cursorPos++;
@@ -2976,7 +3011,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 				if ( item->cursorPos < len ) {
 					memmove( buff + item->cursorPos, buff + item->cursorPos + 1, len - item->cursorPos);
 					buff[len] = '\0';
-					DC->setCVar(item->cvar, buff);
+					Item_SetEditText(item, buff);
 				}
 				return qtrue;
 			}
@@ -3025,28 +3060,36 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 			}
 		}
 
-		if (key == K_TAB || key == K_DOWNARROW || key == K_KP_DOWNARROW) {
-			newItem = Menu_SetNextCursorItem( (menuDef_t*)item->parent );
-			if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
-				g_editItem = newItem;
+		const bool next = key == K_TAB || key == K_DOWNARROW || key == K_KP_DOWNARROW;
+		const bool prev = key == K_UPARROW || key == K_KP_UPARROW;
+		const bool click = key == K_MOUSE1 || key == K_MOUSE2 || key == K_MOUSE3;
+		const bool accept = key == K_ENTER || key == K_KP_ENTER;
+		if (Item_IsPlayerName(item) && (next || prev || click || accept || key == K_ESCAPE)) {
+			// A deliberately confirmed empty string is subject to server validation.
+			if (key != K_ESCAPE) {
+				DC->setCVar(item->cvar, nameDraft);
 			}
+			editPtr->paintOffset = 0;
 		}
 
-		if (key == K_UPARROW || key == K_KP_UPARROW) {
-			newItem = Menu_SetPrevCursorItem( (menuDef_t*)item->parent );
+		if (next || prev) {
+			menuDef_t *parent = (menuDef_t*)item->parent;
+			newItem = next ? Menu_SetNextCursorItem(parent) : Menu_SetPrevCursorItem(parent);
 			if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
-				g_editItem = newItem;
+				Item_BeginEdit(newItem);
+			} else if (Item_IsPlayerName(item)) {
+				return qfalse;
 			}
 		}
 
 		// NERVE - SMF
-		if ( key == K_ENTER || key == K_KP_ENTER ) {
+		if (accept) {
 			if ( item->onAccept )
 				Item_RunScript(item, NULL, item->onAccept);
 		}
 		// -NERVE - SMF
 
-		if ( key == K_ENTER || key == K_KP_ENTER || key == K_ESCAPE)  {
+		if (accept || key == K_ESCAPE) {
 			return qfalse;
 		}
 
@@ -3562,7 +3605,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 	}
 	
 	// ydnar: enter key handling for the window supercedes item enter handling
-	if( down && ((key == K_ENTER || key == K_KP_ENTER) && menu->onEnter) ) {
+	if (down && (key == K_ENTER || key == K_KP_ENTER) && menu->onEnter && !Item_IsPlayerName(g_editItem)) {
 		itemDef_t it;
 		it.parent = menu;
 		Item_RunScript( &it, NULL, menu->onEnter );
@@ -3577,6 +3620,11 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 	}
 	
 	if (g_editingField && down) {
+		// Clicking inside the field does not finish an in-progress rename.
+		if ((key == K_MOUSE1 || key == K_MOUSE2 || key == K_MOUSE3) && Item_IsPlayerName(g_editItem) &&
+			Rect_ContainsPoint(&g_editItem->window.rect, DC->cursorx, DC->cursory)) {
+			return;
+		}
 		if (!Item_TextField_HandleKey(g_editItem, key)) {
 			g_editingField = qfalse;
 			g_editItem = NULL;
@@ -3586,7 +3634,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 			g_editingField = qfalse;
 			g_editItem = NULL;
 			Display_MouseMove(NULL, DC->cursorx, DC->cursory);
-		} else if (key == K_TAB || key == K_UPARROW || key == K_DOWNARROW) {
+		} else if (key == K_TAB || key == K_UPARROW || key == K_DOWNARROW || key == K_KP_UPARROW || key == K_KP_DOWNARROW) {
 			return;
 		}
 	}
@@ -3699,8 +3747,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 				if( item->type == ITEM_TYPE_EDITFIELD || item->type == ITEM_TYPE_NUMERICFIELD )
 				{
 					item->cursorPos = 0;
-					g_editingField = qtrue;
-					g_editItem = item;
+					Item_BeginEdit(item);
 				}
 				else
 					Item_Action( item );
@@ -3737,8 +3784,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 							editPtr->paintOffset = 0;
 						
 						item->cursorPos = 0;
-						g_editingField = qtrue;
-						g_editItem = item;
+						Item_BeginEdit(item);
 						
 						// see elsewhere for venomous comment about this particular piece of "functionality"
 						//%	DC->setOverstrikeMode(qtrue);
@@ -3812,7 +3858,7 @@ void Item_SetTextExtents(itemDef_t *item, int *width, int *height, const char *t
 			originalWidth += DC->ownerDrawWidth(item->window.ownerDraw, item->textscale);
 		} else if (item->type == ITEM_TYPE_EDITFIELD && item->textalignment == ITEM_ALIGN_CENTER && item->cvar) {
 			char buff[256];
-			DC->getCVarString(item->cvar, buff, 256);
+			Item_GetEditText(item, buff, sizeof(buff));
 			originalWidth += DC->textWidth(buff, item->textscale, 0);
 		}
 		else if ( item->textalignment == ITEM_ALIGN_CENTER2 ) {
@@ -4113,7 +4159,7 @@ void Item_TextField_Paint(itemDef_t *item) {
 	buff[0] = '\0';
 
 	if (item->cvar) {
-		DC->getCVarString(item->cvar, buff, sizeof(buff));
+		Item_GetEditText(item, buff, sizeof(buff));
 	} 
 
 	parent = (menuDef_t*)item->parent;

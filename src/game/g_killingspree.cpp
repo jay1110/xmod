@@ -61,19 +61,22 @@ Called on server load, so you cannot
 change this mid-map
 =====================
 */
-static void LoadSpreeLevels(const char *text, const int (&defaults)[6], int (&levels)[6]) {
+static void LoadSpreeLevels(const char *text, const int (&defaults)[6], int (&levels)[6], bool allowThree = false) {
     memcpy(levels, defaults, sizeof(levels));
-    int parsed[6];
+    int parsed[6] = {};
     int previous = 0;
-    for (int &value : parsed) {
+    for (int i = 0; i < 6; ++i) {
+        // Older server configs specify just three death-spree thresholds.
+        while (isspace(static_cast<unsigned char>(*text))) ++text;
+        if (allowThree && i == 3 && !*text) break;
         char *end;
         errno = 0;
         long threshold = strtol(text, &end, 0);
         if (end == text || errno == ERANGE || threshold < 0 || threshold > INT_MAX ||
             (*end && !isspace(static_cast<unsigned char>(*end)))) return;
         if (threshold && threshold < previous) return;
-        value = static_cast<int>(threshold);
-        if (value) previous = value;
+        parsed[i] = static_cast<int>(threshold);
+        if (parsed[i]) previous = parsed[i];
         text = end;
     }
     while (isspace(static_cast<unsigned char>(*text))) ++text;
@@ -86,7 +89,7 @@ void G_InitKillSpreeLevels() {
     LoadSpreeLevels(g_killSpreeLevels.string, killDefaults, killspreeLevels);
     G_DPrintf("g_killSpreeLevels = %d %d %d %d %d %d\n",
               killspreeLevels[0], killspreeLevels[1], killspreeLevels[2], killspreeLevels[3], killspreeLevels[4], killspreeLevels[5]);
-    LoadSpreeLevels(g_loseSpreeLevels.string, loseDefaults, losespreeLevels);
+    LoadSpreeLevels(g_loseSpreeLevels.string, loseDefaults, losespreeLevels, true);
     G_DPrintf("g_loseSpreeLevels = %d %d %d %d %d %d\n",
               losespreeLevels[0], losespreeLevels[1], losespreeLevels[2], losespreeLevels[3], losespreeLevels[4], losespreeLevels[5]);
 }
@@ -164,19 +167,29 @@ void G_AddLoseSpree(gentity_t *ent) {
 	}
 }
 
-/*
-==============
-G_EndLoseSpree
-==============
-*/
+// Keep both counters positive for events and records. Only the displayed
+// current streak goes negative, including before the first announcement.
+int G_CurrentSpree(const gclient_t &client) {
+    return client.pers.losespreekills ? -client.pers.losespreekills : client.pers.killspreekills;
+}
+
+static bool ShouldAnnounceSpreeEnd(int count, const int (&levels)[6]) {
+    if (!g_killingSpree.integer || count <= 0) return false;
+    for (int threshold : levels) {
+        if (threshold > 0 && count >= threshold) return true;
+    }
+    return false;
+}
+
 void G_EndLoseSpree(gentity_t *self) {
+    if (!self || !self->client) return;
 
-	// Not a player
-	if (!self->client)
-		return;
-
-	// Reset the counter
-	self->client->pers.losespreekills = 0;
+    const int deaths = self->client->pers.losespreekills;
+    self->client->pers.losespreekills = 0;
+    if (ShouldAnnounceSpreeEnd(deaths, losespreeLevels)) {
+        AP(va("chat \"%s^g's death spree ended after ^1%d ^g%s!\" -2",
+              self->client->pers.netname, deaths, deaths == 1 ? "death" : "deaths"));
+    }
 }
 
 /*
@@ -214,6 +227,26 @@ void G_AddKillSpree(gentity_t *ent) {
 			G_SendKillSpree(ent, (ks_t)i, kills);
 		}
 	}
+}
+
+void G_EndKillSpree(gentity_t *victim, gentity_t *attacker, int meansOfDeath) {
+    if (!victim || !victim->client)
+        return;
+
+    // A delayed mine or grenade kill must not extend the spree after death.
+    const int kills = victim->client->pers.killspreekills;
+    victim->client->pers.killspreekills = 0;
+    if (meansOfDeath == MOD_SWITCHTEAM || meansOfDeath == MOD_SWAP_PLACES ||
+        !ShouldAnnounceSpreeEnd(kills, killspreeLevels)) return;
+
+    const char *name = victim->client->pers.netname;
+    if (attacker && attacker->client && attacker != victim) {
+        const char *prefix = OnSameTeam(victim, attacker) ? "^1TEAMMATE ^7" : "^7";
+        AP(va("chat \"%s^g's killing spree ended by %s%s ^gafter ^2%d ^gkills!\" -2",
+              name, prefix, attacker->client->pers.netname, kills));
+    } else {
+        AP(va("chat \"%s ^gended his own killing spree after ^2%d ^gkills!\" -2", name, kills));
+    }
 }
 
 void G_LSFinalizeMap( void ) {

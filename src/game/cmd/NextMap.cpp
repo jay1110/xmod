@@ -25,6 +25,7 @@ NextMap::doExecute( Context& txt )
     if (txt._args.size() > 1)
         return PA_USAGE;
 
+    replyChat( txt, "Advancing to the next map." );
     switch ((gamestate_t)cvars::gameState.ivalue) {
         case GS_WARMUP_COUNTDOWN:
         case GS_WARMUP:

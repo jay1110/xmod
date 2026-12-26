@@ -28,7 +28,30 @@ bool Viewport::ContainsPixel(Rect r, float x, float y) const {
 Placement ScreenPlacement(Rect r, float width) {
     // Top-right anchoring preserves measured width: growing content expands left.
     return {-1, Anchor::TopRight, Anchor::TopRight, {r.x+r.w-width,r.y,r.w,r.h},
-            WidthMode::Content, 1.f,1.f,4096.f,480.f,false,2.f,false};
+            WidthMode::Content, 1.f,1.f,4096.f,480.f,false,2.f,false,0.f};
+}
+// Match Legacy's nearest pair of points. Compare squared distances and
+// retain the first pair on ties, including exact corner and centre matches.
+void AnchorPlacement(Placement &p, Rect rect, Rect parent, float width,
+                     bool automatic, bool parentVisible) {
+    if (width<640.f) return;
+    float best=-1.f;
+    for(int s=0;s<9;++s) {
+        if(!automatic && s!=int(p.self)) continue;
+        float sx,sy; Point(Anchor(s),rect.w,rect.h,sx,sy);
+        for(int t=0;t<9;++t) {
+            if(!automatic && t!=int(p.target)) continue;
+            float tx,ty; Point(Anchor(t),parent.w,parent.h,tx,ty);
+            const float dx=rect.x+sx-parent.x-tx, dy=rect.y+sy-parent.y-ty;
+            const float distance=dx*dx+dy*dy;
+            if(best>=0 && distance>=best) continue;
+            best=distance;
+            p.self=Anchor(s); p.target=Anchor(t);
+            p.offset.x=dx*(640.f/width);
+            p.offset.y=p.stacked?rect.y-parent.y-(parentVisible?parent.h+p.gap:0.f):dy;
+        }
+    }
+    p.referenceWidth=width;
 }
 Layout::Layout() { Reset(640.f); }
 void Layout::Reset(float width) {
@@ -44,6 +67,7 @@ bool Layout::Valid(const Placement *p, size_t count) const {
         if (v.parent < -1 || v.parent >= static_cast<int>(count) || v.parent == static_cast<int>(i) ||
             !Point(v.self,0,0,x,y) || !Point(v.target,0,0,x,y) ||
             (v.widthMode != WidthMode::Fixed && v.widthMode != WidthMode::Content) ||
+            !Finite(v.referenceWidth) || (v.referenceWidth!=0 && v.referenceWidth<640.f) ||
             !Finite(v.offset.x) || !Finite(v.offset.y) || !Finite(v.offset.w) || !Finite(v.offset.h) ||
             !Finite(v.minWidth) || !Finite(v.minHeight) || !Finite(v.maxWidth) || !Finite(v.maxHeight) ||
             !Finite(v.gap) || v.gap < 0 || v.gap > 480 || v.minWidth < 1 || v.minHeight < 1 ||
@@ -87,7 +111,9 @@ bool Layout::Detach(int i,Rect absolute) {
     Placement candidate[MaxComponents]; std::memcpy(candidate,placements_,count_*sizeof(Placement));
     const Placement &old=candidate[i]; Placement v=ScreenPlacement(absolute,screenWidth_);
     v.minWidth=old.minWidth; v.minHeight=old.minHeight; v.maxWidth=old.maxWidth; v.maxHeight=old.maxHeight;
-    v.widthMode=old.widthMode; candidate[i]=v;
+    v.widthMode=old.widthMode; v.legacyFrame=old.legacyFrame;
+    AnchorPlacement(v,absolute,{0,0,screenWidth_,480},screenWidth_,true);
+    candidate[i]=v;
     const bool wasVisible=visible_[i];
     if (!Configure(candidate,count_)) return false;
     return Measure(i,absolute.w,absolute.h,wasVisible);
@@ -100,10 +126,19 @@ bool Layout::Compute(int i,unsigned depth) {
         if (!Compute(p.parent,depth+1)) return false;
         parent=resolved_[p.parent];
     }
-    const float w=!p.HasFrame() && widths_[i]>0 ? widths_[i] : p.offset.w;
-    const float h=!p.HasFrame() && heights_[i]>0 ? heights_[i] : p.offset.h;
+    float w=!p.HasFrame() && widths_[i]>0 ? widths_[i] : p.offset.w;
+    float h=!p.HasFrame() && heights_[i]>0 ? heights_[i] : p.offset.h;
+    // Preserve horizontal separation when a custom canvas gets narrower.
+    // Vertical rows retain their height. Square widgets (e.g. compass) stay square.
+    if(p.HasFrame() && p.referenceWidth>screenWidth_) {
+        const float ratio=screenWidth_/p.referenceWidth;
+        const float fitted=w*ratio;
+        const bool square=w==h;
+        w=fitted<p.minWidth?p.minWidth:fitted;
+        if(square)h=w<p.minHeight?p.minHeight:w;
+    }
     float sx,sy,tx,ty; Point(p.self,w,h,sx,sy); Point(p.target,parent.w,parent.h,tx,ty);
-    resolved_[i]={parent.x+tx-sx+p.offset.x*(p.legacyFrame?screenWidth_/640.f:1.f),parent.y+ty-sy+p.offset.y,w,h};
+    resolved_[i]={parent.x+tx-sx+p.offset.x*(p.NormalizedX()?screenWidth_/640.f:1.f),parent.y+ty-sy+p.offset.y,w,h};
     if (p.stacked) {
         // Invisible rows collapse without leaving a gap. A parent's resolved y
         // still represents the insertion point for the next visible row.

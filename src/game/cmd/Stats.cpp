@@ -24,7 +24,7 @@ AbstractCommand::PostAction Stats::doExecute(Context& txt) {
     buf << xheader("-ROUND STATISTICS") << '\n' << xvalue(cl.pers.netname)
         << '\n' << "Kills: " << xvalue(cl.sess.kills) << "  Deaths: " << xvalue(cl.sess.deaths)
         << "  Headshots: " << xvalue(cl.sess.headshots)
-        << '\n' << "Spree: " << xvalue(cl.pers.killspreekills)
+        << '\n' << "Spree: " << xvalue(G_CurrentSpree(cl))
         << "  Best spree: " << xvalue(cl.pers.roundAwards.bestSpree)
         << '\n' << "Damage given: " << xvalue(cl.sess.damage_given)
         << "  Received: " << xvalue(cl.sess.damage_received)

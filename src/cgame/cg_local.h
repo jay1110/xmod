@@ -63,7 +63,6 @@
 #define	CHAR_HEIGHT			48
 #define	TEXT_ICON_SPACE		4
 
-#define	TEAMCHAT_WIDTH		70
 #define TEAMCHAT_HEIGHT		8
 
 #define	NOTIFY_WIDTH		80
@@ -918,10 +917,7 @@ typedef struct {
 
 	// Jaybird - bprinting
 	int			bPrintTime;
-	int			bPrintCharWidth;
-	int			bPrintY;
 	char		bPrint[1024];
-	int			bPrintLines;
 	int			bPrintPriority;
 
 	// Jaybird - killing sprees
@@ -2119,7 +2115,7 @@ typedef struct {
 	clientInfo_t	clientinfo[MAX_CLIENTS];
 
 	// teamchat width is *3 because of embedded color codes
-	char			teamChatMsgs[TEAMCHAT_HEIGHT][TEAMCHAT_WIDTH*3+1];
+	char			teamChatMsgs[TEAMCHAT_HEIGHT][MAX_STRING_CHARS];
 	int				teamChatMsgTimes[TEAMCHAT_HEIGHT];
 	team_t			teamChatMsgTeams[TEAMCHAT_HEIGHT];
     qhandle_t      teamChatMsgIcons[TEAMCHAT_HEIGHT];
@@ -2785,8 +2781,7 @@ void CG_AddLagometerFrameInfo( void );
 void CG_AddLagometerSnapshotInfo( snapshot_t *snap );
 void CG_CenterPrint( const char *str, int y, int charWidth );
 void CG_PriorityCenterPrint( const char *str, int y, int charWidth, int priority );		// NERVE - SMF
-void CG_BPrint( const char *str, int y, int charWidth );
-void CG_PriorityBPrint( const char *str, int y, int charWidth, int priority );		// NERVE - SMF
+void CG_BPrint(const char *str, int priority = 0);
 void CG_ObjectivePrint( const char *str, int charWidth );						// NERVE - SMF
 void CG_DrawActive( stereoFrame_t stereoView );
 void CG_DrawMissileCamera( void );
@@ -2804,6 +2799,16 @@ void CG_Text_Paint_Centred_Ext( float x, float y, float scalex, float scaley, ve
 void CG_Text_Paint(float x, float y, float scale, vec4_t color, const char *text, float adjust, int limit, int style);
 void CG_Text_SetActiveFont( int font );
 struct hudLine_t { char text[256]; };
+
+struct chatRow_t {
+    char text[MAX_STRING_CHARS + 2]; // message plus carried color escape
+    int slot;
+    bool first;
+    float alpha;
+};
+int CG_ChatRows(chatRow_t *rows, int limit, float width, float scale, const fontInfo_t *font,
+                bool newestFirst = false, int hold = 0, int fade = 0, bool preview = false, bool framed = false);
+
 int CG_WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,hudLine_t *lines,int capacity);
 int CG_Text_Width_Ext( const char *text, float scale, int limit, fontInfo_t* font );
 int CG_Text_Width(const char *text, float scale, int limit);
@@ -3866,6 +3871,7 @@ void CG_AddIconFeed(int attacker, int target, int mod, bool teamKill);
 void CG_DrawIconFeed(bool preview = false);
 void CG_DrawPopupSample(const char *id);
 void CG_DrawChatSample();
+rectDef_t CG_ArtilleryHintBounds(bool legacyFrame);
 bool CG_DrawVoteSample();
 bool CG_DrawHudEventSample(const char *id);
 void CG_DrawPMItems( void );

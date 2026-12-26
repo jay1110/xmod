@@ -2,9 +2,16 @@
 
 ## English
 
-Updated: 2026-12-24 · Unreleased
+Updated: 2026-12-26 · Unreleased
 
 - **Fixed:**
+  - `/rules` prints all rules in the console with their original colors and numbering. One oversized rule no longer hides the rest.
+  - Route banner messages to the banner widget in every HUD. Let each popup feed choose AUTO or 1–20 messages, fit its height and preview the same limit. `cg_numPopups 0` hides all four feeds.
+  - Send player names on confirmation or focus change. Escape cancels. Blank spaces or color codes alone show as `UnnamedPlayer`. Empty names still trigger a kick.
+  - Wrap chat by rendered text width in the HUD and intermission. Keep team flags and colors intact and the default spectator label above the chat.
+  - Stop repeated spectator resets when holding jump with either mouse button. Jump returns to free flight once.
+  - Confirm admin actions in chat and show the current state of `!noreload`, `!nocharge` and `!instaspawn`.
+  - Keep HUD anchors and the artillery hint stable across aspect ratios. Match editor previews to gameplay.
   - Fix GCC and Clang builds and refresh the server configuration template.
   - Prevent RGB axes at the map origin and prioritize burning debris and dynamic lights under heavy load.
   - Reduce glare where multiple `g_glow` player lights overlap.
@@ -254,6 +261,7 @@ Updated: 2026-12-24 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Use Apex1 and Relay1_Fit for the locked Apex and Relay HUD presets.
   - Prioritize players and vehicles. Reduce cosmetic effects and repeated wall impacts under load.
   - Refine HUD resizing, grid controls, ammo warnings, rank labels, circular bars and reinforcement timers.
   - Update compass, chat, popup filters, bar needles and Legacy HUD migration. Add queued vote previews, XP skill labels, fireteam spawn IDs and caster details.
@@ -293,6 +301,7 @@ Updated: 2026-12-24 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Announce the end of kill and death sprees in chat from their first active tier. Show consecutive deaths as negative streaks in the HUD and !stats.
   - Add optional diagnostics for entities, fire effects, lights and invalid models with `cg_debugRenderBudget` and `g_debugEntityBudget` (both off by default).
   - Add the per-weapon setting `explodeOnImpact` (0 by default, 1 for contact detonation).
   - Add eleven protected HUD presets including the new default Xmod_jay1, Apex and Relay. Support automatic cloning, caster selection and `/editcomponent`.
@@ -319,7 +328,7 @@ Updated: 2026-12-24 · Unreleased
   - Added six two-color crosshairs, a manual reinforcement timer and optional map, class and team profiles.
   - Added selected-player hit regions, round SMG rankings, an optional stats HUD and local lifetime profiles.
   - Added local offline mail for authenticated players.
-  - Added name filtering, timed language penalties, paged server rules and file-based announcements.
+  - Added name filtering, timed language penalties, server rules and file-based announcements.
   - Added an offline N!tmod account, role, XP, ban and mute import with a dry run and repeat protection.
   - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
   - Exposed the 184 N!tmod entity and player field entries to Lua, with per-module write protection and player-origin compatibility.
@@ -374,9 +383,16 @@ Updated: 2026-12-24 · Unreleased
 
 ## Deutsch
 
-Stand: 24.12.2026 · Noch nicht veröffentlicht
+Stand: 26.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - `/rules` zeigt alle Regeln mit den ursprünglichen Farben und Nummern in der Konsole. Eine zu lange Regel blendet die übrigen nicht mehr aus.
+  - Banner erscheinen in jedem HUD im Bannerfeld. Jeder Popup-Kanal unterstützt AUTO oder 1–20 Meldungen, eine passende Feldhöhe und dieselbe Grenze in der Vorschau. `cg_numPopups 0` blendet alle vier Kanäle aus.
+  - Spielernamen erst beim Bestätigen oder Feldwechsel senden. Esc bricht ab. Nur Leerzeichen oder Farbcodes ergeben `UnnamedPlayer`. Ein leerer Name führt weiterhin zum Kick.
+  - Der Chat bricht im HUD und in der Intermission nach Textbreite um. Farben und Teamflaggen bleiben erhalten. Im Standard-HUD bleibt der Zuschauerhinweis über dem Chat.
+  - Die Leertaste wechselt auch bei gedrückter Maustaste nur einmal in den Freiflug. Die Flut von Konsolenmeldungen entfällt.
+  - Adminaktionen im Chat bestätigen und den aktuellen Status von `!noreload`, `!nocharge` und `!instaspawn` anzeigen.
+  - HUD-Anker und Artilleriehinweis bleiben bei Formatwechseln stabil. Die Editorvorschau entspricht der Spielanzeige.
   - GCC- und Clang-Builds repariert und die Serverkonfigurationsvorlage aktualisiert.
   - RGB-Achsen am Kartenursprung verhindert und brennende Trümmer und dynamische Lichter bei hoher Last priorisiert.
   - Überstrahlung durch überlappende Spielerlichter bei `g_glow` reduziert.
@@ -626,6 +642,7 @@ Stand: 24.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Die gesperrten HUD-Vorlagen Apex und Relay verwenden jetzt Apex1 und Relay1_Fit.
   - Spieler und Fahrzeuge priorisiert. Unter Last weniger Ziereffekte und wiederholte Einschlageffekte an Wänden.
   - Größenänderung, Raster, Munitionswarnungen, Rangnamen, Kreisbalken und Verstärkungstimer im HUD verfeinert.
   - Kompass, Chat, Popup-Filter, Balkenzeiger und Legacy-HUD-Import verbessert. Wartende Abstimmungen, XP-Kategorien, Fireteam-Spawn-IDs und Caster-Details ergänzt.
@@ -665,6 +682,7 @@ Stand: 24.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Ende von Kill- und Todesserien ab der ersten aktiven Stufe im Chat melden. Aufeinanderfolgende Tode im HUD und in !stats negativ anzeigen.
   - Optionale Diagnose für Entitäten, Feuereffekte, Lichter und ungültige Modelle mit `cg_debugRenderBudget` und `g_debugEntityBudget` ergänzt (beide standardmäßig aus).
   - Kontaktzündung pro Waffe mit `explodeOnImpact` einstellbar (0 als Standard, 1 aktiviert).
   - Elf geschützte HUD-Vorlagen mit neuem Standard Xmod_jay1, Apex und Relay ergänzt. Automatisches Klonen, Shoutcaster-Auswahl und `/editcomponent` unterstützt.
@@ -691,7 +709,7 @@ Stand: 24.12.2026 · Noch nicht veröffentlicht
   - Sechs zweifarbige Fadenkreuze, einen manuellen VerstÃ¤rkungstimer und optionale Karten-, Klassen- und Teamprofile ergÃ¤nzt.
   - Trefferzonen des ausgewÃ¤hlten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergÃ¤nzt.
   - Lokale Offline-Post fÃ¼r authentifizierte Spieler ergÃ¤nzt.
-  - Namensfilter, zeitliche Sprachstrafen, blÃ¤tterbare Serverregeln und AnkÃ¼ndigungen aus Textdateien ergÃ¤nzt.
+  - Namensfilter, zeitliche Sprachstrafen, Serverregeln und Ankündigungen aus Textdateien ergänzt.
   - Offline-Import fÃ¼r N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergÃ¤nzt.
   - Lua-Abfragen fÃ¼r TeamgrÃ¶ÃŸen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergÃ¤nzt. Serverweite Chatlimits sind optional.
   - Alle 184 N!tmod-FeldeintrÃ¤ge fÃ¼r Entities und Spieler in Lua verfÃ¼gbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.

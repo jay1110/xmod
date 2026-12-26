@@ -1181,10 +1181,11 @@ void CG_Debriefing_ChatBox_Draw( panel_button_t* button ) {
 	const float textWidth = button->rect.w - 17;
 	const int capacity = min(cg_teamChatHeight.integer, TEAMCHAT_HEIGHT);
 	if (capacity <= 0) return;
-	const int first = max(cgs.teamLastChatPos, cgs.teamChatPos - capacity);
-	for (int i = first; i < cgs.teamChatPos; ++i) {
-		int slot = i % capacity;
-		float baseline = button->rect.y - (cgs.teamChatPos - i - 1) * lineHeight;
+	chatRow_t rows[TEAMCHAT_HEIGHT];
+	const int count = CG_ChatRows(rows, capacity, textWidth, .20f, &cgs.media.limboFont2);
+	for (int i = count - 1; i >= 0; --i) {
+		const int slot = rows[i].slot;
+		const float baseline = button->rect.y - i * lineHeight;
 		if (!cg_uiStyle.integer) {
 			const int viewer = cg.snap->ps.persistant[PERS_TEAM];
 			vec4_t tint = { viewer == TEAM_AXIS ? 1.f : 0.f, viewer == TEAM_SPECTATOR ? 1.f : 0.f,
@@ -1193,17 +1194,13 @@ void CG_Debriefing_ChatBox_Draw( panel_button_t* button ) {
 			CG_DrawPic(button->rect.x, baseline-lineHeight, button->rect.w, lineHeight, cgs.media.teamStatusBar);
 			trap_R_SetColor(NULL);
 		}
-		team_t team = cgs.teamChatMsgTeams[slot];
-		if (team == TEAM_AXIS || team == TEAM_ALLIES) {
+		const team_t team = cgs.teamChatMsgTeams[slot];
+		if (rows[i].first && (team == TEAM_AXIS || team == TEAM_ALLIES)) {
 			CG_DrawPic(button->rect.x, baseline - (cg_uiStyle.integer ? 7 : 8), cg_uiStyle.integer ? 11 : 12, cg_uiStyle.integer ? 7 : 10,
 			           team == TEAM_AXIS ? cgs.media.axisFlag : cgs.media.alliedFlag);
 		}
-		const char *message = cgs.teamChatMsgs[slot];
-		float scale = .20f;
-		int width = CG_Text_Width_Ext(message, scale, 0, &cgs.media.limboFont2);
-		if (width > textWidth) scale *= textWidth / width;
-		CG_Text_Paint_Ext(button->rect.x + (cg_uiStyle.integer ? 15 : 12), baseline, scale, .20f, colorWhite,
-		                  message, 0, 0, 0, &cgs.media.limboFont2);
+		CG_Text_Paint_Ext(button->rect.x + (cg_uiStyle.integer ? 15 : 12), baseline, .20f, .20f, colorWhite,
+		                  rows[i].text, 0, 0, 0, &cgs.media.limboFont2);
 	}
 }
 

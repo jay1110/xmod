@@ -894,29 +894,44 @@ to free floating spectator mode
 =================
 */
 void StopFollowing( gentity_t *ent ) {
-	// ATVI Wolfenstein Misc #474
-	// divert behaviour if TEAM_SPECTATOR, moved the code from SpectatorThink to put back into free fly correctly
-	// (I am not sure this can be called in non-TEAM_SPECTATOR situation, better be safe)
-	if( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) {
-		// drop to free floating, somewhere above the current position (that's the client you were following)
-		vec3_t pos, angle;
-		gclient_t	*client = ent->client;
-		VectorCopy(client->ps.origin, pos); 
-		VectorCopy(client->ps.viewangles, angle);
-
-		// Jaybird - Get rid of spectator jumping out of a disoriented player bug
-		angle[ROLL] = 0;
-
-		// Need this as it gets spec mode reset properly
-		SetTeam( ent, "s", qtrue, (weapon_t)-1, (weapon_t)-1, qfalse );
-		VectorCopy(pos, client->ps.origin);
-		SetClientViewAngle(ent, angle);		
-	} else {
-		// legacy code, FIXME: useless?
-		// Gordon: no this is for limbo i'd guess
-		ent->client->sess.spectatorState = SPECTATOR_FREE;
-		ent->client->ps.clientNum = ent - g_entities;
+	gclient_t *client = ent->client;
+	if (client->sess.sessionTeam != TEAM_SPECTATOR) {
+		// Limbo players keep their team and respawn state.
+		client->sess.spectatorState = SPECTATOR_FREE;
+		client->ps.clientNum = ent - g_entities;
+		return;
 	}
+
+	// Leaving the chase camera is not a team change. SetTeam would run
+	// ClientBegin again and replay the current input with cleared buttons.
+	vec3_t pos, angle;
+	VectorCopy(client->ps.origin, pos);
+	VectorCopy(client->ps.viewangles, angle);
+	angle[ROLL] = 0;
+
+	// Before the first follow snapshot the spectator still has their own ps.
+	if (client->hasFreeSpectatorPS) {
+		playerState_t &own = client->freeSpectatorPS;
+		own.ping = client->ps.ping;
+		own.persistant[PERS_SCORE] = client->ps.persistant[PERS_SCORE];
+		own.eFlags = (own.eFlags & ~EF_VOTED) | (client->ps.eFlags & EF_VOTED);
+		client->ps = own;
+		client->hasFreeSpectatorPS = false;
+	}
+
+	client->sess.spectatorState = SPECTATOR_FREE;
+	client->sess.spectatorClient = 0;
+	client->sess.spec_team = 0;
+	client->ps.clientNum = ent - g_entities;
+	client->ps.persistant[PERS_TEAM] = TEAM_SPECTATOR;
+	client->ps.pm_type = PM_SPECTATOR;
+	client->ps.pm_flags &= ~(PMF_FOLLOW | PMF_LIMBO);
+	client->ps.commandTime = client->pers.cmd.serverTime;
+	VectorClear(client->ps.velocity);
+	BG_SetSnapshotXP(&client->ps, G_TotalSkillXP(client));
+	G_SetOrigin(ent, pos);
+	VectorCopy(pos, ent->s.origin);
+	SetClientViewAngle(ent, angle);
 }
 
 int G_NumPlayersWithWeapon( weapon_t weap, team_t team ) {
@@ -3796,7 +3811,7 @@ void ClientCommand( int clientNum ) {
         if (cl.pers.connected != CON_CONNECTED || cl.sess.sessionTeam == TEAM_SPECTATOR) return;
         const int *hr = cl.pers.playerStats.hitRegions;
         trap_SendServerCommand(clientNum, va("roundhud %d %d %d %d %d %d", viewed, cl.sess.kills, cl.sess.deaths,
-            cl.pers.killspreekills, hr[HR_HEAD], hr[HR_BODY] + hr[HR_ARMS] + hr[HR_LEGS]));
+            G_CurrentSpree(cl), hr[HR_HEAD], hr[HR_BODY] + hr[HR_ARMS] + hr[HR_LEGS]));
         return;
     }
     if (!Q_stricmp(cmd, "records")) {

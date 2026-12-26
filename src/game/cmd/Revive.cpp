@@ -41,7 +41,12 @@ Revive::doExecute( Context& txt )
     if (isAliveError( *target, txt ))
         return PA_ERROR;
 
-    ReviveEntity( txt._client ? &txt._client->gentity : &target->gentity, &target->gentity );
+    if (!ReviveEntity( txt._client ? &txt._client->gentity : &target->gentity, &target->gentity )) {
+        txt._ebuf << "Could not revive player.";
+        return PA_ERROR;
+    }
+    if (target != txt._client)
+        replyChat( txt, "Revived " + getPlayerNamex( target->slot ) + "^7." );
 
     return PA_NONE;
 }

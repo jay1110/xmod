@@ -62,6 +62,30 @@ levels  = 8, 9, 10, 11, 999
 
 **********
 
+# These single-setting commands report their current state without an argument.
+# Use 1 to enable or 0 to disable. The reply goes to the issuing admin.
+
+name    = noreload
+exec    = g_noReload [1]
+desc    = Automatically refill empty clips (0 or 1).
+levels  = 999
+
+**********
+
+name    = nocharge
+exec    = g_noCharge [1]
+desc    = Use class abilities without spending charge (0 or 1).
+levels  = 999
+
+**********
+
+name    = instaspawn
+exec    = g_instantSpawn [1]
+desc    = Respawn without waiting for the next reinforcement wave (0 or 1).
+levels  = 999
+
+**********
+
 name    = maxbots
 exec    = bot maxbots [1]
 desc    = Sets the maximum number of bots on the server

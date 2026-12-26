@@ -1795,14 +1795,12 @@ void AddMedicTeamBonus( gclient_t *client ) {
 	client->ps.stats[STAT_MAX_HEALTH] = client->pers.maxHealth;
 }
 
-/*
-===========
-ClientCheckName
-============
-*/
-static void ClientCleanName( const char *in, char *out, int outSize )
+// Info_Validate rejects missing and empty names. Return true when a nonempty
+// name needs the fallback because it contains no visible characters.
+static bool ClientCleanName( const char *in, char *out, int outSize )
 {
-	int		len, colorlessLen;
+	int		len;
+	bool	hasVisibleChar = false;
 	char	ch;
 	char	*p;
 	int		spaces;
@@ -1811,7 +1809,6 @@ static void ClientCleanName( const char *in, char *out, int outSize )
 	outSize--;
 
 	len = 0;
-	colorlessLen = 0;
 	p = out;
 	*p = 0;
 	spaces = 0;
@@ -1867,15 +1864,17 @@ static void ClientCleanName( const char *in, char *out, int outSize )
 		}
 
 		*out++ = ch;
-		colorlessLen++;
+		if ( ch != ' ' && Q_isprint( ch ) ) {
+			hasVisibleChar = true;
+		}
 		len++;
 	}
 	*out = 0;
 
-	// don't allow empty names
-	if( *p == 0 || colorlessLen == 0 ) {
-		Q_strncpyz( p, "UnnamedPlayer", outSize );
+	if ( !hasVisibleChar ) {
+		Q_strncpyz( p, "UnnamedPlayer", outSize + 1 );
 	}
+	return !hasVisibleChar;
 }
 
 void G_StartPlayerAppropriateSound(gentity_t *ent, char *soundType) {
@@ -1924,6 +1923,7 @@ void ClientUserinfoChanged( int clientNum ) {
     // If their info is invalid, drop the client
     if (!Info_Validate(userinfo)) {
         trap_DropClient(clientNum, "Your client is providing invalid user information.", 0);
+        return;
     }
 
 #ifndef DEBUG_STATS
@@ -2042,7 +2042,13 @@ void ClientUserinfoChanged( int clientNum ) {
     // set name
     Q_strncpyz( oldname, client->pers.netname, sizeof( oldname ) );
     s = Info_ValueForKey (userinfo, "name");
-    ClientCleanName( s, client->pers.netname, sizeof(client->pers.netname) );
+    const bool fallbackName = ClientCleanName( s, client->pers.netname, sizeof(client->pers.netname) );
+    // Keep the engine's status and disconnect messages in sync, too. Never
+    // remove a valid name if the longer replacement won't fit in userinfo.
+    if (fallbackName && strlen(userinfo) - strlen(s) + strlen(client->pers.netname) < sizeof(userinfo)) {
+        Info_SetValueForKey(userinfo, "name", client->pers.netname);
+        trap_SetUserinfo(clientNum, userinfo);
+    }
     if (*g_censorNames.string) {
         string filtered = client->pers.netname;
         if (CensorDB::filterName(filtered, g_censorNames.string)) {

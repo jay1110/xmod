@@ -62,7 +62,7 @@ static VisibilityBinding bindings[]={
     VIS(cg_drawRoundStats,1),
     VIS(cg_teamChatHeight,8),
     VIS(cg_drawNotifyText,1),
-    VIS(cg_numPopups,10),
+    VIS(cg_numPopups,10), // Keep the slot in the positional cg_hudLastModes archive.
     VIS(cg_drawKillNotifications,1),
     VIS(cg_drawCrosshair,1),
     VIS(cg_drawCrosshairNames,1),
@@ -114,7 +114,9 @@ static void InitVisibility(){
         if(next){next=strchr(next,' ');if(next)++next;}
         b.remembered=Enabled(b,b.last)?b.last:Enabled(b,mode)?mode:b.fallback;
         if(!b.mask)b.mask=1;
-        SetMask(active,b,Enabled(b,b.last)?b.mask:0);
+        // Popup visibility belongs to the four channels. The global line
+        // count is an independent preference, including zero (all off).
+        if(b.cv!=&cg_numPopups)SetMask(active,b,Enabled(b,b.last)?b.mask:0);
     }
 }
 static void WriteValue(VisibilityBinding &b,int value){
@@ -127,6 +129,7 @@ static void WriteValue(VisibilityBinding &b,int value){
 static void ApplyVisibility(){
     bool changed=false;
     for(auto &b:bindings){
+        if(b.cv==&cg_numPopups)continue;
         const int mask=VisibleMask(active,b);
         const bool on=Enabled(b,b.cv->integer);
         if(on)b.remembered=b.cv->integer;
@@ -144,6 +147,7 @@ void SnapshotVisibility(){
 }
 void RestoreVisibility(){
     for(auto &b:bindings){
+        if(b.cv==&cg_numPopups)continue;
         WriteValue(b,b.before);
         b.mask=b.previousMask;b.remembered=b.previousMode;
         if(Enabled(b,b.last))b.remembered=b.last;
@@ -159,7 +163,7 @@ void SyncVisibility(bool refresh){
         if(value==b.last)continue;
         const bool on=Enabled(b,value);
         if(on)b.remembered=value;
-        if(on!=Enabled(b,b.last)){
+        if(b.cv!=&cg_numPopups && on!=Enabled(b,b.last)){
             SetMask(active,b,on?b.mask:0);
             changed=true;
         }
@@ -212,11 +216,11 @@ static const HudSlot *Slot(int index) {
         {"breath_bar","breathbar",{4,367,82,10}},
         {"charge_bar","weaponchargebar",{-16,392,10,70}},
         {"weapon_heat","weaponheatbar",{-96,450,62,5}},
-        {"health","healthtext",{-94,355,62,15}},
-        {"xp","xptext",{40,463,55,15}},
-        {"skills","statsdisplay",{40,393,48,62}},
+        {"health","healthtext",{-78,388,54,13}},
+        {"xp","xptext",{44,465,46,13}},
+        {"skills","statsdisplay",{44,386,46,72}},
         {"equipment",nullptr,{-94,380,64,18}},
-        {"weapon_icon","weaponicon",{-94,401,64,44}},
+        {"weapon_icon","weaponicon",{-82,432,60,24}},
         {"ammo","weaponammo",{-94,460,64,16}},
         {"objective_status","objectives",{189,413,25,25}},
         {"lives","livesleft",{189,445,25,20}},
@@ -250,7 +254,7 @@ static const HudSlot *Slot(int index) {
         {"no_shoot",nullptr,{274,229,22,22}},
         {"center","centerprint",{0,150,182,22}},
         {"priority_center",nullptr,{0,121,195,22}},
-        {"artillery_hint",nullptr,{0,294,130,14}},
+        {"artillery_hint",nullptr,{}}, // Font-dependent bounds in InitialRect.
         {"objective_text","objectivetext",{0,84,200,26}},
         {"banner","banner",{0,9,222,26}},
         {"demo","demotext",{-184,9,72,16}},
@@ -279,9 +283,16 @@ static const HudSlot *Slot(int index) {
 const char *LegacyName(int i){const HudSlot *s=Slot(i);return s?s->legacy:nullptr;}
 bool InitialRect(int i,Rect &r){
     const HudSlot *s=Slot(i);if(!s)return false;
+    if(!strcmp(s->id,"artillery_hint")){
+        const auto box=CG_ArtilleryHintBounds(ActiveProfile().items[i].placement.legacyFrame);
+        r={box.x,box.y,box.w,box.h};
+        return true;
+    }
     r=s->rect;
     if(r.x<0)r.x+=viewport.width;
     else if(!r.x)r.x=(viewport.width-r.w)*.5f;
+    if(cg_althud.integer && !strcmp(s->id,"xp"))r={viewport.width-86,402,62,11};
+    if(!strcmp(s->id,"skills") && (Options("skills",StyleDefault("skills"))&1))r={44,388,15,72};
     if(!cg_althud.integer && !strcmp(s->id,"compass"))r={viewport.width-132,8,124,124};
     if(!cg_althud.integer && r.y<130 && r.x>viewport.width-195 && strcmp(s->id,"compass"))r.x-=134;
     return true;
@@ -359,7 +370,7 @@ static Rect Target(int id,Rect base) {
     if(cachedRevision!=revision || cachedWidth!=viewport.width) {
         Placement positions[MaxComponents];
         for(size_t i=0;i<count;++i){
-            positions[i]=active.items[i].positioned?active.items[i].placement:ScreenPlacement({0,0,1,1},viewport.width);
+            positions[i]=active.items[i].positioned?ProfilePlacement(active,int(i)):ScreenPlacement({0,0,1,1},viewport.width);
             if(active.items[i].positioned && positions[i].HasFrame()){
                 auto &v=positions[i];
                 // Scale within the declared bounds. A sub-unit line must not

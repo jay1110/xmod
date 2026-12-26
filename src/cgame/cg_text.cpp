@@ -65,32 +65,26 @@ CG_TextPrint( TPrint dest, bool accumulate )
                 trap_Print( it->c_str() );
             break;
 
-        case TPRINT_CHAT:
-            for ( list<string>::iterator it = output.begin(); it != end; it++ ) {
-                CG_AddToTeamChat( it->c_str(), -1, -1 );
-                trap_Print( it->c_str() );
-            }
-            break;
-
         case TPRINT_CPM:
             for ( list<string>::iterator it = output.begin(); it != end; it++ )
                 CG_AddPMItem( PM_MESSAGE, it->c_str(), cgs.media.voiceChatShader, 0 );
             break;
 
+        case TPRINT_CHAT:
         case TPRINT_PM:
-            for ( list<string>::iterator it = output.begin(); it != end; it++ ) {
-                CG_AddToTeamChat( it->c_str(), -1, -1 );
-                trap_Print( it->c_str() );
-            }
-            if (cg_pmsounds.integer)
-                trap_S_StartLocalSound( cgs.media.pmsound, CHAN_AUTO );
-            break;
-
         case TPRINT_PM_SILENT:
-            for ( list<string>::iterator it = output.begin(); it != end; it++ ) {
-                CG_AddToTeamChat( it->c_str(), -1, -1 );
-                trap_Print( it->c_str() );
+            for (const auto& line : output)
+                trap_Print(line.c_str());
+
+            // Keep the terminal's column wrapping out of the HUD.
+            if (output.size() > 1) {
+                dev.cols = MAX_STRING_CHARS;
+                dev.format(buf, output);
             }
+            for (const auto& line : output)
+                CG_AddToTeamChat(line.c_str(), -1, -1);
+            if (dest == TPRINT_PM && cg_pmsounds.integer)
+                trap_S_StartLocalSound(cgs.media.pmsound, CHAN_AUTO);
             break;
     }
 

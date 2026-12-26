@@ -32,9 +32,16 @@ struct Properties {
     bool circular;
     float arc[4]; // density, start angle, end angle, thickness
     float feedTime, feedStay, feedFade;
-    int rows, iconSize; // Zero preserves the original client limits.
+    int rows, iconSize; // Zero selects the client defaults.
     bool newestFirst, plainIcons;
 };
+constexpr int MaxPopupRows=20;
+inline int PopupRows(int rows,int clientRows) {
+    if(clientRows<=0)return 0;
+    const int limit=rows>0?rows:clientRows;
+    return limit>MaxPopupRows?MaxPopupRows:limit;
+}
+float PopupFrameHeight(const Properties &p,int rows);
 struct Profile {
     int version, baseLayout;
     char name[48], parentName[40];

@@ -345,10 +345,12 @@ Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder
 |---|---|---|
 | `g_censorNames` | Empty | Comma- or space-separated terms. Connects and renames mask matching substrings after removing colors and folding case. Unmatched names keep their spelling and colors. Empty disables the filter. |
 | `g_censorMuteTime` | `-1` | With `g_censorPenalty` bit 8, `-1` inherits `g_muteTime`. Positive seconds or a descending duration such as `1h30m` applies to the next language violation. Zero, invalid text or values above 2,147,483,647 seconds skip that mute. Existing sanctions keep their expiry. |
-| `g_rulesFile` | Empty | Public relative `.txt` file. `/rules [page]` displays five entries per page. |
+| `g_rulesFile` | Empty | Public relative `.txt` file. `/rules` prints the full list in the requesting player's console. Use `/rules 2` for just the second page of five rules. |
 | `g_bannerFile` | Empty | File entries rotate through the existing banner display. Set `g_bannerTime` in seconds (minimum 5). `g_bannerLocation` selects chat (0), popup (1), center (2), console (3) or banner (4). Empty uses existing numbered banners. |
 
-Copy the loose `server-rules.example.txt` and `announcements.example.txt` to your own filenames. One public line per entry, up to 256 entries of 240 bytes each and 64 KiB per file. Blank lines and lines starting with `#` or `//` are skipped. A changed path takes effect on use. Reload edits to the same file with `!dbload` or a map change. Missing and invalid files produce no entries.
+Copy the loose `server-rules.example.txt` and `announcements.example.txt` to your own filenames. Each file supports up to 256 entries and 64 KiB. Lines starting with `#` or `//` are comments. A changed path takes effect on use. Reload edits to the same file with `!dbload` or a map change.
+
+Write one rule per line, including any numbering and ET color codes you want to display. Blank lines separate groups. Xmod sends the list in small blocks and wraps long rules. It skips individual rules above 1,024 bytes and logs their file and line number. Banners retain their 240-byte limit per entry and ignore blank lines.
 
 ### N!tmod configuration migration
 

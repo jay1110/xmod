@@ -562,9 +562,13 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 	// Process kill assistances
 	G_ProcessKillAssistance(self, attacker, meansOfDeath);
 
-	// Jaybird - They're dead.  Adjust their spree info.
-	// G_endKillSpree(self, attacker, meansOfDeath);
-	G_AddLoseSpree( self );
+    // Team changes and bot swaps also call player_die, but are not combat.
+    const bool countSpree = cvars::gameState.ivalue == GS_PLAYING && ISONTEAM(self) &&
+        !(self->client->ps.pm_flags & PMF_LIMBO) && meansOfDeath != MOD_SWITCHTEAM && meansOfDeath != MOD_SWAP_PLACES;
+    if (countSpree) {
+        G_EndKillSpree(self, attacker, meansOfDeath);
+        G_AddLoseSpree(self);
+    }
     self->client->pers.roundAwards.reviveSpree = 0;
 
 	self->enemy = attacker;
@@ -666,8 +670,10 @@ void player_die( gentity_t *self, gentity_t *inflictor, gentity_t *attacker, int
 			// Jaybird - Only run these if the player:
 			// a) exists
 			// b) isn't the one who died
-			G_EndLoseSpree(attacker);
-			G_AddKillSpree(attacker);
+            if (countSpree && ISONTEAM(attacker)) {
+                G_EndLoseSpree(attacker);
+                G_AddKillSpree(attacker);
+            }
 			G_FirstBlood(attacker);
 			G_UpdateLastKill(attacker);
 			G_AddMultiKill(attacker);
