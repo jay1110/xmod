@@ -3,6 +3,7 @@
 */
 
 #include <bgame/impl.h>
+#include "cg_map_pool.h"
 
 char bigTextBuffer[100000];
 
@@ -246,43 +247,38 @@ static qboolean CG_ParseAnimationFiles( bg_character_t *character, const char *a
 	return qtrue;
 }
 
-/*
-==================
-CG_CheckForExistingAnimModelInfo
+static CGameMapPool<animModelInfo_t, MAX_ANIMSCRIPT_MODELS> animModels;
 
-  If this player model has already been parsed, then use the existing information.
-  Otherwise, set the modelInfo pointer to the first free slot.
+void CG_ClearAnimModels() {
+	animModels.clear();
+}
 
-  returns qtrue if existing model found, qfalse otherwise
-==================
-*/
-static qboolean CG_CheckForExistingAnimModelInfo( const char *animationGroup, const char *animationScript, animModelInfo_t **animModelInfo )
-{
-	int i;
-	animModelInfo_t *trav, *firstFree = NULL;
+static qboolean CG_LoadAnimModel( bg_character_t *character, const char *group, const char *script ) {
+	if (!*group || !*script)
+		return qfalse;
 
-	for( i = 0, trav = cgs.animScriptData.modelInfo; i < MAX_ANIMSCRIPT_MODELS; i++, trav++ ) {
-		if( *trav->animationGroup && *trav->animationScript ) {
-			if( !Q_stricmp( trav->animationGroup, animationGroup ) && !Q_stricmp( trav->animationScript, animationScript ) ) {
-				// found a match, use this animModelInfo
-				*animModelInfo = trav;
-				return qtrue;
-			}
-		} else if( !firstFree ) {
-			firstFree = trav;
+	for (int i = 0; i < animModels.size(); ++i) {
+		animModelInfo_t &model = animModels[i];
+		if (!Q_stricmp(model.animationGroup, group) && !Q_stricmp(model.animationScript, script)) {
+			character->animModelInfo = &model;
+			return qtrue;
 		}
 	}
 
-	if( !firstFree ) {
-		CG_Error( "unable to find a free modelinfo slot, cannot continue\n" );
-	} else {
-		*animModelInfo = firstFree;
-		// clear the structure out ready for use
-		memset( *animModelInfo, 0, sizeof(*animModelInfo) );
+	animModelInfo_t *previous = character->animModelInfo;
+	character->animModelInfo = animModels.append();
+	if (!character->animModelInfo) {
+		character->animModelInfo = previous;
+		CG_Error("Cannot allocate animation model %s (%d of %d slots used)\n",
+		         group, animModels.size(), MAX_ANIMSCRIPT_MODELS);
+		return qfalse;
 	}
-
-	// qfalse signifies that we need to parse the information from the script files
-	return qfalse;
+	if (!CG_ParseAnimationFiles(character, group, script)) {
+		character->animModelInfo = previous;
+		animModels.discardLast();
+		return qfalse;
+	}
+	return qtrue;
 }
 
 /*
@@ -417,11 +413,9 @@ qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *charac
 	}
 
 	// Parse Animation Files
-	if( !CG_CheckForExistingAnimModelInfo( characterDef.animationGroup, characterDef.animationScript, &character->animModelInfo ) ) {
-		if( !CG_ParseAnimationFiles( character, characterDef.animationGroup, characterDef.animationScript ) ) {
-			CG_Printf( S_COLOR_YELLOW "WARNING: failed to load animation files referenced from '%s'\n", characterFile );
-			return qfalse;
-		}
+	if (!CG_LoadAnimModel(character, characterDef.animationGroup, characterDef.animationScript)) {
+		CG_Printf(S_COLOR_YELLOW "WARNING: failed to load animation files referenced from '%s'\n", characterFile);
+		return qfalse;
 	}
 
 	// STILL MISSING: GIB MODELS (OPTIONAL?)

@@ -7,7 +7,9 @@
 
 #include "hud_profile.h"
 #include "hud_editor.h"
+#include "hud_render_budget.h"
 #include <bgame/impl.h>
+#include "sound_pool.h"
 #include <cgame/client_command_transport.h>
 #include <bgame/sound_status.h>
 #include <cgame/jxac/jxac_client.h>
@@ -15,6 +17,12 @@
 #include <cgame/xm_server_commands_handler.h>
 
 displayContextDef_t cgDC;
+static vmCvar_t cg_debug2DBudget;
+static SoundPoolGuard soundPool;
+
+bool CG_SoundRestartQueued() {
+    return soundPool.RestartQueued();
+}
 
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qboolean demoPlayback );
 void CG_Shutdown( void );
@@ -51,6 +59,7 @@ vmMain( int cmd,
 	switch ( cmd ) {
 	case CG_INIT:
 		CG_Init( arg0, arg1, arg2, (qboolean)arg3);
+		XmodHud::Init2DBudget();
 		cgs.initing = qfalse;
 		return 0;
 	case CG_SHUTDOWN:
@@ -66,8 +75,12 @@ vmMain( int cmd,
         }
 		return CG_ConsoleCommand();
 	case CG_DRAW_ACTIVE_FRAME:
+		XmodHud::Begin2DFrame(arg1 != STEREO_CENTER);
+		XmodHud::EditorBeginFrame();
 		CG_DrawActiveFrame( arg0, (stereoFrame_t)arg1, (qboolean)arg2 );
+		XmodHud::End2DFrame(cg_debug2DBudget.integer);
         CG_UpdateCasterInput();
+        soundPool.Update();
 		return 0;
 	case CG_CROSSHAIR_PLAYER:
 		return CG_CrosshairPlayer();
@@ -335,6 +348,7 @@ vmCvar_t	cg_pmsounds;
 vmCvar_t	cg_obituaryLocation;
 vmCvar_t	cg_obituaryFilter;
 vmCvar_t cg_uiStyle;
+vmCvar_t cg_hudScaleMode, cg_hudScale, cg_hudFontScale;
 vmCvar_t cg_limboLayout;
 vmCvar_t	cg_althud;
 vmCvar_t	cg_jaymiscflags;
@@ -505,6 +519,7 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_debugPosition, "cg_debugposition", "0", CVAR_CHEAT },
 	{ &cg_debugEvents, "cg_debugevents", "0", CVAR_CHEAT },
 	{ &cg_debugRenderBudget, "cg_debugRenderBudget", "0", 0 },
+	{ &cg_debug2DBudget, "cg_debug2DBudget", "0", 0 },
 	{ &cg_errorDecay, "cg_errordecay", "100", 0 },
 	{ &cg_nopredict, "cg_nopredict", "0", CVAR_CHEAT },
 	{ &cg_noPlayerAnims, "cg_noplayeranims", "0", CVAR_CHEAT },
@@ -644,6 +659,9 @@ cvarTable_t		cvarTable[] = {
 	{ &cg_obituaryLocation,	"cg_obituaryLocation",	"0",	CVAR_ARCHIVE },
 	{ &cg_obituaryFilter,	"cg_obituaryFilter",	"0",	CVAR_ARCHIVE },
 	{ &cg_uiStyle, "cg_uiStyle", "1", CVAR_ARCHIVE },
+    { &cg_hudScaleMode, "cg_hudScaleMode", "1", CVAR_ARCHIVE },
+    { &cg_hudScale, "cg_hudScale", "100", CVAR_ARCHIVE },
+    { &cg_hudFontScale, "cg_hudFontScale", "100", CVAR_ARCHIVE },
     { nullptr, "cg_hudProfile", "", CVAR_ARCHIVE },
 	{ &cg_limboLayout, "cg_limboLayout", "1", CVAR_ARCHIVE },
 	{ &cg_althud,			"cg_althud",			"Xmod_jay1",	CVAR_ARCHIVE },
@@ -816,6 +834,46 @@ void CG_RegisterCvars( void ) {
 	cvarsLoaded = qtrue;
 }
 
+// ET 2.60b refuses even cached font lookups once all ten slots are used.
+// The menus need eight slots. Each of our two bitmap HUD fonts uses a
+// single atlas, so only its shader needs to go through the renderer.
+static bool CG_LoadHudBitmap(const char *atlas, int pointSize, fontInfo_t &out) {
+    static_assert(sizeof(glyphInfo_t) == 80 && sizeof(fontInfo_t) == 20548, "ET bitmap font layout");
+    const unsigned short endian = 1;
+    if (*reinterpret_cast<const unsigned char *>(&endian) != 1) return false;
+
+    char path[MAX_QPATH];
+    Com_sprintf(path, sizeof(path), "%s_%d.dat", atlas, pointSize);
+    fileHandle_t file = 0;
+    const int length = trap_FS_FOpenFile(path, &file, FS_READ);
+    if (!file) return false;
+
+    fontInfo_t font = {};
+    if (length == sizeof(font)) trap_FS_Read(&font, sizeof(font), file);
+    trap_FS_FCloseFile(file);
+    if (length != sizeof(font) || !(font.glyphScale > 0 && font.glyphScale <= 4) ||
+        font.glyphs['A'].xSkip <= 0) return false;
+
+    for (const auto &g : font.glyphs) {
+        if (g.xSkip < 0 || g.xSkip > 256 || g.imageWidth < 0 || g.imageWidth > 256 ||
+            g.imageHeight < 0 || g.imageHeight > 256 ||
+            !(0 <= g.s && g.s <= g.s2 && g.s2 <= 1 && 0 <= g.t && g.t <= g.t2 && g.t2 <= 1))
+            return false;
+    }
+
+    const qhandle_t shader = trap_R_RegisterShaderNoMip(atlas);
+    if (!shader) return false;
+    for (auto &g : font.glyphs) {
+        g.glyph = shader;
+        Q_strncpyz(g.shaderName, atlas, sizeof(g.shaderName));
+    }
+    Q_strncpyz(font.name, path, sizeof(font.name));
+    out = font;
+    return true;
+}
+
+#include "hud_font_atlas.h"
+
 static void CG_RegisterStyleFonts() {
 	const bool modern = cg_uiStyle.integer != 0;
 	const char *heading = modern ? "tce2_ui/BarlowCondensed-SemiBold" : "ariblk";
@@ -827,22 +885,30 @@ static void CG_RegisterStyleFonts() {
 	trap_R_RegisterFont("tce2_ui/BarlowCondensed-SemiBold", 27, &cgs.media.roundStatsFont);
 	trap_R_RegisterFont("tce2_ui/Barlow-SemiBold", 30, &cgs.media.popupFont);
 	trap_R_RegisterFont("courbd", 30, &cgs.media.spectatorFont);
-    // Keep font selection independent of the profile. ET 2.60b uses the
-    // pre-rendered Barlow atlases, ETLegacy can load the same faces from TTF.
-    // Switching back must also replace the last Modern glyphs on 2.60b.
+    // Both ET 2.60b and the Android build of ETLegacy need bitmap fonts.
+    // Switching back must also replace the last Modern glyphs.
     cgs.media.legacyHudFont=cgs.media.limboFont1;
     cgs.media.legacyHudMono=cgs.media.spectatorFont;
+#if defined(__ANDROID__)
+    // The Android renderer is built without FreeType even on ETLegacy.
+    const bool useScalableFonts = false;
+#else
     char version[128]={};
     // Legacy advertises 2.60b via "version" for compatibility.
     trap_Cvar_VariableStringBuffer("etVersion",version,sizeof(version));
-    if(!Q_stricmpn(version,"ET Legacy",9)){
+    const bool useScalableFonts = !Q_stricmpn(version, "ET Legacy", 9);
+#endif
+    if(useScalableFonts){
         if(!modern)trap_R_RegisterFont("xmod_legacy/sans",27,&cgs.media.legacyHudFont);
         trap_R_RegisterFont("xmod_legacy/mono",30,&cgs.media.legacyHudMono);
     }else{
-        // Separate names keep ETLegacy's resolution-dependent TTF rasterizer
-        // independent of the bitmap atlases used by the original renderer.
-        if(!modern)trap_R_RegisterFont("xmod_legacy/sans_et",27,&cgs.media.legacyHudFont);
-        trap_R_RegisterFont("xmod_legacy/mono_et",30,&cgs.media.legacyHudMono);
+        const auto scale=XmodHud::HudScale::ForDisplay(cgs.glconfig.vidHeight,cg_hudScaleMode.integer,
+                                                       cg_hudScale.integer,cg_hudFontScale.integer);
+        CG_ApplyHudFontAtlas(modern,scale.size*scale.font);
+        if (!modern && !CG_LoadHudBitmap("fonts/xmod_legacy/sans_et", 27, cgs.media.legacyHudFont))
+            CG_Printf("[skipnotify]Xmod: using fallback HUD sans font.\n");
+        if (!CG_LoadHudBitmap("fonts/xmod_legacy/mono_et", 30, cgs.media.legacyHudMono))
+            CG_Printf("[skipnotify]Xmod: using fallback HUD mono font.\n");
     }
     if(!cgs.media.legacyHudFont.glyphs['A'].xSkip)trap_R_RegisterFont("ariblk",27,&cgs.media.legacyHudFont);
     if(!cgs.media.legacyHudMono.glyphs['A'].xSkip)cgs.media.legacyHudMono=cgs.media.spectatorFont;
@@ -870,6 +936,7 @@ void CG_UpdateCvars( void ) {
     if (!cvarsLoaded)
         return;
 
+    bool styleChanged=false, scaleChanged=false;
     cvarTable_t* cv = cvarTable;
     for (int i = 0; i < cvarTableSize; i++, cv++) {
         if(cv->vmCvar) {
@@ -885,9 +952,10 @@ void CG_UpdateCvars( void ) {
                 }
 
                 else if (cv->vmCvar == &cg_uiStyle) {
-                    CG_RegisterStyleFonts();
-                    if (cgDC.registerShaderNoMip)
-                        UI_CacheControlShaders(&cgDC, cg_uiStyle.integer != 0);
+                    styleChanged=true;
+                }
+                else if (cv->vmCvar == &cg_hudScaleMode || cv->vmCvar == &cg_hudScale || cv->vmCvar == &cg_hudFontScale) {
+                    scaleChanged=true;
                 }
                 else if(cv->vmCvar == &cg_crosshairColor || cv->vmCvar == &cg_crosshairAlpha) {
                     BG_setCrosshair(cg_crosshairColor.string, cg.xhairColor, cg_crosshairAlpha.value, "cg_crosshairColor");
@@ -928,6 +996,10 @@ void CG_UpdateCvars( void ) {
         }
     }
 
+    // A cfg may change all three values and the UI style in the same frame.
+    if(styleChanged || scaleChanged)CG_RegisterStyleFonts();
+    if(styleChanged && cgDC.registerShaderNoMip)
+        UI_CacheControlShaders(&cgDC, cg_uiStyle.integer != 0);
     XmodHud::UpdateHudSelector();
     XmodHud::SyncVisibility();
     // Send any relevent updates
@@ -3148,7 +3220,16 @@ bool CG_ExecPlayerProfile(const char *stem) {
     return true;
 }
 
+// Full cgame lifecycle only. A fast map_restart still uses parsed assets.
+static void CG_FreeMapStorage() {
+	CG_ClearAnimModels();
+	CG_ClearSoundScripts();
+	CG_ClearVoiceChats();
+	CG_PB_FreePolyBuffers();
+}
+
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qboolean demoPlayback ) {
+	CG_FreeMapStorage();
     extern void CG_ResetDropNotice();
     CG_ResetDropNotice();
     BG_InitWeaponScriptState();
@@ -3176,6 +3257,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	memset( cg_entities, 0, sizeof(cg_entities) );
 
 	cgs.initing = qtrue;
+	soundPool.Init(demoPlayback != qfalse);
 
 	// Initialize NCS offsets to -1 (not set)
 	memset( cgs.ncsStringOffsets, -1, sizeof(cgs.ncsStringOffsets) );
@@ -3274,7 +3356,7 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	cgs.media.charsetPropGlow	= trap_R_RegisterShaderNoMip( "menu/art/font1_prop_glo.tga" );
 	cgs.media.charsetPropB		= trap_R_RegisterShaderNoMip( "menu/art/font2_prop.tga" );
 
-	cgs.media.lagometerShader = trap_R_RegisterShader( "gfx/2d/lagometer" );
+	cgs.media.lagometerShader = trap_R_RegisterShader( "lagometer" );
 	if (!cgs.media.lagometerShader)
 		cgs.media.lagometerShader = cgs.media.whiteShader;
 
@@ -3560,6 +3642,7 @@ void CG_Shutdown( void ) {
         trap_Cvar_Set("rate", cg_savedRate.string);
         trap_Cvar_Set("cg_savedRate", "");
     }
+    CG_FreeMapStorage();
 }
 
 qboolean CG_CheckExecKey( int key ) {

@@ -526,7 +526,7 @@ bool ExportLegacy(const char *name,std::string &error,int version){
             const Placement a=ProfilePlacement(p,i);
             Rect r=a.offset;
             if(a.parent>=0&&(!LegacyName(a.parent)||a.stacked)){
-                if(!ResolvedRect(i,r)){error="Unresolved anchor";return false;}
+                if(!ProfileRect(i,r)){error="Unresolved anchor";return false;}
                 x["anchor"]=0;x["parent"]["anchor"]=0;x["parent"]["component"]=Json::Value();
             }else{
                 x["anchor"]=int(a.self);x["parent"]["anchor"]=int(a.target);
@@ -554,7 +554,7 @@ bool ExportLegacy(const char *name,std::string &error,int version){
             x["barStyle"]=v.barExtras|(flags&127)|((flags&256)>>1)|(v.circular?8192:0);
             if(v.circular||v.placement.legacyFrame){
                 Rect frame=LegacyFrameSize(v);
-                if(!v.positioned&&!ResolvedRect(i,frame))InitialRect(i,frame);
+                if(!v.positioned&&!ProfileRect(i,frame))InitialRect(i,frame);
                 x["circleDensityPoint"]=LegacyCircleDensity(frame,v.arc[3],v.arc[0]);x["circleStartAngle"]=v.arc[1];
                 x["circleEndAngle"]=v.arc[2];x["circleThickness"]=v.arc[3];
             }

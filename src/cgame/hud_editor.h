@@ -2,6 +2,9 @@
 #include "hud_runtime.h"
 namespace XmodHud {
 bool EditorShows(int index);bool EditorActive();bool EditorSamples();bool IsSamplePass();
+bool CompactSample(const char *id);
+void EditorBeginFrame();
+bool EditorConsolePaused();
 Rect EditorCanvas();
 void EditorImportVisibility();
 void EditorToggle();

@@ -1,6 +1,7 @@
 // cg_scoreboard -- draw the scoreboard on top of the game screen
 
-#include <bgame/impl.h> 
+#include <bgame/impl.h>
+#include "hud_runtime.h"
 
 // Ping thresholds for color coding
 #define PING_THRESHOLD_GOOD		100		// 0-99: Green
@@ -374,7 +375,8 @@ static void drawRoster(float x, float top, float width, float bottom, float fade
 	const int totalRows = teamRows + (specs + 1) / 2;
 	const float header = rosterTeamHeight + rosterHeadingHeight + 2.f;
 	const float available = bottom - top - header - (specs ? gap : 0.f);
-	const float pitch = totalRows ? min(18.f, available / totalRows) : 18.f;
+	const float preferred = 18.f * XmodHud::DisplayScale().size;
+    const float pitch = totalRows ? min(preferred, available / totalRows) : preferred;
 	const float spectatorY = top + header + teamRows * pitch + gap;
 
 	for (int side = 0; side < 2; ++side) {

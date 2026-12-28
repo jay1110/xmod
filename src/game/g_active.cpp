@@ -1482,7 +1482,11 @@ void ClientThink_real( gentity_t *ent, bool skipServerTime ) {
 		ucmd->serverTime = ((ucmd->serverTime + pmove_msec.integer-1) / pmove_msec.integer) * pmove_msec.integer;
 	}
 
-	if( client->wantsscore ) {
+	// Keep the request and map deadline pending through a stall. Build each
+	// multi-command response once, with current values, when input resumes.
+	const bool bot = (ent->r.svFlags & SVF_BOT) != 0;
+	const auto &flow = level.statusFlow[ent - g_entities];
+	if( client->wantsscore && (bot || flow.ready(level.time, ClientStatusFlow::Score)) ) {
 		G_SendScore( ent );
 		client->wantsscore = qfalse;
 	}
@@ -1501,7 +1505,8 @@ void ClientThink_real( gentity_t *ent, bool skipServerTime ) {
 		return;
 	}
 	
-	if( !(ent->r.svFlags & SVF_BOT) && level.time - client->pers.lastCCPulseTime > 2000 ) {
+	if( !bot && level.time - client->pers.lastCCPulseTime > 2000 &&
+	    flow.ready(level.time, ClientStatusFlow::Map) ) {
 		G_SendMapEntityInfo( ent );
 		client->pers.lastCCPulseTime = level.time;
 	}

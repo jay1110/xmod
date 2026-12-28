@@ -1003,15 +1003,36 @@ void TeamplayInfoMessage(team_t team) {
     std::string &tail = tails[team == TEAM_ALLIES];
     std::string rest;
     for (size_t i = 1; i < packets.size(); ++i) rest += packets[i].members;
-    if (packets[0].members == first && tail == rest) return;
-    Q_strncpyz(first, packets[0].members.c_str(), sizeof(level.tinfoAxis));
-    tail.swap(rest);
+    const bool changed = packets[0].members != first || tail != rest;
+    if (changed) {
+        Q_strncpyz(first, packets[0].members.c_str(), sizeof(level.tinfoAxis));
+        tail.swap(rest);
+    }
 
+    const unsigned bit = team == TEAM_AXIS ? 1u : 2u;
     for (int i = 0; i < level.numConnectedClients; ++i) {
         const int num = level.sortedClients[i];
         const gentity_t &player = g_entities[num];
         if (!player.inuse || !player.client || player.client->pers.connected != CON_CONNECTED) continue;
+        auto &flow = level.statusFlow[num];
+        if (!changed && !(flow.pendingTeams & bit)) continue;
         const bool sameTeam = player.client->sess.sessionTeam == team;
+        // Never queue a history of obsolete positions while the engine is
+        // catching up. Keep only a dirty bit, never half a split roster.
+        if (!(player.r.svFlags & SVF_BOT) && !flow.ready(level.time, ClientStatusFlow::Teams)) {
+            flow.pendingTeams |= bit;
+            if (changed && g_developer.integer) {
+                for (const Packet &packet : packets)
+                    flow.skippedTeamBytes += unsigned((sameTeam ? packet.members : packet.plain).size());
+            }
+            continue;
+        }
+        if (flow.skippedTeamBytes) {
+            G_DPrintf("Xmod status: client %d resumed, coalesced %u tinfo payload bytes\n",
+                      num, flow.skippedTeamBytes);
+            flow.skippedTeamBytes = 0;
+        }
+        flow.pendingTeams &= ~bit;
         for (const Packet &packet : packets)
             trap_SendServerCommand(num, (sameTeam ? packet.members : packet.plain).c_str());
     }

@@ -8,6 +8,14 @@ enum class Layer { World, Hud, Overlay };
 enum class Kind { Text, Bar, Icon, Feed, Panel };
 enum class WidthMode { Fixed, Content };
 struct Rect { float x, y, w, h; };
+// User scale is applied after resolving the original 480-high profile.
+// Never write display-space measurements into a saved profile.
+struct HudScale {
+    float size, font;
+    static HudScale ForDisplay(int height, int mode, int percent, int fontPercent);
+    Rect Project(Rect rect, float width) const;
+    Rect Unproject(Rect rect, float width) const;
+};
 struct Viewport {
     float width, scaleX, scaleY;
     static Viewport FromPixels(int width, int height);
@@ -35,6 +43,8 @@ struct Placement {
     bool NormalizedX() const { return referenceWidth>0 || legacyFrame; }
     bool HasFrame() const { return legacyFrame || widthMode==WidthMode::Fixed; }
 };
+// Use a stable size for the projection pivot while preserving the live anchor.
+Rect ContentReference(Rect content, Anchor anchor, float width, float height);
 Placement ScreenPlacement(Rect rect, float screenWidth);
 void AnchorPlacement(Placement &p, Rect rect, Rect parent, float screenWidth,
                      bool automatic, bool parentVisible=true);

@@ -83,7 +83,7 @@ static float TextWidthFloat( const char *text, float scale, int limit, fontInfo_
 	int count, len;
 	glyphInfo_t *glyph;
 	const char *s = text;
-	float out, useScale = scale * font->glyphScale;
+	float out, useScale = scale * font->glyphScale * XmodHud::TextFactor();
 	
 	out = 0;
 	if( text ) {
@@ -125,7 +125,7 @@ int CG_Text_Height_Ext( const char *text, float scale, int limit, fontInfo_t* fo
 	float useScale;
 	const char *s = text;
 
-	useScale = scale * font->glyphScale;
+	useScale = scale * font->glyphScale * XmodHud::TextFactor();
 	max = 0;
 	if (text) {
 		len = strlen(text);
@@ -178,7 +178,10 @@ void CG_Text_Paint_Centred_Ext( float x, float y, float scalex, float scaley, ve
 }
 
 void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t color, const char *text, float adjust, int limit, int style, fontInfo_t* font ) {
-	XmodHud::PaintScope textPass(XmodHud::PaintRole::Text,scalex*font->glyphScale,scaley*font->glyphScale);
+	const float textFactor=XmodHud::TextFactor();
+    scalex*=textFactor;
+    scaley*=textFactor;
+    XmodHud::PaintScope textPass(XmodHud::PaintRole::Text,scalex*font->glyphScale,scaley*font->glyphScale);
 	int len, count;
 	vec4_t newColor;
 	glyphInfo_t *glyph;
@@ -208,6 +211,12 @@ void CG_Text_Paint_Ext( float x, float y, float scalex, float scaley, vec4_t col
 				s += 2;
 				continue;
 			} else {
+                // Spaces have an advance but no ink. Both the foreground and
+                // its shadow used to consume an editor picture command.
+                if(*s==' ' && XmodHud::EditorActive()){
+                    x += glyph->xSkip * scalex + adjust;
+                    ++s; ++count; continue;
+                }
 				float yadj = scaley * glyph->top;
 				if (style == ITEM_TEXTSTYLE_SHADOWED || style == ITEM_TEXTSTYLE_SHADOWEDMORE) {
 					XmodHud::PaintScope shadowPass(XmodHud::PaintRole::Shadow);
@@ -876,6 +885,19 @@ static bool LegacyMeter() {
     return index>=0 && XmodHud::ActiveProfile().items[index].placement.legacyFrame;
 }
 
+// Reserve the width of the changing digits without modifying the value
+// or applying the reservation to unrelated text such as warmup titles.
+static float MeterWidth(const char *id,const char *label,float scale,fontInfo_t *font){
+    const float actual=TextWidthFloat(label,scale,0,font);
+    if(!cg_hudScaleMode.integer)return actual;
+    const char *reserve=nullptr;
+    if(!strcmp(id,"fps"))reserve=strstr(label,"FPS")?"888 FPS":"888";
+    if(!strcmp(id,"ping"))reserve=strstr(label,"Ping")?"Ping 888":strstr(label,"ms")?"888 ms":"888";
+    if(!strcmp(id,"timer") && strchr(label,':'))reserve="88:88";
+    if(!strcmp(id,"clock"))reserve=strlen(label)>5?"88:88:88":"88:88";
+    if(!reserve)return actual;
+    return max(actual,TextWidthFloat(reserve,scale,0,font));
+}
 static bool DrawLegacyMeter(const char *id,const char *first,const char *second=nullptr) {
     XmodHud::Rect frame;
     if(!LegacyMeter()||!XmodHud::BeginComponentFrame(id,frame))return false;
@@ -888,8 +910,8 @@ static bool DrawLegacyMeter(const char *id,const char *first,const char *second=
     const char *lines[]={first,second};
     const int count=second?2:1;
     float scale=.19f*p.scale;
-    const float maxWidth=max(CG_Text_Width_Ext(first,scale,0,font),
-                             second?CG_Text_Width_Ext(second,scale,0,font):0);
+    const float maxWidth=max(MeterWidth(id,first,scale,font),
+                             second?MeterWidth(id,second,scale,font):0.f);
     const float height=max(1,CG_Text_Height_Ext("Ag",scale,0,font));
     const float fullHeight=height+(count-1)*(height+2.f*p.scale);
     // Keep a narrow user frame or an unusually long value inside the box.
@@ -914,7 +936,7 @@ static float CG_DrawFPS(float y) {
     const bool suffix=(WidgetStyle("fps",1)&1)!=0;
     const char* text = hudFpsValue < 0 ? (suffix?"-- FPS":"--") : va(suffix?"%i FPS":"%i", hudFpsValue);
     if(DrawLegacyMeter("fps",hudFpsValue<0?"estimating":text))return y+16;
-    const int width = CG_Text_Width_Ext(text, .19f, 0, &cgs.media.roundStatsFont);
+    const int width = int(MeterWidth("fps",text,.19f,&cgs.media.roundStatsFont));
     vec4_t background, border;
     vec4_t color = { .625f, .625f, .6f, 1.f };
     CG_GetHudBackgroundColor(background);
@@ -952,7 +974,7 @@ static float CG_DrawPing( float y ) {
     const int style=WidgetStyle("ping",LegacyMeter()?1:-1);
     s = va(style<0?"%i ms":style&1?"Ping %i":"%i", shownPing);
     if(DrawLegacyMeter("ping",s))return y+16;
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
+	w = int(MeterWidth("ping",s,.19f,&cgs.media.roundStatsFont));
 
 	const XmodHud::Rect box = XmodHud::MeasureComponent("ping", {UPPERRIGHT_X - w - 2, y, float(w + 5), 14.f});
 	CG_FillRect(box.x, box.y, box.w, box.h, timerBackground);
@@ -1066,7 +1088,7 @@ static float CG_DrawClock( float y ) {
     }
     strftime(s,sizeof(s),format,timestamp_s);
 
-	w = CG_Text_Width_Ext( s, 0.19f, 0, &cgs.media.roundStatsFont );
+	w = int(MeterWidth("clock",s,.19f,&cgs.media.roundStatsFont));
 
 	CG_FillRect( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, timerBackground );
 	CG_DrawRect_FixedBorder( UPPERRIGHT_X - w - 2, y, w + 5, 12 + 2, 1, timerBorder );
@@ -1186,7 +1208,7 @@ static float CG_DrawTimer(float y) {
     if(legacy&&DrawLegacyMeter("timer",line,showRound?round:nullptr))return y+(showRound?28:16);
     const int w1=CG_Text_Width_Ext(line,.19f,0,&cgs.media.roundStatsFont);
     const int w2=showRound?CG_Text_Width_Ext(round,.19f,0,&cgs.media.roundStatsFont):0;
-    const int width=max(w1,w2),height=showRound?26:14;
+    const int width=max(int(MeterWidth("timer",line,.19f,&cgs.media.roundStatsFont)),w2),height=showRound?26:14;
     CG_FillRect(UPPERRIGHT_X-width-2,y,width+5,height,background);
     CG_DrawRect_FixedBorder(UPPERRIGHT_X-width-2,y,width+5,height,1,border);
     CG_Text_Paint_Ext(UPPERRIGHT_X-w1,y+11,.19f,.19f,color,line,0,0,0,&cgs.media.roundStatsFont);
@@ -1237,7 +1259,7 @@ void XmodHud::DrawStatsGrid(float right,float top,const int *values) {
     auto advance=[&](const char *str){
         int units=0;
         for(;*str;++str)units+=statsAdvances[s.font][*str-32];
-        return floorf(units*scale*48.f/(s.font?30.f:27.f)+.0001f);
+        return floorf(units*scale*TextFactor()*48.f/(s.font?30.f:27.f)+.0001f);
     };
     float labels[5]={}, numbers[5]={}, left[5]={};
     char text[5][16];
@@ -1256,7 +1278,7 @@ void XmodHud::DrawStatsGrid(float right,float top,const int *values) {
     }
     width=max(width,(float)s.minimum);
     const int rows=(count+cols-1)/cols;
-    const float line=ceilf(9.f*s.size/100.f), pitch=line+s.spacing;
+    const float line=ceilf(9.f*s.size*TextFactor()/100.f), pitch=line+s.spacing;
     float height=2.f*s.padding+rows*pitch-s.spacing;
     Rect r=MeasureComponent("round_stats",{right-width,top,width,height});
     vec4_t bg,edge,value={.20f,.62f,.82f,1.f};
@@ -1301,7 +1323,7 @@ static float CG_DrawRoundStats(float y) {
         XmodHud::DrawStatsGrid(UPPERRIGHT_X+3.f,y,values);
         return y;
     }
-    const float scale = .17f, pitch = 9.f, padding = 3.f;
+    const float scale = .17f, pitch = 9.f*XmodHud::TextFactor(), padding = 3.f;
     float lineWidth = 0.f;
     for (int i = 0; i < 5; ++i) {
         const float rowWidth = CG_Text_Width_Ext(labels[i], scale, 0, &cgs.media.roundStatsFont) + 1.f +
@@ -1309,7 +1331,7 @@ static float CG_DrawRoundStats(float y) {
         lineWidth = max(lineWidth, rowWidth);
     }
     const float width = ceilf(lineWidth) + 2.f * padding;
-    const float height = RIGHT_STATS_HEIGHT;
+    const float height = 4.f + 5.f*pitch;
     const rectDef_t graph = CG_RightLagometerRect();
     y = max(332.f, rightHudBottom + 2.f);
     if (cg_lagometer.integer && !cgs.localServer) y = max(y, graph.y + graph.h + 4.f);
@@ -1322,7 +1344,7 @@ static float CG_DrawRoundStats(float y) {
     CG_FillRect(x, y, width, height, background);
     CG_DrawRect_FixedBorder(x, y, width, height, 1, border);
     for (int i = 0; i < 5; ++i) {
-        const float baseline = y + 9.f + i * pitch;
+        const float baseline = y + (i+1)*pitch;
         CG_Text_Paint_Ext(x + padding, baseline, scale, scale, colorWhite, labels[i], 0, 0,
                           ITEM_TEXTSTYLE_NORMAL, &cgs.media.roundStatsFont);
         const float valueX = x + padding + CG_Text_Width_Ext(labels[i], scale, 0, &cgs.media.roundStatsFont) + 1.f;
@@ -1450,6 +1472,7 @@ static bool ChatWordFits(const char *space, float width, float scale, const font
 template<typename Line>
 static int WrapHudText(const char *text,float width,float scale,const fontInfo_t *font,
                        Line *lines,int capacity,bool chat) {
+    scale*=XmodHud::TextFactor();
     int count=0;
     char color=0;
     while (*text && count<capacity) {
@@ -1495,7 +1518,8 @@ static void ClearCompetitorMap(XmodHud::Rect &frame){
     if(!hud.items[compass].visible||!XmodHud::ResolvedRect(compass,map)||
        !XmodHud::ResolvedRect(XmodHud::ActiveComponent(),box))return;
     if(box.y>=map.y+map.h||box.y+box.h<=map.y)return;
-    const float left=map.x-box.x-1.f,right=left+map.w+2.f;
+    const float units=frame.w/max(1.f,box.w);
+    const float left=(map.x-box.x)*units-1.f,right=left+map.w*units+2.f;
     if(left>0 && left<frame.w)frame.w=left;
     else if(right>0 && right<frame.w){frame.x+=right;frame.w-=right;}
 }
@@ -1514,7 +1538,7 @@ static const char *PreviewChat(int row,bool framed=false){
         "Medic needed at the bridge!"
     };
     const unsigned index=(row+(unsigned(cg.time)/1500)*2)&3;
-    return framed?wrapped[index]:lines[index];
+    return framed && !XmodHud::CompactSample("chat")?wrapped[index]:lines[index];
 }
 
 // Messages are visited newest first. For bottom-up drawing the last
@@ -1698,16 +1722,20 @@ static void CG_DrawNotify( void ) {
 	}
 	if (duration <= 0.f) return;
 
+    // The usual bottom edge (42) only fits three 12-unit lines. Keep
+    // short notices where they are and allow the full queue to grow down.
+    const int bottom = max(NOTIFYLOC_Y, 2 + (cgs.notifyPos - cgs.notifyLastPos) * TINYCHAR_HEIGHT);
 	for (int i = cgs.notifyLastPos; i < cgs.notifyPos; ++i) {
+        const int top = bottom - (cgs.notifyPos - i) * TINYCHAR_HEIGHT;
 		const int slot = i % NOTIFY_HEIGHT;
 		const float remaining = 1.f - (cg.time - cgs.notifyMsgTimes[slot]) / duration;
 		vec4_t color = { 1.f, 1.f, 1.f, Com_Clamp(0.f, 1.f, remaining * 2.f) };
         if (cg_uiStyle.integer)
-            CG_DrawHudText(NOTIFYLOC_X+TINYCHAR_WIDTH, NOTIFYLOC_Y-(cgs.notifyPos-i)*TINYCHAR_HEIGHT,
+            CG_DrawHudText(NOTIFYLOC_X+TINYCHAR_WIDTH, top,
                            cgs.notifyMsgs[slot], .18f, color, qfalse, false,
                            maxCharsBeforeOverlay > 0 ? maxCharsBeforeOverlay : 80, 0, qfalse);
         else
-		CG_DrawStringExt(NOTIFYLOC_X + TINYCHAR_WIDTH, NOTIFYLOC_Y - (cgs.notifyPos - i) * TINYCHAR_HEIGHT,
+		CG_DrawStringExt(NOTIFYLOC_X + TINYCHAR_WIDTH, top,
 		                 cgs.notifyMsgs[slot], color, qfalse, qfalse, TINYCHAR_WIDTH, TINYCHAR_HEIGHT,
 		                 maxCharsBeforeOverlay > 0 ? maxCharsBeforeOverlay : 80);
 	}
@@ -1838,8 +1866,9 @@ static void CG_DrawDisconnect( void ) {
             // The warning stays at screen centre even if the icon is moved.
             const float scale=.35f*XmodHud::ActiveProfile().items[active].scale;
             auto *font=&cgs.media.legacyHudMono;
-            const float left=(Ccg_WideX(SCREEN_WIDTH)-CG_Text_Width_Ext(s,scale,0,font))*.5f;
-            CG_Text_Paint_Ext(left-position.x,100-position.y,scale,scale,colorWhite,s,0,0,0,font);
+            const float unit=frame.w/max(1.f,position.w);
+            const float left=(Ccg_WideX(SCREEN_WIDTH)*.5f-position.x)*unit-CG_Text_Width_Ext(s,scale,0,font)*.5f;
+            CG_Text_Paint_Ext(left,(100-position.y)*unit,scale,scale,colorWhite,s,0,0,0,font);
         }
         if(!((cg.time>>9)&1)){
             trap_R_SetColor(NULL);
@@ -2529,9 +2558,12 @@ rectDef_t CG_ArtilleryHintBounds(bool legacyFrame) {
     }
 
     auto *font = legacyFrame ? &cgs.media.legacyHudMono : &cgs.media.popupFont;
-    const float sx = CG_HudTextScaleX(artilleryScale);
-    float x = mid - CG_Text_Width_Ext(artilleryText, sx, 0, font) * .5f;
-    const float baseline = artilleryBottom + 2.f + CG_Text_Height_Ext("Hg", artilleryScale, 0, font);
+    const float factor = XmodHud::DisplayScale().font;
+    const float sx = CG_HudTextScaleX(artilleryScale) * factor;
+    // The editor can request these bounds outside the active component.
+    const float textUnit = 1.f / XmodHud::TextFactor();
+    float x = mid - CG_Text_Width_Ext(artilleryText, sx * textUnit, 0, font) * .5f;
+    const float baseline = artilleryBottom + 2.f + CG_Text_Height_Ext("Hg", artilleryScale * factor * textUnit, 0, font);
     float left = mid - artilleryIcon * .5f, right = left + artilleryIcon;
     float bottom = artilleryBottom;
     for (const char *s = artilleryText; *s; ++s) {
@@ -2539,7 +2571,7 @@ rectDef_t CG_ArtilleryHintBounds(bool legacyFrame) {
         const float gx = x + g.pitch * sx * font->glyphScale;
         left = min(left, gx);
         right = max(right, gx + g.imageWidth * sx * font->glyphScale + 1.f);
-        bottom = max(bottom, baseline + (g.imageHeight - g.top) * artilleryScale * font->glyphScale + 1.f);
+        bottom = max(bottom, baseline + (g.imageHeight - g.top) * artilleryScale * factor * font->glyphScale + 1.f);
         x += g.xSkip * sx * font->glyphScale;
     }
     // Include the shadow without letting asymmetric glyphs shift the icon.
@@ -6836,9 +6868,9 @@ static bool DrawCasterTeam(const char *id,int team,XmodHud::Properties &p,bool s
             const int compass=XmodHud::FindComponent("compass");
             if(XmodHud::ResolvedRect(compass,map) && XmodHud::ActiveProfile().items[compass].visible &&
                XmodHud::ResolvedRect(XmodHud::ActiveComponent(),titleBox) &&
-               map.x>titleBox.x && map.y<titleBox.y+r.h && map.y+map.h>titleBox.y){
+               map.x>titleBox.x && map.y<titleBox.y+titleBox.h && map.y+map.h>titleBox.y){
                 const float textWidth=CG_Text_Width_Ext(label,.30f*p.scale,0,&cgs.media.legacyHudMono);
-                const float available=map.x-titleBox.x-3.f;
+                const float available=(map.x-titleBox.x)*r.w/max(1.f,titleBox.w)-3.f;
                 if((r.w+textWidth)*.5f>available)r.w=max(1.f,available);
             }
         }
@@ -6860,7 +6892,8 @@ static bool DrawCasterTeam(const char *id,int team,XmodHud::Properties &p,bool s
     const float x=right?0:sw,hpX=right?body:0;
     const int edge=max(1,min(2,int(min(sw,half)*.15f)));
     clientInfo_t example={};
-    for(int row=0;row<limit;++row){
+    const int shown=sample&&XmodHud::CompactSample(id)?1:limit;
+    for(int row=0;row<shown;++row){
         const int j=sample?-1:CG_CasterPlayer(team,row);
         if(!sample&&j<0)break;
         if(sample)CasterExample(example,team,row);
@@ -8013,7 +8046,8 @@ bool CG_DrawHudEventSample(const char *id) {
     if(!id || !XmodHud::IsSamplePass())return false;
     if(!strcmp(id,"artillery_hint")){CG_DrawArtilleryHint();return true;}
     if(!strcmp(id,"banner")){
-        DrawBanner("Welcome to Enemy Territory! Join your squad and prepare to escort the tank.",colorWhite);
+        DrawBanner(XmodHud::CompactSample(id)?"Welcome to ET!":
+                   "Welcome to Enemy Territory! Join your squad and prepare to escort the tank.",colorWhite);
         return true;
     }
     if(!cg.snap)return false;
@@ -8106,8 +8140,9 @@ bool CG_DrawHudEventSample(const char *id) {
                 const char *s=va("[Sample] %s",CG_TranslateString("Connection Interrupted"));
                 const float scale=.35f*p.scale;
                 auto *font=&cgs.media.legacyHudMono;
-                const float left=(Ccg_WideX(SCREEN_WIDTH)-CG_Text_Width_Ext(s,scale,0,font))*.5f;
-                CG_Text_Paint_Ext(left-position.x,100-position.y,scale,scale,colorWhite,s,0,0,0,font);
+                const float unit=frame.w/max(1.f,position.w);
+                const float left=(Ccg_WideX(SCREEN_WIDTH)*.5f-position.x)*unit-CG_Text_Width_Ext(s,scale,0,font)*.5f;
+                CG_Text_Paint_Ext(left,(100-position.y)*unit,scale,scale,colorWhite,s,0,0,0,font);
             }
         }
         return true;

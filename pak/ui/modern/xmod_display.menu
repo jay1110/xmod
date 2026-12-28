@@ -47,24 +47,22 @@ menuDef {
 
 
 	// HUD Options
-	SUBWINDOW( LEFT_X, 174, (SUBWINDOW_WIDTH), 116, "HUD" )
+	SUBWINDOW( LEFT_X, 174, (SUBWINDOW_WIDTH), 136, "HUD" )
 	MULTI(  LEFT_X+2, 190, (SUBWINDOW_WIDTH)-4, 10, "^7HUD preset:",           .2, 8, "cg_althud",              cvarStrList { "Classic"; "0"; "Xmod"; "1"; "ETmain"; "Xmod_ETmain"; "Alternate 1"; "Xmod_Alt1"; "Alternate 2"; "Xmod_Alt2"; "Alternate 3"; "Xmod_Alt3"; "Competitor"; "Xmod_Competitor"; "Shoutcaster"; "Xmod_Shoutcaster"; "Xmod Jay1"; "Xmod_jay1"; "Apex"; "Xmod_Apex"; "Relay"; "Xmod_Relay" }, "Select a base HUD. Use the HUD editor for custom profiles." )
-	MULTI(  LEFT_X+2, 202, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Location:",    .2, 8, "cg_obituaryLocation",    cvarFloatList { "Left Side" 0 "Chat Area" 1 "Console" 2 "Attacker First" 3 "Victim First" 4 }, "The area of the screen you want obituaries to be displayed." )
-	MULTI(  LEFT_X+2, 214, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Filter:",      .2, 8, "cg_obituaryFilter",      cvarFloatList { "Show all" 0 "Relevant" 1 "Show None" 2 }, "Choose which obituaries you want to see." )
-	MULTI(  LEFT_X+2, 226, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Background Color:", .2, 8, "cg_hudBackgroundColor",  cvarStrList { "Default"; ".06 .09 .12 .88"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Background Color" )
-	MULTI(  LEFT_X+2, 238, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Border Color:",     .2, 8, "cg_hudBorderColor",      cvarStrList { "Default"; ".62 .51 .32 .7"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Border Color" )
-	SLIDER( LEFT_X+2, 250, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Alpha:",            .2, 8, "cg_hudAlpha" .8 0 1, "Transparency of HUD" )
-	SLIDER( LEFT_X+2, 262, (SUBWINDOW_WIDTH)-4, 10, "^7Compass Zoom:",         .2, 8, "cg_mapZoom" 1.2 1 7.43, "Set the amount of zoom for the compass." )
+#include "ui/xmod_hudscale.h"
+	MULTI(  LEFT_X+2, 238, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Location:",    .2, 8, "cg_obituaryLocation",    cvarFloatList { "Left Side" 0 "Chat Area" 1 "Console" 2 "Attacker First" 3 "Victim First" 4 }, "The area of the screen you want obituaries to be displayed." )
+	MULTI(  LEFT_X+2, 250, (SUBWINDOW_WIDTH)-4, 10, "^7Obituary Filter:",      .2, 8, "cg_obituaryFilter",      cvarFloatList { "Show all" 0 "Relevant" 1 "Show None" 2 }, "Choose which obituaries you want to see." )
+	MULTI(  LEFT_X+2, 262, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Background Color:", .2, 8, "cg_hudBackgroundColor",  cvarStrList { "Default"; ".06 .09 .12 .88"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Background Color" )
+	MULTI(  LEFT_X+2, 274, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Border Color:",     .2, 8, "cg_hudBorderColor",      cvarStrList { "Default"; ".62 .51 .32 .7"; "White"; "1 1 1 .8"; "Yellow"; "1 1 0 .8"; "Red"; "1 0 0 .8"; "Green"; "0 1 0 .8"; "Blue"; "0 0 1 .8"; "Black"; "0 0 0 .8" }, "HUD Border Color" )
+	SLIDER( LEFT_X+2, 286, (SUBWINDOW_WIDTH)-4, 10, "^7HUD Alpha:",            .2, 8, "cg_hudAlpha" .8 0 1, "Transparency of HUD" )
+	SLIDER( LEFT_X+2, 298, (SUBWINDOW_WIDTH)-4, 10, "^7Compass Zoom:",         .2, 8, "cg_mapZoom" 1.2 1 7.43, "Set the amount of zoom for the compass." )
 
 	// Crosshair & Names
-	SUBWINDOW( LEFT_X, 294, (SUBWINDOW_WIDTH), 80, "CROSSHAIR & NAMES" )
-	LABEL( LEFT_X+10, 308, (SUBWINDOW_WIDTH)-4, 10, "^7Crosshair Name Drawing", .20, ITEM_ALIGN_LEFT, 8, 8 )
-	//CHECKBOXACTIONBITFLAG( LEFT_X+140, 308, 60, 10, "Enable", .2, 10, 8, "cg_drawCrosshairNames", 1, togglecvarbit cg_drawCrosshairNames 1, "Enable Name Drawing" )
-	//CHECKBOXACTIONBITFLAG( LEFT_X+210, 320, 60, 10, "Ranks", .2, 10, 8, "cg_drawCrosshairNames", 2, togglecvarbit cg_drawCrosshairNames 2, "Draw Player Ranks" )
-	YESNO(  LEFT_X+2, 324, (SUBWINDOW_WIDTH)-4, 10, "^7Wounded Player Names:",  .2, 8, "cg_woundedNames",        "Draw names above players waiting for revives" )
-	YESNO(  LEFT_X+2, 336, (SUBWINDOW_WIDTH)-4, 10, "^7Descriptive Text:",      .2, 8, "cg_descriptiveText",     "Show Spectator Info" )
-	YESNO(  LEFT_X+2, 348, (SUBWINDOW_WIDTH)-4, 10, "^7Spectator Names:",      .2, 8, "cg_drawSpectatorNames",      "Show player names while spectating, when permitted by the server" )
-	YESNO(  LEFT_X+2, 360, (SUBWINDOW_WIDTH)-4, 10, "^7Kill Notification:",      .2, 8, "cg_drawKillNotifications",     "Show kill notification" )
+	SUBWINDOW( LEFT_X, 312, (SUBWINDOW_WIDTH), 62, "CROSSHAIR & NAMES" )
+	YESNO(  LEFT_X+2, 326, (SUBWINDOW_WIDTH)-4, 10, "^7Wounded Player Names:",  .2, 8, "cg_woundedNames",        "Draw names above players waiting for revives" )
+	YESNO(  LEFT_X+2, 338, (SUBWINDOW_WIDTH)-4, 10, "^7Descriptive Text:",      .2, 8, "cg_descriptiveText",     "Show Spectator Info" )
+	YESNO(  LEFT_X+2, 350, (SUBWINDOW_WIDTH)-4, 10, "^7Spectator Names:",      .2, 8, "cg_drawSpectatorNames",      "Show player names while spectating, when permitted by the server" )
+	YESNO(  LEFT_X+2, 362, (SUBWINDOW_WIDTH)-4, 10, "^7Kill Notification:",      .2, 8, "cg_drawKillNotifications",     "Show kill notification" )
 	// RECHTE SPALTE //
 
 	// Utilities

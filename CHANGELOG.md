@@ -2,9 +2,10 @@
 
 ## English
 
-Updated: 2026-12-26 · Unreleased
+Updated: 2026-12-28 · Unreleased
 
 - **Fixed:**
+  - Coalesce team, command map and scoreboard updates after server stalls to prevent message overflows.
   - `/rules` prints all rules in the console with their original colors and numbering. One oversized rule no longer hides the rest.
   - Route banner messages to the banner widget in every HUD. Let each popup feed choose AUTO or 1–20 messages, fit its height and preview the same limit. `cg_numPopups 0` hides all four feeds.
   - Send player names on confirmation or focus change. Escape cancels. Blank spaces or color codes alone show as `UnnamedPlayer`. Empty names still trigger a kick.
@@ -12,7 +13,10 @@ Updated: 2026-12-26 · Unreleased
   - Stop repeated spectator resets when holding jump with either mouse button. Jump returns to free flight once.
   - Confirm admin actions in chat and show the current state of `!noreload`, `!nocharge` and `!instaspawn`.
   - Keep HUD anchors and the artillery hint stable across aspect ratios. Match editor previews to gameplay.
-  - Fix GCC and Clang builds and refresh the server configuration template.
+  - Load bitmap HUD and console fonts on Android. Restore objective and command map icons, load the stock lagometer shader and fix a demo shader warning.
+  - Fix missing world textures and opaque foliage on the 32-bit Android emulator with an optional GLES 1.1 shader pack for the six stock maps.
+  - Generate an optional Android startup pack for the ETLegacy console and crosshairs S and T before Xmod loads.
+  - Fix GCC and Clang builds, including Android client builds without precompiled headers. Link the C++ runtime statically for ARMv7 Android modules. Refresh the server configuration template.
   - Prevent RGB axes at the map origin and prioritize burning debris and dynamic lights under heavy load.
   - Reduce glare where multiple `g_glow` player lights overlap.
   - Keep map models such as truck wheels visible during heavy gunfire. Handle static models with zero spawn flags and partially visible bounds.
@@ -28,13 +32,15 @@ Updated: 2026-12-26 · Unreleased
   - Restore the magazine gauge icon and preview enabled HUD elements between events.
   - Allow hovering enabled HUD elements between events. Match Legacy fireteam details and independent popup filters.
   - Align HUD previews, cursor hints, XP notices and circular gauges with Legacy 2.86.2. Split long team updates at player boundaries.
-  - Restore Barlow in Modern and use Legacy fonts in Classic on ETLegacy and ET 2.60b.
+  - Restore Barlow in Modern and Legacy fonts in Classic. Keep ESC menu fonts consistent when switching styles on ET 2.60b.
   - Align Legacy HUD gauges, compass, player status, messages and spectator panels with 2.86.2.
   - Fix inverted compass markings on ET 2.60b and missing revive and disguise icons.
   - Respect inherited HUD settings, colour formats and popup timing on import.
   - Keep Legacy HUD chat and killfeed text stable, size the lagometer readout correctly and limit the center icons to personal events.
   - Align the HUD editor preview, hit areas and preset parent labels with Legacy 2.86.2.
-  - Reduce panel rendering work to keep editor controls visible on ET 2.60b.
+  - Keep all five notification lines on screen and separate the Relay stats panel from ping and clock.
+  - Keep the HUD editor controls visible with samples on ET 2.60b. Combine redundant color changes and trim preview effects under load.
+  - Hide the HUD editor while the ET 2.60b console is open to keep text readable and preserve unsaved edits.
   - Keep child HUDs usable after renaming or deleting a parent. Cancel incomplete holds and confirm deletion.
   - Hide vehicle and objective markers outside the circular compass.
   - Track the 3D portrait and missile camera for HUD selection and draw editor controls above the camera.
@@ -73,7 +79,7 @@ Updated: 2026-12-26 · Unreleased
   - Bound NCS marker and client ACK retries, ignore stale resync requests, and reject oversized or malformed resource values before transmission.
   - Restore acknowledged map data batches to prevent command overflow. Keep console-only notices and referee confirmation off the HUD.
   - Synchronize the `s_muted` console value with actual mute status in ET Legacy 2.83.2, 2.86.0 and 2.86.2.
-  - Prevent Windows ET Legacy map loading hangs with old sound pools below 64 MiB. The UI selects 128 MiB unless a larger usable pool is pending.
+  - Refresh the ET Legacy SDL2 sound cache after a clock wrap. Warn about small pools without changing `com_soundMegs`.
   - Apply ET Legacy visibility box limits to startup commands and live server changes.
   - Load optional UI bot definitions from g_botsFile on startup and ui_load. Show the count in ui_report.
   - Honor ui_ffa_timelimit when hosting Deathmatch. Explicit host times take priority over map scripts.
@@ -261,6 +267,7 @@ Updated: 2026-12-26 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Allocate animation, sound, voice chat and effect buffers on demand so the client DLL needs less contiguous memory on 32-bit systems.
   - Use Apex1 and Relay1_Fit for the locked Apex and Relay HUD presets.
   - Prioritize players and vehicles. Reduce cosmetic effects and repeated wall impacts under load.
   - Refine HUD resizing, grid controls, ammo warnings, rank labels, circular bars and reinforcement timers.
@@ -301,8 +308,10 @@ Updated: 2026-12-26 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Choose original, automatic or custom HUD size and font scale in Display or HUD Editor > Tools. Highlight overlaps and keep message feeds anchored as text lengths change.
+  - Adaptive HUD scaling for Classic and Modern preserves saved profile coordinates. ET 2.60b uses higher-resolution Barlow glyphs on larger displays.
   - Announce the end of kill and death sprees in chat from their first active tier. Show consecutive deaths as negative streaks in the HUD and !stats.
-  - Add optional diagnostics for entities, fire effects, lights and invalid models with `cg_debugRenderBudget` and `g_debugEntityBudget` (both off by default).
+  - Diagnose entities, fire effects, lights and invalid models with `cg_debugRenderBudget` and `g_debugEntityBudget`. Use `cg_debug2DBudget` for 2D command sizes. All default to off.
   - Add the per-weapon setting `explodeOnImpact` (0 by default, 1 for contact detonation).
   - Add eleven protected HUD presets including the new default Xmod_jay1, Apex and Relay. Support automatic cloning, caster selection and `/editcomponent`.
   - Animate HUD samples with N and let each of the four popup feeds use custom weapon messages.
@@ -383,9 +392,10 @@ Updated: 2026-12-26 · Unreleased
 
 ## Deutsch
 
-Stand: 26.12.2026 · Noch nicht veröffentlicht
+Stand: 28.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Nach Serverhängern werden Team-, Commandmap- und Scoreboard-Updates zusammengefasst, um Nachrichtenüberläufe zu vermeiden.
   - `/rules` zeigt alle Regeln mit den ursprünglichen Farben und Nummern in der Konsole. Eine zu lange Regel blendet die übrigen nicht mehr aus.
   - Banner erscheinen in jedem HUD im Bannerfeld. Jeder Popup-Kanal unterstützt AUTO oder 1–20 Meldungen, eine passende Feldhöhe und dieselbe Grenze in der Vorschau. `cg_numPopups 0` blendet alle vier Kanäle aus.
   - Spielernamen erst beim Bestätigen oder Feldwechsel senden. Esc bricht ab. Nur Leerzeichen oder Farbcodes ergeben `UnnamedPlayer`. Ein leerer Name führt weiterhin zum Kick.
@@ -393,7 +403,10 @@ Stand: 26.12.2026 · Noch nicht veröffentlicht
   - Die Leertaste wechselt auch bei gedrückter Maustaste nur einmal in den Freiflug. Die Flut von Konsolenmeldungen entfällt.
   - Adminaktionen im Chat bestätigen und den aktuellen Status von `!noreload`, `!nocharge` und `!instaspawn` anzeigen.
   - HUD-Anker und Artilleriehinweis bleiben bei Formatwechseln stabil. Die Editorvorschau entspricht der Spielanzeige.
-  - GCC- und Clang-Builds repariert und die Serverkonfigurationsvorlage aktualisiert.
+  - Android lädt Bitmap-Schriften für HUD und Konsole. Ziel- und Commandmap-Symbole wiederhergestellt, den Standardshader für das Lagometer geladen und eine Demo-Shaderwarnung behoben.
+  - Ein optionales GLES-1.1-Shaderpaket für die sechs Standardkarten behebt fehlende Welttexturen und undurchsichtige Pflanzen im 32-Bit-Android-Emulator.
+  - Optionales Android-Startpaket für die ETLegacy-Konsole und die Fadenkreuze S und T vor dem Laden von Xmod erzeugt.
+  - GCC- und Clang-Builds einschließlich Android-Clients ohne vorkompilierte Header repariert. Android-Module für ARMv7 binden die C++-Laufzeit statisch ein. Serverkonfigurationsvorlage aktualisiert.
   - RGB-Achsen am Kartenursprung verhindert und brennende Trümmer und dynamische Lichter bei hoher Last priorisiert.
   - Überstrahlung durch überlappende Spielerlichter bei `g_glow` reduziert.
   - Kartenmodelle wie LKW-Räder bleiben bei starkem Beschuss sichtbar. Statische Modelle mit Spawnflags 0 und teilweise sichtbaren Grenzen berücksichtigt.
@@ -409,13 +422,15 @@ Stand: 26.12.2026 · Noch nicht veröffentlicht
   - Magazinsymbol korrigiert und aktive HUD-Elemente auch zwischen Ereignissen in der Vorschau angezeigt.
   - Aktive HUD-Elemente auch zwischen Ereignissen per Maus erfassen. Fireteam-Details und getrennte Popup-Filter an Legacy angepasst.
   - HUD-Vorschau, Aktionshinweise, XP-Meldungen und Rundanzeigen an Legacy 2.86.2 angepasst. Lange Teamupdates zwischen Spielereinträgen aufgeteilt.
-  - Barlow in Modern wiederhergestellt und Legacy-Schriften in Classic für ETLegacy und ET 2.60b ergänzt.
+  - Barlow in Modern und Legacy-Schriften in Classic wiederhergestellt. Das ESC-Menü behält beim Stilwechsel in ET 2.60b die richtigen Schriften.
   - Gespiegelte Kompassmarkierungen in ET 2.60b und fehlende Symbole für Wiederbelebung und Tarnung korrigiert.
   - Balken, Kompass, Spielerstatus, Meldungen und Zuschaueranzeigen der Legacy-HUDs an 2.86.2 angepasst.
   - Vererbte HUD-Einstellungen, Farbformate und Popup-Zeiten beim Import berücksichtigt.
   - Schriftgröße von Chat und Killfeed in Legacy-HUDs stabilisiert, Lagometerzahl korrigiert und Symbole in der Mitte auf eigene Ereignisse begrenzt.
   - Editorvorschau, Trefferflächen und Anzeige der Elternprofile an Legacy 2.86.2 angepasst.
-  - Zeichenaufwand für das Editor-Panel reduziert, damit unter ET 2.60b alle Bedienelemente sichtbar bleiben.
+  - Alle fünf Hinweiszeilen im Bild halten und die Relay-Statistik von Ping und Uhr trennen.
+  - Im HUD-Editor von ET 2.60b bleiben die Bedienelemente bei aktiven Beispielen sichtbar. Überflüssige Farbwechsel entfallen, Vorschau-Effekte werden bei hoher Last reduziert.
+  - HUD-Editor bei offener ET-2.60b-Konsole ausblenden, damit der Text lesbar bleibt. Ungespeicherte Änderungen bleiben erhalten.
   - Untergeordnete HUDs bleiben nach Umbenennen oder Löschen des Elternprofils nutzbar. Kurzes Drücken bricht ab, Löschen erfordert Bestätigung.
   - Fahrzeug- und Zielmarker außerhalb des runden Kompasses ausgeblendet.
   - 3D-Porträt und Raketenkamera für die HUD-Auswahl erfasst und Editor über der Kamera eingeblendet.
@@ -454,7 +469,7 @@ Stand: 26.12.2026 · Noch nicht veröffentlicht
   - NCS-Marker und Client-BestÃ¤tigungen begrenzt wiederholen, veraltete Synchronisierungsanfragen ignorieren und Ã¼bergroÃŸe oder ungÃ¼ltige Ressourcenwerte vor der Ãœbertragung abweisen.
   - Kartendaten wieder blockweise mit BestÃ¤tigung senden, um BefehlsÃ¼berlÃ¤ufe zu vermeiden. Konsolenhinweise und Referee-BestÃ¤tigung aus dem HUD nehmen.
   - Konsolenwert `s_muted` mit dem tatsÃ¤chlichen Stummschaltstatus in ET Legacy 2.83.2, 2.86.0 und 2.86.2 abgeglichen.
-  - LadehÃ¤nger unter Windows mit ET Legacy bei weniger als 64 MiB Soundspeicher behoben. Die UI wÃ¤hlt 128 MiB oder Ã¼bernimmt einen bereits vorgemerkten ausreichenden Wert.
+  - Nach einem Zeitüberlauf den SDL2-Soundcache in ET Legacy erneuern. Bei kleinem Puffer warnen und `com_soundMegs` unverändert lassen.
   - ET-Legacy-Grenzwerte der Sichtbarkeitsbox auch bei Startbefehlen und im laufenden Spiel einhalten.
   - Optionale Bot-EintrÃ¤ge aus g_botsFile beim Start und bei ui_load laden. ui_report zeigt die Anzahl.
   - Beim Hosten von Deathmatch ui_ffa_timelimit berÃ¼cksichtigen. AusdrÃ¼ckliche Zeitvorgaben haben Vorrang vor Kartenskripten.
@@ -642,6 +657,7 @@ Stand: 26.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Animationen, Sounds, Sprachchats und Effekte belegen erst bei Bedarf Speicher. Die Client-DLL benötigt so auf 32-Bit-Systemen weniger zusammenhängenden Speicher.
   - Die gesperrten HUD-Vorlagen Apex und Relay verwenden jetzt Apex1 und Relay1_Fit.
   - Spieler und Fahrzeuge priorisiert. Unter Last weniger Ziereffekte und wiederholte Einschlageffekte an Wänden.
   - Größenänderung, Raster, Munitionswarnungen, Rangnamen, Kreisbalken und Verstärkungstimer im HUD verfeinert.
@@ -682,8 +698,10 @@ Stand: 26.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - Originale, automatische oder eigene HUD-Größe und Schrift unter Display oder HUD-Editor > Tools wählen. Überschneidungen markieren und Meldungen bei wechselnder Textlänge am Anker halten.
+  - Adaptive HUD-Skalierung für Classic und Modern. Gespeicherte Profilkoordinaten bleiben erhalten. ET 2.60b nutzt bei höheren Auflösungen feinere Barlow-Schrift.
   - Ende von Kill- und Todesserien ab der ersten aktiven Stufe im Chat melden. Aufeinanderfolgende Tode im HUD und in !stats negativ anzeigen.
-  - Optionale Diagnose für Entitäten, Feuereffekte, Lichter und ungültige Modelle mit `cg_debugRenderBudget` und `g_debugEntityBudget` ergänzt (beide standardmäßig aus).
+  - Diagnose für Entitäten, Feuereffekte, Lichter und ungültige Modelle mit `cg_debugRenderBudget` und `g_debugEntityBudget`. `cg_debug2DBudget` zeigt den Platzbedarf der 2D-Befehle. Alle sind standardmäßig aus.
   - Kontaktzündung pro Waffe mit `explodeOnImpact` einstellbar (0 als Standard, 1 aktiviert).
   - Elf geschützte HUD-Vorlagen mit neuem Standard Xmod_jay1, Apex und Relay ergänzt. Automatisches Klonen, Shoutcaster-Auswahl und `/editcomponent` unterstützt.
   - Animierte HUD-Beispiele mit N und eigene Waffenmeldungen pro Popup-Kanal ergänzt.

@@ -7555,40 +7555,19 @@ void UI_ImportFavorites() {
 	Com_Printf("Favorites: %d added, %d already listed, %d skipped.\n", added, duplicates, skipped);
 }
 
-// Older ET profiles may provide only 24 MiB. The six stock maps use nearly
-// 63 MiB in ET Legacy. Recover before loading the map, never restart
-// sound synchronously while the engine is inside this UI module.
+// The pool size belongs to the player. Leave both the current and any
+// pending value alone, even for old profiles with very small sound pools.
 static void UI_CheckSoundPool(qboolean inGameLoad)
 {
-#if defined(_WIN32)
-    if (trap_Cvar_VariableValue("//trap_GetValue") <= 0 ||
+    if (inGameLoad || trap_Cvar_VariableValue("//trap_GetValue") <= 0 ||
         !trap_Cvar_VariableValue("s_initsound"))
         return;
 
-    int current = (int)trap_Cvar_VariableValue("com_soundMegs");
-    if (current <= 0)
-        return;
-
-    char next[32] = {};
-    trap_Cvar_LatchedVariableStringBuffer("com_soundMegs", next, sizeof(next));
-    int pending = atoi(next);
-    bool restarting = trap_Cvar_VariableValue("ui_xmodSoundRestart") != 0;
-    if (current >= 64) {
-        // A late +set may have queued the obsolete value again.
-        if (pending > 0 && pending < 64)
-            trap_Cvar_SetValue("com_soundMegs", current);
-        if (restarting)
-            trap_Cvar_Set("ui_xmodSoundRestart", "0");
-        return;
-    }
-    if (inGameLoad || restarting)
-        return;
-    if (pending < 64)
-        trap_Cvar_Set("com_soundMegs", "128");
-    trap_Print("Xmod: restarting sound before map load to replace an undersized sound pool.\n");
-    trap_Cvar_Set("ui_xmodSoundRestart", "1");
-    trap_Cmd_ExecuteText(EXEC_INSERT, "snd_restart\n");
-#endif
+    char backend[32] = {};
+    trap_Cvar_VariableStringBuffer("s_backend", backend, sizeof(backend));
+    const int current = (int)trap_Cvar_VariableValue("com_soundMegs");
+    if (!Q_stricmp(backend, "SDL2") && current > 0 && current < 64)
+        trap_Print("^3Xmod: small sound pool (under 64 MiB). Sound-heavy maps may not load.\n");
 }
 
 /*
@@ -8723,6 +8702,10 @@ cvarTable_t		cvarTable[] = {
 	// cgame mappings
 	{ NULL, "cl_language", "0", CVAR_ARCHIVE },
 	{ &ui_style, "cg_uiStyle", "1", CVAR_ARCHIVE },
+	// Xmod Display is also available before cgame starts.
+	{ NULL, "cg_hudScaleMode", "1", CVAR_ARCHIVE },
+	{ NULL, "cg_hudScale", "100", CVAR_ARCHIVE },
+	{ NULL, "cg_hudFontScale", "100", CVAR_ARCHIVE },
 	{ &ui_blackout, "ui_blackout", "0", CVAR_ROM },
 	{ &cg_crosshairAlpha, "cg_crosshairAlpha", "1.0", CVAR_ARCHIVE },
 	{ &cg_crosshairAlphaAlt, "cg_crosshairAlphaAlt", "1.0", CVAR_ARCHIVE },

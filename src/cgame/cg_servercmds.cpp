@@ -3,6 +3,7 @@
 // be a valid snapshot this frame
 
 #include <bgame/impl.h>
+#include "cg_map_pool.h"
 #include <cgame/client_command_transport.h>
 #include <bgame/ncs_transport.h>
 #include <cgame/jxac/jxac_client.h>
@@ -1345,7 +1346,7 @@ typedef struct headModelVoiceChat_s
 	int voiceChatNum;
 } headModelVoiceChat_t;
 
-voiceChatList_t voiceChatLists[MAX_VOICEFILES];
+static CGameMapPool<voiceChatList_t, MAX_VOICEFILES> voiceChatLists;
 headModelVoiceChat_t headModelVoiceChat[MAX_HEADMODELS];
 
 /*
@@ -1475,17 +1476,21 @@ int CG_ParseVoiceChats( const char *filename, voiceChatList_t *voiceChatList, in
 CG_LoadVoiceChats
 =================
 */
+void CG_ClearVoiceChats() {
+	voiceChatLists.clear();
+}
+
 void CG_LoadVoiceChats( void ) {
-	int size;
-
-	size = trap_MemoryRemaining();
-	voiceChatLists[0].numVoiceChats = 0;
-	voiceChatLists[1].numVoiceChats = 0;
-
-	CG_ParseVoiceChats( "scripts/wm_axis_chat.voice", &voiceChatLists[0], MAX_VOICECHATS );
-	CG_ParseVoiceChats( "scripts/wm_allies_chat.voice", &voiceChatLists[1], MAX_VOICECHATS );
-
-	CG_Printf("voice chat memory size = %d\n", size - trap_MemoryRemaining());
+	static const char *const files[] = { "scripts/wm_axis_chat.voice", "scripts/wm_allies_chat.voice" };
+	CG_ClearVoiceChats();
+	for (const char *file : files) {
+		voiceChatList_t *list = voiceChatLists.append();
+		if (!list) {
+			CG_Error("Cannot allocate voice chat list for %s\n", file);
+			return;
+		}
+		CG_ParseVoiceChats(file, list, MAX_VOICECHATS);
+	}
 }
 
 /*
@@ -1523,7 +1528,7 @@ int CG_HeadModelVoiceChats( char *filename ) {
 		return -1;
 	}
 
-	for ( i = 0; i < MAX_VOICEFILES; i++ ) {
+	for ( i = 0; i < voiceChatLists.size(); i++ ) {
 		if ( !Q_stricmp(token, voiceChatLists[i].name) ) {
 			return i;
 		}
@@ -1561,11 +1566,8 @@ CG_VoiceChatListForClient
 =================
 */
 voiceChatList_t *CG_VoiceChatListForClient( int clientNum ) {
-	if ( cgs.clientinfo[ clientNum ].team == TEAM_AXIS ) {
-		return &voiceChatLists[0];
-	} else {
-		return &voiceChatLists[1];
-	}
+	const int team = cgs.clientinfo[clientNum].team == TEAM_AXIS ? 0 : 1;
+	return team < voiceChatLists.size() ? &voiceChatLists[team] : nullptr;
 }
 
 #define MAX_VOICECHATBUFFER		32
@@ -1690,7 +1692,7 @@ void CG_VoiceChatLocal( int mode, qboolean voiceOnly, int clientNum, int teamNum
 
 	voiceChatList = CG_VoiceChatListForClient( clientNum );
 
-	if ( CG_GetVoiceChat( voiceChatList, cmd, &snd, &sprite, &chat ) ) {
+	if ( voiceChatList && CG_GetVoiceChat( voiceChatList, cmd, &snd, &sprite, &chat ) ) {
 		//
 		if ( mode == SAY_TEAM || !cg_teamChatsOnly.integer ) {
 			vchat.clientNum = clientNum;

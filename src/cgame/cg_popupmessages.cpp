@@ -630,6 +630,7 @@ PopupMetrics MeasurePopup(const XmodHud::Properties &p) {
 }
 }
 float XmodHud::PopupFrameHeight(const Properties &p,int rows) {
+    // Retain the authored row height in the profile. Font preferences are local.
     return ceilf(MeasurePopup(p).Step()*rows);
 }
 static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
@@ -669,7 +670,7 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
              XmodHud::ActiveProfile().items[index].visible && XmodHud::ResolvedRect(index, hint));
         if (showing && XmodHud::ResolvedRect(XmodHud::ActiveComponent(), feed) &&
             hint.y < feed.y + feed.h && hint.y + hint.h > feed.y) {
-            const float available = hint.x - feed.x - 2.f;
+            const float available = (hint.x - feed.x)*rect.w/max(1.f,feed.w) - 2.f;
             if (available >= 128.f && available < rect.w) rect.w = available;
         }
     }
@@ -689,7 +690,7 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
             if(XmodHud::ResolvedRect(index,anchor) && hud.items[index].visible &&
                XmodHud::ResolvedRect(XmodHud::ActiveComponent(),feed) &&
                anchor.x<feed.x+feed.w && anchor.x+anchor.w>feed.x && anchor.y>feed.y)
-                rect.h=min(rect.h,anchor.y-feed.y-2.f);
+                rect.h=min(rect.h,(anchor.y-feed.y)*rect.h/max(1.f,feed.h)-2.f);
         }
     }
     const auto metrics=MeasurePopup(p);
@@ -742,7 +743,12 @@ static void DrawPopupChannel(const char *id,int channel,bool preview=false) {
                                          item.weapon==WP_M97 ? "was blasted by" : "was killed by",
                                          item.weapon==WP_M97 ? "'s M97" : "'s MP40");
             }
-            Q_strncpyz(item.message,item.weapon==WP_M97?"Alex^7 was blasted by Sam^7's M97":event.text,sizeof(item.message));
+            const char *label=item.weapon==WP_M97?"Alex^7 was blasted by Sam^7's M97":event.text;
+            if(XmodHud::CompactSample(id) && item.type!=PM_DEATH){
+                static const char *const brief[]={"","Built","Start","Ammo","Joined","Online","Sample"};
+                label=brief[&event-examples];
+            }
+            Q_strncpyz(item.message,label,sizeof(item.message));
             visible[total]=&item;
             opacity[total++]=1.f;
         }

@@ -14,6 +14,27 @@ inactive. For example, you can select the fireteam panel before joining a
 fireteam. Press **N** to preview the selection. **L** cycles through outlines
 for enabled components, all components and no outlines.
 
+### Display scaling
+
+Use **Xmod Display** or **HUD Editor → Tools → HUD scaling**. These settings apply
+to every profile, including locked layouts. Changing them does not create a clone.
+
+| Setting | Default | Values |
+| --- | --- | --- |
+| `cg_hudScaleMode` | 1 | 0 original, 1 automatic, 2 custom |
+| `cg_hudScale` | 100 | 60–140 percent in custom mode |
+| `cg_hudFontScale` | 100 | 75–125 percent relative to the HUD |
+
+Automatic sizing uses screen height. It goes from 100% up to 720p through
+95% at 900p, 90% at 1080p and 85% at 1440p to 80% at 2160p and above.
+The crosshair keeps its own size. The editor converts movements back to profile
+coordinates. Press **L** to see overlaps with the selection in orange. Mutually
+exclusive examples can occupy the same space. Press **T** to isolate one.
+When many examples are enabled on ET 2.60b, unselected previews may show
+shorter text and fewer example players to keep the controls visible.
+
+### Components
+
 On Legacy profiles, `cg_fireteamNameMaxChars` limits displayed names (0 uses
 the default) and `cg_fireteamNameAlign 1` aligns them to the right.
 `cg_cursorHintsFade` sets the hint duration in milliseconds (50 by default).
@@ -223,6 +244,27 @@ Bestehende Bindings einschließlich ALT für Statistiken bleiben erhalten.
 
 Classic verwendet Courier, Modern Barlow. `cg_althud` wählt das Basislayout
 unabhängig von `cg_uiStyle`. Die eingebauten Standardlayouts bleiben geschützt.
+
+### Anzeigegröße
+
+Unter **Xmod Display** oder **HUD Editor → Tools → HUD scaling** gelten diese
+Einstellungen für alle Profile. Gesperrte Vorlagen bleiben dabei unverändert.
+
+| Einstellung | Standard | Werte |
+| --- | --- | --- |
+| `cg_hudScaleMode` | 1 | 0 Original, 1 automatisch, 2 manuell |
+| `cg_hudScale` | 100 | 60–140 Prozent im manuellen Modus |
+| `cg_hudFontScale` | 100 | 75–125 Prozent relativ zum HUD |
+
+Die Automatik richtet sich nach der Bildhöhe. Bis 720p gelten 100%, bei
+900p 95%, bei 1080p 90%, bei 1440p 85% und ab 2160p 80%.
+Das Fadenkreuz behält seine eigene Größe. Der Editor rechnet Bewegungen in
+Profilkoordinaten zurück. **L** markiert Überschneidungen mit der Auswahl orange.
+Beispiele für unterschiedliche Spielzustände dürfen denselben Platz nutzen.
+**T** zeigt die Auswahl einzeln an. Bei vielen aktiven Beispielen kürzt ET 2.60b
+einige Vorschautexte und zeigt weniger Beispielspieler in den übrigen Komponenten.
+
+### Komponenten
 
 - Komponenten über Liste oder Vorschau auswählen; die Liste nach ID filtern.
 - Innen ziehen verschiebt, Kanten und Ecken ändern die Größe. Shift erhält die Proportionen. Rechtsklick hebt die Auswahl auf.

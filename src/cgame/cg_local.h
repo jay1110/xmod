@@ -2548,6 +2548,7 @@ extern	vmCvar_t		cg_pmsounds;
 extern	vmCvar_t		cg_obituaryLocation;
 extern	vmCvar_t		cg_obituaryFilter;
 extern vmCvar_t cg_uiStyle;
+extern vmCvar_t cg_hudScaleMode, cg_hudScale, cg_hudFontScale;
 extern vmCvar_t cg_limboLayout;
 extern	vmCvar_t		cg_althud;
 extern	vmCvar_t		cg_drawDisconnectIcon;
@@ -3032,6 +3033,7 @@ int CG_SoundPlaySoundScript( const char *name, vec3_t org, int entnum, qboolean 
 void CG_UpdateBufferedSoundScripts( void );
 // TTimo: prototype must match animScriptData_t::playSound
 void CG_SoundPlayIndexedScript( int index, vec3_t org, int entnum );
+void CG_ClearSoundScripts();
 void CG_SoundInit( void );
 // done.
 void CG_SetViewanglesForSpeakerEditor( void );
@@ -3237,6 +3239,7 @@ void CG_ParseReinforcementTimes(const char *pszReinfSeedString);
 void CG_SetConfigValues( void );
 void CG_ShaderStateChanged(void);
 void CG_ChargeTimesChanged( void );
+void CG_ClearVoiceChats();
 void CG_LoadVoiceChats();				// NERVE - SMF
 void CG_PlayBufferedVoiceChats();		// NERVE - SMF
 void CG_AddToNotify( const char *str );
@@ -3383,6 +3386,7 @@ int			trap_S_GetVoiceAmplitude( int entityNum );
 // repatialize recalculates the volumes of sound as they should be heard by the
 // given entityNum and position
 void		trap_S_Respatialize( int entityNum, const vec3_t origin, vec3_t axis[3], int inwater );
+bool        CG_SoundRestartQueued();
 sfxHandle_t	trap_S_RegisterSound( const char *sample, qboolean compressed );		// returns buzz if not found
 void		trap_S_StartBackgroundTrack( const char *intro, const char *loop, int fadeupTime );	// empty name stops music
 void		trap_S_FadeBackgroundTrack( float targetvol, int time, int num);
@@ -3731,6 +3735,7 @@ void CG_AttachBitsToTank( centity_t* tank, refEntity_t* mg42base, refEntity_t* m
 qboolean CG_RegisterCharacter( const char *characterFile, bg_character_t *character );
 bg_character_t *CG_CharacterForClientinfo( clientInfo_t *ci, centity_t *cent );
 bg_character_t *CG_CharacterForPlayerstate( playerState_t* ps );
+void CG_ClearAnimModels();
 void CG_RegisterPlayerClasses( void );
 
 //
@@ -3738,6 +3743,7 @@ void CG_RegisterPlayerClasses( void );
 //
 
 polyBuffer_t* CG_PB_FindFreePolyBuffer(qhandle_t shader, int numVerts, int numIndicies);
+void CG_PB_FreePolyBuffers();
 void CG_PB_ClearPolyBuffers( void );
 void CG_PB_RenderPolyBuffers( void );
 

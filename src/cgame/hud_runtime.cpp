@@ -20,9 +20,14 @@ static BarSample bar;
 static bool needMeasurements=false;
 static bool initialized=false, replaying=false;
 static Viewport viewport={640,1,1};
+static HudScale displayScale={1,1};
+HudScale DisplayScale(){return displayScale;}
 static Rect bases[2][MaxComponents], sampleBases[2][MaxComponents], displays[MaxComponents];
 static bool known[2][MaxComponents], sampleKnown[2][MaxComponents], liveDisplayed[MaxComponents], displayed[MaxComponents], previousDisplayed[MaxComponents];
 static int activeIndex=-1, commandCount=0;
+// Only scoped HUD content uses the extra type scale. Menus, scoreboard,
+// world labels and the editor's controls have independent layout metrics.
+float TextFactor(){return activeIndex>=0 ? displayScale.font : 1.f;}
 static unsigned revision=1, cachedRevision=0;
 static float cachedWidth=0;
 static Layout positionedModel;
@@ -188,7 +193,12 @@ void RuntimeBeginFrame(int width,int height) {
     if(!initialized) InitializeRuntime();
     static int lastStyle=-1;
     const Viewport next=Viewport::FromPixels(width,height);
-    if(next.width!=viewport.width||lastStyle!=cg_uiStyle.integer){
+    const HudScale scale=HudScale::ForDisplay(height,cg_hudScaleMode.integer,cg_hudScale.integer,cg_hudFontScale.integer);
+    if(next.width!=viewport.width || next.scaleX!=viewport.scaleX || next.scaleY!=viewport.scaleY ||
+       lastStyle!=cg_uiStyle.integer || displayScale.size!=scale.size || displayScale.font!=scale.font){
+        displayScale=scale;
+        ++revision;
+        std::memset(displayed,0,sizeof(displayed));
         std::memset(known,0,sizeof(known));std::memset(sampleKnown,0,sizeof(sampleKnown));
         lastStyle=cg_uiStyle.integer;
     }
@@ -399,12 +409,68 @@ static Rect Target(int id,Rect base) {
     if(!model.Resolve(id,result))return base;
     return result;
 }
-bool ResolvedRect(int i,Rect &r){
+bool ProfileRect(int i,Rect &r){
     size_t count;Components(count);if(i<0||static_cast<size_t>(i)>=count)return false;
     Rect base;if(!BaseRect(i,base)){if(!Editable(i)||!InitialRect(i,base))return false;}
     r=Editable(i)?Target(i,base):base;return true;
 }
-static void DrawQuad(const Quad &q) {
+// Project an entire anchor tree once. Children share the same translation
+// and scale as the root, including inherited gaps and collapsed rows.
+static float ComponentScale(int i){
+    static const int reticle=FindComponent("crosshair");
+    return i==reticle?1.f:displayScale.size;
+}
+static Rect ProjectTarget(int i,Rect r){
+    const float s=ComponentScale(i);
+    if(s==1.f || r.w<=0 || r.h<=0 || !Editable(i))return r;
+    int root=i;
+    while(active.items[root].positioned && active.items[root].placement.parent>=0)
+        root=active.items[root].placement.parent;
+    Rect base=r;
+    if(root!=i && !ProfileRect(root,base))return r;
+    // A longer message may move the measured centre into a different
+    // scaling region. Keep the pivot tied to the saved frame, including
+    // for children attached to content-sized parents.
+    const Properties &p=active.items[root];
+    if(p.positioned && !p.placement.HasFrame()){
+        const Placement a=ProfilePlacement(active,root);
+        base=ContentReference(base,a.self,a.offset.w*p.scale,a.offset.h*p.scale);
+    }else if(!p.positioned){
+        const HudSlot *slot=Slot(root);
+        if(slot && TimedFeed(slot->id) && strcmp(slot->id,"xp_gain")){
+            const bool down=p.newestFirst || (p.style>=0 && (p.style&1024));
+            base=ContentReference(base,down?Anchor::TopLeft:Anchor::BottomLeft,
+                                  slot->rect.w*p.scale,slot->rect.h*p.scale);
+        }
+    }
+    const Rect dest=displayScale.Project(base,viewport.width);
+    Rect out={dest.x+(r.x-base.x)*s,dest.y+(r.y-base.y)*s,r.w*s,r.h*s};
+    // Keep an oversized custom frame on the screen without stretching icons.
+    const float fit=min(1.f,min(viewport.width/out.w,480.f/out.h));
+    out.w*=fit;out.h*=fit;
+    out.x=Com_Clamp(0.f,viewport.width-out.w,out.x);
+    out.y=Com_Clamp(0.f,480.f-out.h,out.y);
+    return out;
+}
+bool ResolvedRect(int i,Rect &r){
+    if(!ProfileRect(i,r))return false;
+    r=ProjectTarget(i,r);
+    return true;
+}
+Rect ToProfileRect(int i,Rect r,int parent){
+    const float s=ComponentScale(i);
+    if(s==1.f)return r;
+    Rect base;
+    if(parent>=0 && ProfileRect(parent,base)){
+        const Rect dest=ProjectTarget(parent,base);
+        return {base.x+(r.x-dest.x)/s,base.y+(r.y-dest.y)/s,r.w/s,r.h/s};
+    }
+    return displayScale.Unproject(r,viewport.width);
+}
+static void DrawQuad(const Quad &q, bool decoration=false) {
+    // Replay the captured role, including synthetic outline/shadow copies.
+    // A black glyph is still text and must never be treated as an effect.
+    PaintScope paint(decoration ? PaintRole::Shadow : q.role);
     trap_R_SetColor(q.color);
     if(q.type==1)trap_R_DrawRotatedPic(q.r.x,q.r.y,q.r.w,q.r.h,q.uv[0],q.uv[1],q.uv[2],q.uv[3],q.shader,q.angle);
     else if(q.type==2)trap_R_DrawStretchPicGradient(q.r.x,q.r.y,q.r.w,q.r.h,q.uv[0],q.uv[1],q.uv[2],q.uv[3],q.shader,q.gradient,q.gradientType);
@@ -867,7 +933,7 @@ static void Flush() {
     const int layout=cg_althud.integer?1:0;
     if(IsSamplePass()){sampleBases[layout][id]=base;sampleKnown[layout][id]=true;}
     else{bases[layout][id]=base;known[layout][id]=true;liveDisplayed[id]=true;}
-    const Properties &p=active.items[id];Rect target=Editable(id)?Target(id,base):base;
+    const Properties &p=active.items[id];Rect target=Editable(id)?ProjectTarget(id,Target(id,base)):base;
     displays[id]=target;displayed[id]=Allowed(p);
     size_t count;const Descriptor *d=Components(count);
     if(EditorActive()){
@@ -905,7 +971,7 @@ static void Flush() {
         const bool textBox=fixed && (d[id].kind==Kind::Text || fitContent);
         // A fixed text frame controls alignment and clipping, not glyph aspect.
         // CENTER2 centers the entire multiline block and retains its row offsets.
-        const float scale=textBox&&!frameLayout?min(fit,p.scale*canvasScale):fit;
+        const float scale=textBox&&!frameLayout?min(fit,p.scale*canvasScale*ComponentScale(id)):fit;
         const float align=p.alignment==1||p.alignment==3?.5f:p.alignment==2?1.f:0.f;
         const float dx=(target.w-base.w*scale)*align;
         const float dy=textBox?(target.h-base.h*scale)*.5f:0;
@@ -995,12 +1061,12 @@ static void Flush() {
                     Quad sh=q;
                     sh.color[0]=sh.color[1]=sh.color[2]=0;
                     sh.r.x+=ox*n;sh.r.y+=oy*n;
-                    DrawQuad(sh);
+                    DrawQuad(sh,true);
                 }
                 DrawQuad(q);
                 if(p.shadow==4||p.shadow==5){
                     q.r.x-=ox;q.r.y-=oy;
-                    DrawQuad(q);
+                    DrawQuad(q,true);
                 }
                 continue;
             }
@@ -1013,13 +1079,13 @@ static void Flush() {
                         sh.r=q.r;
                         sh.r.x+=(n==0?-1:n==1?1:0);
                         sh.r.y+=(n==2?-1:n==3?1:0);
-                        DrawQuad(sh);
+                        DrawQuad(sh,true);
                     }
                 }
                 if(p.shadow==1 || p.shadow==5 || p.shadow==6){
                     const float offset=p.shadow==1?1.f:2.f;
                     sh.r=q.r;sh.r.x+=viewport.scaleX*offset*scale;sh.r.y+=viewport.scaleY*offset*scale;
-                    DrawQuad(sh);
+                    DrawQuad(sh,true);
                 }
             }
             DrawQuad(q);
@@ -1083,9 +1149,9 @@ ComponentScope::ComponentScope(const char *id) {
     activeIndex=FindComponent(id);
 
     hasBounds=hasHint=frameLayout=bar.valid=hasTextBase=inlineColor=false;commandCount=0;
-    buffering=activeIndex>=0 && Editable(activeIndex) && (Modified(active.items[activeIndex]) || EditorActive());
+    buffering=activeIndex>=0 && Editable(activeIndex) && (Modified(active.items[activeIndex]) || EditorActive() || ComponentScale(activeIndex)!=1.f);
 }
-ComponentScope::~ComponentScope(){Flush();activeIndex=previous_;hasBounds=hasHint=frameLayout=bar.valid=hasTextBase=inlineColor=false;commandCount=0;buffering=activeIndex>=0 && (Modified(active.items[activeIndex]) || EditorActive());}
+ComponentScope::~ComponentScope(){Flush();activeIndex=previous_;hasBounds=hasHint=frameLayout=bar.valid=hasTextBase=inlineColor=false;commandCount=0;buffering=activeIndex>=0 && Editable(activeIndex) && (Modified(active.items[activeIndex]) || EditorActive() || ComponentScale(activeIndex)!=1.f);}
 Rect MeasureComponent(const char *id,Rect r){SetCaptureHint(id,r);return RecordDraw(id,r);}
 bool BeginComponentFrame(const char *id,Rect &base){
     const int i=FindComponent(id);

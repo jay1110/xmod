@@ -1,5 +1,6 @@
 #include <bgame/impl.h>
 #include "hud_editor.h"
+#include "hud_render_budget.h"
 #include "hud_editor_model.h"
 #include "hud_profile.h"
 #include <cstring>
@@ -33,11 +34,14 @@ static Widget widgets[160];static int widgetCount=0;
 static vec4_t ink={.88f,.91f,.93f,1},muted={.58f,.64f,.68f,1},accent={.95f,.72f,.24f,1};
 static vec4_t panel={.04f,.06f,.08f,.96f},button={.11f,.16f,.19f,.96f},line={.24f,.31f,.34f,1};
 bool EditorActive(){return opened;}bool EditorSamples(){return opened&&samples;}bool IsSamplePass(){return samplePass;}
+static bool original260b=false,consoleOpen=false;
+static unsigned consoleClosedAt=0,consoleSlideMs=0;
+bool EditorConsolePaused(){return opened&&(consoleOpen||consoleSlideMs!=0);}
 bool EditorShows(int i){return !opened||!solo||selected<0||selected==i;}
 // The Legacy preview is anchored at the top left. Use the same dimensions
 // for the scene, HUD replay, overlays and pointer transforms at every aspect.
 Rect EditorCanvas(){
-    const float fraction=fullPreview?1.f:.78f;
+    const float fraction=(fullPreview||EditorConsolePaused())?1.f:.78f;
     return {0,0,CurrentViewport().width*fraction,480.f*fraction};
 }
 // Sidebar controls are authored on a 204-unit strip. A single conversion for
@@ -46,7 +50,10 @@ static bool panelPass=false;
 // ET 2.60b drops the tail of a busy frame when the renderer command buffer
 // fills. Hundreds of per-letter shadows for panel labels can cost more than
 // the entire live preview. Keep the actual HUD and interactive controls intact.
-static bool compactPanel=false;
+static bool compactPanel=false, denseSamples=false;
+bool CompactSample(const char *id){
+    return samplePass && denseSamples && FindComponent(id)!=selected;
+}
 static float panelLeft=0,panelUnit=1,panelShift=0;
 static Rect ControlRect(Rect r){
     if(panelPass){
@@ -217,6 +224,11 @@ static CanvasPick CanvasHit(float x,float y,const Rect *canvas=nullptr){
     const bool pointer=!canvas||(!modal&&!dragging&&!showHelp&&Inside(*canvas,mouseX,mouseY));
     if(!pointer&&!outlines)return hit;
     const float ratio=canvas?canvas->w/CurrentViewport().width:1.f;
+    // Check enabled frames against the selection, including inactive event
+    // widgets. Overlap can be intentional: flag it, never edit the profile.
+    Rect focus={};
+    const bool check=canvas && outlines && Editable(selected) && ResolvedRect(selected,focus);
+    vec4_t overlap={1.f,.55f,.08f,1.f};
     const int start=Editable(selected)?picker.rank[selected]:0;
     for(int k=0;k<picker.count;++k){
         const int i=picker.order[(start+k)%picker.count];
@@ -226,8 +238,14 @@ static CanvasPick CanvasHit(float x,float y,const Rect *canvas=nullptr){
         if(!ResolvedRect(i,box))continue;
         const bool hover=pointer&&Inside(box,x,y);
         if(canvas&&i!=selected&&(outlines||hover)){
+            const bool touches=check && enabled &&
+                min(box.x+box.w,focus.x+focus.w)-max(box.x,focus.x)>.5f &&
+                min(box.y+box.h,focus.y+focus.h)-max(box.y,focus.y)>.5f;
+            const bool outside=box.x<-.01f || box.y<-.01f ||
+                box.x+box.w>CurrentViewport().width+.01f || box.y+box.h>480.01f;
             CG_DrawRect_FixedBorder(canvas->x+box.x*ratio-1,canvas->y+box.y*ratio-1,
-                                    box.w*ratio+2,box.h*ratio+2,2,enabled?colorMdGreen:colorMdRed);
+                                    box.w*ratio+2,box.h*ratio+2,2,
+                                    !enabled||outside?colorMdRed:touches?overlap:colorMdGreen);
         }
         if(!hover)continue;
         if(hit.id<0){hit.id=i;hit.rect=box;}
@@ -258,18 +276,31 @@ static bool ResizeModifier(){
 #endif
 }
 static Rect SelectionRect(){Rect r;if(ResolvedRect(selected,r)||BaseRect(selected,r))return r;return {};}
+static bool PopupList(const char *id);
 static Properties Positioned(Properties p,Rect r,bool automatic=true){
     const float width=CurrentViewport().width;
     auto &a=p.placement;
     Rect parent={0,0,width,480},visible;
-    if(a.parent>=0 && !ResolvedRect(a.parent,parent))return p;
+    if(a.parent>=0 && !ProfileRect(a.parent,parent))return p;
+    r=ToProfileRect(selected,r,a.parent);
     // Keep an explicitly selected parent/stack. Free dragging snaps the
     // anchor pair to the nearest screen points, never to another component.
     AnchorPlacement(a,r,parent,width,automatic && a.parent<0,
                     a.parent<0 || DisplayRect(a.parent,visible));
+    if(automatic && a.parent<0 && !a.HasFrame()){
+        size_t count;
+        const Descriptor *d=Components(count);
+        if(selected>=0 && size_t(selected)<count && PopupList(d[selected].id)){
+            // New content grows away from the first line. A nearest-centre
+            // self anchor would otherwise move a left-aligned feed on update.
+            const bool down=p.newestFirst || (p.style>=0 && (p.style&1024));
+            a.self=down?Anchor::TopLeft:Anchor::BottomLeft;
+            AnchorPlacement(a,r,parent,width,false);
+        }
+    }
     p.positioned=true;
-    a.offset.w=r.w/p.scale;
-    a.offset.h=r.h/p.scale;
+    a.offset.w=Com_Clamp(a.minWidth,a.maxWidth,r.w/p.scale);
+    a.offset.h=Com_Clamp(a.minHeight,a.maxHeight,r.h/p.scale);
     return p;
 }
 static std::vector<int> selection;
@@ -286,6 +317,33 @@ static void FinishDrag(){
     else if(clickNext>=0)Action(1000+clickNext);
     clickNext=-1;
 }
+// ET 2.60b draws the console last in a shared 256 KiB command buffer.
+// Suspend the editor layers before sizing the scene. Keep the edit session
+// and the samples flag intact, including the suppression of live feeds.
+void EditorBeginFrame(){
+    if(!opened||!original260b)return;
+    if(trap_Key_GetCatcher()&KEYCATCH_CONSOLE){
+        if(!consoleOpen){
+            holdAction=0;
+            clickNext=-1;
+            FinishDrag();
+            consoleOpen=true;
+            consoleSlideMs=0;
+        }
+        return;
+    }
+    if(consoleOpen){
+        // The catcher clears at the start of the half-screen slide.
+        char value[32]={};
+        trap_Cvar_VariableStringBuffer("scr_conspeed",value,sizeof(value));
+        const float speed=static_cast<float>(std::atof(value));
+        consoleSlideMs=static_cast<unsigned>(std::ceil(500.f/(speed>0.f?max(.1f,speed):3.f)));
+        consoleClosedAt=static_cast<unsigned>(trap_Milliseconds());
+        consoleOpen=false;
+    }else if(consoleSlideMs&&static_cast<unsigned>(trap_Milliseconds())-consoleClosedAt>=consoleSlideMs){
+        consoleSlideMs=0;
+    }
+}
 static void FinishClose(bool restore){if(restore){RestoreVisibility();SetActiveProfile(before);}opened=false;holdAction=0;dragging=false;slider=-1;dragReleasePending=false;showHelp=false;focus=-1;modal=0;CG_EventHandling(CGAME_EVENT_NONE,qtrue);trap_Cvar_Set("cl_bypassMouseInput",previousMouseBypass);}
 void EditorClose(bool restore){if(opened)FinishClose(restore);}
 void EditorInterrupted(){if(opened){RestoreVisibility();SetActiveProfile(before);opened=false;holdAction=0;dragging=false;slider=-1;dragReleasePending=false;showHelp=false;focus=-1;modal=0;trap_Cvar_Set("cl_bypassMouseInput",previousMouseBypass);}}
@@ -295,6 +353,11 @@ void EditorToggle() {
     char engine[128];
     trap_Cvar_VariableStringBuffer("etVersion",engine,sizeof(engine));
     compactPanel=Q_stricmpn(engine,"ET Legacy",9)!=0;
+    // Legacy also advertises a 2.60b-compatible "version".
+    if(!engine[0])trap_Cvar_VariableStringBuffer("version",engine,sizeof(engine));
+    original260b=!Q_stricmpn(engine,"ET 2.60b",8)&&(engine[8]==' '||engine[8]=='\0');
+    consoleOpen=false;
+    consoleSlideMs=0;
     trap_Cvar_VariableStringBuffer("cl_bypassMouseInput",previousMouseBypass,sizeof(previousMouseBypass));
     trap_SendConsoleCommand("-attack\n-attack2\n-forward\n-back\n-moveleft\n-moveright\n-moveup\n-movedown\n-left\n-right\n-sprint\n");
     CG_EventHandling(CGAME_EVENT_NONE,qtrue);SyncVisibility(true);SnapshotVisibility();before=ActiveProfile();model.Begin(before);selection.clear();std::memset(locks,0,sizeof(locks));opened=true;solo=false;unsaved=false;samples=false;fullPreview=false;samplePass=false;dragging=false;slider=-1;dragReleasePending=false;showHelp=false;focus=-1;modal=0;
@@ -508,7 +571,7 @@ static void ChangePopup(Properties p){
     auto &a=p.placement;
     const int rows=PopupRows(p.rows,cg_numPopups.integer);
     if(rows && p.positioned && a.HasFrame() && !Locked(selected)){
-        const Rect old=SelectionRect();
+        const Rect old=ToProfileRect(selected,SelectionRect(),a.parent);
         const float h=PopupFrameHeight(p,rows);
         a.offset.h=Com_Clamp(a.minHeight,a.maxHeight,h/p.scale);
         const float fitted=Com_Clamp(a.minHeight,a.maxHeight,a.offset.h*p.scale);
@@ -539,6 +602,7 @@ static void Arrange(int action){
     for(int i:ids)if(!Editable(i)||Locked(i)||!ResolvedRect(i,box[i])){Note("Missing or locked position.");return;}
     Profile next=model.Current();
     const Rect first=box[ids.front()];
+    const Rect rawFirst=ToProfileRect(ids.front(),first,-1);
     if(action==409){
         for(size_t j=1;j<ids.size();++j)
             for(size_t k=j;k&&box[ids[k]].y<box[ids[k-1]].y;--k)std::swap(ids[k],ids[k-1]);
@@ -554,6 +618,12 @@ static void Arrange(int action){
         if(action==406)r.x=first.x+first.w-r.w;
         if(action==407)r.y=first.y;
         if(action==408)r.y=first.y+first.h-r.h;
+        // Detach into unscaled space. New children inherit the root's
+        // transform rather than computing a second independent anchor.
+        if(action==402 && previous>=0){
+            const float scale=first.w/rawFirst.w;
+            r={rawFirst.x+(r.x-first.x)/scale,rawFirst.y+(r.y-first.y)/scale,r.w/scale,r.h/scale};
+        }else r=ToProfileRect(i,r,-1);
         auto &v=next.items[i];auto &a=v.placement;
         const auto mode=a.widthMode;
         const bool legacy=a.legacyFrame;
@@ -567,7 +637,7 @@ static void Arrange(int action){
             a.parent=previous;a.stacked=previous>=0;a.gap=2;
         }else if(action==402&&previous>=0){
             a.self=a.target=Anchor::TopLeft;a.parent=ids.front();
-            a.offset.x=(r.x-first.x)*640.f/CurrentViewport().width;a.offset.y=r.y-first.y;
+            a.offset.x=(r.x-rawFirst.x)*640.f/CurrentViewport().width;a.offset.y=r.y-rawFirst.y;
         }
         previous=i;
     }
@@ -681,6 +751,28 @@ static void Action(int id) {
         Change(p);return;
     }
     if(id==26){tab=6;return;}
+    // These are display preferences, including on read-only presets. They
+    // must not clone the active HUD or become part of its undo history.
+    if(id>=420 && id<=426){
+        if(focus>=0 && !CommitInput())return;
+        if(id==420){tab=8;return;}
+        if(id==421)trap_Cvar_Set("cg_hudScaleMode",va("%d",(cg_hudScaleMode.integer+1)%3));
+        if(id==422||id==423){
+            const int percent=int(DisplayScale().size*100.f+.5f)+(id==422?-5:5);
+            trap_Cvar_Set("cg_hudScale",va("%d",max(60,min(140,percent))));
+            trap_Cvar_Set("cg_hudScaleMode","2");
+        }
+        if(id==424||id==425){
+            const int percent=int(DisplayScale().font*100.f+.5f)+(id==424?-5:5);
+            trap_Cvar_Set("cg_hudFontScale",va("%d",max(75,min(125,percent))));
+        }
+        if(id==426){
+            trap_Cvar_Set("cg_hudScaleMode","1");
+            trap_Cvar_Set("cg_hudScale","100");
+            trap_Cvar_Set("cg_hudFontScale","100");
+        }
+        return;
+    }
     if(id>=400&&id<=415){DesignTool(id);return;}
     if(Editable(selected)&&Locked(selected)&&(id==15||(id>=100&&id<=105)||(id>=111&&id<=115))){Note("Position locked.");return;}
     if(id>=360&&id<=365&&selected==FindComponent("compass")){
@@ -856,7 +948,6 @@ static void Action(int id) {
             r.w=ring||!vertical?length:thickness;r.h=ring||vertical?length:thickness;
             r.x=max(0.f,min(r.x,CurrentViewport().width-r.w));r.y=max(0.f,min(r.y,480.f-r.h));
             p=Positioned(p,r);p.placement.widthMode=WidthMode::Fixed;
-            p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;
         }
         if(id==332)g.segments=g.segments%32+1;
         if(id==333)g.gap=(g.gap+1)%9;
@@ -898,7 +989,7 @@ static void Action(int id) {
     case 110:p.visible=!p.visible;break;
     case 111:{const bool fixed=p.placement.widthMode==WidthMode::Content;p=Positioned(p,r);
         p.placement.widthMode=fixed?WidthMode::Fixed:WidthMode::Content;
-        if(fixed){p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;}break;}
+        break;}
     case 112:case 113:{
         if(!p.positioned)p=Positioned(p,r);
         else p.placement=ProfilePlacement(model.Current(),selected);
@@ -922,7 +1013,6 @@ static void Action(int id) {
             float side=max(36.f,min(120.f,max(r.w,r.h)));
             r.w=r.h=side;
             p=Positioned(p,r);p.placement.widthMode=WidthMode::Fixed;
-            p.placement.offset.w=p.placement.offset.h=side/p.scale;
         }
         break;
     case 129:p.secondaryTint=!p.secondaryTint;break;
@@ -932,7 +1022,8 @@ static void Action(int id) {
     Change(p);
 }
 void EditorDrawBackground() {
-    if(!opened)return;Rect c=EditorCanvas();vec4_t bg={.015f,.025f,.035f,.12f};CG_FillRect(c.x,c.y,c.w,c.h,bg);
+    if(!opened||EditorConsolePaused())return;
+    Rect c=EditorCanvas();vec4_t bg={.015f,.025f,.035f,.12f};CG_FillRect(c.x,c.y,c.w,c.h,bg);
 }
 static const char *SampleText(const char *id) {
     const auto is=[id](const char *name){return !strcmp(id,name);};
@@ -995,7 +1086,7 @@ static void DrawSamplePanel(const char *id,const Rect &r){
         CG_DrawRect_FixedBorder(r.x,r.y,r.w,r.h,1,border);
         if(r.w<=2 || r.h<=2)return;
         const int phase=cg.time/50;
-        const int bars=min(64,max(1,int(r.w-2)));
+        const int bars=min(CompactSample(id)?16:64,max(1,int(r.w-2)));
         for(int n=0;n<bars;++n){
             const float dx=(r.w-2)/bars;
             const float d=sinf((n+phase)*.31f)*r.h*.1f;
@@ -1052,23 +1143,47 @@ static void DrawSamplePanel(const char *id,const Rect &r){
 // and queue. A hidden widget is previewed only when selected explicitly.
 static void DrawSamples() {
     if(!samples)return;size_t count;const Descriptor *d=Components(count);samplePass=true;
+    // With nearly the entire registry in view ET 2.60b cannot submit six
+    // players on both example teams plus all messages. Prefer short examples
+    // to dropping a widget. The selected sample and the live HUD stay full.
+    int visible=0;
+    if(compactPanel && !fullPreview)
+        for(size_t i=0;i<count;++i)
+            if(Editable(int(i)) && EditorShows(int(i)) && ActiveProfile().items[i].visible)++visible;
+    denseSamples=visible>=56;
     // The camera is an opaque scene. Draw it before overlapping preview text.
     const int camera=FindComponent("missile_camera");
+    BeginEditorSample(camera);
     const bool cameraPreview=camera>=0&&EditorShows(camera)&&!LiveComponent(camera)&&
         (ActiveProfile().items[camera].visible||(camera==selected&&selection.size()<=1))&&
         CG_DrawHudEventSample("missile_camera");
+    // Finish both 3D scenes before collecting the 2D layers. Otherwise
+    // rendering the portrait splits the budget before the panel is known.
+    const int head=FindComponent("hud_head");
+    if(head>=0&&Editable(head)&&EditorShows(head)&&cg.snap){
+        const auto &p=ActiveProfile().items[head];
+        Rect r;
+        if((p.visible?!LiveComponent(head):(head==selected&&selection.size()<=1))&&ResolveSceneRect(head,r,4.f)){
+            BeginEditorSample(head);
+            const auto &ci=cgs.clientinfo[cg.snap->ps.clientNum];
+            rectDef_t box={r.x,r.y,r.w,r.h};
+            auto *character=ci.character&&ci.character->hudhead?ci.character:BG_GetCharacter(TEAM_ALLIES,PC_MEDIC);
+            if(character&&character->hudhead)CG_DrawPlayerHead(&box,character,character,180,0,qtrue,HD_IDLE4,0,ci.rank,qfalse);
+        }
+    }
     // Mutually exclusive states often share a position. Paint the focused
-    // sample last without reordering the profile or its hit-test list.
+    // 2D sample last without reordering the profile or its hit-test list.
     const bool focus=selected>=0&&size_t(selected)<count;
     for(size_t n=0;n<count+size_t(focus);++n) {
         if(focus&&n==size_t(selected))continue;
         const size_t i=n==count?size_t(selected):n;
-        if(cameraPreview&&int(i)==camera)continue;
+        if((cameraPreview&&int(i)==camera)||int(i)==head)continue;
         if(!Editable(int(i))||!EditorShows(int(i)))continue;
         Rect r;
         const auto &p=ActiveProfile().items[i];
         if(p.visible&&LiveComponent(int(i)))continue;
         if(!p.visible && (int(i)!=selected || selection.size()>1))continue;
+        BeginEditorSample(int(i));
         if(!strcmp(d[i].id,"vote")&&CG_DrawVoteSample())continue;
         if((!strncmp(d[i].id,"sc_",3)||!strcmp(d[i].id,"player_stats"))&&CG_DrawCasterSample(d[i].id))continue;
         if(CG_DrawHudEventSample(d[i].id))continue;
@@ -1087,15 +1202,6 @@ static void DrawSamples() {
         if(!strcmp(d[i].id,"chat")){CG_DrawChatSample();continue;}
         if(!strcmp(d[i].id,"killfeed")||!strncmp(d[i].id,"popup_",6)){
             CG_DrawPopupSample(d[i].id);continue;
-        }
-        if(!strcmp(d[i].id,"hud_head")){
-            if(cg.snap&&ResolveSceneRect(int(i),r,4.f)){
-                const auto &ci=cgs.clientinfo[cg.snap->ps.clientNum];
-                rectDef_t box={r.x,r.y,r.w,r.h};
-                auto *character=ci.character&&ci.character->hudhead?ci.character:BG_GetCharacter(TEAM_ALLIES,PC_MEDIC);
-                if(character&&character->hudhead)CG_DrawPlayerHead(&box,character,character,180,0,qtrue,HD_IDLE4,0,ci.rank,qfalse);
-            }
-            continue;
         }
         if(!RealBaseRect(int(i),r) && !InitialRect(int(i),r))continue;
         if(d[i].kind==Kind::Feed)r.h=max(r.h,35.f);
@@ -1188,7 +1294,7 @@ static void CanvasTooltip(const CanvasPick &hovered,Rect canvas){
     CG_Text_Paint_Ext(x,y,.20f,.22f,enabled?colorGreen:colorRed,name,0,0,ITEM_TEXTSTYLE_SHADOWED,font);
 }
 void EditorDraw() {
-    if(!opened)return;
+    if(!opened||EditorConsolePaused())return;
     // Win32 engines may queue the release before the final motion in a frame.
     if(dragReleasePending)FinishDrag();
     if(holdAction && trap_Milliseconds()-holdStart>=500){
@@ -1207,7 +1313,13 @@ void EditorDraw() {
     const Rect canvas=EditorCanvas();
     panelLeft=canvas.w;
     panelUnit=(width-panelLeft)/204.f;
+    // A 3D head or camera can force an early submission before the exact
+    // control cost is known. Allow extra space for dense grids and dialogs.
+    const int reserveKiB = (fullPreview ? 8 : 108) + (showHelp || modal ? 32 : 0)
+        + (microGrid ? 12 : 0) + (grid ? 4 : 0) + (outlines ? 20 : 0);
+    BeginEditorSamples(selected, reserveKiB * 1024);
     DrawSamples();
+    BeginEditorControls();
     if(fullPreview){
         const auto hovered=DrawCanvasOverlay(canvas,1.f);
         Text(8,8,"HUD PREVIEW 1:1 - F returns to the editor",.18f,accent,width-16);
@@ -1321,7 +1433,21 @@ void EditorDraw() {
         }else if(tab==6){
             const char *names[]={locks[selected]?"Unlock":"Lock",edges?"Edges ON":"Edges OFF","Group","Detach","Stack","Left","Right","Top","Bottom","Distribute Y","Ping stack","Copy style","Paste style",resetNames[resetField],"Reset field","Clear group"};
             for(int j=0;j<16;++j)Box({px+100*(j%2),259.f+19*(j/2),96,17},names[j],400+j);
-            Text(px,415,va("Ctrl-click to select (%d)",int(selection.size())),.15f,ink,196);
+            Box({px,412,196,17},"HUD scaling",420);
+        }else if(tab==8){
+            const int m=cg_hudScaleMode.integer;
+            const auto scale=DisplayScale();
+            Box({px,261,196,18},m==1?"Automatic":m==2?"Custom":"Original",421);
+            for(int j=0;j<2;++j){
+                const float y=285.f+j*24.f;
+                Box({px,y,28,18},"-",422+j*2);
+                Label(ControlRect({px+30,y,136,18}),va("%s %.0f%%",j?"Font":"HUD",(j?scale.font:scale.size)*100.f),.19f,ink);
+                Box({px+168,y,28,18},"+",423+j*2);
+            }
+            Text(px,335,"Applies to all profiles",.15f,ink,196);
+            Text(px,354,"Boxes: orange marks overlap",.15f,ink,196);
+            Box({px,386,196,17},"Reset scaling",426);
+            Box({px,409,196,17},"Back to tools",26);
         }else if(tab==5&&!strcmp(d[selected].id,"compass")){
             const auto &c=p.compass;
             Box({px,261,96,19},c.ring?"Ring ON":"Ring OFF",360);
@@ -1464,6 +1590,7 @@ void EditorDraw() {
         const bool styles=modal==7;
         const int rows=styles?8:4;
         const float top=styles?266.f:309.f;
+        if(panel[3]==1.f)CoverEditorControls({panelLeft,top-3,width-panelLeft,rows*18.f+6});
         CG_FillRect(panelLeft,top-3,width-panelLeft,rows*18+6,panel);
         for(int i=0;i<rows;++i){
             const int v=styles?(i?textStyles[i-1]:-1):i;
@@ -1475,6 +1602,7 @@ void EditorDraw() {
         widgetCount=0;
         const int rows=min(19,int(profiles.size()));
         profileScroll=min(profileScroll,max(0,int(profiles.size())-rows));
+        if(panel[3]==1.f)CoverEditorControls({panelLeft,1,width-panelLeft,40+rows*18.f});
         CG_FillRect(panelLeft,1,width-panelLeft,40+rows*18,panel);
         Box({px,3,196,16},modal==5?"Choose HUD   ^":"Choose parent   ^",33);
         if(modal==6)Box({px,22.f+rows*18,196,17},"No parent",42);
@@ -1514,6 +1642,8 @@ void EditorDraw() {
             else if(a==48)help="Choose a HUD. Editing a locked HUD creates a copy.";
             else if(a==49)help="Change parent. Unmodified settings follow the new parent.";
             else if(a>=1000)help=va("%s  |  Click to select, V toggles visibility.",descriptors[a-1000].id);
+            else if(a==17)help="Orange marks overlap with your selection. Red marks hidden or out-of-bounds frames.";
+            else if(a==26)help="Group, stack or align components. Ctrl-click to select several. Change HUD scaling.";
             else if(a==8)help="C cycles grid levels, O toggles the fine grid. A snaps to either grid.";
             else if(a==9)help="Switch isolated example data on/off. Actual game state stays untouched.";
             else if(a>=100&&a<=105)help="Enter a number; Enter confirms, Escape cancels the field.";
@@ -1540,6 +1670,7 @@ void EditorMouseDelta(int dx,int dy) {
                 static_cast<int>(Com_Clamp(0,480,mouseY+dy)));
 }
 void EditorMouse(int x,int y) {
+    if(EditorConsolePaused())return;
     ++mouseEvents;
     mouseX=static_cast<float>(x);mouseY=static_cast<float>(y);
     if(holdAction&&!Inside(holdButton,mouseX,mouseY))holdAction=0;
@@ -1595,12 +1726,14 @@ void EditorMouse(int x,int y) {
         }
         if(dx<5)r.x+=dx;if(dy<5)r.y+=dy;
     }
-    r.x=Com_Clamp(-r.w+4,CurrentViewport().width-4,r.x);r.y=Com_Clamp(-r.h+4,476,r.y);
+    r.x=Com_Clamp(0.f,max(0.f,CurrentViewport().width-r.w),r.x);
+    r.y=Com_Clamp(0.f,max(0.f,480.f-r.h),r.y);
     Profile candidate=dragProfile;Properties p=Positioned(candidate.items[selected],r);
-    if(resizing){p.placement.widthMode=WidthMode::Fixed;p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;}
+    if(resizing){p.placement.widthMode=WidthMode::Fixed;}
     candidate.items[selected]=p;if(ValidateProfile(candidate))SetActiveProfile(candidate);
 }
 void EditorKey(int key,bool down) {
+    if(EditorConsolePaused())return;
     ++keyEvents;lastKey=key;
     if(!opened)return;
     if(!down){if(key==K_MOUSE1){holdAction=0;if(dragging)dragReleasePending=true;}return;}
@@ -1698,7 +1831,6 @@ void EditorKey(int key,bool down) {
         else r.w=max(1.f,side*.2f);
         Properties p=Positioned(model.Current().items[selected],r);
         p.placement.widthMode=WidthMode::Fixed;
-        p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;
         Change(p);return;
     }
     if(key==K_MWHEELUP||key==K_MWHEELDOWN){
@@ -1718,7 +1850,6 @@ void EditorKey(int key,bool down) {
             if(r.w+delta<1||r.h+delta<1)return;
             r.x-=delta*.5f;r.y-=delta*.5f;r.w+=delta;r.h+=delta;
             p=Positioned(p,r);p.placement.widthMode=WidthMode::Fixed;
-            p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;
         }
         Change(p);return;
     }
@@ -1801,7 +1932,6 @@ void EditorKey(int key,bool down) {
         Properties p=Positioned(model.Current().items[selected],r);
         if(resize){
             p.placement.widthMode=WidthMode::Fixed;
-            p.placement.offset.w=r.w/p.scale;p.placement.offset.h=r.h/p.scale;
         }
         Change(p);
     }
@@ -1831,6 +1961,7 @@ void EditorCommand() {
         }
         if(!Q_stricmp(arg,"display")){Action(21);return;}
         if(!Q_stricmp(arg,"tools")){Action(26);return;}
+        if(!Q_stricmp(arg,"scaling")){Action(420);return;}
         if(!Q_stricmp(arg,"stats") && selected==FindComponent("round_stats")){Action(22);return;}
         const char *names[]={"color","font","feed","profiles","layout","bar"};
         for(int i=0;i<6;i++)if(!Q_stricmp(arg,names[i])){Action(20+i);return;}

@@ -10,6 +10,7 @@
 #include <bgame/q_shared.h>
 #include <bgame/bg_public.h>
 #include <game/g_public.h>
+#include <game/status_flow.h>
 
 #include <ui/menudef.h>
 
@@ -1271,6 +1272,7 @@ typedef struct {
 
 	char	tinfoAxis[1400];
 	char	tinfoAllies[1400];
+	ClientStatusFlow statusFlow[MAX_CLIENTS];
 
 // Gordon: debris test
 	int				numDebrisChunks;

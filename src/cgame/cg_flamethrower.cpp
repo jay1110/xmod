@@ -695,6 +695,8 @@ void CG_AddFlameSpriteToScene( flameChunk_t *f, float lifeFrac, float alpha )
 	}
 
 	pPolyBuffer = CG_PB_FindFreePolyBuffer( cg_fxflags & 1 ? getTestShader() : flameShaders[frameNum], 4, 6 );
+	if (!pPolyBuffer)
+		return;
 
 	pPolyBuffer->color[pPolyBuffer->numVerts + 0][0] = alphaChar;
 	pPolyBuffer->color[pPolyBuffer->numVerts + 0][1] = alphaChar;

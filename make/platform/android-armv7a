@@ -53,7 +53,7 @@ CXX.opt.static =
 CXX.opt.std    = -fno-exceptions -fno-rtti
 
 CXX.ldopts.exe =
-CXX.ldopts.so  = -shared
+CXX.ldopts.so  = -shared -static-libstdc++
 
 ###############################################################################
 

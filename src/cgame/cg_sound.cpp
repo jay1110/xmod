@@ -2,7 +2,7 @@
 
 #include <bgame/impl.h> 
 
-// we have to define these static lists, since we can't alloc memory within the cgame
+#include "cg_map_pool.h"
 
 #define FILE_HASH_SIZE			1024
 static	soundScript_t*		hashTable[FILE_HASH_SIZE];
@@ -12,8 +12,13 @@ static	soundScript_t		soundScripts[MAX_SOUND_SCRIPTS];
 int	numSoundScripts=0;
 
 #define	MAX_SOUND_SCRIPT_SOUNDS	8192
-static	soundScriptSound_t	soundScriptSounds[MAX_SOUND_SCRIPT_SOUNDS];
-int	numSoundScriptSounds=0;
+static CGameMapPool<soundScriptSound_t, MAX_SOUND_SCRIPT_SOUNDS> soundScriptSounds;
+
+void CG_ClearSoundScripts() {
+	memset(hashTable, 0, sizeof(hashTable));
+	numSoundScripts = 0;
+	soundScriptSounds.clear();
+}
 
 /*
 ================
@@ -255,11 +260,15 @@ static void CG_SoundParseSounds ( char *filename, char *buffer ) {
 			}
 			inSound = qtrue;
 
-			// grab a free scriptSound
-			scriptSound = &soundScriptSounds[numSoundScriptSounds++];
-
-			if( numSoundScripts == MAX_SOUND_SCRIPT_SOUNDS ) {
-				CG_Error( "MAX_SOUND_SCRIPT_SOUNDS exceeded.\nReduce number of sound scripts.\n" );
+			if (numSoundScripts >= MAX_SOUND_SCRIPTS) {
+				CG_Error("MAX_SOUND_SCRIPTS exceeded in %s\n", filename);
+				return;
+			}
+			scriptSound = soundScriptSounds.append();
+			if (!scriptSound) {
+				CG_Error("Cannot allocate sound script in %s (%d of %d slots used)\n",
+				         filename, soundScriptSounds.size(), MAX_SOUND_SCRIPT_SOUNDS);
+				return;
 			}
 
 			scriptSound->lastPlayed = 0;
@@ -280,10 +289,6 @@ static void CG_SoundParseSounds ( char *filename, char *buffer ) {
 			sound.nextHash = hashTable[hash];
 			soundScripts[numSoundScripts] = sound;
 			hashTable[hash] = &soundScripts[numSoundScripts++];
-
-			if (numSoundScripts == MAX_SOUND_SCRIPTS) {
-				CG_Error( "MAX_SOUND_SCRIPTS exceeded.\nReduce number of sound scripts.\n" );
-			}
 
 			inSound = qfalse;
 			wantSoundName = qtrue;
@@ -352,7 +357,8 @@ static void CG_SoundParseSounds ( char *filename, char *buffer ) {
 		if ( !Q_stricmp( token, "sound" ) ) {
 
 			if( scriptSound->numsounds >= MAX_SOUNDSCRIPT_SOUNDS ) {
-				CG_Error( "Too many sounds for soundscript %s\n" );
+				CG_Error( "Too many sounds for soundscript %s\n", sound.name );
+				return;
 			}
 
 			token = COM_ParseExt( text, qtrue );
@@ -390,7 +396,7 @@ static void CG_SoundLoadSoundFiles( void ) {
 		CG_Printf( S_COLOR_RED "WARNING: no sound files found (filelist.txt not found in sound/scripts)\n" );
 		return;
 	}
-	if ( len > int(sizeof(bigTextBuffer)) ) {
+	if ( len >= int(sizeof(bigTextBuffer)) ) {
 		CG_Error( "%s is too big, make it smaller (max = %i bytes)\n", filename, sizeof(bigTextBuffer) );
 	}
 	// load the file into memory
@@ -404,6 +410,11 @@ static void CG_SoundLoadSoundFiles( void ) {
 		token = COM_ParseExt( &text, qtrue );
 		if (!token[0]) {
 			break;
+		}
+		// Leave room for the map-specific entry below.
+		if (numSounds >= MAX_SOUND_FILES - 1) {
+			CG_Error("Too many entries in %s\n", filename);
+			return;
 		}
 		Com_sprintf( soundFiles[numSounds++], MAX_QPATH, "%s", token );
 	}
@@ -428,7 +439,7 @@ static void CG_SoundLoadSoundFiles( void ) {
 				CG_Error( "Couldn't load %s", filename );
 			continue;
 		}
-		if( len > int(sizeof(bigTextBuffer)) )
+		if( len >= int(sizeof(bigTextBuffer)) )
 			CG_Error( "%s is too big, make it smaller (max = %i bytes)\n", filename, sizeof(bigTextBuffer) );
 		memset( bigTextBuffer, 0, sizeof(bigTextBuffer) );
 		trap_FS_Read( bigTextBuffer, len, f );
@@ -448,7 +459,7 @@ void CG_SoundInit( void ) {
 		// keep all the information, just reset the vars
 		int i, j;
 
-		for( i = 0; i < numSoundScriptSounds; i++ ) {
+		for( i = 0; i < soundScriptSounds.size(); i++ ) {
 			soundScriptSounds[i].lastPlayed = 0;
 
 			for( j = 0; j < soundScriptSounds[i].numsounds; j++ ) {

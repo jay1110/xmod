@@ -928,6 +928,13 @@ vmMain( int command, intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3,
 				return 0;
 		}
 	case GAME_CLIENT_THINK:
+        // ClientSpawn also calls think() locally. Only an engine usercmd
+        // from the human slot gives evidence of network progress.
+        if (!(g_entities[arg0].r.svFlags & SVF_BOT) && level.clients[arg0].pers.connected == CON_CONNECTED) {
+            auto &flow = level.statusFlow[arg0];
+            if (flow.needsSample(level.time))
+                flow.input(level.time, trap_Milliseconds(), sv_fps.integer);
+        }
         g_clientObjects[arg0].think();
 		return 0;
 	case GAME_CLIENT_USERINFO_CHANGED:

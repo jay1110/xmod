@@ -1876,7 +1876,10 @@ typedef struct
 typedef struct
 {
 //	int					clientModels[MAX_CLIENTS];		// so we know which model each client is using
+#ifndef CGAMEDLL
+	// Cgame owns only the models loaded for the current map.
 	animModelInfo_t		modelInfo[MAX_ANIMSCRIPT_MODELS];
+#endif
 	int					clientConditions[MAX_CLIENTS][NUM_ANIM_CONDITIONS][2];
 	//
 	// pointers to functions from the owning module

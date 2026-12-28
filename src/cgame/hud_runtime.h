@@ -70,7 +70,11 @@ bool LiveComponent(int index);
 bool ResolveSceneRect(int index,Rect &rect,float minimum);
 bool BaseRect(int index,Rect &rect);
 bool DisplayRect(int index,Rect &rect);
+bool ProfileRect(int index,Rect &rect);
 bool ResolvedRect(int index,Rect &rect);
+Rect ToProfileRect(int index,Rect display,int parent);
+HudScale DisplayScale();
+float TextFactor();
 Viewport CurrentViewport();
 void ObserveColor(const float *color);
 bool CaptureQuad(float x,float y,float w,float h,float s,float t,float s2,float t2,int shader,

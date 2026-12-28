@@ -16,6 +16,10 @@ void CG_HudLayoutReport() {
     const Viewport viewport=Viewport::FromPixels(cgs.glconfig.vidWidth,cgs.glconfig.vidHeight);
     CG_Printf("[skipnotify]HUD layout H1: %d components, UI %d, HUD %d, virtual %.2f x 480\n",
               static_cast<int>(count),cg_uiStyle.integer,cg_althud.integer,viewport.width);
+    const auto scale=DisplayScale();
+    CG_Printf("[skipnotify]HUD display %dx%d scale %.4f font %.4f atlas %s\n",
+              cgs.glconfig.vidWidth,cgs.glconfig.vidHeight,scale.size,scale.font,
+              cgs.media.popupFont.glyphs['A'].shaderName);
     for (size_t i=0;i<count;++i) {
         Rect r;
         if (!DrawnRect(d[i].id,r)) continue;

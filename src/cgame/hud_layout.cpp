@@ -14,6 +14,59 @@ static bool Point(Anchor anchor, float w, float h, float &x, float &y) {
     static const float points[9][2] = {{0,0},{.5f,0},{1,0},{1,.5f},{1,1},{.5f,1},{0,1},{0,.5f},{.5f,.5f}};
     x = points[n][0]*w; y = points[n][1]*h; return true;
 }
+HudScale HudScale::ForDisplay(int h,int mode,int percent,int fontPercent) {
+    float size=1.f;
+    if(mode==1){
+        // Use the short vertical dimension, independent of ultrawide FOV.
+        static const struct {int height, percent;} steps[]={
+            {720,100},{768,98},{900,95},{1080,90},{1440,85},{2160,80}
+        };
+        for(unsigned i=1;i<sizeof(steps)/sizeof(steps[0]);++i){
+            const auto &a=steps[i-1], &b=steps[i];
+            if(h<=a.height)break;
+            const float t=h>=b.height?1.f:float(h-a.height)/(b.height-a.height);
+            size=(a.percent+(b.percent-a.percent)*t)/100.f;
+        }
+    }else if(mode==2)size=(percent<60?60:percent>140?140:percent)/100.f;
+    return {size,(fontPercent<75?75:fontPercent>125?125:fontPercent)/100.f};
+}
+
+// Keep edge clusters attached to their corner and centre widgets centred.
+// Blend between regions continuously so a drag across an anchor boundary
+// never jumps. The piecewise linear map is monotonic for scales 0.6 .. 1.4.
+static float ProjectCentre(float x,float extent,float s,bool inverse,bool vertical=false) {
+    const bool far=x>extent*.5f;
+    const float d=far?extent-x:x;
+    // The top third includes two rows of meters below the compass.
+    // Keep their centres in the same linear region as the parent of the
+    // statistics box. Otherwise the second row slides into that box.
+    // Keep (b-a) > .5*(1-1/1.4) for a strictly increasing inverse.
+    const float a=extent*(vertical?.32f:.24f), b=extent*(vertical?.48f:.42f);
+    const float u=a*s, v=b*s+extent*.5f*(1.f-s);
+    float pos;
+    if(inverse)
+        pos=d<=u?d/s:d>=v?(d-extent*.5f*(1.f-s))/s:a+(d-u)*(b-a)/(v-u);
+    else
+        pos=d<=a?d*s:d>=b?d*s+extent*.5f*(1.f-s):u+(d-a)*(v-u)/(b-a);
+    return far?extent-pos:pos;
+}
+Rect ContentReference(Rect r,Anchor anchor,float width,float height) {
+    float dx,dy;
+    if(!Point(anchor,r.w-width,r.h-height,dx,dy))return r;
+    return {r.x+dx,r.y+dy,width,height};
+}
+Rect HudScale::Project(Rect r,float width) const {
+    if(size==1.f)return r;
+    const float x=ProjectCentre(r.x+r.w*.5f,width,size,false);
+    const float y=ProjectCentre(r.y+r.h*.5f,480.f,size,false,true);
+    return {x-r.w*size*.5f,y-r.h*size*.5f,r.w*size,r.h*size};
+}
+Rect HudScale::Unproject(Rect r,float width) const {
+    if(size==1.f)return r;
+    const float x=ProjectCentre(r.x+r.w*.5f,width,size,true);
+    const float y=ProjectCentre(r.y+r.h*.5f,480.f,size,true,true);
+    return {x-r.w/size*.5f,y-r.h/size*.5f,r.w/size,r.h/size};
+}
 Viewport Viewport::FromPixels(int w, int h) {
     if (w <= 0 || h <= 0) return {640.f, 1.f, 1.f};
     const float wide = 480.f * static_cast<float>(w) / h;

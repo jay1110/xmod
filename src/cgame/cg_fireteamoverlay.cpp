@@ -289,7 +289,7 @@ struct FireteamFont {
             ++n;
         }
         if(pad>n)advance+=(pad-n)*face->glyphs[' '].xSkip;
-        return advance*scale*face->glyphScale;
+        return advance*scale*face->glyphScale*XmodHud::TextFactor();
     }
     float height(const char *text) const {
         int h=0;
@@ -298,14 +298,14 @@ struct FireteamFont {
             h=max(h,face->glyphs[(unsigned char)*s].height);
             ++s;
         }
-        return h*scale*face->glyphScale;
+        return h*scale*face->glyphScale*XmodHud::TextFactor();
     }
     void paint(float x,float baseline,float space,const char *label,vec4_t color,int align=0) const {
         float w=0;
         int n=0;
         for(const char *s=label;*s;){
             if(Q_IsColorString(s)){s+=2;continue;}
-            const float dx=face->glyphs[(unsigned char)*s].xSkip*face->glyphScale*scale;
+            const float dx=face->glyphs[(unsigned char)*s].xSkip*face->glyphScale*scale*XmodHud::TextFactor();
             if(w+dx>space+.01f)break;
             w+=dx;++n;++s;
         }

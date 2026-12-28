@@ -2,11 +2,19 @@
 // cg_syscalls.asm is included instead when building a qvm
 
 #include "hud_runtime.h"
+#include "hud_editor.h"
+#include "hud_render_budget.h"
+#include <algorithm>
+#include "hud_paint.h"
 #include <bgame/impl.h>
 #include <bgame/automatic_commands.h>
 #include <cgame/client_command_transport.h>
 #include <cgame/jxac/jxac_antitamper.h>
 #include <cmath>
+#include <cstring>
+#include <vector>
+
+namespace { void FlushBeforeRendererCall(); }
 
 extern "C" LF_PUBLIC void
 dllEntry( Engine::Ptr ptr ) {
@@ -138,6 +146,7 @@ void trap_SendClientCommand(const char *s) {
 }
 
 void	trap_UpdateScreen( void ) {
+	FlushBeforeRendererCall();
 	Engine::ptr( CG_UPDATESCREEN );
 }
 
@@ -485,6 +494,7 @@ void	trap_R_SetGlobalFog( qboolean restore, int duration, float r, float g, floa
 }
 
 void	trap_R_RenderScene( const refdef_t *fd ) {
+	FlushBeforeRendererCall();
 	for (int i = 0; i < cgRenderBudget.lightsPending; ++i) {
 		SceneLight &light = sceneLights[i];
 		const float intensity = light.playerGlow ? PlayerGlowIntensity(light) : light.intensity;
@@ -508,31 +518,217 @@ void	trap_R_RestoreViewParms(  )
 	Engine::ptr( CG_R_RESTOREVIEWPARMS );
 }
 
+namespace {
+struct DrawColor {
+	float rgba[4];
+	bool operator==(const DrawColor &other) const {
+		return std::memcmp(rgba, other.rgba, sizeof(rgba)) == 0;
+	}
+};
+constexpr DrawColor white = {{1,1,1,1}};
+struct DrawFrame {
+	DrawColor desired, sent;
+	bool active, known, pending, collecting;
+	int colors, pictures, polygons, droppedEffects, skipped, capacity;
+	int beforeSamples, beforeControls, selected, component, reserve;
+	int bytes() const {
+		return colors * XmodHud::ColorBytes + pictures * XmodHud::PictureBytes + polygons * XmodHud::PolyBytes;
+	}
+};
+DrawFrame drawFrame;
+int commandCapacity, lastReport;
+
+// Keep draw order. Only queue the editor's example and control passes.
+// Gameplay never allocates here and never loses a draw to this budget.
+struct EditorPicture {
+	float x,y,w,h,s,t,s2,t2,angle;
+	int shader, kind, gradientType, component;
+	DrawColor color, gradient;
+	bool effect, hasGradient;
+};
+std::vector<EditorPicture> editorPictures;
+
+void SendColor(const DrawColor &color) {
+	if (drawFrame.known && color == drawFrame.sent) return;
+	Engine::ptr(CG_R_SETCOLOR, color.rgba);
+	drawFrame.sent = color;
+	drawFrame.known = true;
+	++drawFrame.colors;
+}
+
+void ApplyColor() {
+	if (!drawFrame.pending) return;
+	SendColor(drawFrame.desired);
+	drawFrame.pending = false;
+}
+
+void IssuePicture(float x,float y,float w,float h,float s,float t,float s2,float t2,
+                  int shader,int kind,float angle,const float *gradient,int gradientType) {
+	++drawFrame.pictures;
+	if (kind == CG_R_DRAWROTATEDPIC)
+		Engine::ptr(kind, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s), PASSFLOAT(t), PASSFLOAT(s2), PASSFLOAT(t2), shader, PASSFLOAT(angle));
+	else if (kind == CG_R_DRAWSTRETCHPIC_GRADIENT)
+		Engine::ptr(kind, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s), PASSFLOAT(t), PASSFLOAT(s2), PASSFLOAT(t2), shader, gradient, gradientType);
+	else
+		Engine::ptr(kind, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s), PASSFLOAT(t), PASSFLOAT(s2), PASSFLOAT(t2), shader);
+}
+
+void DrawPicture(float x,float y,float w,float h,float s,float t,float s2,float t2,
+                 int shader,int kind,float angle=0,const float *gradient=nullptr,int gradientType=0) {
+	if (!drawFrame.collecting) {
+		ApplyColor();
+		IssuePicture(x,y,w,h,s,t,s2,t2,shader,kind,angle,gradient,gradientType);
+		return;
+	}
+	EditorPicture pic = {x,y,w,h,s,t,s2,t2,angle,shader,kind,gradientType,drawFrame.component,
+		drawFrame.desired,{},XmodHud::CurrentPaintRole() == XmodHud::PaintRole::Shadow,gradient != nullptr};
+	if (gradient) std::memcpy(pic.gradient.rgba, gradient, sizeof(pic.gradient.rgba));
+	editorPictures.push_back(pic);
+}
+
+void SubmitEditorPictures() {
+	using namespace XmodHud;
+	if (editorPictures.empty()) return;
+	PreviewCost costs[MaxComponents] = {};
+	const EditorPicture *last = nullptr, *lastPlain = nullptr;
+	int controls = 0;
+	for (const auto &pic : editorPictures) {
+		if (!last || last->component != pic.component) last = lastPlain = nullptr;
+		const int cost = PictureBytes + (last && last->color == pic.color ? 0 : ColorBytes);
+		if (pic.component < 0) controls += cost;
+		else {
+			auto &group = costs[pic.component];
+			group.full += cost;
+			if (!pic.effect) {
+				group.plain += PictureBytes + (lastPlain && lastPlain->color == pic.color ? 0 : ColorBytes);
+				lastPlain = &pic;
+			}
+		}
+		last = &pic;
+	}
+	// Reserve space for scenes, swap, engine overlays and the color reset.
+	// Across a 3D barrier the panel has not been submitted yet.
+	const int reserved = controls ? controls : drawFrame.reserve;
+	FitPreviews(costs, drawFrame.selected, drawFrame.capacity - 16*1024 - drawFrame.bytes() - reserved);
+	for (const auto &pic : editorPictures) {
+		if (pic.component < 0) {
+			if (drawFrame.beforeControls < 0) drawFrame.beforeControls = drawFrame.bytes();
+		} else {
+			const auto quality = costs[pic.component].quality;
+			if (quality == PreviewCost::Hidden) { ++drawFrame.skipped; continue; }
+			if (quality == PreviewCost::Plain && pic.effect) { ++drawFrame.droppedEffects; continue; }
+		}
+		SendColor(pic.color);
+		IssuePicture(pic.x,pic.y,pic.w,pic.h,pic.s,pic.t,pic.s2,pic.t2,
+		             pic.shader,pic.kind,pic.angle,pic.hasGradient ? pic.gradient.rgba : nullptr,pic.gradientType);
+	}
+	editorPictures.clear();
+	drawFrame.pending = true;
+}
+
+void FlushBeforeRendererCall() {
+	SubmitEditorPictures();
+	ApplyColor();
+	drawFrame.known = false;
+}
+}
+
+namespace XmodHud {
+void Init2DBudget() {
+	char version[128], renderer[64];
+	trap_Cvar_VariableStringBuffer("etVersion", version, sizeof(version));
+	trap_Cvar_VariableStringBuffer("cl_renderer", renderer, sizeof(renderer));
+	const bool legacy = !Q_stricmpn(version, "ET Legacy", 9);
+	commandCapacity = !legacy ? 256 * 1024 : (!Q_stricmp(renderer, "opengl2") ? 2048 : 1024) * 1024;
+	lastReport = -1000;
+	drawFrame = {};
+	editorPictures.clear();
+}
+void Begin2DFrame(bool stereo) {
+	drawFrame = {};
+	// Both eye passes use the same command buffer until EndFrame.
+	drawFrame.capacity = stereo ? commandCapacity / 2 : commandCapacity;
+	drawFrame.beforeSamples = -1;
+	drawFrame.active = true;
+	drawFrame.desired = white;
+	editorPictures.clear();
+}
+void BeginEditorSamples(int selected, int reserve) {
+	drawFrame.beforeSamples = drawFrame.bytes();
+	drawFrame.selected = selected;
+	drawFrame.reserve = reserve;
+	drawFrame.collecting = EditorSamples();
+}
+void BeginEditorSample(int component) {
+	drawFrame.component = component >= 0 && component < MaxComponents ? component : -1;
+}
+void BeginEditorControls() {
+	drawFrame.component = -1;
+	drawFrame.beforeControls = drawFrame.collecting ? -1 : drawFrame.bytes();
+}
+void CoverEditorControls(Rect panel) {
+	if (!drawFrame.collecting) return;
+	// Only the opaque drop-downs may discard controls underneath them.
+	// Leave clipped edges, rotated pictures and the sample layers alone.
+	CG_AdjustFrom640(&panel.x, &panel.y, &panel.w, &panel.h);
+	editorPictures.erase(std::remove_if(editorPictures.begin(), editorPictures.end(),
+		[panel](const EditorPicture &pic) {
+			return pic.component < 0 && pic.kind == CG_R_DRAWSTRETCHPIC &&
+			       pic.w >= 0 && pic.h >= 0 && pic.x >= panel.x && pic.y >= panel.y &&
+			       pic.x + pic.w <= panel.x + panel.w && pic.y + pic.h <= panel.y + panel.h;
+		}), editorPictures.end());
+}
+void End2DFrame(int debug) {
+	SubmitEditorPictures();
+	ApplyColor();
+	drawFrame.active = drawFrame.collecting = false;
+	if (!debug || (debug == 1 && cg.time >= lastReport && cg.time - lastReport < 1000)) return;
+	lastReport = cg.time;
+	// Demand at the cgame boundary. Scene, UI and engine-owned commands
+	// are not visible to cgame, nor are commands dropped by the engine.
+	const int total = drawFrame.bytes();
+	if (drawFrame.beforeSamples < 0) drawFrame.beforeSamples = drawFrame.beforeControls = total;
+	if (drawFrame.beforeControls < 0) drawFrame.beforeControls = total;
+	CG_Printf("[skipnotify]2DBudget bytes=%d capacity=%d colors=%d pics=%d polys=%d samples=%d controls=%d editor=%d examples=%d ui=%d hud=%s effectsOmitted=%d skipped=%d consolePause=%d\n",
+		total, drawFrame.capacity, drawFrame.colors, drawFrame.pictures, drawFrame.polygons,
+		drawFrame.beforeControls - drawFrame.beforeSamples,
+		EditorActive() ? total - drawFrame.beforeControls : 0,
+		EditorActive(), EditorSamples(), cg_uiStyle.integer, ActiveProfile().name, drawFrame.droppedEffects, drawFrame.skipped, EditorConsolePaused());
+}
+}
+
 void	trap_R_SetColor( const float *rgba ) {
 	XmodHud::ObserveColor(rgba);
-	Engine::ptr( CG_R_SETCOLOR, rgba );
+	if (!drawFrame.active) {
+		Engine::ptr(CG_R_SETCOLOR, rgba);
+		return;
+	}
+	// Capture must see every transition (including NULL), but the renderer
+	// only needs the last value before an actual, non-captured draw.
+	if (rgba) std::memcpy(drawFrame.desired.rgba, rgba, sizeof(drawFrame.desired.rgba));
+	else drawFrame.desired = white;
+	drawFrame.pending = true;
 }
 
-void	trap_R_DrawStretchPic( float x, float y, float w, float h, 
-							   float s1, float t1, float s2, float t2, qhandle_t hShader ) {
+void trap_R_DrawStretchPic(float x,float y,float w,float h,float s1,float t1,float s2,float t2,qhandle_t hShader) {
 	if(XmodHud::CaptureQuad(x,y,w,h,s1,t1,s2,t2,hShader))return;
-	Engine::ptr( CG_R_DRAWSTRETCHPIC, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader );
+	DrawPicture(x,y,w,h,s1,t1,s2,t2,hShader,CG_R_DRAWSTRETCHPIC);
 }
 
-void	trap_R_DrawRotatedPic( float x, float y, float w, float h, 
-							   float s1, float t1, float s2, float t2, qhandle_t hShader, float angle ) {
+void trap_R_DrawRotatedPic(float x,float y,float w,float h,float s1,float t1,float s2,float t2,qhandle_t hShader,float angle) {
 	if(XmodHud::CaptureQuad(x,y,w,h,s1,t1,s2,t2,hShader,1,angle))return;
-	Engine::ptr( CG_R_DRAWROTATEDPIC, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader, PASSFLOAT(angle) );
+	DrawPicture(x,y,w,h,s1,t1,s2,t2,hShader,CG_R_DRAWROTATEDPIC,angle);
 }
 
-void	trap_R_DrawStretchPicGradient(	float x, float y, float w, float h, 
-										float s1, float t1, float s2, float t2, qhandle_t hShader,
-										const float *gradientColor, int gradientType ) {
+void trap_R_DrawStretchPicGradient(float x,float y,float w,float h,float s1,float t1,float s2,float t2,qhandle_t hShader,
+                                   const float *gradientColor,int gradientType) {
 	if(XmodHud::CaptureQuad(x,y,w,h,s1,t1,s2,t2,hShader,2,0,gradientColor,gradientType))return;
-	Engine::ptr( CG_R_DRAWSTRETCHPIC_GRADIENT, PASSFLOAT(x), PASSFLOAT(y), PASSFLOAT(w), PASSFLOAT(h), PASSFLOAT(s1), PASSFLOAT(t1), PASSFLOAT(s2), PASSFLOAT(t2), hShader, gradientColor, gradientType  );
+	DrawPicture(x,y,w,h,s1,t1,s2,t2,hShader,CG_R_DRAWSTRETCHPIC_GRADIENT,0,gradientColor,gradientType);
 }
 
 void trap_R_Add2dPolys( polyVert_t* verts, int numverts, qhandle_t hShader ) {
+	FlushBeforeRendererCall();
+	++drawFrame.polygons;
 	Engine::ptr( CG_R_DRAW2DPOLYS, verts, numverts, hShader );
 }
 
@@ -783,6 +979,7 @@ e_status trap_CIN_RunCinematic (int handle) {
 
 // draws the current frame
 void trap_CIN_DrawCinematic (int handle) {
+	FlushBeforeRendererCall();
   Engine::ptr(CG_CIN_DRAWCINEMATIC, handle);
 }
  
@@ -831,6 +1028,7 @@ void trap_TranslateString( const char *string, char *buf ) {
 #define DEBUG_REGISTERPROFILE_INIT int dbgTime = trap_Milliseconds();
 #define DEBUG_REGISTERPROFILE_EXEC(f,n) if( developer.integer ) CG_Printf("%s : loaded %s in %i msec\n", f, n, trap_Milliseconds()-dbgTime ); 
 sfxHandle_t	trap_S_RegisterSound( const char *sample, qboolean compressed ) {
+	if (CG_SoundRestartQueued()) return 0;
 	sfxHandle_t snd;
 	DEBUG_REGISTERPROFILE_INIT
 	CG_DrawInformation( qtrue );
@@ -911,6 +1109,7 @@ void	trap_R_LoadWorldMap( const char *mapname ) {
 }
 #else
 sfxHandle_t	trap_S_RegisterSound( const char *sample, qboolean compressed ) {
+	if (CG_SoundRestartQueued()) return 0;
 	CG_DrawInformation( qtrue );
 	//trap_PumpEventLoop();
 	return Engine::ptr( CG_S_REGISTERSOUND, sample, qfalse /* compressed */ );
@@ -974,6 +1173,7 @@ qboolean trap_R_LoadDynamicShader( const char *shadername, const char *shadertex
 
 // fretn - render to texture
 void trap_R_RenderToTexture( int textureid, int x, int y, int w, int h ) {
+	FlushBeforeRendererCall();
 	Engine::ptr( CG_R_RENDERTOTEXTURE, textureid, x, y, w, h );
 }
 
@@ -983,11 +1183,13 @@ int trap_R_GetTextureId( const char *name ) {
 
 // bani - sync rendering
 void trap_R_Finish( void ) {
+	FlushBeforeRendererCall();
 	Engine::ptr( CG_R_FINISH );
 }
 
 // JXAC - screenshot capture
 void trap_R_ReadPixels( int x, int y, int width, int height, unsigned char *buffer ) {
+	FlushBeforeRendererCall();
 	Engine::ptr( CG_R_READPIXELS, x, y, width, height, buffer );
 }
 

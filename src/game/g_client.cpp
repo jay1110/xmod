@@ -2797,6 +2797,10 @@ void ClientBegin( int clientNum )
 	// ClientConnect marks map loads/restarts as CON_CONNECTING. Team changes
 	// call ClientBegin directly while the client is already CON_CONNECTED.
 	const bool enteringMap = client->pers.connected == CON_CONNECTING;
+	if (enteringMap) level.statusFlow[clientNum] = {};
+	// A new viewer or a team switch needs both rosters with the current
+	// team's spawn suffixes, even if nobody else moved.
+	level.statusFlow[clientNum].pendingTeams = 3;
 	if (client->sess.sessionTeam != level.voteInfo.surrenderTeam) G_SurrenderRemoveClient(clientNum);
 
 	if ( ent->r.linked ) {
@@ -3634,6 +3638,7 @@ void ClientDisconnect( int clientNum ) {
 	trap_SetConfigstring( CS_PLAYERS + clientNum, "");
 	level.csPlayersData[clientNum][0] = '\0';
 	level.csPlayersDirty[clientNum] = qfalse;
+	level.statusFlow[clientNum] = {};
 
 
 	CalculateRanks();
