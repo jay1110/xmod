@@ -7,7 +7,6 @@
 
 #include <bgame/impl.h>
 #include <bgame/weapon_reload.h>
-#include <algorithm>
 
 vec3_t	ejectBrassCasingOrigin;
 
@@ -1869,7 +1868,7 @@ static bool CG_AnimateMagazineReload( const playerState_t &ps, weaponInfo_t &wi,
 
 	// Keep both frames inside this sequence. Animated magazine parts use
 	// offsets relative to firstFrame, not absolute hand model frames.
-	const int remaining = (std::min)( duration, (std::max)( 0, ps.weaponTime ) );
+	const int remaining = ps.weaponTime <= 0 ? 0 : ( ps.weaponTime < duration ? ps.weaponTime : duration );
 	const double phase = static_cast<double>( duration - remaining ) * anim.numFrames / duration;
 	const int step = static_cast<int>( phase );
 	const int last = anim.firstFrame + anim.numFrames - 1;

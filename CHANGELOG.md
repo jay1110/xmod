@@ -10,7 +10,7 @@ Updated: 2026-12-29 · Unreleased
   - Use snapshot and local input progress for connection warnings, including during warmup and spectator view.
   - Alternate Akimbo pistols with `g_noReload` or unlimited ammunition, including silenced pairs.
   - Play hit and teamkill sounds only for the shooter. Limit automatic “Hold your fire!” warnings and suppress duplicate bot calls.
-  - Match first-person magazine reloads to weapon scripts and skill bonuses. Quick fire no longer cuts reloads short.
+  - Match first-person magazine reloads to weapon scripts and skill bonuses. Quick fire no longer cuts reloads short. Avoid a conflict with Linux min/max macros.
   - Use the Akimbo magazine size for both pistols when reloading.
   - Keep single pistols selectable after unlocking Akimbo. Remove the MP40, Thompson and M97 from the sidearm slot in Limbo and on the server.
   - Identify silenced pistols and Akimbo pairs in Limbo and default kill messages.
@@ -412,7 +412,7 @@ Stand: 29.12.2026 · Noch nicht veröffentlicht
   - Verbindungswarnungen berücksichtigen eintreffende Snapshots und eigene Eingabebestätigungen, auch im Warmup und beim Zuschauen.
   - Akimbo-Pistolen feuern auch mit `g_noReload` oder unbegrenzter Munition abwechselnd, einschließlich der schallgedämpften Varianten.
   - Nur der Schütze hört Treffer- und Teamkill-Töne. Automatische „Hold your fire!“-Warnungen begrenzt und doppelte Bot-Ansagen unterdrückt.
-  - Magazinwechsel in der Ego-Perspektive folgen den Waffenskripten und Skillboni. Schnellschüsse verkürzen die Nachladezeit nicht mehr.
+  - Magazinwechsel in der Ego-Perspektive folgen den Waffenskripten und Skillboni. Schnellschüsse verkürzen die Nachladezeit nicht mehr. Konflikt mit min/max-Makros unter Linux behoben.
   - Beim Nachladen gilt die Akimbo-Magazingröße für beide Pistolen.
   - Einzelpistolen bleiben nach der Akimbo-Freischaltung wählbar. MP40, Thompson und M97 entfallen im Sekundärslot im Limbo und auf dem Server.
   - Limbo und Standard-Killmeldungen benennen schallgedämpfte Pistolen und Akimbo-Paare korrekt.
