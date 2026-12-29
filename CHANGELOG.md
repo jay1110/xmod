@@ -278,7 +278,7 @@ Updated: 2026-12-29 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
-  - Enforce a minimum 10-second warmup, including live changes. `g_doWarmup 0` starts the countdown automatically. `1` waits for Ready.
+  - Enforce a minimum 10-second warmup, including live changes. `g_doWarmup 0` starts the countdown automatically. `1` waits for Ready. The generated configuration explains both settings.
   - Allocate animation, sound, voice chat and effect buffers on demand so the client DLL needs less contiguous memory on 32-bit systems.
   - Use Apex1 and Relay1_Fit for the locked Apex and Relay HUD presets.
   - Prioritize players and vehicles. Reduce cosmetic effects and repeated wall impacts under load.
@@ -680,7 +680,7 @@ Stand: 29.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
-  - Das Warmup dauert auch bei laufenden Änderungen mindestens 10 Sekunden. `g_doWarmup 0` startet den Countdown automatisch. `1` wartet auf Ready.
+  - Das Warmup dauert auch bei laufenden Änderungen mindestens 10 Sekunden. `g_doWarmup 0` startet den Countdown automatisch. `1` wartet auf Ready. Die generierte Konfiguration erklärt beide Einstellungen.
   - Animationen, Sounds, Sprachchats und Effekte belegen erst bei Bedarf Speicher. Die Client-DLL benötigt so auf 32-Bit-Systemen weniger zusammenhängenden Speicher.
   - Die gesperrten HUD-Vorlagen Apex und Relay verwenden jetzt Apex1 und Relay1_Fit.
   - Spieler und Fahrzeuge priorisiert. Unter Last weniger Ziereffekte und wiederholte Einschlageffekte an Wänden.

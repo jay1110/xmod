@@ -30,6 +30,8 @@ STARTER_OVERRIDES = {
     "g_teamForceBalance": "1", "omnibot_enable": "0",
 }
 NOTES = {
+    "g_doWarmup": "0 starts the warmup countdown automatically. 1 waits for the required players to press F3 (Ready).",
+    "g_warmup": "Warmup countdown in seconds. Values below 10, including 0, count down from 10.",
     "g_damageweapons": "Damageable items: 1 grenades, 2 satchels, 4 airstrike markers, 8 smoke,\n16 bombs, 32 tripmines, 64 poison gas, 128 Panzerfaust (if g_missileHealth < 0).",
     "g_friendlyFire": "Add the desired bits: 1 enables team damage, 2 halves damage to teammates, 4 reflects eligible damage to the attacker, 8 allows explosive damage to friendly vehicles, 16 enables knockback on friendly hits, 64 allows landmine damage to teammates. Bits 8 and 64 also work with bit 1 off. Example: 66 allows half landmine damage while friendly bullets cause no damage.",
     "g_reflectFriendlyFire": "Percentage of eligible team damage reflected to the attacker with g_friendlyFire bit 4. Reflection is calculated before bit 2 halves damage to the teammate. Example: with mask 7 and 50 percent, 20 incoming damage costs each player 10 HP.",
