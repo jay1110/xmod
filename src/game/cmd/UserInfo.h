@@ -13,7 +13,7 @@ public:
     ~UserInfo();
 
 public:
-    static void doUser( Buffer&, const User&, InlineText&, InlineText& );
+    static void doUser( Buffer&, const User&, InlineText&, InlineText&, int liveSlot = -1 );
 };
 
 ///////////////////////////////////////////////////////////////////////////////

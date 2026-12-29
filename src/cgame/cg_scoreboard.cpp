@@ -621,6 +621,8 @@ qboolean CG_DrawScoreboard( void ) {
 		return qtrue;
 	}
 
+	if ( cg.showScores ) CG_RequestScores();
+
 	if( cg.showScores || debrief ) {
 		fade = 1.0;
 		fadeColor = colorWhite;

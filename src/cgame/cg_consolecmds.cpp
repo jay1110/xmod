@@ -207,6 +207,19 @@ void CG_topshotsUp_f(void)
 	}
 }
 
+void CG_RequestScores( void ) {
+	// Multiview and intermission have their own score updates.
+	if ( cg.demoPlayback || cg.mvTotalClients > 0 || !cg.snap || cg.snap->ps.pm_type == PM_INTERMISSION )
+		return;
+	if ( cg.scoresRequestTime && cg.time >= cg.scoresRequestTime && cg.time - cg.scoresRequestTime < 2000 )
+		return;
+
+	cg.scoresRequestTime = cg.time;
+	trap_SendClientCommand( "score" );
+	// Keep the displayed rows until the server supplies the next sc0.
+	if ( !cg.showScores ) cg.numScores = 0;
+}
+
 void CG_ScoresDown_f( void ) {
 	// Double-tab detection (ET: Legacy pattern):
 	// Toggle sort when: scoreboard not shown (tab was released), last press within 250ms,
@@ -220,25 +233,8 @@ void CG_ScoresDown_f( void ) {
 	}
 	cg.lastScoresDownTime = cg.time;
 
-	if ( cg.scoresRequestTime + 2000 < cg.time ) {
-		// the scores are more than two seconds out of data,
-		// so request new ones
-		cg.scoresRequestTime = cg.time;
-
-		// OSP - we get periodic score updates if we are merging clients
-		if(!cg.demoPlayback && cg.mvTotalClients < 1) trap_SendClientCommand( "score" );
-
-		// leave the current scores up if they were already
-		// displayed, but if this is the first hit, clear them out
-		if ( !cg.showScores ) {
-			cg.showScores = qtrue;
-			if(!cg.demoPlayback && cg.mvTotalClients < 1) cg.numScores = 0;
-		}
-	} else {
-		// show the cached contents even if they just pressed if it
-		// is within two seconds
-		cg.showScores = qtrue;
-	}
+	CG_RequestScores();
+	cg.showScores = qtrue;
 }
 
 void CG_ScoresUp_f( void ) {

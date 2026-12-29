@@ -1,4 +1,5 @@
 #include <bgame/impl.h>
+#include <game/client_version.h>
 
 namespace cmd {
 
@@ -49,7 +50,7 @@ UserInfo::doExecute( Context& txt )
 ///////////////////////////////////////////////////////////////////////////////
 
 void
-UserInfo::doUser( Buffer& buf, const User& user, InlineText& cA, InlineText& cB )
+UserInfo::doUser( Buffer& buf, const User& user, InlineText& cA, InlineText& cB, int liveSlot )
 {
     string err;
     const Level& lev = levelDB.fetchByKey( user.authLevel, err );
@@ -81,8 +82,19 @@ UserInfo::doUser( Buffer& buf, const User& user, InlineText& cA, InlineText& cB 
 
     buf << '\n' << cA( "IP"          ) << cB( user.ip )
         << '\n' << cA( "MAC"         ) << cB( user.mac )
-        << '\n' << cA( "timestamp"   ) << cB( ftime )
-        << '\n' << cA( "greet-text"  ) << cB( user.greetingText.empty() ? "none" : user.greetingText )
+        << '\n' << cA( "timestamp"   ) << cB( ftime );
+
+    // !userinfo can also refer to an offline account with no current client.
+    if (liveSlot >= 0 && liveSlot < MAX_CLIENTS) {
+        char userinfo[MAX_INFO_STRING] = {};
+        const bool bot = (g_entities[liveSlot].r.svFlags & SVF_BOT) != 0;
+        if (!bot) trap_GetUserinfo(liveSlot, userinfo, sizeof(userinfo));
+        const auto version = PlayerVersion::read(userinfo, bot);
+        buf << '\n' << cA( "Client" ) << cB( version.engine )
+            << '\n' << cA( "Mod build" ) << cB( version.build );
+    }
+
+    buf << '\n' << cA( "greet-text"  ) << cB( user.greetingText.empty() ? "none" : user.greetingText )
         << '\n' << cA( "greet-audio" ) << cB( user.greetingAudio.empty() ? "none" : user.greetingAudio  );
 
     if (user.muted) {

@@ -3222,6 +3222,7 @@ oidInfo_t* CG_OIDInfoForEntityNum( int num );
 extern const char *aMonths[12];
 qboolean CG_ConsoleCommand( void );
 void CG_InitConsoleCommands( void );
+void CG_RequestScores( void );
 void CG_ScoresDown_f( void );
 void CG_ScoresUp_f( void );
 void CG_autoRecord_f(void);

@@ -5,6 +5,7 @@
 Updated: 2026-12-29 · Unreleased
 
 - **Fixed:**
+  - Keep kills and deaths visible when player details change. Refresh the open scoreboard every two seconds in Classic and Modern.
   - Keep the Windows x64 client open when an engine disconnect unloads the game module during a server command.
   - Prevent Match Reset from freezing the server and allow repeated resets during warmup.
   - Use snapshot and local input progress for connection warnings, including during warmup and spectator view.
@@ -320,6 +321,7 @@ Updated: 2026-12-29 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Show the client version in `/players` and the full version and mod platform in `!finger` (`!fi`).
   - Choose original, automatic or custom HUD size and font scale in Display or HUD Editor > Tools. Highlight overlaps and keep message feeds anchored as text lengths change.
   - Adaptive HUD scaling for Classic and Modern preserves saved profile coordinates. ET 2.60b uses higher-resolution Barlow glyphs on larger displays.
   - Announce the end of kill and death sprees in chat from their first active tier. Show consecutive deaths as negative streaks in the HUD and !stats.
@@ -407,6 +409,7 @@ Updated: 2026-12-29 · Unreleased
 Stand: 29.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Kills und Tode bleiben bei Änderungen der Spielerdaten sichtbar. Das offene Scoreboard aktualisiert sich in Classic und Modern alle zwei Sekunden.
   - Der Windows-x64-Client bleibt geöffnet, wenn die Engine bei einer Trennung das Spielmodul während eines Serverbefehls entlädt.
   - Match Reset hält den Server nicht mehr an. Weitere Resets im Warmup sind möglich.
   - Verbindungswarnungen berücksichtigen eintreffende Snapshots und eigene Eingabebestätigungen, auch im Warmup und beim Zuschauen.
@@ -722,6 +725,7 @@ Stand: 29.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - `/players` zeigt die Clientversion. `!finger` (`!fi`) zeigt die vollständige Version und die Plattform des Mod-Builds.
   - Originale, automatische oder eigene HUD-Größe und Schrift unter Display oder HUD-Editor > Tools wählen. Überschneidungen markieren und Meldungen bei wechselnder Textlänge am Anker halten.
   - Adaptive HUD-Skalierung für Classic und Modern. Gespeicherte Profilkoordinaten bleiben erhalten. ET 2.60b nutzt bei höheren Auflösungen feinere Barlow-Schrift.
   - Ende von Kill- und Todesserien ab der ersten aktiven Stufe im Chat melden. Aufeinanderfolgende Tode im HUD und in !stats negativ anzeigen.

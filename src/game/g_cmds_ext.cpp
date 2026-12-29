@@ -3,6 +3,7 @@
 //
 #include <bgame/impl.h>
 #include <game/xmod_globals.h>
+#include <game/client_version.h>
 
 int iWeap = WS_MAX;
 
@@ -46,7 +47,7 @@ static const cmd_reference_t aCommandInfo[] = {
 	{ "lock",			qtrue,	qtrue,	G_lock_cmd, ":^7 Locks a player's team to prevent others from joining" },
 	{ "notready",		qtrue,	qfalse,	G_ready_cmd, ":^7 Sets your status to ^5not ready^7 to start a match" },
 	{ "pause",			qfalse,	qtrue,	G_pause_cmd, ":^7 Allows a team to pause a match" },
-	{ "players",		qtrue,	qtrue,	G_players_cmd, ":^7 Lists all active players and their IDs/information" },
+	{ "players",		qtrue,	qtrue,	G_players_cmd, ":^7 Lists player IDs, network settings and client versions" },
 	{ "ready",			qtrue,	qtrue,	G_ready_cmd, ":^7 Sets your status to ^5ready^7 to start a match" },
 	{ "readyteam",		qfalse,	qtrue,	G_teamready_cmd, ":^7 Sets an entire team's status to ^5ready^7 to start a match" },
 	{ "ref",			qtrue,	qtrue,	G_ref_cmd, " <password>:^7 Become a referee (admin access)" },
@@ -276,23 +277,26 @@ void G_players_cmd(gentity_t *ent, unsigned int dwCommand, qboolean fValue)
     const char* tc;
 
 
-	if(cvars::gameState.ivalue == GS_PLAYING) {
-		if(ent) {
-			CP("print \"\n^3 ID^1 : ^3Player                    Nudge  Rate  MaxPkts  Snaps\n\"");
-			CP(  "print \"^1-----------------------------------------------------------^7\n\"");
-		} else {
-			G_Printf(" ID : Player                    Nudge  Rate  MaxPkts  Snaps\n");
-			G_Printf("-----------------------------------------------------------\n");
+	// One reliable command per row would exhaust the queue on a full server.
+	// Keep rows intact and leave space for the print wrapper and client prefixes.
+	std::string block;
+	const auto flush = [&]() {
+		if (!block.empty()) CP(va("print \"[lof]%s\"", block.c_str()));
+		block.clear();
+	};
+	const auto row = [&](const std::string &line) {
+		if (!ent) {
+			G_Printf("%s", line.c_str());
+			return;
 		}
-	} else {
-		if(ent) {
-			CP("print \"\n^3Status^1   : ^3ID^1 : ^3Player                    Nudge  Rate  MaxPkts  Snaps\n\"");
-			CP(  "print \"^1---------------------------------------------------------------------^7\n\"");
-		} else {
-			G_Printf("Status   : ID : Player                    Nudge  Rate  MaxPkts  Snaps\n");
-			G_Printf("---------------------------------------------------------------------\n");
-		}
-	}
+		if (block.size() + line.size() > 900) flush();
+		block += line;
+	};
+	const bool playing = cvars::gameState.ivalue == GS_PLAYING;
+	row(va("%s%s ID : Player                    Nudge  Rate  MaxPkts  Snaps  Ref  Client\n",
+	       ent ? "\n^3" : "", playing ? "" : "Status   :"));
+	row(va("%s%s----------------------------------------------------------------------%s\n",
+	       ent ? "^1" : "", playing ? "" : "----------", ent ? "^7" : ""));
 
 	max_rate = trap_Cvar_VariableIntegerValue("sv_maxrate");
 
@@ -301,16 +305,18 @@ void G_players_cmd(gentity_t *ent, unsigned int dwCommand, qboolean fValue)
 		cl = &level.clients[idnum];
 		cl_ent = g_entities + idnum;
 
-		SanitizeString(cl->pers.netname, n2, qtrue);
+		SanitizeString(cl->pers.netname, n2, qfalse);
 		n2[26] = 0;
+		for (char *p = n2; *p; ++p) if (*p == '"') *p = '\'';
 		ref[0] = 0;
 		ready[0] = 0;
 
-		// Rate info
-		if(cl_ent->r.svFlags & SVF_BOT) {
-			strcpy(rate, va("%s%s%s%s", "[BOT]", " -----", "       --", "     --"));
+		const bool bot = (cl_ent->r.svFlags & SVF_BOT) != 0;
+		userinfo[0] = '\0';
+		if (bot) {
+			strcpy(rate, "[BOT] -----       --     --");
 		} else if(cl->pers.connected == CON_CONNECTING) {
-			strcpy(rate, va("%s", "^3>>> CONNECTING <<<"));
+			Com_sprintf(rate, sizeof(rate), "%s%-27s", ent ? "^3" : "", ">>> CONNECTING <<<");
 		} else {
 			trap_GetUserinfo( idnum, userinfo, sizeof(userinfo));
 			s = Info_ValueForKey( userinfo, "rate" );
@@ -321,7 +327,7 @@ void G_players_cmd(gentity_t *ent, unsigned int dwCommand, qboolean fValue)
 			strcpy(rate, va("%5d%6d%9d%7d", cl->pers.clientTimeNudge, user_rate, cl->pers.clientMaxPackets, user_snaps));
 		}
 
-		if(cvars::gameState.ivalue != GS_PLAYING) {
+		if (!playing) {
 			if(cl->sess.sessionTeam == TEAM_SPECTATOR || cl->pers.connected == CON_CONNECTING)
 				strcpy(ready, ((ent) ? "^5--------^1 :" : "-------- :"));
 			else if(cl->pers.ready || (g_entities[idnum].r.svFlags & SVF_BOT))
@@ -346,14 +352,19 @@ void G_players_cmd(gentity_t *ent, unsigned int dwCommand, qboolean fValue)
 			if(tteam == TEAM_ALLIES) tc = (ent) ? "^4L^7" : "L";
 		}
 
-		if(ent) CP(va("print \"%s%s%2d%s^1:%s %-26s^7%s  ^3%s\n\"", ready, tc, idnum, coach, ((ref[0])?"^3":"^7"), n2, rate, ref));
-		else G_Printf("%s%s%2d%s: %-26s%s  %s\n", ready, tc, idnum, coach, n2, rate, ref);
+		const auto client = PlayerVersion::shortName(userinfo, bot);
+		if (ent) {
+			row(va("%s%s%2d%s^1:%s %-26s^7%s  ^3%-3s^7  %s\n",
+			       ready, tc, idnum, coach, ref[0] ? "^3" : "^7", n2, rate, ref, client.c_str()));
+		} else {
+			row(va("%s%s%2d%s: %-26s%s  %-3s  %s\n", ready, tc, idnum, coach, n2, rate, ref, client.c_str()));
+		}
 
 		cnt++;
 	}
 
-	if(ent) CP(va("print \"\n^3%2d^7 total players\n\n\"", cnt));
-	else G_Printf("\n%2d total players\n\n", cnt);
+	row(va(ent ? "\n^3%2d^7 total players\n\n" : "\n%2d total players\n\n", cnt));
+	flush();
 
 	// Team speclock info
 	if(g_gametype.integer >= GT_WOLF) {

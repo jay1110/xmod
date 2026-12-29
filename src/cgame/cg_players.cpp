@@ -158,6 +158,11 @@ void CG_NewClientInfo( int clientNum ) {
 	newInfo.clientNum =		clientNum;
 	newInfo.selected =		ci->selected;
 	newInfo.totalWeapAcc =	ci->totalWeapAcc;
+	// Score packets own these values. A CS_PLAYERS update (e.g. class or
+	// skill change) is not a new player. An empty slot was cleared above.
+	newInfo.score = ci->score;
+	newInfo.kills = ci->kills;
+	newInfo.deaths = ci->deaths;
 
 	// isolate the player's name
 	v = Info_ValueForKey(configstring, "n");

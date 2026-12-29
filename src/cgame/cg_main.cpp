@@ -1016,12 +1016,47 @@ void CG_UpdateCvars( void ) {
         CG_SetJayFlags();
 }
 
+// The engine version does not always identify the loaded module (notably
+// universal macOS builds and Android). Keep the original three fields first
+// so older servers can continue reading cg_uinfo unchanged.
+static const char *CG_ModuleTarget() {
+#if defined(XMOD_WINDOWS64) || defined(XMOD_MINGW64)
+	return "win-x64";
+#elif defined(XMOD_WINDOWS) || defined(XMOD_MINGW)
+	return "win-x86";
+#elif defined(XMOD_ANDROID_ARM64)
+	return "android-arm64-v8a";
+#elif defined(XMOD_ANDROID_ARMV7A)
+	return "android-armeabi-v7a";
+#elif defined(XMOD_ANDROID_X86_64)
+	return "android-x86_64";
+#elif defined(XMOD_ANDROID_X86)
+	return "android-x86";
+#elif defined(XMOD_OSX_ARM64)
+	return "macos-arm64";
+#elif defined(XMOD_OSX64)
+	return "macos-x86_64";
+#elif defined(XMOD_OSX)
+	return "macos-i386";
+#elif defined(XMOD_LINUX_AARCH64)
+	return "linux-aarch64";
+#elif defined(XMOD_LINUX64)
+	return "linux-x86_64";
+#elif defined(XMOD_LINUX)
+	return "linux-i386";
+#elif defined(XMOD_WASM)
+	return "web-wasm32";
+#else
+	return "unknown";
+#endif
+}
+
 void CG_setClientFlags(void)
 {
 	if(cg.demoPlayback) return;
 
 	cg.pmext.bAutoReload = (cg_autoReload.integer > 0) ? qtrue : qfalse;
-	trap_Cvar_Set("cg_uinfo", va("%d %d %d",
+	trap_Cvar_Set("cg_uinfo", va("%d %d %d %s",
 											 // Client Flags
 											(
 												((cg_autoReload.integer > 0) ? CGF_AUTORELOAD : 0) |
@@ -1031,7 +1066,8 @@ void CG_setClientFlags(void)
 												// Add more in here, as needed
 											),
 											cvars::cl_timeNudge.ivalue,
-											cvars::cl_maxpackets.ivalue
+											cvars::cl_maxpackets.ivalue,
+											CG_ModuleTarget()
 									   ));
 }
 

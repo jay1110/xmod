@@ -42,6 +42,8 @@ static void CG_ParseScore( team_t team ) {
 
 	if( team == TEAM_AXIS ) {
 		cg.numScores = 0;
+		// A server-initiated update also makes the displayed scores current.
+		cg.scoresRequestTime = cg.time;
 		
 		if (cgs.gametype != GT_WOLF_TDM) {
 			cg.teamScores[0] = atoi( CG_Argv( 1 ) );
@@ -1187,6 +1189,11 @@ static void CG_MapRestart( void ) {
 
 	cg.numbufferedSoundScripts = 0;
 	cg.clientInfoReceived = qfalse;	// reset so first CS_PLAYERS update doesn't trigger skill announcements
+	cg.numScores = 0;
+	cg.scoresRequestTime = 0;
+	for ( auto &ci : cgs.clientinfo ) {
+		ci.score = ci.kills = ci.deaths = 0;
+	}
     // map_restart keeps the module loaded; clear removed script overrides
     // before the server resends the current weapon definitions.
     BG_InitWeaponScriptState();

@@ -52,10 +52,10 @@ Finger::doExecute( Context& txt )
         << '\n' << cA( "name changes" ) << cB( target->numNameChanges );
 
     buf << '\n';
-    UserInfo::doUser( buf, user, cA, cB );
+    UserInfo::doUser( buf, user, cA, cB, target->slot );
 
     print( txt._client, buf );
-        return PA_NONE;
+    return PA_NONE;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
