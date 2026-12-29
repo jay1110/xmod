@@ -803,6 +803,13 @@ typedef struct {
 
 	// there are only one or two snapshot_t that are relevent at a time
 	int			latestSnapshotNum;	// the number of snapshots the client system has received
+	unsigned	lastSnapshotArrival;
+	unsigned	lastCommandProgress;
+	int			lastAcknowledgedTime;
+	bool		trackingCommands;
+#if defined(_WIN64)
+	bool		readingServerCommand;
+#endif
 	int			latestSnapshotTime;	// the time from latestSnapshotNum, so we don't need to read the snapshot yet
 
 	snapshot_t	*snap;				// cg.snap->serverTime <= cg.time
@@ -1032,6 +1039,7 @@ typedef struct {
 	int			switchbackWeapon;
 	int			lastFiredWeapon;
 	int			lastFiredWeaponTime;
+	int			viewShotInterval;	// nextShotTime at the predicted weapon's last fire event
 	int			painTime;
 	int			weaponFireTime;
 	int			nextIdleTime;
@@ -3228,6 +3236,10 @@ void CG_toggleSwing_f(void);
 //
 void CG_AddToTeamChat( const char *str, int clientnum, int teamnum );
 void CG_ExecuteNewServerCommands( int latestSequence );
+#if defined(_WIN64)
+void CG_RetainForDisconnect();
+void CG_ClearPendingDisconnect();
+#endif
 void CG_ParseXmodinfo( void );
 void CG_ParseXmodinfo2( void );
 void CG_ParseServerinfo( void );

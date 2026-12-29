@@ -1,5 +1,6 @@
 #include "hud_editor.h"
 #include <bgame/impl.h> 
+#include <bgame/sidearm.h>
 
 #define SOUNDEVENT( sound ) trap_S_StartLocalSound( sound, CHAN_LOCAL_SOUND )
 
@@ -1972,13 +1973,14 @@ void CG_LimboPanel_WeaponPanel_DrawWeapon( rectDef_t* rect, weapon_t weap, qbool
 	CG_DrawPic( rect->x, rect->y, rect->w, rect->h, shader );
 //	CG_DrawRect( rect->x, rect->y, rect->w, rect->h, 1, colorWhite );
 	if( wt->desc ) {
+		const int measured = CG_Text_Width_Ext( wt->desc, weaponPanelNameFont.scalex, 0, weaponPanelNameFont.font );
+		const float fit = measured > rect->w - 8 && measured > 0 ? (rect->w - 8) / measured : 1.f;
+		Vector4Copy( weaponPanelNameFont.colour, clr );
 		if( highlight && BG_CursorInRect( rect ) ) {
-			Vector4Copy( weaponPanelNameFont.colour, clr );
 			clr[3] *= 1.5;
-			CG_Text_Paint_Ext( rect->x + 4, rect->y + 12, weaponPanelNameFont.scalex, weaponPanelNameFont.scaley, clr, wt->desc, 0, 0, weaponPanelNameFont.style, weaponPanelNameFont.font );
-		} else {
-			CG_Text_Paint_Ext( rect->x + 4, rect->y + 12, weaponPanelNameFont.scalex, weaponPanelNameFont.scaley, weaponPanelNameFont.colour, wt->desc, 0, 0, weaponPanelNameFont.style, weaponPanelNameFont.font );
 		}
+		CG_Text_Paint_Ext( rect->x + 4, rect->y + 12, weaponPanelNameFont.scalex * fit, weaponPanelNameFont.scaley * fit,
+			clr, wt->desc, 0, 0, weaponPanelNameFont.style, weaponPanelNameFont.font );
 	}
 
 	{
@@ -2054,8 +2056,9 @@ void CG_LimboPanel_WeaponPanel( panel_button_t* button ) {
 	weapon_t weap = CG_LimboPanel_GetSelectedWeapon();
 	int cnt = CG_LimboPanel_WeaponCount();
 
-	if( cgs.ccSelectedWeapon2 >= CG_LimboPanel_WeaponCount_ForSlot( 0 ) ) {
-		cgs.ccSelectedWeapon2 = CG_LimboPanel_WeaponCount_ForSlot( 0 ) - 1;
+	const int sidearms = CG_LimboPanel_WeaponCount_ForSlot(0);
+	if (sidearms > 0 && cgs.ccSelectedWeapon2 >= sidearms) {
+		cgs.ccSelectedWeapon2 = 0;
 	}
 
 	if( CG_LimboPanel_GetTeam() == TEAM_SPECTATOR ) {
@@ -2766,10 +2769,15 @@ static void drawEquipment(const rectDef_t &r, bool playing)
 		}
 		const float nameX = type && weapon != WP_KNIFE ? x + preview + 7 : x + 5;
 		const char *slotLabel = slot ? "PRIMARY" : cvars::bg_rifleGrenadeWar.ivalue ? "LAUNCHER" : "SIDEARM";
+		const char *name = type ? type->desc : playing ? CG_TranslateString("LOCKED") : "--";
+		if (weapon == WP_AKIMBO_SILENCEDLUGER || weapon == WP_AKIMBO_SILENCEDCOLT) {
+			// Share the two lines on the narrow card instead of shrinking the full name.
+			slotLabel = "SILENCED SIDEARM";
+			name = weapon == WP_AKIMBO_SILENCEDLUGER ? "AKIMBO LUGERS" : "AKIMBO COLTS";
+		}
 		deployText(nameX, y + slotH * .42f, x + col - nameX - 4, .17f, deployMuted,
 			CG_TranslateString(slotLabel), true);
-		deployText(nameX, y + slotH * .79f, x + col - nameX - 4, .23f, type ? colorWhite : deployMuted,
-			type ? type->desc : playing ? CG_TranslateString("LOCKED") : "--", true);
+		deployText(nameX, y + slotH * .79f, x + col - nameX - 4, .23f, type ? colorWhite : deployMuted, name, true);
 	}
 	const float listY = r.y + 13 + slotH + (single ? slotH + 3 : 0) + 4;
 	if (playing) {
@@ -3297,21 +3305,9 @@ int CG_LimboPanel_WeaponCount_ForSlot( int number ) {
 		}
 
 		return cnt + (cgs.knifeOnly ? 1 : 0);
-	} else {
-		if( cgs.clientinfo[cg.clientNum].skill[SK_HEAVY_WEAPONS] >= 4 && CG_LimboPanel_GetClass() == PC_SOLDIER ) {
-			if( cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 ) {
-				return 3;
-			} else {
-				return 2;
-			}
-		} else {
-			if( cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 ) {
-				return 2;
-			} else {
-				return 1;
-			}
-		}
 	}
+	return BG_Sidearms(CG_LimboPanel_GetTeam(), CG_LimboPanel_GetClass(),
+		cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS]).count();
 }
 
 static weapon_t weaponAtIndex(int number, int slot)
@@ -3326,12 +3322,8 @@ static weapon_t weaponAtIndex(int number, int slot)
 		if (number >= MAX_WEAPS_PER_CLASS || !cls->classWeapons[number]) return WP_STEN;
 		return cls->classWeapons[number];
 	}
-	const bool axis = CG_LimboPanel_GetTeam() == TEAM_AXIS;
-	const bool covert = CG_LimboPanel_GetClass() == PC_COVERTOPS;
-	if (number == 0) return covert ? (axis ? WP_SILENCER : WP_SILENCED_COLT) : (axis ? WP_LUGER : WP_COLT);
-	if (number == 1 && cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4)
-		return covert ? (axis ? WP_AKIMBO_SILENCEDLUGER : WP_AKIMBO_SILENCEDCOLT) : (axis ? WP_AKIMBO_LUGER : WP_AKIMBO_COLT);
-	return axis ? WP_MP40 : WP_THOMPSON;
+	return BG_Sidearms(CG_LimboPanel_GetTeam(), CG_LimboPanel_GetClass(),
+		cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS]).at(number);
 }
 
 static int availableWeaponIndex(int selected, int slot)
@@ -3566,8 +3558,6 @@ qboolean CG_LimboPanel_RealWeaponIsDisabled(weapon_t weapon)
 	if (cvars::bg_sniperWar.ivalue)
 		return weapon != (CG_LimboPanel_GetTeam() == TEAM_AXIS ? WP_K43 : WP_GARAND) ? qtrue : qfalse;
 	if (cvars::bg_panzerWar.ivalue) return weapon != WP_PANZERFAUST ? qtrue : qfalse;
-	if (cgs.clientinfo[cg.clientNum].skill[SK_LIGHT_WEAPONS] >= 4 &&
-			(weapon == WP_COLT || weapon == WP_LUGER || weapon == WP_SILENCER || weapon == WP_SILENCED_COLT)) return qtrue;
 	const Cvar *limit = NULL;
 	switch (weapon) {
 		case WP_M97:

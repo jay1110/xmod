@@ -666,7 +666,9 @@ void Svcmd_ResetMatch_f(qboolean fDoReset, qboolean fDoRestart)
 	}
 
 	if(fDoRestart) {
-		trap_SendConsoleCommand( EXEC_APPEND, va("map_restart 0 %i\n", GS_WARMUP ));
+		// ET rejects WARMUP -> WARMUP. RESET reinitializes the same warmup.
+		const int state = cvars::gameState.ivalue == GS_WARMUP ? GS_RESET : GS_WARMUP;
+		trap_SendConsoleCommand( EXEC_APPEND, va("map_restart 0 %i\n", state ));
 	}
 }
 
@@ -688,13 +690,7 @@ void Svcmd_SwapTeams_f(bool restart)
 
     G_resetModeState();
     trap_Cvar_Set( "g_swapteams", "1" );
-    if (cvars::gameState.ivalue == GS_WARMUP) {
-        // ET rejects WARMUP -> WARMUP. RESET is accepted and enters warmup.
-        Svcmd_ResetMatch_f(qfalse, qfalse);
-        trap_SendConsoleCommand(EXEC_APPEND, va("map_restart 0 %i\n", GS_RESET));
-    } else {
-        Svcmd_ResetMatch_f(qfalse, qtrue);
-    }
+    Svcmd_ResetMatch_f(qfalse, qtrue);
 }
 
 

@@ -1648,7 +1648,7 @@ gitem_t *BG_FindItemForAmmo		( int weapon );
 weapon_t BG_FindAmmoForWeapon	( weapon_t weapon );
 weapon_t BG_FindClipForWeapon	( weapon_t weapon );
 
-qboolean BG_AkimboFireSequence( int weapon, int akimboClip, int mainClip );
+qboolean BG_AkimboFireSequence( int weapon, const playerState_t &ps, bool noReload );
 qboolean BG_IsAkimboWeapon( int weaponNum );
 qboolean BG_IsAkimboSideArm( int weaponNum, playerState_t *ps );
 int BG_AkimboSidearm( int weaponNum );

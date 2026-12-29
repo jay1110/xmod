@@ -232,7 +232,9 @@ static void CG_Obituary( entityState_t *ent ) {
 		    (attacker == cg.snap->ps.clientNum || target == cg.snap->ps.clientNum)) {
 			trap_S_StartLocalSound(cgs.media.goat, CHAN_AUTO);
 		}
-		if (cg_tkSounds.integer && teamKill && (ci->team == TEAM_AXIS || ci->team == TEAM_ALLIES) &&
+		// Obituaries are broadcast. Only the player who caused the TK gets the warning.
+		if (cg_tkSounds.integer && attacker == cg.clientNum && teamKill &&
+		    (ci->team == TEAM_AXIS || ci->team == TEAM_ALLIES) &&
 		    mod != MOD_SWITCHTEAM && mod != MOD_SWAP_PLACES && mod != MOD_REFLECTED_FF) {
 			trap_S_StartLocalSound(cgs.media.hitsound_ftorso, CHAN_AUTO);
 		}
@@ -363,7 +365,11 @@ static void CG_Obituary( entityState_t *ent ) {
 			message = "danced on his airstrike marker";
 			break;
 		case MOD_REFLECTED_FF: // Jaybird
-			message = "got a taste of his own friendly fire.";
+			message = "got a taste of his own friendly fire";
+			break;
+		case MOD_BOMB:
+			stockSelf = false;
+			message = "was blown up by his own bomb";
 			break;
 		// no obituary message if changing teams
 		case MOD_SWITCHTEAM:
@@ -429,27 +435,43 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 
 		case MOD_AKIMBO_COLT:
+			message = "was killed by";
+			message2 = "'s Akimbo Colts";
+			break;
+
 		case MOD_AKIMBO_SILENCEDCOLT:
 			message = "was killed by";
-			message2 = "'s Akimbo .45ACP 1911s";
+			message2 = "'s Silenced Akimbo Colts";
 			break;
 
 		case MOD_AKIMBO_LUGER:
-		case MOD_AKIMBO_SILENCEDLUGER:
 			message = "was killed by";
-			message2 = "'s Akimbo Luger 9mms";
+			message2 = "'s Akimbo Lugers";
 			break;
 
-		case MOD_SILENCER:
+		case MOD_AKIMBO_SILENCEDLUGER:
+			message = "was killed by";
+			message2 = "'s Silenced Akimbo Lugers";
+			break;
+
 		case MOD_LUGER:
 			message = "was killed by";
 			message2 = "'s Luger 9mm";
 			break;
 
-		case MOD_SILENCED_COLT:
+		case MOD_SILENCER:
+			message = "was killed by";
+			message2 = "'s Silenced Luger";
+			break;
+
 		case MOD_COLT:
 			message = "was killed by";
-			message2 = "'s .45ACP 1911";
+			message2 = "'s Colt";
+			break;
+
+		case MOD_SILENCED_COLT:
+			message = "was killed by";
+			message2 = "'s Silenced Colt";
 			break;
 
 		case MOD_MP40:
@@ -489,8 +511,18 @@ static void CG_Obituary( entityState_t *ent ) {
 
 		case MOD_GRENADE_LAUNCHER:
 		case MOD_GRENADE_PINEAPPLE:
-			message = "was exploded by";
+			message = "was blown up by";
 			message2 = "'s grenade";
+			break;
+
+		case MOD_BOMB:
+			message = "was blown up by";
+			message2 = "'s bomb";
+			break;
+
+		case MOD_SMOKEBOMB:
+			message = "was killed by";
+			message2 = "'s smoke bomb";
 			break;
 
 		case MOD_FLAMETHROWER:
@@ -562,7 +594,7 @@ static void CG_Obituary( entityState_t *ent ) {
 			break;
 
 		case MOD_CRUSH_CONSTRUCTIONDEATH:
-			message = "got burried under";
+			message = "got buried under";
 			message2 = "'s rubble";
 			break;
 
@@ -624,6 +656,10 @@ static void CG_Obituary( entityState_t *ent ) {
 		case MOD_FEAR:
 			message = "was scared to death by";
 			message2 = "";
+			break;
+
+		case MOD_SHOVED:
+			message = "was shoved to death by";
 			break;
 
 		case MOD_POISON_GAS:

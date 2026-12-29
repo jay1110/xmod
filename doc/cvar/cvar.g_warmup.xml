@@ -29,8 +29,10 @@
 <title>Description</title>
 <para>
     <command>g_warmup</command>
-    sets the warmup period in seconds before match begins.
-    A value of <literal>1</literal> will disable warmup period.
+    sets the countdown in seconds before a match begins.
+    Values below <literal>10</literal>, including zero, give a ten-second countdown.
+    With <command>g_doWarmup</command> set to <literal>0</literal>, the countdown starts automatically.
+    With <literal>1</literal>, it starts once the required players are ready.
 </para>
 </refsection>
 

@@ -582,6 +582,7 @@ void CG_ProcessSnapshots( void ) {
 			CG_Error( "CG_ProcessSnapshots: n < cg.latestSnapshotNum" );
 		}
 		cg.latestSnapshotNum = n;
+		cg.lastSnapshotArrival = static_cast<unsigned>(trap_Milliseconds());
 	}
 
 	// If we have yet to receive a snapshot, check for it.
@@ -645,4 +646,16 @@ void CG_ProcessSnapshots( void ) {
 	if ( cg.nextSnap != NULL && cg.nextSnap->serverTime <= cg.time ) {
 		CG_Error( "CG_ProcessSnapshots: cg.nextSnap->serverTime <= cg.time" );
 	}
+
+	// A follow or limbo snapshot carries the target's command clock. Only
+	// compare local inputs with acknowledgements from our own active view.
+	const snapshot_t *latest = cg.nextSnap ? cg.nextSnap : cg.snap;
+	const playerState_t &ps = latest->ps;
+	const bool local = ps.clientNum == cg.clientNum && !(ps.pm_flags & (PMF_FOLLOW | PMF_LIMBO)) &&
+		ps.pm_type != PM_INTERMISSION && ps.pm_type != PM_FREEZE && !cg_paused.integer;
+	if (local && (!cg.trackingCommands || ps.commandTime != cg.lastAcknowledgedTime)) {
+		cg.lastCommandProgress = cg.lastSnapshotArrival;
+		cg.lastAcknowledgedTime = ps.commandTime;
+	}
+	cg.trackingCommands = local;
 }

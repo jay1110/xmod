@@ -186,6 +186,7 @@ set g_DMOptions "0"
 // toggle double jump.
 set g_doubleJump "0"
 
+// 0 starts the warmup countdown automatically. 1 waits for the required players to press F3 (Ready).
 set g_doWarmup "0"
 
 // enables corpse dragging.
@@ -694,7 +695,7 @@ set g_userTimeLimit "0"
 // set maximum number of voice chats per 30 second period.
 set g_voiceChatsAllowed "4"
 
-// sets warmup period before match begins.
+// Warmup countdown in seconds. Values below 10, including 0, count down from 10.
 set g_warmup "60"
 
 // sets the warning level at which a player is automatically banned.

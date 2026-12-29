@@ -142,7 +142,7 @@ namespace objects {
     Cvar g_maxTripmines ( "team_maxTripmines", "3" );
     Cvar g_shutdownExit ( "g_shutdownExit",    "0" );
     Cvar g_snap         ( "g_snap",            "7" );
-    Cvar g_warmup       ( "g_warmup",          "60", 0, cb_g_warmup );
+    Cvar g_warmup       ( "g_warmup",          "60" );
 
     Cvar g_kickMessage    ( "g_kickMessage",    "You have been kicked for ^G$TIME^*.", 0, cb_g_kickTime );
     Cvar g_kickTime       ( "g_kickTime",       "2m", CVAR_XMODCB_INIT, cb_g_kickTime );

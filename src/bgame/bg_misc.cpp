@@ -2977,28 +2977,27 @@ weapon_t BG_FindAmmoForWeapon( weapon_t weapon ) {
 /*
 ==============
 BG_AkimboFireSequence
-	returns 'true' if it's the left hand's turn to fire, 'false' if it's the right hand's turn
+	True selects ATTACK1 / EV_FIRE_WEAPON, false selects ATTACK2 / EV_FIRE_WEAPONB.
 ==============
 */
-qboolean BG_AkimboFireSequence( int weapon, int akimboClip, int mainClip ) {
+qboolean BG_AkimboFireSequence( int weapon, const playerState_t &ps, bool noReload ) {
 	if( !BG_IsAkimboWeapon( weapon ) )
 		return qfalse;
 
-	if( !akimboClip )
-		return qfalse;
-
-	// no ammo in main weapon, must be akimbo turn
-	if( !mainClip )
-		return qtrue;
-
-	// at this point, both have ammo
-
-	// now check 'cycle'   // (removed old method 11/5/2001)
-	if( (akimboClip + mainClip) & 1) { 
-		return qfalse;
+	const int uses = GetAmmoTableData(weapon)->uses;
+	const int akimboClip = ps.ammoclip[BG_FindClipForWeapon( (weapon_t)weapon )];
+	const int mainClip = ps.ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(weapon) )];
+	if ( uses > 0 ) {
+		if ( akimboClip < uses ) return qfalse;
+		if ( mainClip < uses ) return qtrue;
 	}
 
-	return qtrue;
+	// With no consumption (noReload, ammoUnlimited, uses 0) or an even
+	// cost, clip parity never flips. Advance only when a shot was emitted.
+	if ( noReload || !(uses & 1) )
+		return ps.holdable[HOLDABLE_AKIMBO_FIRE] == EV_FIRE_WEAPON ? qfalse : qtrue;
+
+	return (akimboClip + mainClip) & 1 ? qfalse : qtrue;
 }
 
 /*

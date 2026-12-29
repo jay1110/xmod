@@ -21,7 +21,7 @@ weaponDef
 //		limboKill 						// Add this parameter to enable : Players killed by this weapon are not reviveable
 		selfKillMessage			"saw his -Smoke-."
 		KillMessage				"saw"
-		KillMessage2			"'s smokegrenade.weap"
+		KillMessage2			"'s smoke grenade"
 		HeadshotWeapon yes				// yes/no : Allow headshots from this weapon
 		GibbingWeapon yes				// yes/no : Allow this weapon to gib dead bodies
 		movementSpeedScale 0			// Speed reduction when player is holding this weapon

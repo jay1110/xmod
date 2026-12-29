@@ -1,5 +1,6 @@
 #include <game/xp_score.h>
 #include <bgame/impl.h>
+#include <bgame/sidearm.h>
 #include <bgame/chat_text.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_lua.h>
@@ -1232,6 +1233,12 @@ qboolean G_IsWeaponDisabled( gentity_t* ent, weapon_t weapon, qboolean quiet ) {
 qboolean G_SetClientWeapons( gentity_t* ent, weapon_t w1, weapon_t w2 ) {
 	qboolean changed = qfalse;
 
+	const clientSession_t &sess = ent->client->sess;
+	if (sess.sessionTeam != TEAM_SPECTATOR && !g_knifeonly.integer && !cvars::bg_rifleGrenadeWar.ivalue &&
+		!cvars::bg_panzerWar.ivalue && !cvars::bg_sniperWar.ivalue) {
+		w2 = BG_Sidearms(sess.sessionTeam, sess.latchPlayerType, sess.skill[SK_LIGHT_WEAPONS]).resolve(w2);
+	}
+
 	if( ent->client->sess.latchPlayerWeapon2 != w2 ) {
 		ent->client->sess.latchPlayerWeapon2 = w2;
 		changed = qtrue;
@@ -1390,7 +1397,7 @@ void Cmd_TeamBot_f(gentity_t *foo)
     if (!ent->client || !IsBot(ent) || G_IsClassFull(ent, ent->client->sess.sessionTeam, wanted)) return;
     ent->client->sess.latchPlayerType = wanted;
     ent->client->sess.latchPlayerWeapon = atoi( weap );
-	ent->client->sess.latchPlayerWeapon2 = 0;
+	ent->client->sess.playerWeapon2 = ent->client->sess.latchPlayerWeapon2 = WP_NONE;
 	ent->client->sess.playerType = atoi( ptype );
 	ent->client->sess.playerWeapon = atoi( weap );
 
@@ -1847,6 +1854,9 @@ void G_VoiceTo( gentity_t *ent, gentity_t *other, int mode, const char *id, qboo
 }
 
 void G_Voice( gentity_t *ent, gentity_t *target, int mode, const char *id, qboolean voiceonly, string msg ) {
+    // Omni-bot responds to FEEL_PAIN with a team-wide duplicate of the
+    // shooter's private warning. Keep manual voice chats and other bot calls.
+    if (mode == SAY_TEAM && !target && IsBot(ent) && !Q_stricmp(id, "HoldFire") && msg.empty()) return;
     if (!::xmod::checkClientNospam(ent - g_entities)) return;
 	int			j;
 

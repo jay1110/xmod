@@ -338,8 +338,7 @@ void G_refWarmup_cmd(gentity_t* ent)
 	trap_Argv(2, cmd, sizeof(cmd));
 
 	if(!*cmd || atoi(cmd) < 0) {
-		trap_Cvar_VariableStringBuffer( "g_warmup", cmd, sizeof(cmd));
-		G_refPrintf(ent, "Warmup Time: %d", atoi(cmd));		// CHRUKER: b047 - Removed unneeded linebreak
+		G_refPrintf(ent, "Warmup Time: %d", G_WarmupSeconds());
 		return;
 	}
 

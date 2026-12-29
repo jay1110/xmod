@@ -394,7 +394,8 @@ CG_CheckLocalSounds
 void
 CG_CheckLocalSounds( playerState_t *ps, playerState_t *ops )
 {
-    if ( cg_hitsounds.integer &&
+    // Follow and multiview snapshots carry the other player's hit counters.
+    if ( cg_hitsounds.integer && ps->clientNum == cg.clientNum &&
          ps->clientNum == ops->clientNum &&
          ps->persistant[PERS_SPAWN_COUNT] == ops->persistant[PERS_SPAWN_COUNT] )
     {

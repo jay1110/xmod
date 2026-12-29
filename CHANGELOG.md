@@ -2,9 +2,20 @@
 
 ## English
 
-Updated: 2026-12-28 · Unreleased
+Updated: 2026-12-29 · Unreleased
 
 - **Fixed:**
+  - Keep the Windows x64 client open when an engine disconnect unloads the game module during a server command.
+  - Prevent Match Reset from freezing the server and allow repeated resets during warmup.
+  - Use snapshot and local input progress for connection warnings, including during warmup and spectator view.
+  - Alternate Akimbo pistols with `g_noReload` or unlimited ammunition, including silenced pairs.
+  - Play hit and teamkill sounds only for the shooter. Limit automatic “Hold your fire!” warnings and suppress duplicate bot calls.
+  - Match first-person magazine reloads to weapon scripts and skill bonuses. Quick fire no longer cuts reloads short.
+  - Use the Akimbo magazine size for both pistols when reloading.
+  - Keep single pistols selectable after unlocking Akimbo. Remove the MP40, Thompson and M97 from the sidearm slot in Limbo and on the server.
+  - Identify silenced pistols and Akimbo pairs in Limbo and default kill messages.
+  - Name bombs, smoke bombs and fatal shoves in the kill feed. Fix default death messages and replace two smoke script filenames with readable labels.
+  - Synchronize MP40, Thompson and Sten first-person firing animations with each shot and the active `nextShotTime`, including custom weapon scripts.
   - Coalesce team, command map and scoreboard updates after server stalls to prevent message overflows.
   - `/rules` prints all rules in the console with their original colors and numbering. One oversized rule no longer hides the rest.
   - Route banner messages to the banner widget in every HUD. Let each popup feed choose AUTO or 1–20 messages, fit its height and preview the same limit. `cg_numPopups 0` hides all four feeds.
@@ -267,6 +278,7 @@ Updated: 2026-12-28 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Enforce a minimum 10-second warmup, including live changes. `g_doWarmup 0` starts the countdown automatically. `1` waits for Ready.
   - Allocate animation, sound, voice chat and effect buffers on demand so the client DLL needs less contiguous memory on 32-bit systems.
   - Use Apex1 and Relay1_Fit for the locked Apex and Relay HUD presets.
   - Prioritize players and vehicles. Reduce cosmetic effects and repeated wall impacts under load.
@@ -392,9 +404,20 @@ Updated: 2026-12-28 · Unreleased
 
 ## Deutsch
 
-Stand: 28.12.2026 · Noch nicht veröffentlicht
+Stand: 29.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Der Windows-x64-Client bleibt geöffnet, wenn die Engine bei einer Trennung das Spielmodul während eines Serverbefehls entlädt.
+  - Match Reset hält den Server nicht mehr an. Weitere Resets im Warmup sind möglich.
+  - Verbindungswarnungen berücksichtigen eintreffende Snapshots und eigene Eingabebestätigungen, auch im Warmup und beim Zuschauen.
+  - Akimbo-Pistolen feuern auch mit `g_noReload` oder unbegrenzter Munition abwechselnd, einschließlich der schallgedämpften Varianten.
+  - Nur der Schütze hört Treffer- und Teamkill-Töne. Automatische „Hold your fire!“-Warnungen begrenzt und doppelte Bot-Ansagen unterdrückt.
+  - Magazinwechsel in der Ego-Perspektive folgen den Waffenskripten und Skillboni. Schnellschüsse verkürzen die Nachladezeit nicht mehr.
+  - Beim Nachladen gilt die Akimbo-Magazingröße für beide Pistolen.
+  - Einzelpistolen bleiben nach der Akimbo-Freischaltung wählbar. MP40, Thompson und M97 entfallen im Sekundärslot im Limbo und auf dem Server.
+  - Limbo und Standard-Killmeldungen benennen schallgedämpfte Pistolen und Akimbo-Paare korrekt.
+  - Der Killfeed benennt Bomben, Rauchbomben und tödliche Schubser. Standard-Todesmeldungen korrigiert und zwei Dateinamen durch lesbare Rauch-Effektbezeichnungen ersetzt.
+  - Die Schussanimationen von MP40, Thompson und Sten in der Ego-Perspektive folgen jedem Schuss und dem aktiven `nextShotTime`, auch bei eigenen Waffenskripten.
   - Nach Serverhängern werden Team-, Commandmap- und Scoreboard-Updates zusammengefasst, um Nachrichtenüberläufe zu vermeiden.
   - `/rules` zeigt alle Regeln mit den ursprünglichen Farben und Nummern in der Konsole. Eine zu lange Regel blendet die übrigen nicht mehr aus.
   - Banner erscheinen in jedem HUD im Bannerfeld. Jeder Popup-Kanal unterstützt AUTO oder 1–20 Meldungen, eine passende Feldhöhe und dieselbe Grenze in der Vorschau. `cg_numPopups 0` blendet alle vier Kanäle aus.
@@ -657,6 +680,7 @@ Stand: 28.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Das Warmup dauert auch bei laufenden Änderungen mindestens 10 Sekunden. `g_doWarmup 0` startet den Countdown automatisch. `1` wartet auf Ready.
   - Animationen, Sounds, Sprachchats und Effekte belegen erst bei Bedarf Speicher. Die Client-DLL benötigt so auf 32-Bit-Systemen weniger zusammenhängenden Speicher.
   - Die gesperrten HUD-Vorlagen Apex und Relay verwenden jetzt Apex1 und Relay1_Fit.
   - Spieler und Fahrzeuge priorisiert. Unter Last weniger Ziereffekte und wiederholte Einschlageffekte an Wänden.

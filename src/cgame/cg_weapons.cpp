@@ -5,7 +5,9 @@
  *
 */
 
-#include <bgame/impl.h> 
+#include <bgame/impl.h>
+#include <bgame/weapon_reload.h>
+#include <algorithm>
 
 vec3_t	ejectBrassCasingOrigin;
 
@@ -1836,6 +1838,95 @@ void CG_ClearWeapLerpFrame( weaponInfo_t *wi, lerpFrame_t *lf, int animationNumb
 }
 
 
+// Sample an entire magazine change against the same countdown that fills
+// the clip. This also starts at the right pose when joining a spectator view.
+static bool CG_AnimateMagazineReload( const playerState_t &ps, weaponInfo_t &wi, lerpFrame_t &lf ) {
+	const int index = ps.weapAnim & ~ANIM_TOGGLEBIT;
+	if ( ps.weaponstate != WEAPON_RELOADING || index < WEAP_RELOAD1 || index > WEAP_RELOAD3 ) {
+		return false;
+	}
+	switch ( ps.weapon ) {
+	case WP_LUGER: case WP_COLT: case WP_SILENCER: case WP_SILENCED_COLT:
+	case WP_AKIMBO_LUGER: case WP_AKIMBO_COLT:
+	case WP_AKIMBO_SILENCEDLUGER: case WP_AKIMBO_SILENCEDCOLT:
+	case WP_MP40: case WP_THOMPSON: case WP_STEN: case WP_PPSH:
+	case WP_FG42: case WP_KAR98: case WP_CARBINE: case WP_K43: case WP_GARAND:
+	case WP_MOBILE_MG42: case WP_MOBILE_MG42_SET:
+		break;
+	default:
+		// In particular, the M97 loads individual rounds in multiple stages.
+		return false;
+	}
+
+	const animation_t &anim = wi.weapAnimations[index];
+	const int duration = BG_ReloadTimeForAnim( ps.weapon, index );
+	if ( duration <= 0 || anim.numFrames < 2 ) {
+		return false;
+	}
+	if ( lf.animation != &anim || lf.animationNumber != ps.weapAnim ) {
+		CG_SetWeapLerpFrameAnimation( &wi, &lf, ps.weapAnim );
+	}
+
+	// Keep both frames inside this sequence. Animated magazine parts use
+	// offsets relative to firstFrame, not absolute hand model frames.
+	const int remaining = (std::min)( duration, (std::max)( 0, ps.weaponTime ) );
+	const double phase = static_cast<double>( duration - remaining ) * anim.numFrames / duration;
+	const int step = static_cast<int>( phase );
+	const int last = anim.firstFrame + anim.numFrames - 1;
+	lf.oldFrameTime = lf.frameTime = cg.time;
+	lf.oldFrameModel = lf.frameModel = anim.mdxFile;
+	if ( step >= anim.numFrames - 1 ) {
+		lf.oldFrame = lf.frame = last;
+		lf.backlerp = 0.f;
+	} else {
+		lf.oldFrame = anim.firstFrame + step;
+		lf.frame = lf.oldFrame + 1;
+		lf.backlerp = static_cast<float>( 1.0 - (phase - step) );
+	}
+	return true;
+}
+
+// PM_ContinueWeaponAnim keeps ATTACK1 active throughout a burst. Sample one
+// cycle per fire event instead of letting weapon.cfg loop on its own clock.
+static bool CG_AnimateSMGShot( const playerState_t &ps, weaponInfo_t &wi, centity_t &cent ) {
+	if ( (ps.weapAnim & ~ANIM_TOGGLEBIT) != WEAP_ATTACK1 ||
+		 (ps.weapon != WP_MP40 && ps.weapon != WP_THOMPSON && ps.weapon != WP_STEN) ) {
+		return false;
+	}
+
+	const animation_t &anim = wi.weapAnimations[WEAP_ATTACK1];
+	const int interval = cg.viewShotInterval;
+	if ( interval <= 0 || anim.numFrames < 2 || anim.loopFrames <= 0 || anim.loopFrames > anim.numFrames ) {
+		return false;
+	}
+
+	lerpFrame_t &lf = cent.pe.weap;
+	if ( lf.animation != &anim || lf.animationNumber != ps.weapAnim ) {
+		CG_SetWeapLerpFrameAnimation( &wi, &lf, ps.weapAnim );
+		lf.animationTime = cent.muzzleFlashTime;
+	}
+
+	// The first shot includes the lead-in. Later shots start at the last
+	// pose and use only the looping frames. Hold there until another shot.
+	const int last = anim.firstFrame + anim.numFrames - 1;
+	const bool firstShot = lf.animationTime == cent.muzzleFlashTime;
+	const int steps = firstShot ? anim.numFrames - 1 : anim.loopFrames;
+	const int elapsed = cg.time - cent.muzzleFlashTime;
+	lf.oldFrameTime = lf.frameTime = cg.time;
+	lf.oldFrameModel = lf.frameModel = anim.mdxFile;
+	if ( elapsed < 0 || elapsed >= interval ) {
+		lf.oldFrame = lf.frame = last;
+		lf.backlerp = 0.f;
+	} else {
+		const double phase = static_cast<double>( elapsed ) * steps / interval;
+		const int step = static_cast<int>( phase );
+		lf.frame = last - steps + 1 + step;
+		lf.oldFrame = (!firstShot && step == 0) ? last : lf.frame - 1;
+		lf.backlerp = static_cast<float>( 1.0 - (phase - step) );
+	}
+	return true;
+}
+
 /*
 ===============
 CG_RunWeapLerpFrame
@@ -1943,14 +2034,20 @@ static void CG_WeaponAnimation(playerState_t *ps, weaponInfo_t *weapon, int *wea
 		return;
 	}
 
-	CG_RunWeapLerpFrame( ci, weapon, &cent->pe.weap, ps->weapAnim, 1 );
+	if ( !cg_animSpeed.integer ||
+		 (!CG_AnimateMagazineReload( *ps, *weapon, cent->pe.weap ) && !CG_AnimateSMGShot( *ps, *weapon, *cent )) ) {
+		CG_RunWeapLerpFrame( ci, weapon, &cent->pe.weap, ps->weapAnim, 1 );
+	}
 
 	*weapOld		= cent->pe.weap.oldFrame;
 	*weap			= cent->pe.weap.frame;
 	*weapBackLerp	= cent->pe.weap.backlerp;
 
 	if ( cg_debugAnim.integer == 3) {
-		CG_Printf( "oldframe: %d   frame: %d   backlerp: %f\n", cent->pe.weap.oldFrame, cent->pe.weap.frame, cent->pe.weap.backlerp);
+		CG_Printf( "weap %d anim %d time %d shot %d remaining %d interval %d clip %d oldframe: %d frame: %d backlerp: %f\n",
+			ps->weapon, ps->weapAnim & ~ANIM_TOGGLEBIT, cg.time, cent->muzzleFlashTime,
+			ps->weaponTime, GetAmmoTableData( ps->weapon )->nextShotTime,
+			ps->ammoclip[BG_FindClipForWeapon( (weapon_t)ps->weapon )], *weapOld, *weap, *weapBackLerp );
 	}
 }
 
@@ -2192,7 +2289,6 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	weaponInfo_t	*weapon;
 	centity_t	*nonPredictedCent;
 	qboolean	firing;	// Ridah
-	qboolean	akimboFire = qfalse;
 
 //	qboolean	playerScaled;
 	qboolean	drawpart;
@@ -2268,16 +2364,6 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	}
 
 	weapon = &cg_weapons[weaponNum];
-
-	if( BG_IsAkimboWeapon( weaponNum ) ) {
-		if( isPlayer ) {
-			akimboFire = BG_AkimboFireSequence( weaponNum, cg.predictedPlayerState.ammoclip[BG_FindClipForWeapon( (weapon_t)weaponNum )], cg.predictedPlayerState.ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(weaponNum) )] );
-		} else if( ps ) {
-			akimboFire = BG_AkimboFireSequence( weaponNum, ps->ammoclip[BG_FindClipForWeapon( (weapon_t)weaponNum )], ps->ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(weaponNum) )] );
-		}
-		// Gordon: FIXME: alternate for other clients, store flip-flop on cent or smuffin
-	}
-
 
 	// add the weapon
 	memset( &gun, 0, sizeof( gun ) );
@@ -2425,7 +2511,8 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	if( isPlayer ) {
 		refEntity_t	brass;
 
-		if( BG_IsAkimboWeapon( weaponNum ) && akimboFire ) {
+		// Brass is emitted by the next fire event, before drawing its frame.
+		if( BG_AkimboFireSequence( weaponNum, cg.predictedPlayerState, cvars::g_noReload.ivalue != 0 ) ) {
 			CG_PositionRotatedEntityOnTag( &brass, parent, "tag_brass2" );
 		} else {
 			CG_PositionRotatedEntityOnTag( &brass, parent, "tag_brass" );
@@ -4888,6 +4975,10 @@ void CG_FireWeapon( centity_t *cent ) {
 	// mark the entity as muzzle flashing, so when it is added it will
 	// append the flash to the weapon model
 	cent->muzzleFlashTime = cg.time;
+	if ( cent == &cg.predictedPlayerEntity ) {
+		// A live rate change must not retime a shot already in progress.
+		cg.viewShotInterval = GetAmmoTableData( ent->weapon )->nextShotTime;
+	}
 
 	// RF, kick angles
 	if (ent->number == cg.snap->ps.clientNum) {

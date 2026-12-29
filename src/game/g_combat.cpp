@@ -975,9 +975,6 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 	int			knockback;
 	qboolean	wasAlive;
 	hitRegion_t	hr = HR_NUM_HITREGIONS;
-	int			limbo_health;
-
-	limbo_health = FORCE_LIMBO_HEALTH;
 
 	if (!targ->takedamage) {
 		return;
@@ -1205,26 +1202,12 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker, const
 	take = damage;
 
 	if ( attacker->client && targ->client && targ != attacker && targ->health > 0 ) {
-		// Jaybird - Hitsounds
-		// vsay "hold your fire" on the first hit of a teammate
-		// only applies if the player has been hurt before
-		// and the match is not in warmup.
-		if( OnSameTeam( targ, attacker )) {
-			if(( !client->lasthurt_mod || client->lasthurt_client != attacker->s.number ) && cvars::gameState.ivalue == GS_PLAYING && ( targ->health - take ) > limbo_health ) {
-				if( client->sess.sessionTeam == TEAM_AXIS )
-					G_ClientSound( attacker, "sound/chat/axis/26a.wav" );
-				else	
-					G_ClientSound( attacker, "sound/chat/allies/26a.wav" );
-			}
-
-			if (mod != MOD_GOOMBA && mod != MOD_POISON_SYRINGE) {
-				g_clientObjects[attacker->s.number].recordHit( AbstractHitVolume::ZONE_BODY, true );
-			}
-		} else {
-			if (mod != MOD_GOOMBA && mod != MOD_POISON_SYRINGE) {
-				g_clientObjects[attacker->s.number].recordHit( AbstractHitVolume::ZONE_BODY, false );
-			}
-		}
+		Client& shooter = g_clientObjects[attacker->s.number];
+		const bool friendly = OnSameTeam(targ, attacker);
+		if (friendly && friendlyDamageEnabled)
+			shooter.warnFriendlyFire(*targ, take);
+		if (mod != MOD_GOOMBA && mod != MOD_POISON_SYRINGE)
+			shooter.recordHit(AbstractHitVolume::ZONE_BODY, friendly);
 	}
 
 	// adrenaline junkie!

@@ -187,6 +187,7 @@ void
 Client::init()
 {
     _numNameChanges = 0;
+    _nextHoldFireTime = 0;
 
     memset( &gclient, 0, sizeof(gclient) );
 
@@ -356,6 +357,25 @@ Client::notifyNameChanged()
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+
+// Both bullet and general damage call this on the shooter, before updating
+// the victim's last attacker. One blast may hit several teammates at once.
+void Client::warnFriendlyFire( const gentity_t& victim, int damage )
+{
+    if (IsBot(&gentity) || &victim == &gentity || cvars::gameState.ivalue != GS_PLAYING ||
+        level.time < _nextHoldFireTime || damage <= 0 || damage >= victim.health ||
+        (victim.client->lasthurt_mod && victim.client->lasthurt_client == slot))
+        return;
+
+    // Never send the automatic call to nearby players or spectators following us.
+    gentity_t *event = G_TryTempEntity(gclient.ps.origin, EV_GLOBAL_CLIENT_SOUND);
+    if (!event) return;
+    event->r.svFlags = SVF_SINGLECLIENT | SVF_BROADCAST;
+    event->r.singleClient = event->s.teamNum = slot;
+    event->s.eventParm = G_SoundIndex(victim.client->sess.sessionTeam == TEAM_AXIS ?
+        "sound/chat/axis/26a.wav" : "sound/chat/allies/26a.wav");
+    _nextHoldFireTime = level.time + 1800; // Both stock calls last about 1.7 seconds.
+}
 
 void
 Client::recordHit( AbstractHitVolume::zone_t zone, bool friendly )
@@ -552,23 +572,11 @@ Client::takeBulletDamageFrom( const TraceContext& trx, Client& actor, int damage
         return;
 
     if (gentity.health > 0) {
-        // vsay "hold your fire" on the first hit of a teammate
-        // only applies if the player has been hurt before
-        // and the match is not in warmup.
         if (isHeadShot && cvars::bg_sniperWar.ivalue && ( mod == MOD_K43_SCOPE || mod == MOD_GARAND_SCOPE )) {
             G_GlobalClientEvent( EV_HEADSHOT, 0, actor.slot );
         }
-        else if ((g_friendlyFire.integer & FF_ENABLE) && onSameTeam) {
-            if ( (!gclient.lasthurt_mod || gclient.lasthurt_client != actor.slot ) &&
-                 cvars::gameState.ivalue == GS_PLAYING &&
-                 (actor.gentity.health - take) > FORCE_LIMBO_HEALTH )
-            {
-                if (gclient.sess.sessionTeam == TEAM_AXIS)
-                    G_ClientSound( &actor.gentity, "sound/chat/axis/26a.wav" );
-                else    
-                    G_ClientSound( &actor.gentity, "sound/chat/allies/26a.wav" );
-            }
-        }
+        else if (onSameTeam)
+            actor.warnFriendlyFire(gentity, take);
     }
 
     // Update combat-state.

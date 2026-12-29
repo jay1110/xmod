@@ -58,11 +58,17 @@ vmMain( int cmd,
 {
 	switch ( cmd ) {
 	case CG_INIT:
+#if defined(_WIN64)
+		CG_ClearPendingDisconnect();
+#endif
 		CG_Init( arg0, arg1, arg2, (qboolean)arg3);
 		XmodHud::Init2DBudget();
 		cgs.initing = qfalse;
 		return 0;
 	case CG_SHUTDOWN:
+#if defined(_WIN64)
+		if (cg.readingServerCommand) CG_RetainForDisconnect();
+#endif
 		CG_Shutdown();
 		return 0;
 	case CG_CONSOLE_COMMAND:

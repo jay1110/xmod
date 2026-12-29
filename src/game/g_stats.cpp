@@ -209,9 +209,7 @@ static void G_UpgradeSkill( gentity_t *ent, skillType_t skill ) {
 
     if (cvars::bg_rifleGrenadeWar.ivalue) return;
 
-	// Give em rightaway
-	// Jaybird - Upgrade some skills IMMEDIATELY
-	// Added akimbo upgrades immediately, and level 4 soldier thompson
+	// Grant tools immediately. Pistol skill unlocks are selected in limbo.
 	if( skill == SK_BATTLE_SENSE && ent->client->sess.skill[skill] == 1 ) {
 		if( AddWeaponToPlayer( ent->client, WP_BINOCULARS, 1, 0, qfalse ) ) {
 			ent->client->ps.stats[STAT_KEYS] |= ( 1 << INV_BINOCS );
@@ -221,46 +219,6 @@ static void G_UpgradeSkill( gentity_t *ent, skillType_t skill ) {
 		if (g_medics.integer & MEDIC_SHAREADRENALINE) {
 			AddWeaponToPlayer( ent->client, WP_ADRENALINE_SHARE, ent->client->ps.ammo[BG_FindAmmoForWeapon(WP_ADRENALINE_SHARE)], ent->client->ps.ammoclip[BG_FindClipForWeapon(WP_ADRENALINE_SHARE)], qfalse );
 		}
-	} else if( skill == SK_LIGHT_WEAPONS && ent->client->sess.skill[skill] == 4 && !cvars::bg_panzerWar.ivalue && !cvars::bg_sniperWar.ivalue) {
-		if(ent->client->sess.playerType == PC_COVERTOPS) {
-			if(ent->client->sess.sessionTeam == TEAM_AXIS) {
-				COM_BitClear(ent->client->ps.weapons, WP_LUGER);
-				AddWeaponToPlayer( ent->client, WP_AKIMBO_SILENCEDLUGER, GetAmmoTableData(WP_AKIMBO_SILENCEDLUGER)->defaultStartingAmmo, GetAmmoTableData(WP_AKIMBO_SILENCEDLUGER)->defaultStartingClip, qfalse );
-				ent->client->sess.latchPlayerWeapon2 = WP_AKIMBO_SILENCEDLUGER;
-			}
-			if(ent->client->sess.sessionTeam == TEAM_ALLIES) {
-				COM_BitClear(ent->client->ps.weapons, WP_COLT);
-				AddWeaponToPlayer( ent->client, WP_AKIMBO_SILENCEDCOLT, GetAmmoTableData(WP_AKIMBO_SILENCEDCOLT)->defaultStartingAmmo, GetAmmoTableData(WP_AKIMBO_SILENCEDCOLT)->defaultStartingClip, qfalse );
-				ent->client->sess.latchPlayerWeapon2 = WP_AKIMBO_SILENCEDCOLT;
-			}
-		}
-		else {
-			if(ent->client->sess.sessionTeam == TEAM_AXIS) {
-				COM_BitClear(ent->client->ps.weapons, WP_LUGER);
-				AddWeaponToPlayer( ent->client, WP_AKIMBO_LUGER, GetAmmoTableData(WP_AKIMBO_LUGER)->defaultStartingAmmo, GetAmmoTableData(WP_AKIMBO_LUGER)->defaultStartingClip, qfalse );
-				ent->client->sess.latchPlayerWeapon2 = WP_AKIMBO_LUGER;
-			}
-			if(ent->client->sess.sessionTeam == TEAM_ALLIES) {
-				COM_BitClear(ent->client->ps.weapons, WP_COLT);
-				AddWeaponToPlayer( ent->client, WP_AKIMBO_COLT, GetAmmoTableData(WP_AKIMBO_COLT)->defaultStartingAmmo, GetAmmoTableData(WP_AKIMBO_COLT)->defaultStartingClip, qfalse );
-				ent->client->sess.latchPlayerWeapon2 = WP_AKIMBO_COLT;
- 			}
- 		}
-		ClientUserinfoChanged(ent-g_entities);
-	} else if( skill == SK_HEAVY_WEAPONS && ent->client->sess.playerType == PC_SOLDIER && ent->client->sess.skill[skill] == 4 && !cvars::bg_panzerWar.ivalue && !cvars::bg_sniperWar.ivalue) {
-		if (ent->client->sess.sessionTeam == TEAM_AXIS) {
-			COM_BitClear(ent->client->ps.weapons, WP_LUGER);
-			COM_BitClear(ent->client->ps.weapons, WP_AKIMBO_LUGER);
-			AddWeaponToPlayer( ent->client, WP_MP40, GetAmmoTableData(WP_MP40)->defaultStartingAmmo, GetAmmoTableData(WP_MP40)->defaultStartingClip, qfalse );
-			ent->client->sess.latchPlayerWeapon2 = WP_MP40;
-		}
-		if (ent->client->sess.sessionTeam == TEAM_ALLIES) {
-			COM_BitClear(ent->client->ps.weapons, WP_COLT);
-			COM_BitClear(ent->client->ps.weapons, WP_AKIMBO_COLT);
-			AddWeaponToPlayer( ent->client, WP_THOMPSON, GetAmmoTableData(WP_THOMPSON)->defaultStartingAmmo, GetAmmoTableData(WP_THOMPSON)->defaultStartingClip, qfalse );
-			ent->client->sess.latchPlayerWeapon2 = WP_THOMPSON;
-		}
-		ClientUserinfoChanged(ent-g_entities);
 	}
 }
 

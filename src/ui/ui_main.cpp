@@ -235,6 +235,10 @@ void _UI_Shutdown( void );
 void _UI_KeyEvent( int key, qboolean down );
 void _UI_MouseEvent( int dx, int dy );
 void _UI_Refresh( int realtime );
+#if defined(_WIN64)
+void UI_FinishCgameDisconnect();
+static bool firstUiRefresh;
+#endif
 qboolean _UI_IsFullscreen( void );
 
 extern "C" LF_PUBLIC intptr_t
@@ -245,6 +249,9 @@ vmMain( int command, intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3,
 		return UI_API_VERSION;
 
 	case UI_INIT:
+#if defined(_WIN64)
+		firstUiRefresh = true;
+#endif
 		_UI_Init( (qboolean)arg0 );
 		return 0;
 
@@ -261,6 +268,12 @@ vmMain( int command, intptr_t arg0, intptr_t arg1, intptr_t arg2, intptr_t arg3,
 		return 0;
 
 	case UI_REFRESH:
+#if defined(_WIN64)
+		if (firstUiRefresh) {
+			firstUiRefresh = false;
+			UI_FinishCgameDisconnect();
+		}
+#endif
 		_UI_Refresh( arg0 );
 		return 0;
 

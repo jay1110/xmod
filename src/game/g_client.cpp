@@ -1,5 +1,6 @@
 #include <climits>
 #include <bgame/impl.h>
+#include <bgame/sidearm.h>
 #include <game/g_antirush.h>
 #include <game/g_mapvote.h>
 #include <omnibot/et/g_etbot_interface.h>
@@ -1184,76 +1185,24 @@ static bool G_IsPrimaryWeapon(int classnum, team_t teamnum, weapon_t weapnum) {
     return false;
 }
 
-static weapon_t G_DefaultSecondaryWeapon(gclient_t* client) {
-    int classnum = client->sess.playerType;
-    team_t teamnum = client->sess.sessionTeam;
+static void G_AddSpawnSidearm(gclient_t *client) {
+    // Use the active loadout on revives. A pending change applies on the next spawn.
+    const clientSession_t &sess = client->sess;
+    const weapon_t weapon = BG_Sidearms(sess.sessionTeam, sess.playerType,
+        sess.skill[SK_LIGHT_WEAPONS]).resolve(sess.playerWeapon2);
+    if (weapon == WP_NONE) return;
 
-    if (classnum == PC_COVERTOPS) {
-        if (client->sess.skill[SK_LIGHT_WEAPONS] >= 4) {
-            return (teamnum == TEAM_AXIS) ? WP_AKIMBO_SILENCEDLUGER : WP_AKIMBO_SILENCEDCOLT;
-        }
-        return (teamnum == TEAM_AXIS) ? WP_SILENCER : WP_SILENCED_COLT;
+    const ammotable_t *ammo = GetAmmoTableData(weapon);
+    if (BG_IsAkimboWeapon(weapon)) {
+        const weapon_t other = static_cast<weapon_t>(BG_AkimboSidearm(weapon));
+        client->ps.ammoclip[BG_FindClipForWeapon(other)] = ammo->defaultStartingClip;
     }
-
-    if (client->sess.skill[SK_LIGHT_WEAPONS] >= 4) {
-        return (teamnum == TEAM_AXIS) ? WP_AKIMBO_LUGER : WP_AKIMBO_COLT;
+    AddWeaponToPlayer(client, weapon, ammo->defaultStartingAmmo, ammo->defaultStartingClip, qfalse);
+    if (weapon == WP_SILENCER || weapon == WP_SILENCED_COLT) {
+        // The single Covert Ops pistol can also be used without its silencer.
+        const weapon_t bare = weapon == WP_SILENCER ? WP_LUGER : WP_COLT;
+        AddWeaponToPlayer(client, bare, ammo->defaultStartingAmmo, ammo->defaultStartingClip, qfalse);
     }
-    return (teamnum == TEAM_AXIS) ? WP_LUGER : WP_COLT;
-}
-
-static bool G_IsSecondaryWeapon(gclient_t* client, weapon_t weapnum) {
-    int classnum = client->sess.playerType;
-    team_t teamnum = client->sess.sessionTeam;
-
-    // Soldier is somewhat special because it offers more than pistols
-    if (classnum == PC_SOLDIER) {
-        if (weapnum == WP_M97)
-            return (client->sess.skill[SK_HEAVY_WEAPONS] >= 4);
-        if (weapnum == WP_MP40)
-            return (teamnum == TEAM_AXIS && client->sess.skill[SK_HEAVY_WEAPONS] >= 4);
-        if (weapnum == WP_THOMPSON)
-            return (teamnum == TEAM_ALLIES && client->sess.skill[SK_HEAVY_WEAPONS] >= 4);
-    }
-
-    if (classnum == PC_COVERTOPS) {
-        // Allied weapons
-        if (weapnum == WP_SILENCED_COLT) {
-            // If player has akimbo skill, reject single pistol so default gives akimbo
-            return (teamnum == TEAM_ALLIES && client->sess.skill[SK_LIGHT_WEAPONS] < 4);
-        }
-        else if (weapnum == WP_AKIMBO_SILENCEDCOLT) {
-            return (client->sess.skill[SK_LIGHT_WEAPONS] >= 4 && teamnum == TEAM_ALLIES);
-        }
-
-        // Axis weapons
-        if (weapnum == WP_SILENCER) {
-            // If player has akimbo skill, reject single pistol so default gives akimbo
-            return (teamnum == TEAM_AXIS && client->sess.skill[SK_LIGHT_WEAPONS] < 4);
-        }
-        else if (weapnum == WP_AKIMBO_SILENCEDLUGER) {
-            return (client->sess.skill[SK_LIGHT_WEAPONS] >= 4 && teamnum == TEAM_AXIS);
-        }
-    } else {
-        // Allied weapons
-        if (weapnum == WP_COLT) {
-            // If player has akimbo skill, reject single pistol so default gives akimbo
-            return (teamnum == TEAM_ALLIES && client->sess.skill[SK_LIGHT_WEAPONS] < 4);
-        }
-        else if (weapnum == WP_AKIMBO_COLT) {
-            return (client->sess.skill[SK_LIGHT_WEAPONS] >= 4 && teamnum == TEAM_ALLIES);
-        }
-
-        // Axis weapons
-        if (weapnum == WP_LUGER) {
-            // If player has akimbo skill, reject single pistol so default gives akimbo
-            return (teamnum == TEAM_AXIS && client->sess.skill[SK_LIGHT_WEAPONS] < 4);
-        }
-        else if (weapnum == WP_AKIMBO_LUGER) {
-            return (client->sess.skill[SK_LIGHT_WEAPONS] >= 4 && teamnum == TEAM_AXIS);
-        }
-    }
-
-    return false;
 }
 
 qboolean _SetSoldierSpawnWeapons(gclient_t *client) 
@@ -1299,23 +1248,7 @@ qboolean _SetSoldierSpawnWeapons(gclient_t *client)
         }
     }
 
-    // Get secondary weapon if not panzerwar
-    if (!cvars::bg_panzerWar.ivalue) {
-        weapon_t w2 = (weapon_t)client->sess.latchPlayerWeapon2;
-
-        // Make sure they can use it
-        if (!G_IsSecondaryWeapon(client, w2)) {
-            w2 = G_DefaultSecondaryWeapon(client);
-        }
-
-        // Add ammo for akimbos
-	    if(w2 == WP_AKIMBO_LUGER || w2 == WP_AKIMBO_COLT) {
-		    client->ps.ammoclip[BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(w2))] = GetAmmoTableData(w2)->defaultStartingClip;
-	    }
-
-        // Add secondary weapon
-	    AddWeaponToPlayer(client, w2, GetAmmoTableData(w2)->defaultStartingAmmo, GetAmmoTableData(w2)->defaultStartingClip, qfalse);
-    }
+    if (!cvars::bg_panzerWar.ivalue) G_AddSpawnSidearm(client);
 
     // Grenades
 	if( client->sess.sessionTeam == TEAM_AXIS ) {
@@ -1369,21 +1302,7 @@ qboolean _SetMedicSpawnWeapons(gclient_t *client)
     // Give another clip for M97
 	if (w == WP_M97)
 		client->ps.ammo[BG_FindClipForWeapon(WP_M97)] += GetAmmoTableData(w)->maxclip;
-    // Get secondary weapon
-    weapon_t w2 = (weapon_t)client->sess.latchPlayerWeapon2;
-
-    // Make sure they can use it
-    if (!G_IsSecondaryWeapon(client, w2)) {
-        w2 = G_DefaultSecondaryWeapon(client);
-    }
-
-    // Add ammo for akimbos
-	if(w2 == WP_AKIMBO_LUGER || w2 == WP_AKIMBO_COLT) {
-		client->ps.ammoclip[BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(w2))] = GetAmmoTableData(w2)->defaultStartingClip;
-	}
-
-    // Add secondary weapon
-	AddWeaponToPlayer(client, w2, GetAmmoTableData(w2)->defaultStartingAmmo, GetAmmoTableData(w2)->defaultStartingClip, qfalse);
+    G_AddSpawnSidearm(client);
 
     // Grenades
 	if(client->sess.sessionTeam == TEAM_AXIS) {
@@ -1434,21 +1353,7 @@ qboolean _SetEngineerSpawnWeapons(gclient_t *client)
 		AddWeaponToPlayer(client, WP_M7, GetAmmoTableData(WP_M7)->defaultStartingAmmo, GetAmmoTableData(WP_M7)->defaultStartingClip, qfalse);
 	}
 
-    // Get secondary weapon
-    weapon_t w2 = (weapon_t)client->sess.latchPlayerWeapon2;
-
-    // Make sure they can use it
-    if (!G_IsSecondaryWeapon(client, w2)) {
-        w2 = G_DefaultSecondaryWeapon(client);
-    }
-
-    // Add ammo for akimbos
-	if(w2 == WP_AKIMBO_LUGER || w2 == WP_AKIMBO_COLT) {
-		client->ps.ammoclip[BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(w2))] = GetAmmoTableData(w2)->defaultStartingClip;
-	}
-
-    // Add secondary weapon
-	AddWeaponToPlayer(client, w2, GetAmmoTableData(w2)->defaultStartingAmmo, GetAmmoTableData(w2)->defaultStartingClip, qfalse);
+    G_AddSpawnSidearm(client);
 
     // Grenades
 	if(client->sess.sessionTeam == TEAM_AXIS) {
@@ -1491,21 +1396,7 @@ qboolean _SetFieldOpSpawnWeapons(gclient_t *client)
         }
     }
 
-    // Get secondary weapon
-    weapon_t w2 = (weapon_t)client->sess.latchPlayerWeapon2;
-
-    // Make sure they can use it
-    if (!G_IsSecondaryWeapon(client, w2)) {
-        w2 = G_DefaultSecondaryWeapon(client);
-    }
-
-    // Add ammo for akimbos
-	if(w2 == WP_AKIMBO_LUGER || w2 == WP_AKIMBO_COLT) {
-		client->ps.ammoclip[BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(w2))] = GetAmmoTableData(w2)->defaultStartingClip;
-	}
-
-    // Add secondary weapon
-	AddWeaponToPlayer(client, w2, GetAmmoTableData(w2)->defaultStartingAmmo, GetAmmoTableData(w2)->defaultStartingClip, qfalse);
+    G_AddSpawnSidearm(client);
 
     // Grenades
 	if(client->sess.sessionTeam == TEAM_AXIS) {
@@ -1567,31 +1458,7 @@ qboolean _SetCovertSpawnWeapons(gclient_t *client)
 	if (cvars::bg_sniperWar.ivalue)
 		return qtrue;
 
-    // Get secondary weapon
-    weapon_t w2 = (weapon_t)client->sess.latchPlayerWeapon2;
-    weapon_t w3 = WP_NONE;
-
-        // Make sure they can use it
-    if (!G_IsSecondaryWeapon(client, w2)) {
-        w2 = G_DefaultSecondaryWeapon(client);
-        if (!BG_IsAkimboWeapon(w2))
-            w3 = (client->sess.sessionTeam == TEAM_AXIS) ? WP_LUGER : WP_COLT;
-    }
-
-
-    // Add ammo for akimbos
-	if(BG_IsAkimboWeapon(w2)) {
-		client->ps.ammoclip[BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(w2))] = GetAmmoTableData(w2)->defaultStartingClip;
-    } else {
-        w3 = (client->sess.sessionTeam == TEAM_AXIS) ? WP_LUGER : WP_COLT;
-    }
-
-    // Add secondary weapon
-	AddWeaponToPlayer(client, w2, GetAmmoTableData(w2)->defaultStartingAmmo, GetAmmoTableData(w2)->defaultStartingClip, qfalse);
-    if (w3 != WP_NONE)
-	    AddWeaponToPlayer(client, w3, GetAmmoTableData(w2)->defaultStartingAmmo, GetAmmoTableData(w2)->defaultStartingClip, qfalse);
-
-    // Covert Ops have a silence sidearm
+    G_AddSpawnSidearm(client);
 	client->pmext.silencedSideArm = 1;
 
     // Grenades
@@ -2173,7 +2040,6 @@ void ClientUserinfoChanged( int clientNum ) {
         }
 
         // "skill" key: 1 = bot (allows clients to identify bots)
-        // Used by CG_DrawDisconnect() to skip "Connection Interrupted" display when spectating bots.
         if (ent->r.svFlags & SVF_BOT) {
             snprintf( csStr + len, maxLen - len, "\\skill\\1" );
         }
@@ -3287,7 +3153,18 @@ void ClientSpawn( gentity_t *ent, qboolean revived, qboolean fromClientBegin )
 				update = qtrue;
 			}
 
-			client->sess.playerWeapon2 = client->sess.latchPlayerWeapon2;
+			// Recheck saved sessions and any class or skill changes since selection.
+			clientSession_t &sess = client->sess;
+			if (sess.sessionTeam != TEAM_SPECTATOR && !g_knifeonly.integer &&
+				!cvars::bg_panzerWar.ivalue && !cvars::bg_sniperWar.ivalue) {
+				const weapon_t sidearm = BG_Sidearms(sess.sessionTeam, sess.playerType,
+					sess.skill[SK_LIGHT_WEAPONS]).resolve(sess.latchPlayerWeapon2);
+				if (sess.latchPlayerWeapon2 != sidearm) {
+					sess.latchPlayerWeapon2 = sidearm;
+					update = qtrue;
+				}
+			}
+			sess.playerWeapon2 = sess.latchPlayerWeapon2;
         }
 
 		if( update ) {

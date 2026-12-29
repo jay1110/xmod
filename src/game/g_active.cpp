@@ -1155,6 +1155,10 @@ void ClientEvents( gentity_t *ent, int oldEventSequence ) {
 		case EV_FIRE_WEAPON:
 		case EV_FIRE_WEAPONB:
 		case EV_FIRE_WEAPON_LASTSHOT:
+			// Pmove may have queued several shots. Use the hand for this
+			// event while tracing it, ending on the last predicted hand.
+			if (BG_IsAkimboWeapon(client->ps.weapon))
+				client->ps.holdable[HOLDABLE_AKIMBO_FIRE] = event;
 			// g_noAttackInvul: Remove spawn invulnerability when player attacks
 			if (g_noAttackInvul.integer && ent->client->ps.powerups[PW_INVULNERABLE] > level.time) {
 				ent->client->ps.powerups[PW_INVULNERABLE] = 0;

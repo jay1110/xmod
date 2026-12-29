@@ -845,7 +845,14 @@ qboolean	trap_GetSnapshot( int snapshotNumber, snapshot_t *snapshot ) {
 }
 
 qboolean	trap_GetServerCommand( int serverCommandNumber ) {
-	return (qboolean)Engine::ptr( CG_GETSERVERCOMMAND, serverCommandNumber );
+#if defined(_WIN64)
+	cg.readingServerCommand = true;
+#endif
+	const auto result = (qboolean)Engine::ptr( CG_GETSERVERCOMMAND, serverCommandNumber );
+#if defined(_WIN64)
+	cg.readingServerCommand = false;
+#endif
+	return result;
 }
 
 int			trap_GetCurrentCmdNumber( void ) {

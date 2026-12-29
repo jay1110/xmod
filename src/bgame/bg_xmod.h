@@ -162,6 +162,7 @@ typedef enum {
 	HOLDABLE_HIT,   // hit counter: 16-bits @ 4-bits each { HEAD, HAND, TORSO, FOOT }
 	HOLDABLE_HITF,  // hit counter (friendly): 16-bits @ 4-bits each { HEAD, HAND, TORSO, FOOT }
 	HOLDABLE_M97,
+	HOLDABLE_AKIMBO_FIRE, // Last actual EV_FIRE_WEAPON or EV_FIRE_WEAPONB, shared with prediction.
 } holdable_t;
 
 // Jaybird

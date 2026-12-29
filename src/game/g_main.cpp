@@ -2290,7 +2290,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
 	// NERVE - SMF - intialize gamestate
 	if (cvars::gameState.ivalue == GS_INITIALIZE)
-		cvars::gameState.set( cvars::g_warmup.ivalue ? GS_WARMUP : GS_PLAYING );
+		cvars::gameState.set( g_gametype.integer >= GT_WOLF ? GS_WARMUP : GS_PLAYING );
 
 	// set some level globals
 	i = level.server_settings;
@@ -2361,6 +2361,10 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	G_SoundIndex( "sound/misc/vote.wav"		);
 	G_SoundIndex( "sound/player/gurp1.wav"	);
 	G_SoundIndex( "sound/player/gurp2.wav"	);
+	// Send the sound indices in the initial NCS table. Registering on the
+	// first friendly hit can let its sound event arrive ahead of the path.
+	G_SoundIndex( "sound/chat/axis/26a.wav" );
+	G_SoundIndex( "sound/chat/allies/26a.wav" );
 
 	if( g_gametype.integer == GT_WOLF_LMS ) {
 		trap_GetConfigstring( CS_MULTI_MAPWINNER, cs, sizeof(cs) );
@@ -3835,9 +3839,11 @@ FUNCTIONS CALLED EVERY FRAME
 ========================================================================
 */
 
+int G_WarmupSeconds(void) {
+    return cvars::g_warmup.ivalue < 10 ? 10 : cvars::g_warmup.ivalue;
+}
+
 void CheckWolfMP() {
-    // check because we run 6 game frames before calling Connect and/or ClientBegin
-    // for clients on a map_restart
     if(g_gametype.integer >= GT_WOLF) {
         if(cvars::gameState.ivalue == GS_PLAYING || cvars::gameState.ivalue == GS_INTERMISSION) {
             if(level.intermissiontime && cvars::gameState.ivalue != GS_INTERMISSION)
@@ -3845,29 +3851,37 @@ void CheckWolfMP() {
             return;
         }
 
-        // check warmup latch
+        // The engine runs GAME_INIT_FRAMES and a final frame for reconnecting
+        // clients inside one restart. Start timing only after those frames.
+        if (level.time - level.startTime <= FRAMETIME * GAME_INIT_FRAMES) return;
+
+        // g_doWarmup controls readiness only, never the countdown duration.
         if(cvars::gameState.ivalue == GS_WARMUP) {
             if(!g_doWarmup.integer ||
               (level.numPlayingClients >= match_minplayers.integer &&
                level.lastRestartTime + 1000 < level.time && G_readyMatchState()))
             {
-                const int delay = (cvars::g_warmup.ivalue < 1) ? 0 : cvars::g_warmup.ivalue;
-
-                level.warmupEndTime = level.time + (delay * 1000);
                 cvars::gameState.set( GS_WARMUP_COUNTDOWN );
-                trap_SetConfigstring( CS_WARMUP, va( "%i", level.warmupEndTime ));
             }
         }
 
-        // if the warmup time has counted down, restart
-        if(cvars::gameState.ivalue == GS_WARMUP_COUNTDOWN) {
-            if(level.time > level.warmupEndTime) {
-                level.warmupEndTime += 10000;
-                trap_Cvar_Set( "g_restarted", "1" );
-                trap_SendConsoleCommand( EXEC_APPEND, "map_restart 0\n" );
-                level.restarted = qtrue;
-                return;
-            }
+        if (cvars::gameState.ivalue != GS_WARMUP_COUNTDOWN) return;
+
+        // Initial countdown and live edits share one deadline. While waiting
+        // for Ready, changing g_warmup must not publish a start time.
+        if (!level.warmupEndTime || level.warmupModificationCount != cvars::g_warmup.modificationCount) {
+            level.warmupModificationCount = cvars::g_warmup.modificationCount;
+            const int64_t end = level.time + G_WarmupSeconds() * 1000LL;
+            level.warmupEndTime = end > INT_MAX ? INT_MAX : static_cast<int>(end);
+            trap_SetConfigstring(CS_WARMUP, va("%i", level.warmupEndTime));
+        }
+
+        if (level.time >= level.warmupEndTime && level.time >= level.nextWarmupRestartTime) {
+            // A successful restart clears level. If a command is ignored, keep
+            // simulating and retry at most once per second while still counting down.
+            level.nextWarmupRestartTime = level.time + 1000;
+            trap_Cvar_Set( "g_restarted", "1" );
+            trap_SendConsoleCommand( EXEC_APPEND, "map_restart 0\n" );
         }
     }
 }
@@ -4461,11 +4475,6 @@ void G_RunFrame( int levelTime ) {
     int i, msec;
 
 	G_UpdateUptime();
-
-	// if we are waiting for the level to restart, do nothing
-	if ( level.restarted ) {
-		return;
-	}
 
 	// Handling of pause offsets
 	if( level.match_pause == PAUSE_NONE ) {

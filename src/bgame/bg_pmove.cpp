@@ -3,6 +3,7 @@
 
 #include <bgame/impl.h>
 #include <bgame/bg_local.h>
+#include <bgame/weapon_reload.h>
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -2517,9 +2518,6 @@ PM_BeginWeaponReload
 ==============
 */
 static void PM_BeginWeaponReload( int weapon ) {
-	gitem_t* item;
-	int reloadTime;
-
 	// only allow reload if the weapon isn't already occupied (firing is okay)
 	if(pm->ps->weaponstate != WEAPON_READY && pm->ps->weaponstate != WEAPON_FIRING )
 		return;
@@ -2538,23 +2536,9 @@ static void PM_BeginWeaponReload( int weapon ) {
 	if((weapon <= WP_NONE || weapon > WP_DYNAMITE) && !(weapon >= WP_KAR98 && weapon < WP_NUM_WEAPONS))
 		return;
 
-	item = BG_FindItemForWeapon( (weapon_t)weapon );
-	if(!item) {
+	if ( !BG_FindItemForWeapon( (weapon_t)weapon ) || BG_MagazinesFull( *pm->ps, weapon ) ) {
 		return;
 	}
-
-    // Jaybird - check that they actually need a reload
-    // Note that akimbos must check two different places!
-    if (BG_IsAkimboWeapon(weapon)) {
-        if (pm->ps->ammoclip[BG_FindClipForWeapon((weapon_t)weapon)] >= GetAmmoTableData(weapon)->maxclip &&
-            pm->ps->ammoclip[BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(weapon))] >= GetAmmoTableData(BG_FindClipForWeapon((weapon_t)BG_AkimboSidearm(weapon)))->maxclip ) {
-            return;
-        }
-    } else {
-    	if(pm->ps->ammoclip[item->giAmmoIndex] >= GetAmmoTableData(weapon)->maxclip) {
-	    	return;
-	    }
-    }
 
 	// no reload when you've got a chair in your hands
 /*	if(pm->ps->eFlags & EF_MELEE_ACTIVE)
@@ -2591,16 +2575,14 @@ static void PM_BeginWeaponReload( int weapon ) {
 			break;
 	}
 
-    if( weapon != WP_MORTAR && weapon != WP_MORTAR_SET )
-		PM_ContinueWeaponAnim(PM_ReloadAnimForWeapon(pm->ps->weapon));
+	const int reloadAnim = PM_ReloadAnimForWeapon( weapon );
+	if ( weapon != WP_MORTAR && weapon != WP_MORTAR_SET )
+		PM_ContinueWeaponAnim( reloadAnim );
 
 
 	// okay to reload while overheating without tacking the reload time onto the end of the
 	// current weaponTime (the reload time is partially absorbed into the overheat time)
-	reloadTime = GetAmmoTableData(weapon)->reloadTime;
-	if( pm->skill[SK_LIGHT_WEAPONS] >= 2 && BG_isLightWeaponSupportingFastReload( weapon ) ) {
-		reloadTime = (int)( reloadTime * 0.65f );
-	}
+	const int reloadTime = BG_ReloadTimeForAnim( weapon, reloadAnim );
 	if( pm->ps->weaponstate == WEAPON_READY )
 		pm->ps->weaponTime += reloadTime;
 	else if( pm->ps->weaponTime < reloadTime)
@@ -3013,28 +2995,19 @@ PM_ReloadClip
 ==============
 */
 static void PM_ReloadClip( int weapon ) {
-	int ammoreserve, ammoclip, ammomove;
-
-	ammoreserve = pm->ps->ammo[ BG_FindAmmoForWeapon( (weapon_t)weapon )];
-	ammoclip	= pm->ps->ammoclip[BG_FindClipForWeapon(  (weapon_t)weapon )];
-
-	ammomove = GetAmmoTableData(weapon)->maxclip - ammoclip;
-
-	if( weapon == WP_M97 ) {
-		ammomove = 1;
-	}
-
-	if(ammoreserve < ammomove)
-		ammomove = ammoreserve;
-
-	if(ammomove) {
-		pm->ps->ammo[ BG_FindAmmoForWeapon( (weapon_t)weapon )] -= ammomove;
-		pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)weapon )] += ammomove;
-	}
-
-	// reload akimbo stuff
-	if( BG_IsAkimboWeapon( weapon ) ) {
-		PM_ReloadClip( BG_AkimboSidearm( weapon ) );
+	int &reserve = pm->ps->ammo[BG_FindAmmoForWeapon( (weapon_t)weapon )];
+	const int capacity = GetAmmoTableData( weapon )->maxclip;
+	const int hands = BG_IsAkimboWeapon( weapon ) ? 2 : 1;
+	for ( int i = 0; i < hands && reserve > 0; ++i ) {
+		const int slot = i == 0 ? weapon : BG_AkimboSidearm( weapon );
+		int &clip = pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)slot )];
+		if ( clip >= capacity ) {
+			continue;
+		}
+		const int needed = weapon == WP_M97 ? 1 : capacity - clip;
+		const int transfer = needed < reserve ? needed : reserve;
+		reserve -= transfer;
+		clip += transfer;
 	}
 }
 
@@ -3117,16 +3090,8 @@ void PM_CheckForReload( int weapon ) {
 		qboolean doReload = qfalse;
 
 		if( reloadRequested ) {
-			if( pm->ps->ammo[ammoWeap] ) {
-				if( pm->ps->ammoclip[clipWeap] < GetAmmoTableData(weapon)->maxclip ) {
-					doReload = qtrue;
-				}
-
-				// akimbo should also check other weapon status
-				if( BG_IsAkimboWeapon( weapon ) ) {
-					if( pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(weapon) )] < GetAmmoTableData(BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(weapon) ))->maxclip )
-						doReload = qtrue;
-				}
+			if ( pm->ps->ammo[ammoWeap] && !BG_MagazinesFull( *pm->ps, weapon ) ) {
+				doReload = qtrue;
 			}
 		} else if( autoreload ) {
 			if(	!pm->ps->ammoclip[clipWeap] && pm->ps->ammo[ammoWeap] ) {
@@ -3208,9 +3173,8 @@ PM_WeaponUseAmmo
 void PM_WeaponUseAmmo( int wp, int amount ) {
 	int takeweapon;
 
-	// g_noReload: If enabled, auto-refill clip to max immediately
+	// No reload preserves the existing magazine counts.
 	if (cvars::g_noReload.ivalue) {
-		// Don't consume ammo at all - clips stay full
 		return;
 	}
 
@@ -3220,7 +3184,7 @@ void PM_WeaponUseAmmo( int wp, int amount ) {
 		takeweapon = BG_FindClipForWeapon( (weapon_t)wp );
 
 		if( BG_IsAkimboWeapon( wp ) ) {
-			if( !BG_AkimboFireSequence( wp, pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)wp )], pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(wp) )] ) )
+			if( !BG_AkimboFireSequence( wp, *pm->ps, false ) )
 				takeweapon = BG_AkimboSidearm(wp);
 		}
 
@@ -3245,7 +3209,7 @@ int PM_WeaponAmmoAvailable( int wp ) {
 		takeweapon = BG_FindClipForWeapon( (weapon_t)wp );
 		
 		if( BG_IsAkimboWeapon( wp ) ) {
-			if( !BG_AkimboFireSequence( wp, pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)wp )], pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(wp) )] ) )
+			if( !BG_AkimboFireSequence( wp, *pm->ps, cvars::g_noReload.ivalue != 0 ) )
 				takeweapon = BG_AkimboSidearm(wp);
 		}
 
@@ -3936,7 +3900,7 @@ static void PM_Weapon( void ) {
 	int			aimSpreadScaleAdd;
 	int			spreadRange = 0;
 	int			weapattackanim;
-	qboolean	akimboFire;
+	qboolean	akimboFire = qfalse;
 #ifdef DO_WEAPON_DBG
 	static int weaponstate_last = -1;
 #endif
@@ -4074,11 +4038,6 @@ static void PM_Weapon( void ) {
 	}
 
 	pm->watertype = 0;
-
-	if( BG_IsAkimboWeapon( pm->ps->weapon ) )
-		akimboFire = BG_AkimboFireSequence( pm->ps->weapon, pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)pm->ps->weapon )], pm->ps->ammoclip[BG_FindClipForWeapon( (weapon_t)BG_AkimboSidearm(pm->ps->weapon) )] );
-	else
-		akimboFire = qfalse;
 
   // TTimo
   // https://zerowing.idsoftware.com/bugzilla/show_bug.cgi?id=416
@@ -4262,16 +4221,8 @@ static void PM_Weapon( void ) {
 				pm->ps->weapon == WP_GARAND_SCOPE || pm->ps->weapon == WP_K43_SCOPE || BG_IsAkimboWeapon( pm->ps->weapon ) ) {
 // rain - moved releasedFire into pmext instead of ps
 			if ( pm->pmext->releasedFire ) {
-				if ( pm->cmd.buttons & BUTTON_ATTACK ) {
-					// rain - akimbo weapons only have a 200ms delay, so
-					// use a shorter time for quickfire (#255)
-					if (BG_IsAkimboWeapon(pm->ps->weapon)) {
-						if (pm->ps->weaponTime <= 50)
-							pm->ps->weaponTime = 0;
-					} else {
-						if (pm->ps->weaponTime <= 150)
-							pm->ps->weaponTime = 0;
-					}
+				if ( (pm->cmd.buttons & BUTTON_ATTACK) && BG_CanShortenShotDelay( *pm->ps ) ) {
+					pm->ps->weaponTime = 0;
 				}
 			} else if (!(pm->cmd.buttons & BUTTON_ATTACK)) {
 // rain - moved releasedFire into pmext instead of ps
@@ -4331,6 +4282,10 @@ static void PM_Weapon( void ) {
 		return;
 	}
 
+
+	// A reload can finish in this very command. Choose from the refilled
+	// magazines before starting either the fire animation or the shot.
+	akimboFire = BG_AkimboFireSequence( pm->ps->weapon, *pm->ps, cvars::g_noReload.ivalue != 0 );
 
 	switch (pm->ps->weapon) {
 		case WP_NONE:
@@ -5026,11 +4981,9 @@ static void PM_Weapon( void ) {
 	}
 
 	if( BG_IsAkimboWeapon( pm->ps->weapon ) ) {
-		if( akimboFire ) {
-			PM_AddEvent( EV_FIRE_WEAPON );
-		} else {
-			PM_AddEvent( EV_FIRE_WEAPONB );
-		}
+		const int event = akimboFire ? EV_FIRE_WEAPON : EV_FIRE_WEAPONB;
+		pm->ps->holdable[HOLDABLE_AKIMBO_FIRE] = event;
+		PM_AddEvent( event );
 	} else {
 		if( PM_WeaponClipEmpty( pm->ps->weapon ) ) {
 			PM_AddEvent( EV_FIRE_WEAPON_LASTSHOT );

@@ -91,28 +91,10 @@ MuzzleBulletModel::adjustStartPoint( vec3_t start )
             return;
     }
 
-    // Our starting point will be the right-hand.
-    int hand = 0;
-
-    // Check if we are firing from left-hand on weapons capable of it.
-    switch (client.gentity.s.weapon) {
-        case WP_AKIMBO_COLT:
-        case WP_AKIMBO_LUGER:
-        case WP_AKIMBO_SILENCEDCOLT:
-        case WP_AKIMBO_SILENCEDLUGER:
-            if ( BG_AkimboFireSequence(
-                     client.gclient.ps.weapon,
-                     client.gclient.ps.ammoclip[ BG_FindClipForWeapon( weapon_t(client.gclient.ps.weapon) )],
-                     client.gclient.ps.ammoclip[ BG_FindClipForWeapon( weapon_t(BG_AkimboSidearm( client.gclient.ps.weapon )))] ))
-            {
-                hand = 1;
-            }
-
-            break;
-
-        default:
-            break;
-    }
+    // Clip counts here are already post-shot. Match the flash selected
+    // by the event on the client, even when neither magazine changes.
+    const int hand = BG_IsAkimboWeapon(client.gentity.s.weapon) &&
+                     client.gclient.ps.holdable[HOLDABLE_AKIMBO_FIRE] == EV_FIRE_WEAPONB ? 1 : 0;
 
     VectorCopy( origins[hand], start );
 

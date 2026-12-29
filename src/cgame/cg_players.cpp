@@ -278,39 +278,11 @@ void CG_NewClientInfo( int clientNum ) {
 			}
 		}
 
-		// CHRUKER: b020 - Make sure player class and primary weapons are correct for
-		// subsequent calls to CG_LimboPanel_SendSetupMsg
-		CG_LimboPanel_Setup();
 
 		for( i = 0; i < SK_NUM_SKILLS; i++ ) {
 			if( newInfo.skill[i] > cgs.clientinfo[ cg.clientNum ].skill[i] ) {
-                // Jaybird - back it up
-                int oldskill = cgs.clientinfo[cg.clientNum].skill[i];
-
-				// Gordon: slick hack so that funcs we call use the new value now
-				cgs.clientinfo[ cg.clientNum ].skill[ i ] = newInfo.skill[ i ];
-
-				// Only auto-select weapons and show messages for real skill changes,
-				// not during initial load where skills go from 0 to restored values
+				// Skill changes unlock choices in limbo without sending a new loadout.
 				if( cg.clientInfoReceived ) {
-					if( i == SK_HEAVY_WEAPONS && oldskill < 4 && newInfo.skill[i] >= 4 ) {
-						CG_LimboPanel_SetSelectedWeaponNumForSlot( 1, 2 ); // Selects SMG
-						CG_LimboPanel_SendSetupMsg( qfalse );
-					}
-
-					if( i == SK_LIGHT_WEAPONS && oldskill < 4 && newInfo.skill[i] >= 4 ) {
-						if( cgs.clientinfo[ cg.clientNum ].skill[SK_HEAVY_WEAPONS] >= 4 ) {
-							// CHRUKER: b020 - Only select Akimbo guns (1) if using the single gun (0)
-							if( cgs.ccSelectedWeapon2 == 0 ) {
-								CG_LimboPanel_SetSelectedWeaponNumForSlot( 1, 1 ); // Selects Akimbo guns
-								CG_LimboPanel_SendSetupMsg( qfalse );
-							}
-						} else {
-							CG_LimboPanel_SetSelectedWeaponNumForSlot( 1, 1 ); // Selects Akimbo guns
-							CG_LimboPanel_SendSetupMsg( qfalse );
-						}					
-					}
-
 					CG_AddPMItemBig( PM_SKILL, va("Increased %s skill to level %i!", skillNames[i], newInfo.skill[i] ), cgs.media.skillPics[ i ] );
 
 					CG_PriorityCenterPrint( va( "You have been rewarded with %s", cg_skillRewards[ i ][ newInfo.skill[i]-1 ]), int(SCREEN_HEIGHT - (SCREEN_HEIGHT * 0.20f)), SMALLCHAR_WIDTH, 99999 );
@@ -351,6 +323,9 @@ void CG_NewClientInfo( int clientNum ) {
 	// replace whatever was there with the new one
 	newInfo.infoValid = qtrue;
 	*ci = newInfo;
+
+	// Resolve limbo selections against the new class, skill and sidearm together.
+	if (clientNum == cg.clientNum) CG_LimboPanel_Setup();
 
 	// make sure we have a character set
 	if( !ci->character ) {
@@ -2971,10 +2946,10 @@ weaponType_t weaponTypes[] = {
 	{ WP_LUGER,					"LUGER",		},
 	{ WP_AKIMBO_COLT,			"AKIMBO COLTS",	},
 	{ WP_AKIMBO_LUGER,			"AKIMBO LUGERS",},
-	{ WP_SILENCED_COLT,			"COLT",			},
-	{ WP_SILENCER,				"LUGER",		},
-	{ WP_AKIMBO_SILENCEDCOLT,	"AKIMBO COLTS",	},
-	{ WP_AKIMBO_SILENCEDLUGER,	"AKIMBO LUGERS",},
+	{ WP_SILENCED_COLT,			"SILENCED COLT",			},
+	{ WP_SILENCER,				"SILENCED LUGER",			},
+	{ WP_AKIMBO_SILENCEDCOLT,	"SILENCED AKIMBO COLTS",	},
+	{ WP_AKIMBO_SILENCEDLUGER,	"SILENCED AKIMBO LUGERS",	},
 	{ WP_M97,					"M97",			},
 	{ WP_PPSH,					"PPSH",			},
 	{ WP_NONE,					NULL,			},

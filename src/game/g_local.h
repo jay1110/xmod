@@ -1136,7 +1136,7 @@ typedef struct {
 	qboolean	newSession;				// don't use any old session data, because
 										// we changed gametype
 
-	qboolean	restarted;				// waiting for a map_restart to fire
+	int			nextWarmupRestartTime;	// throttle retries without blocking the game loop
 
 	int			numConnectedClients;
 	int			numNonSpectatorClients;	// includes connecting clients
@@ -2596,6 +2596,7 @@ typedef struct {
 // g_main.c
 //
 void G_UpdateCvars(void);
+int G_WarmupSeconds(void);
 void G_wipeCvars(void);
 
 

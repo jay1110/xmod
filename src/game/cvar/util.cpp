@@ -25,15 +25,4 @@ cb_g_kickTime( Cvar& )
 
 ///////////////////////////////////////////////////////////////////////////////
 
-void
-cb_g_warmup( Cvar& cvar )
-{
-    if (objects::g_warmup.ivalue > 0 && objects::gameState.ivalue != GS_PLAYING) {
-        level.warmupEndTime = level.time + (objects::g_warmup.ivalue * 1000);
-        trap_SetConfigstring( CS_WARMUP, va( "%i", level.warmupEndTime ));
-    }
-}
-
-///////////////////////////////////////////////////////////////////////////////
-
-} // namespace str
+} // namespace cvar

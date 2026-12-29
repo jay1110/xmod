@@ -11,12 +11,14 @@ private:
 
     int  _needGreeting;
     int  _numNameChanges;
+    int  _nextHoldFireTime;
 
 public:
     Client();
     ~Client();
 
     void recordHit( AbstractHitVolume::zone_t, bool );
+    void warnFriendlyFire( const gentity_t& victim, int damage );
     hitRegion_t addStats ( AbstractHitVolume::zone_t, int  );
 
     void takeBulletDamageFrom( const TraceContext&, Client&, int, bool, const int mod );
