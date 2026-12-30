@@ -1,6 +1,9 @@
 #include <bgame/impl.h>
 #include <game/command_catalog.h>
 #include <bgame/command_wire.h>
+// q_shared.h defines these in the precompiled game header.
+#undef min
+#undef max
 #include <algorithm>
 
 namespace cmd {

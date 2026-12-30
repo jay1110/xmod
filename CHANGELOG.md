@@ -236,7 +236,7 @@ Updated: 2026-12-29 · Unreleased
   - Map scripts can create entities and change their class after map startup.
   - Release PK3s now embed the same staged client binaries as the ZIP.
   - Custom bullet hit models recognize enemies in free-for-all with friendly fire disabled.
-  - Fixed Linux server build errors from `min` and `max` macros, including the XP calculation on x86 and x64. Incremental Make builds refresh server objects after entity layout changes.
+  - Fixed Linux server build errors from `min` and `max` macros in XP calculations and admin command sorting. Incremental Make builds refresh server objects after entity layout changes.
   - `!levdelete` migrates online and offline accounts to the target level and updates permissions immediately.
   - Fixed active players being moved to spectator when a former camera target died.
   - Fixed Deathmatch script syntax on SP Delivery TE, V2 Base and Warbell.
@@ -649,7 +649,7 @@ Stand: 29.12.2026 · Noch nicht veröffentlicht
   - Kartenskripte kÃ¶nnen auch nach dem Kartenstart EntitÃ¤ten erzeugen und deren Klasse Ã¤ndern.
   - Die Release-PK3 enthÃ¤lt dieselben bereitgestellten Clientmodule wie das ZIP.
   - Eigene Treffermodelle erkennen Gegner im Free-for-all auch bei deaktiviertem Friendly Fire.
-  - Buildfehler durch `min`- und `max`-Makros im Linux-Server behoben, auch in der XP-Berechnung auf x86 und x64. Inkrementelle Make-Builds erneuern die Serverobjekte bei geÃ¤nderter Entity-Struktur.
+  - Buildfehler durch `min`- und `max`-Makros im Linux-Server bei der XP-Berechnung und der Sortierung der Adminbefehle behoben. Inkrementelle Make-Builds erneuern die Serverobjekte bei geänderter Entity-Struktur.
   - `!levdelete` migriert Online- und Offlinekonten auf das Ziellevel und Ã¼bernimmt die Rechte sofort.
   - Aktive Spieler bleiben im Spiel, wenn ein zuvor mit der Zuschauerkamera verfolgter Spieler stirbt.
   - Syntaxfehler in den Deathmatch-Kartenskripten fÃ¼r SP Delivery TE, V2 Base und Warbell behoben.
