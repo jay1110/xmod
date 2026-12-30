@@ -33,25 +33,14 @@ xmod/menu/storm
     {
         clampmap gfx/xmod_ui/scenes/storm.tga
         blendFunc add
-        rgbGen wave sin -0.34 0.53 0 0.097
+        rgbGen wave sin 0.035 0.023 0 0.087
     }
     {
         map textures/skies_sd/battery_clouds.tga
         blendFunc GL_SRC_ALPHA GL_ONE
-        rgbGen const ( 0.036 0.052 0.080 )
+        rgbGen const ( 0.022 0.030 0.044 )
         tcMod scale 1.45 0.9
-        tcMod scroll -0.014 -0.002
-    }
-}
-
-// The sign uses the red insignia on the bunker scene, with courtyard lighting.
-xmod/menu/sign
-{
-    nomipmaps
-    nopicmip
-    {
-        clampmap gfx/xmod_ui/scenes/bunker.tga
-        rgbGen const ( 0.80 0.72 0.78 )
+        tcMod scroll -0.006 -0.001
     }
 }
 

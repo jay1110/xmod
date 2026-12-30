@@ -695,6 +695,12 @@ void setClientLevel(int clientNum, int level)
     if (connectedUsers[clientNum] && connectedUsers[clientNum] != &User::BAD) {
         connectedUsers[clientNum]->authLevel = level;
     }
+
+    // Drop an already displayed clan page on a level change, even when the
+    // reader has reached the end and will request no more blocks.
+    const auto* client = g_entities[clientNum].client;
+    if (client && client->pers.connected == CON_CONNECTED && client->pers.nextRulesMenuTime)
+        trap_SendServerCommand(clientNum, "xrules reset");
 }
 
 ///////////////////////////////////////////////////////////////////////////////

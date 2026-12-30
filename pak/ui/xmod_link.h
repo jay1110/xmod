@@ -9,7 +9,7 @@ menuDef {
     fullscreen 0
     rect 0 0 640 480
     popup
-    onESC { close LINK_MENU ; open xmod_options }
+    onESC { close LINK_MENU ; uiScript settingsReturn }
 
     itemDef {
         name "background"
@@ -27,7 +27,7 @@ menuDef {
 #ifdef LINK_CONNECT
     BUTTON( 156, 263, 160, 20, "CONNECT", .27, 14, close LINK_MENU ; exec LINK_CONNECT )
 #else
-    BUTTON( 156, 263, 160, 20, "OPEN", .27, 14, close LINK_MENU ; open xmod_options ; setcvar ui_finalURL LINK_DESTINATION ; uiScript validate_openURL )
+    BUTTON( 156, 263, 160, 20, "OPEN", .27, 14, close LINK_MENU ; uiScript settingsReturn ; setcvar ui_finalURL LINK_DESTINATION ; uiScript validate_openURL )
 #endif
-    BUTTON( 324, 263, 160, 20, "CANCEL", .27, 14, close LINK_MENU ; open xmod_options )
+    BUTTON( 324, 263, 160, 20, "CANCEL", .27, 14, close LINK_MENU ; uiScript settingsReturn )
 }

@@ -15,9 +15,10 @@ MODULE.GAME.srcs.pch = $(filter-out $(MODULE.GAME.srcs.nch),$(sort \
     $(wildcard $(PROJECT/)src/omnibot/et/*.cpp) \
     $(wildcard $(PROJECT/)src/omnibot/$(PROJECT.platspecific)/*.cpp)))
 
-# The VPN worker/transport use standard-library and operating-system headers,
-# which must not inherit the game PCH's CRT macro replacements.
+# The rules parser and VPN worker use library headers that must not inherit
+# the game PCH's CRT macro replacements.
 MODULE.GAME.srcs.nch = \
+    $(PROJECT/)src/game/rules_json.cpp \
     $(PROJECT/)src/game/vpn_globals.cpp \
     $(PROJECT/)src/game/vpn_service.cpp \
     $(PROJECT/)src/game/vpn_http.cpp \
@@ -28,9 +29,6 @@ MODULE.GAME.pchs     = $(foreach i,$(CXX.pch.arch),$(BUILD/)game/bgame/impl.h.$(
 MODULE.GAME.so       = $(BUILD/)game/$(IDMODULE.prefix)qagame$(IDMODULE.suffix)
 MODULE.GAME.pdb      = $(BUILD/)game/
 MODULE.GAME.jsoncpp  = $(MODULE.JSONCPP.a)
-ifneq (,$(filter wasm android-%,$(PROJECT.platformNamef)))
-MODULE.GAME.jsoncpp  =
-endif
 
 ###############################################################################
 

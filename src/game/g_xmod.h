@@ -338,6 +338,10 @@ void     G_ApplyCustomRanks      ( gclient_t* );
 void     G_AuthCheck             ( gentity_t*, char* );
 void G_ReloadServerText();
 void G_PrintServerRules(int slot);
+// The menu handler must authorize each request before serving the clan section.
+const std::string& G_MenuRulesBody(bool clan);
+int G_MenuRulesCount(bool clan);
+int G_MenuRulesRevision();
 void     G_Banners               ( );
 void     G_BinocWar              ( qboolean );
 void     G_ChatShortcuts         ( gentity_t* , string& );

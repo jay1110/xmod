@@ -81,6 +81,7 @@
 #define FEEDER_CMD_COMMANDS			0x1f
 #define FEEDER_CMD_PLAYERS			0x20
 #define FEEDER_CMD_HELP				0x21
+#define FEEDER_RULES                    0x22
 
 // display flags
 #define CG_SHOW_BLUE_TEAM_HAS_REDFLAG		0x00000001

@@ -31,12 +31,12 @@
 	THEMED_MENU( "ui/viewreplay.menu", "ui/modern/viewreplay.menu" )
 	loadMenu { "ui/viewreplay_delete.menu" }
 #endif
-	THEMED_MENU( "ui/options.menu", "ui/modern/options.menu" )
-	THEMED_MENU( "ui/options_customise_game.menu", "ui/modern/options_customise_game.menu" )
-	THEMED_MENU( "ui/options_customise_hud.menu", "ui/modern/options_customise_hud.menu" )
-	THEMED_MENU( "ui/options_controls.menu", "ui/modern/options_controls.menu" )
+	loadMenu { "ui/modern/options.menu" }
+	loadMenu { "ui/modern/options_customise_game.menu" }
+	loadMenu { "ui/modern/options_customise_hud.menu" }
+	loadMenu { "ui/modern/options_controls.menu" }
 	loadMenu { "ui/options_controls_default.menu" }
-	THEMED_MENU( "ui/options_system.menu", "ui/modern/options_system.menu" )
+	loadMenu { "ui/modern/options_system.menu" }
 	loadMenu { "ui/options_system_gamma.menu" }
 #ifdef FUI
 	loadMenu { "ui/credits_splashdamage.menu" }
@@ -76,6 +76,9 @@
 	// ingame
 	THEMED_MENU( "ui/ingame_main.menu", "ui/modern/ingame_main.menu" )
 	loadMenu { "ui/ingame_commands.menu" }
+#ifndef FUI
+	loadMenu { "ui/ingame_rules.menu" }
+#endif
 	THEMED_MENU( "ui/ingame_vote.menu", "ui/modern/ingame_vote.menu" )
 	loadMenu { "ui/ingame_vote_disabled.menu" }
 	THEMED_MENU( "ui/ingame_vote_misc.menu", "ui/modern/ingame_vote_misc.menu" )
@@ -90,10 +93,10 @@
 	loadMenu { "ui/ingame_tapoutlms.menu" }
 
 	// xmod
-	THEMED_MENU( "ui/xmod_options.menu", "ui/modern/xmod_options.menu" )
-	THEMED_MENU( "ui/xmod_sound.menu", "ui/modern/xmod_sound.menu" )
-	THEMED_MENU( "ui/xmod_display.menu", "ui/modern/xmod_display.menu" )
-	THEMED_MENU( "ui/xmod_misc.menu", "ui/modern/xmod_misc.menu" )
+	loadMenu { "ui/xmod_options.menu" }
+	loadMenu { "ui/xmod_sound.menu" }
+	loadMenu { "ui/xmod_display.menu" }
+	loadMenu { "ui/xmod_misc.menu" }
 	THEMED_MENU( "ui/ingame_vote_generic.menu", "ui/modern/ingame_vote_generic.menu" )
 	THEMED_MENU( "ui/ingame_privatemessage.menu", "ui/modern/ingame_privatemessage.menu" )
 	THEMED_MENU( "ui/credits_xmod.menu", "ui/modern/credits_xmod.menu" )

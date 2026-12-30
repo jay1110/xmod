@@ -23,6 +23,7 @@ $(MODULE.GAME.objs.nch): $(BUILD/)game/%.o: $(PROJECT/)src/%.cpp
 	$(call CXX.fnCompile,$<,$@)
 
 $(MODULE.GAME.objs.nch): $(PROJECT/)src/game/vpn_service.h $(PROJECT/)src/game/vpn_globals.h $(PROJECT/)src/game/vpn_policy.h
+$(BUILD/)game/game/g_xmod.o $(BUILD/)game/game/rules_json.o: $(PROJECT/)src/game/rules_json.h
 
 # Isolated worker code catches transport/JSON failures without changing the
 # exception settings or precompiled headers of the game itself.
@@ -31,6 +32,8 @@ ifneq (,$(filter wasm android-%,$(PROJECT.platformNamef)))
 # Unsupported HTTP platforms compile only stubs, preserving their runtime ABI.
 $(MODULE.GAME.objs.nch): CXX.opt.std = -std=c++17 -fno-exceptions -fno-rtti
 endif
+# The server-side rules reader also runs on platforms without HTTP support.
+$(BUILD/)game/game/rules_json.o: CXX.opt.std = -std=c++17 -fexceptions -fno-rtti
 
 $(MODULE.GAME.so): $(CXX.libstdcxx.DEPS)
 $(MODULE.GAME.so): $(MODULE.GAME.objs.pch) $(MODULE.GAME.objs.nch) $(MODULE.LUA.a) $(MODULE.BASE.a) $(MODULE.SQLITE3.a) $(MODULE.GAME.jsoncpp)

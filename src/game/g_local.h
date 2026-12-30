@@ -826,6 +826,7 @@ typedef struct {
 	int killspreekills;
     int nextStatsHudTime;
     int nextCommandPanelTime;
+    int nextRulesMenuTime;
     int commandPanelTicket;
     int nextRuleLine, ruleEndLine, nextRuleSendTime; // Private /rules delivery, reset on connect.
 	int dmFrags; // Individual round score, independent of skill XP and followed players.

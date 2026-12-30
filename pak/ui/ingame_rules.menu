@@ -1,0 +1,70 @@
+#include "ui/menudef.h"
+
+// The two tabs share one read-only list. The clan tab only appears on a
+// server-authorized reply. No protected text is embedded in the menu.
+#ifdef XMOD_MODERN_UI
+#define R_BG .047 .082 .118 .985
+#define R_INSET .080 .122 .169 1
+#define R_TILE .152 .228 .303 1
+#define R_HOVER .235 .325 .400 1
+#define R_MUTED .68 .76 .82 1
+#define R_LINE .212 .282 .345 1
+#define R_ACCENT 1 .792 .349 1
+#define R_FONT UI_FONT_ARIBLK_27
+#define R_LABEL .265
+#define R_BODY .25
+#define R_TITLE .39
+#else
+#define R_BG .075 .082 .067 .98
+#define R_INSET .103 .110 .092 1
+#define R_TILE .202 .211 .188 1
+#define R_HOVER .400 .400 .349 1
+#define R_MUTED .76 .76 .70 1
+#define R_LINE .475 .482 .443 1
+#define R_ACCENT 1 .859 .459 1
+#define R_FONT UI_FONT_COURBD_30
+#define R_LABEL .235
+#define R_BODY .215
+#define R_TITLE .32
+#endif
+#define R_TEXT .94 .95 .96 1
+#define R_BUTTON(N,X,Y,W,T) \
+    name N rect X Y W 26 type ITEM_TYPE_BUTTON visible 1 \
+    style WINDOW_STYLE_FILLED backcolor R_TILE forecolor R_TEXT \
+    text T textfont R_FONT textscale R_LABEL textalign ITEM_ALIGN_CENTER \
+    textalignx $evalfloat((W)*.5) textaligny 18 \
+    onFocus { setcolor backcolor R_HOVER ; setcolor forecolor R_ACCENT } \
+    leaveFocus { setcolor backcolor R_TILE ; setcolor forecolor R_TEXT }
+#define R_ACTION(S) action { play "sound/menu/select.wav" ; uiScript S }
+
+menuDef {
+    name "ingame_rules"
+    visible 0 fullscreen 0 rect 0 0 640 480
+    onOpen { uiScript rulesStart }
+    onClose { uiScript rulesClose }
+    onEsc { close ingame_rules ; open ingame_main }
+
+    itemDef { rect -960 0 2560 480 style WINDOW_STYLE_FILLED backcolor .012 .035 .059 .43 visible 1 decoration }
+    itemDef { rect 44 24 552 432 style WINDOW_STYLE_FILLED backcolor R_BG border WINDOW_BORDER_FULL bordercolor R_LINE visible 1 decoration }
+    itemDef { rect 60 36 36 36 style WINDOW_STYLE_SHADER background "ui/assets/xmod" forecolor 1 1 1 1 visible 1 decoration }
+    itemDef { rect 106 48 0 0 cvar "ui_rulesHost" textfont R_FONT textscale .21 forecolor R_MUTED visible 1 decoration }
+    itemDef { rect 106 69 0 0 text "RULES" textfont R_FONT textscale R_TITLE forecolor R_TEXT visible 1 decoration }
+    itemDef { rect 60 80 520 1 style WINDOW_STYLE_FILLED backcolor R_ACCENT visible 1 decoration }
+
+    itemDef { R_BUTTON(serverTab,60,90,144,"Server-Rules") R_ACTION(rulesPublic) }
+    itemDef { R_BUTTON(clanTab,208,90,144,"Clan-Rules") cvarTest "ui_rulesClan" showCvar { 1 } R_ACTION(rulesClan) }
+    itemDef { rect 60 114 144 2 style WINDOW_STYLE_FILLED backcolor R_ACCENT cvarTest "ui_rulesTab" showCvar { 0 } visible 1 decoration }
+    itemDef { rect 208 114 144 2 style WINDOW_STYLE_FILLED backcolor R_ACCENT cvarTest "ui_rulesTab" showCvar { 1 } visible 1 decoration }
+    itemDef { rect 64 135 0 0 cvar "ui_rulesTitle" textfont R_FONT textscale R_LABEL forecolor R_ACCENT visible 1 decoration }
+    itemDef { rect 60 144 520 264 style WINDOW_STYLE_FILLED backcolor R_INSET visible 1 decoration }
+    itemDef {
+        name ruleList rect 66 148 508 256 type ITEM_TYPE_LISTBOX
+        textfont UI_FONT_COURBD_21 textscale R_BODY textaligny -5 forecolor R_TEXT
+        feeder FEEDER_RULES elementtype LISTBOX_TEXT elementwidth 508 elementheight 16
+        columns 2 0 34 0 34 448 0 notselectable visible 1
+    }
+    itemDef { rect 60 435 0 0 cvar "ui_rulesInfo" textfont UI_FONT_COURBD_21 textscale .20 forecolor R_MUTED visible 1 decoration }
+    itemDef { R_BUTTON(previous,322,416,75,"PG UP") R_ACTION(rulesPgUp) }
+    itemDef { R_BUTTON(next,401,416,75,"PG DN") R_ACTION(rulesPgDown) }
+    itemDef { R_BUTTON(back,484,416,96,"BACK") action { play "sound/menu/select.wav" ; close ingame_rules ; open ingame_main } }
+}

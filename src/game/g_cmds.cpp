@@ -3655,6 +3655,38 @@ void Cmd_SwapPlacesWithBot_f( gentity_t *ent, int botNum ) {
 }
 
 
+// An open rule book pulls a single bounded block at a time. No broadcast,
+// per-frame queue or download of the server's private configuration.
+static void SendRulesMenuBlock(int slot) {
+    auto &ent = g_entities[slot];
+    auto &pers = ent.client->pers;
+    if (pers.connected != CON_CONNECTED || (ent.r.svFlags & SVF_BOT) || trap_Argc() != 5) return;
+    if (pers.nextRulesMenuTime > level.time && pers.nextRulesMenuTime - level.time <= 200) return;
+
+    int id, tab, known, offset;
+    if (!commandWire::number(commandPanel::arg(1), id) || !id ||
+        !commandWire::number(commandPanel::arg(2), tab) || tab > 1 ||
+        !commandWire::number(commandPanel::arg(3), known) ||
+        !commandWire::number(commandPanel::arg(4), offset) ||
+        offset > commandWire::maxRulesBody || offset % commandWire::rulesBlock) return;
+    pers.nextRulesMenuTime = level.time + 200;
+
+    const User& actor = xmod::getClientUser(slot);
+    const bool clan = cvars::g_admin.ivalue && &actor != &User::BAD && actor.authLevel >= 7;
+    const int revision = G_MenuRulesRevision();
+    if ((tab && !clan) || (offset && known != revision) || (!offset && known)) {
+        trap_SendServerCommand(slot, va("xrules %d E", id));
+        return;
+    }
+    const auto& text = G_MenuRulesBody(tab != 0);
+    if (offset > int(text.size()) || text.size() > commandWire::maxRulesBody) return;
+    const auto block = commandWire::encode(text.substr(offset, commandWire::rulesBlock));
+    // Only the requester learns which tabs exist. Recheck privileges for every block.
+    trap_SendServerCommand(slot, va("xrules %d \"%d %d %d %d %d %d %s\"", id, tab,
+        revision, offset, int(text.size()), G_MenuRulesCount(tab != 0),
+        int(clan && G_MenuRulesCount(true) > 0), block.c_str()));
+}
+
 /*
 =================
 ClientCommand
@@ -3804,6 +3836,10 @@ void ClientCommand( int clientNum ) {
         return;
 	}
 
+    if (!Q_stricmp(cmd, "xrules")) {
+        SendRulesMenuBlock(clientNum);
+        return;
+    }
     if (!Q_stricmp(cmd, "rules")) {
         G_PrintServerRules(clientNum);
         return;

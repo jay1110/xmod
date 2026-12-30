@@ -59,6 +59,11 @@ starter settings, such as enabling the admin system. Personal client settings
 (`cg_`, renderer settings and key bindings) belong to the client configuration.
 Latched cvars take effect after the required map/server restart.
 
+To enable **Esc → Server-Rules**, copy `server-rules.example.json` to
+`xmod/server-rules.json` on the server and set `g_rulesFile "server-rules.json"`
+in `xmod.cfg`. See [Server and clan rules](#server-and-clan-rules) for the JSON
+format and access levels.
+
 When using IRC with ET Legacy 2.83.2 or 2.86.0 on Windows, specify
 `irc_port` with at most four digits and no leading zeros. The engine
 can connect to a different port than the one in its log. For example,
@@ -273,6 +278,14 @@ Keys oder Passwörter in Git oder eine PK3 übernehmen. Die
 [Cvar-Referenz](_generated/registered-cvars.md) zeigt die Quellcode-Defaults;
 die Release-Vorlagen enthalten zusätzlich dokumentierte Starteinstellungen.
 
+Für **Esc → Server-Rules** die Vorlage `server-rules.example.json` auf dem
+Server als `xmod/server-rules.json` ablegen und in `xmod.cfg` die Zeile
+`set g_rulesFile "server-rules.json"` eintragen. Die Datei bleibt außerhalb
+der PK3. Alle Spieler sehen die automatisch nummerierten Regeln aus `rules`.
+Bei `g_admin 1` sehen Spieler ab Adminlevel 7 zusätzlich die Einträge aus
+`clan_rules`. Nach Änderungen an derselben Datei `!dbload` ausführen oder die
+Karte wechseln. [JSON-Beispiel und Dateigrenzen](#server-and-clan-rules)
+
 Auf öffentlichen Servern `developer 0` verwenden. Bei `developer 1` kann
 ET Legacy beim Namenswechsel das Serverpasswort oder das Passwort für
 reservierte Plätze in einer `clientCommand`-Zeile in `etconsole.log`
@@ -464,12 +477,55 @@ Mit `g_XPDecay 79`, `g_XPDecayRate 0.125` und `g_XPDecayFloor 10` verliert jeder
 |---|---|---|
 | `g_censorNames` | Empty | Comma- or space-separated terms. Connects and renames mask matching substrings after removing colors and folding case. Unmatched names keep their spelling and colors. Empty disables the filter. |
 | `g_censorMuteTime` | `-1` | With `g_censorPenalty` bit 8, `-1` inherits `g_muteTime`. Positive seconds or a descending duration such as `1h30m` applies to the next language violation. Zero, invalid text or values above 2,147,483,647 seconds skip that mute. Existing sanctions keep their expiry. |
-| `g_rulesFile` | Empty | Public relative `.txt` file. `/rules` prints the full list in the requesting player's console. Use `/rules 2` for just the second page of five rules. |
+| `g_rulesFile` | Empty | Loose JSON filename in the server's `xmod/` directory or relative path to a legacy `.txt` file. Leave empty to disable rules. |
 | `g_bannerFile` | Empty | File entries rotate through the existing banner display. Set `g_bannerTime` in seconds (minimum 5). `g_bannerLocation` selects chat (0), popup (1), center (2), console (3) or banner (4). Empty uses existing numbered banners. |
 
-Copy the loose `server-rules.example.txt` and `announcements.example.txt` to your own filenames. Each file supports up to 256 entries and 64 KiB. Lines starting with `#` or `//` are comments. A changed path takes effect on use. Reload edits to the same file with `!dbload` or a map change.
+### Server and clan rules
 
-Write one rule per line, including any numbering and ET color codes you want to display. Blank lines separate groups. Xmod sends the list in small blocks and wraps long rules. It skips individual rules above 1,024 bytes and logs their file and line number. Banners retain their 240-byte limit per entry and ignore blank lines.
+Copy `server-rules.example.json` to `xmod/server-rules.json` on the server. Keep it outside the client PK3. Use a simple filename without a directory. Xmod looks in the server's mod folder under `fs_homepath` first, then under `fs_basepath` if the file is absent. Add this line to `xmod.cfg` and edit the example lists in your copy.
+
+```text
+set g_rulesFile "server-rules.json"
+```
+
+The release includes this example for `server-rules.json`.
+
+```json
+{
+  "rules": {
+    "title": "Server rules",
+    "level": 0,
+    "items": [
+      "Treat other players with respect.",
+      "^3Play the objective.^7 Help your team and avoid team damage."
+    ]
+  },
+  "clan_rules": {
+    "title": "Clan rules",
+    "level": 7,
+    "items": [
+      "Welcome new players and help them learn the map.",
+      "Include a reason when you issue a warning."
+    ]
+  }
+}
+```
+
+Open **Esc → Server-Rules** to read the public rules. With `g_admin 1` and at least one clan rule, the server also provides **Clan-Rules** to players with an admin level of 7 or higher. Each request fetches at most 384 bytes of rule text and checks the current level. The menu fetches more only when needed as you scroll. Keep passwords and other secrets out of both sections. Recipients can save the text or record it in a demo.
+
+- Use the required `rules` section for everyone and the optional `clan_rules` section for members. The server enforces fixed access levels. If included, `level` must be the integer `0` for `rules` and `7` for `clan_rules`.
+- Put one nonblank string per rule in each `items` array. Xmod numbers the entries in order, starting at 1 in each section. ET color codes are supported.
+- Keep the JSON file within 64 KiB. Each section allows up to 256 rules of up to 1,024 bytes each and an optional `title` of up to 64 bytes. Avoid control characters, including line breaks, inside strings.
+
+`/rules` prints all public rules in the requesting player's console in small blocks. Use `/rules 2` for the second page of five rules. A new filename takes effect on the next request. To reload edits at the same path, run `!dbload` or change the map.
+
+If the server reports `Invalid or unavailable rules JSON. No rules published.`, check the filename, permissions and JSON syntax in both sections. Unknown fields or an invalid section prevent the entire file from loading. A broken copy under `fs_homepath` also prevents fallback to `fs_basepath`.
+
+### Plain text rules and announcements
+
+For public rules only, you can still copy `server-rules.example.txt` to `xmod/server-rules.txt` and set `g_rulesFile "server-rules.txt"`. Use one line per rule. Keep any numbering and ET color codes you want in the console output. Blank lines separate groups. Xmod skips rules longer than 1,024 bytes and logs the file and line number.
+
+Use `announcements.example.txt` as a starting point for `g_bannerFile`. Banners allow 240 bytes per entry and ignore blank lines. Both text files allow up to 256 entries and 64 KiB each. Lines starting with `#` or `//` are comments.
 
 ### N!tmod configuration migration
 

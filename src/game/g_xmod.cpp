@@ -2,9 +2,12 @@
 #include <game/xmod_database.h>
 #include <game/xmod_globals.h>
 #include <game/g_weaponscripts.h>
+#include <game/rules_json.h>
 #include <game/jxac/jxac_server.h>
 #include <bgame/chat_text.h>
 #include <omnibot/et/g_etbot_interface.h>
+#include <cerrno>
+#include <cstdio>
 
 /*
 ====================
@@ -262,8 +265,7 @@ void G_ApplyCustomRanks( gclient_t *client ) {
 	G_CalcRank(client);
 }
 
-// Both files use the same local path and size checks. Only banners have to
-// fit a single HUD message. Rules are delivered through the client console.
+// Only the public rules get a second, console-formatted representation.
 namespace {
 struct ServerTextFile {
     int revision = -1;
@@ -271,6 +273,19 @@ struct ServerTextFile {
 };
 ServerTextFile rulesText, bannerText;
 std::vector<int> rulePages; // Start of each optional five-rule page, before wrapping.
+struct MenuRules {
+    std::string body;
+    int count = 0;
+
+    void append(const std::string& title, const std::string& item) {
+        if (!count) body = title + '\n';
+        body += item;
+        body += '\n';
+        ++count;
+    }
+};
+MenuRules publicRules, clanRules;
+int menuRulesRevision;
 
 std::string ReadServerText(const vmCvar_t &setting) {
     if (!*setting.string) return {};
@@ -316,11 +331,14 @@ void ReadBanners(bool force) {
 // Leave space for the print envelope and client notification prefixes in
 // the 1024-byte buffers. The console handles wrapping to its actual width.
 constexpr size_t RULE_BLOCK_BYTES = 940;
-constexpr size_t RULE_LINE_BYTES = 1024;
+constexpr size_t RULE_LINE_BYTES = serverRules::maxRuleBytes;
 constexpr int RULES_PER_PAGE = 5;
 
-void AppendRule(std::string line) {
-    line = XmodChatText(line, RULE_LINE_BYTES);
+void AppendPublicRule(const std::string& title, const std::string& item, bool numbered) {
+    if (publicRules.count % RULES_PER_PAGE == 0) rulePages.push_back(static_cast<int>(rulesText.lines.size()));
+    publicRules.append(title, item);
+    std::string line = XmodChatText(item, RULE_LINE_BYTES);
+    if (numbered) line = std::to_string(publicRules.count) + ". " + line;
     // Keep literal localization switches in rule text from changing the print mode.
     for (const char *marker : {"[lon]", "[lof]"}) {
         size_t pos = 0;
@@ -350,24 +368,71 @@ void AppendRule(std::string line) {
     rulesText.lines.push_back(line + "^7\n");
 }
 
+// A JSON file can contain private clan entries. Never source it from a PK3
+// or etmain. An invalid local override must not reveal stale basepath rules.
+bool LoadRulesJson(serverRules::Document& rules) {
+    char game[MAX_QPATH] = {}, root[MAX_OSPATH] = {};
+    trap_Cvar_VariableStringBuffer("fs_game", game, sizeof(game));
+    const std::string fileName(g_rulesFile.string);
+    for (const std::string& part : {std::string(game), fileName}) {
+        if (part.empty() || part.front() == '.' || part.find("..") != std::string::npos ||
+            part.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.+") != std::string::npos)
+            return false;
+    }
+    for (const char* cvar : {"fs_homepath", "fs_basepath"}) {
+        trap_Cvar_VariableStringBuffer(cvar, root, sizeof(root));
+        if (!*root) continue;
+        const std::string path = std::string(root) + "/" + game + "/" + fileName;
+        FILE* file = std::fopen(path.c_str(), "rb");
+        if (!file) {
+            if (errno == ENOENT) continue;
+            return false;
+        }
+        std::string bytes(serverRules::maxFileBytes + 1, '\0');
+        const size_t length = std::fread(&bytes[0], 1, bytes.size(), file);
+        const bool ok = std::feof(file) && !std::ferror(file);
+        std::fclose(file);
+        if (!ok || length > serverRules::maxFileBytes) return false;
+        bytes.resize(length);
+        return serverRules::parseJson(bytes, rules);
+    }
+    return false;
+}
+
 void ReadRules(bool force) {
     if (!force && rulesText.revision == g_rulesFile.modificationCount) return;
     rulesText.revision = g_rulesFile.modificationCount;
     rulesText.lines.clear();
     rulePages.clear();
+    publicRules = {};
+    clanRules = {};
+    // A forced dbload can replace the content without changing the cvar.
+    menuRulesRevision = menuRulesRevision % 999999999 + 1;
     for (int i = 0; i < level.maxclients; ++i) {
         auto &pers = level.clients[i].pers;
         pers.nextRuleLine = pers.ruleEndLine = pers.nextRuleSendTime = 0;
     }
+    const size_t length = strlen(g_rulesFile.string);
+    if (length >= 5 && !Q_stricmp(g_rulesFile.string + length - 5, ".json")) {
+        serverRules::Document rules;
+        if (!LoadRulesJson(rules)) {
+            // Never interpret broken JSON as public lines: it may contain private rules.
+            G_Printf("[Server text] Invalid or unavailable rules JSON. No rules published.\n");
+            return;
+        }
+        for (const auto& item : rules.server.items) AppendPublicRule(rules.server.title, item, true);
+        for (const auto& item : rules.clan.items) clanRules.append(rules.clan.title, item);
+        return;
+    }
     std::istringstream input(ReadServerText(g_rulesFile));
     std::string line;
-    int number = 0, count = 0;
+    int number = 0;
     while (std::getline(input, line)) {
         ++number;
         if (number == 1 && line.compare(0, 3, "\xef\xbb\xbf") == 0) line.erase(0, 3);
         const size_t first = line.find_first_not_of(" \t\r");
         if (first == std::string::npos) {
-            if (count && rulesText.lines.back() != "\n") rulesText.lines.push_back("\n");
+            if (publicRules.count && rulesText.lines.back() != "\n") rulesText.lines.push_back("\n");
             continue;
         }
         if (line[first] == '#' || line.compare(first, 2, "//") == 0) continue;
@@ -376,12 +441,11 @@ void ReadRules(bool force) {
             G_Printf("[Server text] %s:%d: skipping rule longer than 1024 bytes\n", g_rulesFile.string, number);
             continue;
         }
-        if (count == 256) {
+        if (publicRules.count == static_cast<int>(serverRules::maxItems)) {
             G_Printf("[Server text] %s:%d: stopping after 256 rules\n", g_rulesFile.string, number);
             break;
         }
-        if (count++ % RULES_PER_PAGE == 0) rulePages.push_back(static_cast<int>(rulesText.lines.size()));
-        AppendRule(line);
+        AppendPublicRule("", line, false);
     }
 }
 
@@ -402,6 +466,21 @@ void SendPendingRules(int slot) {
     trap_SendServerCommand(slot, va("print \"[lof][skipnotify]%s\"", block.c_str()));
     pers.nextRuleSendTime = level.time + 100;
 }
+}
+
+const std::string& G_MenuRulesBody(bool clan) {
+    ReadRules(false);
+    return clan ? clanRules.body : publicRules.body;
+}
+
+int G_MenuRulesCount(bool clan) {
+    ReadRules(false);
+    return clan ? clanRules.count : publicRules.count;
+}
+
+int G_MenuRulesRevision() {
+    ReadRules(false);
+    return menuRulesRevision;
 }
 
 void G_ReloadServerText() {

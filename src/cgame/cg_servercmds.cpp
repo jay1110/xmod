@@ -2475,7 +2475,12 @@ static void CG_ServerCommand( void ) {
         return;
     }
 
-    if (!strcmp(cmd, "xcmd")) {
+    const bool rulesReply = !strcmp(cmd, "xrules");
+    if (rulesReply && trap_Argc() == 2 && !strcmp(CG_Argv(1), "reset")) {
+        if (!cg.demoPlayback) trap_Cvar_Set("ui_rulesChanged", "1");
+        return;
+    }
+    if (rulesReply || !strcmp(cmd, "xcmd")) {
         if (cg.demoPlayback || trap_Argc() != 3) return;
         char id[16], raw[MAX_STRING_CHARS];
         trap_Argv(1, id, sizeof(id));
@@ -2484,13 +2489,19 @@ static void CG_ServerCommand( void ) {
         int sequence;
         if (!commandWire::number(id, sequence) || !sequence || body.size() > commandWire::limit ||
             body.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.+: ") != std::string::npos) return;
+        // Ignore a late reply if the rule book has been closed or switched tabs.
+        if (rulesReply) {
+            char waiting[16];
+            trap_Cvar_VariableStringBuffer("ui_rulesPending", waiting, sizeof(waiting));
+            if (strcmp(waiting, id)) return;
+        }
         // Publish the sequence last so the UI only consumes complete replies.
         for (int i = 0; i < commandWire::pieces; ++i) {
             const size_t offset = i * commandWire::piece;
-            trap_Cvar_Set(va("ui_cmdReply%d", i),
+            trap_Cvar_Set(va(rulesReply ? "ui_rulesReply%d" : "ui_cmdReply%d", i),
                 offset < body.size() ? body.substr(offset, commandWire::piece).c_str() : "");
         }
-        trap_Cvar_Set("ui_cmdSeq", id);
+        trap_Cvar_Set(rulesReply ? "ui_rulesSeq" : "ui_cmdSeq", id);
         return;
     }
 

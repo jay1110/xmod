@@ -75,7 +75,7 @@ NOTES = {
     "g_antirushTime": "Protection seconds for legacy mode 1 only. Mode 2 uses antirush/antirush.cfg.",
     "g_censorMuteTime": "Chat penalty bit 8: -1 uses g_muteTime, 0 skips the mute, or specify positive seconds / 1h30m.",
     "g_censorNames": "Comma- or space-separated terms masked in player names on connect and rename. Empty disables.",
-    "g_rulesFile": "Optional relative text file for /rules. One line per rule; empty disables.",
+    "g_rulesFile": "Rules file in xmod/ (.json or .txt). JSON adds numbered rules and a clan tab for level 7+. Leave empty to disable.",
     "g_bannerFile": "Optional relative text file of rotating announcements. Uses g_bannerTime and g_bannerLocation.",
     "g_packDistance": "Fractional ammo/health pack throw multiplier. 1 = 75 game units/s.",
     "g_sniperWarOptions": "Sniper War loadout: -1 keeps Xmod, otherwise bits 1 binoculars, 2 lethal scoped headshots, 4 extra Axis scope.",

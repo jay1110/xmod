@@ -2,8 +2,8 @@
 
 ## English
 
-Run `edithud` during a game or demo, or use **Xmod Options → HUD Editor**.
-The adjacent **HUD Editor Key** page assigns an optional binding. Existing
+Run `edithud` during a game or demo, or use **ESC → HUD Editor**.
+Assign a shortcut under **Options → Controls → Xmod Binds**. Existing
 bindings, including ALT for statistics, are retained.
 
 Classic uses Courier and Modern uses Barlow. `cg_uiStyle` selects the interface
@@ -239,7 +239,7 @@ separate views. World indicators cannot be moved in front of the HUD.
 ## Deutsch
 
 `edithud` öffnet den Editor im Spiel oder in einer Demo. Alternativ:
-**Xmod Options → HUD Editor**. **HUD Editor Key** weist eine optionale Taste zu.
+**ESC → HUD Editor**. Die Taste belegst du unter **Options → Controls → Xmod Binds**.
 Bestehende Bindings einschließlich ALT für Statistiken bleiben erhalten.
 
 Classic verwendet Courier, Modern Barlow. `cg_althud` wählt das Basislayout

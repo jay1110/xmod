@@ -93,6 +93,13 @@ qboolean g_editingField = qfalse;
 
 itemDef_t *g_bindItem = NULL;
 itemDef_t *g_editItem = NULL;
+static int bindConflictKey = -1;
+
+static void Item_Bind_Cancel() {
+	g_waitingForKey = qfalse;
+	g_bindItem = NULL;
+	bindConflictKey = -1;
+}
 
 // Both menu styles bind Player Alias directly to the networked name cvar.
 // Keep partial edits local. Only the active field owns the draft.
@@ -372,8 +379,9 @@ void String_Init() {
     captureFunc = NULL;
     captureData = NULL;
     itemCapture = NULL;
-    g_bindItem = g_editItem = NULL;
-    g_waitingForKey = g_editingField = qfalse;
+    Item_Bind_Cancel();
+    g_editItem = NULL;
+    g_editingField = qfalse;
 	strHandleCount = 0;
 	strPoolIndex = 0;
 	menuCount = 0;
@@ -832,7 +840,9 @@ void Menu_PostParse(menuDef_t *menu) {
     // The original small menus are left-aligned. Center full canvases and the
     // standard 608-unit windows without accumulating a widescreen offset.
     const rectDef_t &r = menu->window.rect;
-    if (DC->modernStyle || (r.x == 0 && r.w == SCREEN_WIDTH) || (r.x == 16 && r.w == 608))
+    if (menu->window.name && !Q_stricmp(menu->window.name, "main") && r.w == 560)
+        menu->window.rect.x = Cui_WideX(SCREEN_WIDTH) / 16.f;
+    else if (DC->modernStyle || (r.x == 0 && r.w == SCREEN_WIDTH) || (r.x == 16 && r.w == 608))
         menu->window.rect.x += Cui_WideXoffset();
 	Menu_UpdatePosition(menu);
 }
@@ -1168,6 +1178,9 @@ void Menus_OpenByName(const char *p) {
 }
 
 static void Menu_RunCloseScript(menuDef_t *menu) {
+	if (g_bindItem && g_bindItem->parent == menu) {
+		Item_Bind_Cancel();
+	}
 	if (menu && menu->window.flags & WINDOW_VISIBLE && menu->onClose) {
 		itemDef_t item;
 		item.parent = menu;
@@ -1469,6 +1482,11 @@ void Script_ConditionalScript(itemDef_t *item, qboolean *bAbort, char **args) {
 					Item_RunScript( item, bAbort, script2 );
 				}
 			} else if( !Q_stricmp( cvar, "vidrestartIsRequired" ) ) {
+                DC->getCVarString("ui_r_mode", buff, sizeof(buff));
+                if (!*buff) {
+                    Item_RunScript(item, bAbort, script2);
+                    return;
+                }
 				int ui_r_mode =                    int( DC->getCVarValue( "ui_r_mode" ));
 				int ui_r_colorbits =               int( DC->getCVarValue( "ui_r_colorbits" ));
 				int ui_r_fullscreen =              int( DC->getCVarValue( "ui_r_fullscreen" ));
@@ -2259,6 +2277,22 @@ int Item_ListBox_ThumbDrawPosition(itemDef_t *item) {
 	}
 }
 
+static bool Item_IsOptionField(const itemDef_t *item) {
+    return item->window.name && !Q_stricmp(item->window.name, "optionField");
+}
+
+static float Item_ValueScale(const itemDef_t *item, const char *value) {
+    if (!Item_IsOptionField(item)) return item->textscale;
+    const int width = DC->textWidth(value, item->textscale, 0);
+    const float available = item->window.rect.w - item->textalignx - 16.f;
+    return width > available ? item->textscale * available / width : item->textscale;
+}
+
+static float Item_SliderY(const itemDef_t *item) {
+    const rectDef_t &r = item->window.rect;
+    return Item_IsOptionField(item) ? r.y + (r.h - SLIDER_THUMB_HEIGHT) * .5f : r.y;
+}
+
 float Item_Slider_ThumbPosition(itemDef_t *item) {
 	float value, range, x;
 	editFieldDef_t *editDef = (editFieldDef_t*)item->typeData;
@@ -2296,8 +2330,7 @@ int Item_Slider_OverSlider(itemDef_t *item, float x, float y) {
 	rectDef_t r;
 
 	r.x = Item_Slider_ThumbPosition(item) - (SLIDER_THUMB_WIDTH / 2);
-	//r.y = item->window.rect.y - 2;
-	r.y = item->window.rect.y;
+	r.y = Item_SliderY(item);
 	r.w = SLIDER_THUMB_WIDTH;
 	r.h = SLIDER_THUMB_HEIGHT;
 
@@ -2308,7 +2341,7 @@ int Item_Slider_OverSlider(itemDef_t *item, float x, float y) {
 }
 
 static bool CommandPanelList(const itemDef_t *item) {
-	return item->special == FEEDER_CMD_HELP || item->special == FEEDER_CMD_CATEGORIES ||
+	return item->special == FEEDER_RULES || item->special == FEEDER_CMD_HELP || item->special == FEEDER_CMD_CATEGORIES ||
 	       item->special == FEEDER_CMD_COMMANDS || item->special == FEEDER_CMD_PLAYERS;
 }
 
@@ -3289,7 +3322,7 @@ qboolean Item_Slider_HandleKey(itemDef_t *item, int key, qboolean down) {
 				testRect.w = (SLIDER_WIDTH + (float)SLIDER_THUMB_WIDTH / 2);
 				//DC->Print("slider w: %f\n", testRect.w);
 				if (Rect_ContainsPoint(&testRect, DC->cursorx, DC->cursory)) {
-					work = DC->cursorx - x;
+					work = Com_Clamp(0.f, width, DC->cursorx - x);
 					value = work / width;
 					value *= (editDef->maxVal - editDef->minVal);
 					// vm fuckage
@@ -3607,7 +3640,9 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 	itemDef_t *item = NULL;
 	qboolean inHandler = qfalse;
 
-	Menu_HandleMouseMove( menu, DC->cursorx, DC->cursory );		// NERVE - SMF - fix for focus not resetting on unhidden buttons
+	// Re-evaluate newly exposed controls on clicks without stealing keyboard focus on Tab.
+    if (key == K_MOUSE1 || key == K_MOUSE2 || key == K_MOUSE3 || key == K_MWHEELUP || key == K_MWHEELDOWN)
+        Menu_HandleMouseMove(menu, DC->cursorx, DC->cursory);
 
 	if (inHandler) {
 		return;
@@ -3691,7 +3726,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
 	if (!menu->itemHotkeyMode) {
 	// END - TAT 9/16/2002
 
-		if ( key > 0 && key <= 255 && menu->onKey[key] ) {
+		if ( key > 0 && key < static_cast<int>(sizeof(menu->onKey) / sizeof(menu->onKey[0])) && menu->onKey[key] ) {
 			itemDef_t it;
 			it.parent = menu;
 			Item_RunScript( &it, NULL, menu->onKey[key] );
@@ -4148,7 +4183,9 @@ void Item_Text_Paint(itemDef_t *item) {
 //		DC->drawText(item->textRect.x - 1, item->textRect.y + 1, item->textscale * 1.02, item->window.outlineColor, textPtr, adjust);
 //	}
 
-	DC->drawText(item->textRect.x, item->textRect.y, item->textscale, color, textPtr, 0, 0, item->textStyle);
+    // Retain the right-aligned textRect used by native slider and edit-field input.
+    const float labelX = Item_IsOptionField(item) ? item->window.rect.x + 7.f : item->textRect.x;
+    DC->drawText(labelX, item->textRect.y, item->textscale, color, textPtr, 0, 0, item->textStyle);
 }
 
 
@@ -4321,7 +4358,7 @@ void Item_Multi_Paint(itemDef_t *item) {
 
 	if (item->text) {
 		Item_Text_Paint(item);
-		DC->drawText(item->textRect.x + item->textRect.w + 8, item->textRect.y, item->textscale, newColor, text, 0, 0, item->textStyle);
+		DC->drawText(item->textRect.x + item->textRect.w + 8, item->textRect.y, Item_ValueScale(item, text), newColor, text, 0, 0, item->textStyle);
 	} else {
 		DC->drawText(item->textRect.x, item->textRect.y, item->textscale, newColor, text, 0, 0, item->textStyle);
 	}
@@ -4359,12 +4396,12 @@ static bind_t g_bindings[] = {
 	{ "+prone",		'x',			-1,	K_SHIFT,		-1,	-1,	-1 },
 	{ "playdead",	'p',			-1,	'p',			-1, -1, -1 },	// Jaybird
     { "classmenu", -1, -1, -1, -1, -1, -1 },
-    { "resetTimer", -1, -1, -1, -1, -1, -1 },
+    { "resettimer", -1, -1, -1, -1, -1, -1 },
 	{ "dropobj",	-1,				-1,	-1,				-1, -1, -1 },
 	{ "dropweapon",	-1,				-1,	-1,				-1, -1, -1 },
 	{ "+attack",	K_MOUSE1,		-1,	K_MOUSE1,		-1,	-1,	-1 },
 	{ "+attack2",	K_MOUSE2,		-1, K_MOUSE2,		-1, -1, -1 },	// Jaybird
-//	{ "weapalt",	K_MOUSE4,		-1,	K_MOUSE4,		-1,	-1,	-1 },	// Jaybird
+    { "weapalt", -1, -1, -1, -1, -1, -1 },
 	{ "weapprev",	K_MWHEELDOWN,	-1,	K_MWHEELDOWN,	-1,	-1,	-1 },
 	{ "weapnext",	K_MWHEELUP,		-1,	K_MWHEELUP,		-1,	-1,	-1 },
 	{ "weaponbank 10",	'0',		-1,	'0',			-1,	-1,	-1 },
@@ -4407,7 +4444,7 @@ static bind_t g_bindings[] = {
 	{ "ready",			K_F3,		-1,	K_F3,			-1,	-1,	-1 },
 	{ "notready",		K_F4,		-1,	K_F4,			-1,	-1,	-1 },
 	{ "autoscreenshot",	K_F11,		-1,	K_F11,			-1,	-1,	-1 },
-	{ "autoRecord",		K_F12,		-1,	K_F12,			-1,	-1,	-1 },
+	{ "autorecord",		K_F12,		-1,	K_F12,			-1,	-1,	-1 },
 	{ "mp_fireteamadmin",	K_KP_ENTER,	-1,	K_KP_ENTER,		-1,	-1,	-1 },
 	{ "selectbuddy -1",	K_KP_DEL,		-1,	K_KP_PLUS,		-1,	-1,	-1 },
 	{ "selectbuddy 0",	K_KP_END,		-1,	K_KP_END,		-1,	-1,	-1 },
@@ -4627,7 +4664,7 @@ int BindingIDFromName( const char *name ) {
 char g_nameBind1[32];
 char g_nameBind2[32];
 
-char* BindingFromName(const char *cvar) {
+static char* BindingLabel(const char *cvar, const char *unbound) {
 	int b1, b2;
 
 	DC->getKeysForBinding( cvar, &b1, &b2 );
@@ -4643,9 +4680,29 @@ char* BindingFromName(const char *cvar) {
 			Q_strcat( g_nameBind1, 32, g_nameBind2 );
 		}
 	} else {
-		Q_strncpyz( g_nameBind1, "(?" "?" "?)", 32 );
+		Q_strncpyz( g_nameBind1, unbound, 32 );
 	}
 	return g_nameBind1;			// NERVE - SMF
+}
+
+// HUD hints keep their existing unbound marker.
+char* BindingFromName(const char *cvar) {
+	return BindingLabel(cvar, "(?" "?" "?)");
+}
+
+static void Item_Bind_Text(const itemDef_t *item, char *out, int size) {
+	if (g_bindItem != item) {
+		Q_strncpyz(out, BindingLabel(item->cvar, "-"), size);
+		return;
+	}
+	if (bindConflictKey == -1) {
+		Q_strncpyz(out, "Press a key...", size);
+	} else {
+		char keyName[32];
+		DC->keynumToStringBuf(bindConflictKey, keyName, sizeof(keyName));
+		Q_strupr(keyName);
+		Com_sprintf(out, size, "%s in use. Enter/Esc", keyName);
+	}
 }
 
 void Item_Slider_Paint(itemDef_t *item) {
@@ -4663,66 +4720,39 @@ void Item_Slider_Paint(itemDef_t *item) {
 		memcpy(&newColor, &item->window.foreColor, sizeof(vec4_t));
 	}
 
-	y = item->window.rect.y;
-	if (item->text) {
-		Item_Text_Paint(item);
-		x = item->textRect.x + item->textRect.w + 8;
-	} else {
-		x = item->window.rect.x;
-	}
-	DC->setColor(newColor);
-	//DC->drawHandlePic( x, y, SLIDER_WIDTH, SLIDER_HEIGHT, DC->Assets.sliderBar );
-	DC->drawHandlePic( x, y + 1, SLIDER_WIDTH, SLIDER_HEIGHT, DC->Assets.sliderBar );
-
-	x = Item_Slider_ThumbPosition(item);
-	//DC->drawHandlePic( x - (SLIDER_THUMB_WIDTH / 2), y - 2, SLIDER_THUMB_WIDTH, SLIDER_THUMB_HEIGHT, DC->Assets.sliderThumb );
-	DC->drawHandlePic( x - (SLIDER_THUMB_WIDTH / 2), y, SLIDER_THUMB_WIDTH, SLIDER_THUMB_HEIGHT, DC->Assets.sliderThumb );
+    y = Item_SliderY(item);
+    x = item->window.rect.x;
+    if (item->text) {
+        Item_Text_Paint(item);
+        x = item->textRect.x + item->textRect.w + 8;
+    }
+    DC->setColor(newColor);
+    DC->drawHandlePic(x, y + 1, SLIDER_WIDTH, SLIDER_HEIGHT, DC->Assets.sliderBar);
+    x = Item_Slider_ThumbPosition(item);
+    DC->drawHandlePic(x - SLIDER_THUMB_WIDTH / 2, y, SLIDER_THUMB_WIDTH, SLIDER_THUMB_HEIGHT, DC->Assets.sliderThumb);
+    if (Item_IsOptionField(item)) {
+        const float value = DC->getCVarValue(item->cvar);
+        const char *label = va(value >= 100.f ? "%.0f" : "%.3g", value);
+        const float scale = item->textscale * .83f;
+        const float right = item->window.rect.x + item->window.rect.w - 6;
+        DC->drawText(right - DC->textWidth(label, scale, 0), item->textRect.y,
+                     scale, newColor, label, 0, 0, item->textStyle);
+    }
 }
 
 void Item_Bind_Paint(itemDef_t *item) {
-	vec4_t newColor, lowLight;
-	float value;
-	int maxChars = 0;
-	menuDef_t *parent = (menuDef_t*)item->parent;
-	editFieldDef_t *editPtr = (editFieldDef_t*)item->typeData;
-	if (editPtr) {
-		maxChars = editPtr->maxPaintChars;
+	if (!item->text || !item->cvar) {
+		return;
 	}
 
-	value = (item->cvar) ? DC->getCVarValue(item->cvar) : 0;
-
-	if (item->window.flags & WINDOW_HASFOCUS && item->window.flags & WINDOW_FOCUSPULSE) {
-		if (g_bindItem == item) {
-			lowLight[0] = 0.8f * 1.0f;
-			lowLight[1] = 0.8f * 0.0f;
-			lowLight[2] = 0.8f * 0.0f;
-			lowLight[3] = 0.8f * 1.0f;
-		} else {
-			lowLight[0] = 0.8f * parent->focusColor[0]; 
-			lowLight[1] = 0.8f * parent->focusColor[1]; 
-			lowLight[2] = 0.8f * parent->focusColor[2]; 
-			lowLight[3] = 0.8f * parent->focusColor[3]; 
-		}
-		LerpColor(parent->focusColor, lowLight, newColor, 0.5f + 0.5f * sin((float)(DC->realTime / PULSE_DIVISOR)));
-	} else {
-		if( g_bindItem == item ) {
-			lowLight[0] = 0.8f * 1.0f;
-			lowLight[1] = 0.8f * 0.0f;
-			lowLight[2] = 0.8f * 0.0f;
-			lowLight[3] = 0.8f * 1.0f;
-			LerpColor(item->window.foreColor, lowLight, newColor, 0.5f + 0.5f * sin((float)(DC->realTime / PULSE_DIVISOR)));
-		} else {
-			memcpy( &newColor, &item->window.foreColor, sizeof(vec4_t) );
-		}
-	}
-
-	if (item->text) {
-		Item_Text_Paint(item);
-		BindingFromName(item->cvar);
-		DC->drawText(item->textRect.x + item->textRect.w + 8, item->textRect.y, item->textscale, newColor, g_nameBind1, 0, maxChars, item->textStyle);
-	} else {
-		DC->drawText(item->textRect.x, item->textRect.y, item->textscale, newColor, (value != 0) ? "FIXME" : "FIXME", 0, maxChars, item->textStyle);
-	}
+	Item_Text_Paint(item);
+	char value[96];
+	Item_Bind_Text(item, value, sizeof(value));
+	const float x = item->textRect.x + item->textRect.w + 8;
+	const float scale = Item_ValueScale(item, value);
+	vec4_t prompt = { 1.f, .8f, .32f, 1.f };
+	DC->drawText(x, item->textRect.y, scale, g_bindItem == item ? prompt : item->window.foreColor,
+	             value, 0, 0, item->textStyle);
 }
 
 qboolean Display_KeyBindPending() {
@@ -4730,106 +4760,66 @@ qboolean Display_KeyBindPending() {
 }
 
 qboolean Item_Bind_HandleKey(itemDef_t *item, int key, qboolean down) {
-	int			id;
-	int			i;
-
-	if (Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory) && !g_waitingForKey)
-	{
-		if (down && (key == K_MOUSE1 || key == K_ENTER)) {
-			g_waitingForKey = qtrue;
-			g_bindItem = item;
-			return qtrue;
-		} else {
+	if (!down || !item || !item->cvar) {
+		return qfalse;
+	}
+	if (!g_waitingForKey) {
+		if (key != K_ENTER && key != K_KP_ENTER &&
+		    !(key == K_MOUSE1 && Rect_ContainsPoint(&item->window.rect, DC->cursorx, DC->cursory))) {
 			return qfalse;
 		}
-	}
-	else
-	{
-		if (!g_waitingForKey || g_bindItem == NULL) {
+		if (BindingIDFromName(item->cvar) == -1) {
 			return qfalse;
 		}
+		g_waitingForKey = qtrue;
+		g_bindItem = item;
+		bindConflictKey = -1;
+		return qtrue;
+	}
 
-		if (key & K_CHAR_FLAG) {
+	if (key == K_ESCAPE) {
+		Item_Bind_Cancel();
+		return qtrue;
+	}
+	if (key <= 0 || key >= K_CHAR_FLAG || key == '`') {
+		return qtrue;
+	}
+
+	// Engine key slots may contain custom commands unknown to the menu.
+	// Ask before replacing those too, without displaying raw scripts.
+	if (bindConflictKey != -1) {
+		if (key != K_ENTER && key != K_KP_ENTER) {
 			return qtrue;
 		}
-
-		switch (key)
-		{
-			case K_ESCAPE:
-				g_waitingForKey = qfalse;
-				g_bindItem = NULL;
-				return qtrue;
-	
-			case K_BACKSPACE:
-				id = BindingIDFromName(item->cvar);
-				if (id != -1) {
-					g_bindings[id].bind1 = -1;
-					g_bindings[id].bind2 = -1;
-				}
-				Controls_SetConfig(qtrue);
-				g_waitingForKey = qfalse;
-				g_bindItem = NULL;
-				return qtrue;
-
-			case '`':
-				return qtrue;
+		key = bindConflictKey;
+	} else if (key != K_DEL) {
+		char current[1024] = {};
+		DC->getBindingBuf(key, current, sizeof(current));
+		if (!Q_stricmp(current, item->cvar)) {
+			Item_Bind_Cancel();
+			return qtrue;
+		}
+		if (*current) {
+			bindConflictKey = key;
+			return qtrue;
 		}
 	}
 
-	if (key != -1)
-	{
-
-		for (i=0; i < g_bindCount; i++)
-		{
-
-			if (g_bindings[i].bind2 == key) {
-				g_bindings[i].bind2 = -1;
-			}
-
-			if (g_bindings[i].bind1 == key)
-			{
-				g_bindings[i].bind1 = g_bindings[i].bind2;
-				g_bindings[i].bind2 = -1;
-			}
-		}
+	// Read live slots just before committing. A console bind may have changed
+	// since opening the menu. Preserve the ET two-key limit per action.
+	int first, second;
+	DC->getKeysForBinding(item->cvar, &first, &second);
+	if (key == K_DEL || (first != -1 && second != -1)) {
+		if (first != -1) DC->setBinding(first, "");
+		if (second != -1) DC->setBinding(second, "");
 	}
-
-
-	id = BindingIDFromName(item->cvar);
-
-	if (id != -1) {
-		if (key == -1) {
-			if( g_bindings[id].bind1 != -1 ) {
-				DC->setBinding( g_bindings[id].bind1, "" );
-				g_bindings[id].bind1 = -1;
-			}
-			if( g_bindings[id].bind2 != -1 ) {
-				DC->setBinding( g_bindings[id].bind2, "" );
-				g_bindings[id].bind2 = -1;
-			}
-		}
-		else if (g_bindings[id].bind1 == -1) {
-			g_bindings[id].bind1 = key;
-		}
-		else if (g_bindings[id].bind1 != key && g_bindings[id].bind2 == -1) {
-			g_bindings[id].bind2 = key;
-		}
-		else {
-			DC->setBinding( g_bindings[id].bind1, "" );
-			DC->setBinding( g_bindings[id].bind2, "" );
-			g_bindings[id].bind1 = key;
-			g_bindings[id].bind2 = -1;
-		}						
+	if (key != K_DEL) {
+		DC->setBinding(key, item->cvar);
 	}
-
-	Controls_SetConfig(qtrue);	
-	g_waitingForKey = qfalse;
-	g_bindItem = NULL;
-
+	Controls_GetConfig();
+	Item_Bind_Cancel();
 	return qtrue;
 }
-
-
 
 void AdjustFrom640(float *x, float *y, float *w, float *h) {
 	// Scale from 640x480 virtual screen to actual resolution
@@ -5044,7 +5034,7 @@ void Item_ListBox_Paint(itemDef_t *item) {
 			//
 		}
 	} else {
-		const bool help = item->special == FEEDER_CMD_HELP;
+		const bool help = item->special == FEEDER_CMD_HELP || item->special == FEEDER_RULES;
 		const bool panelList = CommandPanelList(item);
 		const bool scroll = !panelList || count * listPtr->elementHeight > fillRect.h;
 		listPtr->endPos = listPtr->startPos;
@@ -5381,8 +5371,21 @@ void Item_Paint(itemDef_t *item) {
 	// paint the rect first.. 
 	Window_Paint(&item->window, parent->fadeAmount , parent->fadeClamp, parent->fadeCycle);
 
-	// Keep keyboard and mouse navigation equally visible on the modern settings rows.
-	if (DC->modernStyle && (item->window.flags & WINDOW_HASFOCUS)) {
+    const bool option = Item_IsOptionField(item);
+    if (option) {
+        const rectDef_t &r = item->window.rect;
+        const vec4_t well = { .025f, .036f, .05f, .64f };
+        const vec4_t edge = { .31f, .36f, .39f, .55f };
+        if (item->window.flags & WINDOW_HASFOCUS) {
+            const vec4_t modern = { .19f, .29f, .36f, 1.f };
+            const vec4_t classic = { .325f, .345f, .292f, 1.f };
+            const vec4_t accent = { 1.f, .79f, .35f, 1.f };
+            DC->fillRect(r.x, r.y, r.w, r.h, DC->modernStyle ? modern : classic);
+            DC->fillRect(r.x, r.y, 1.5f, r.h, accent);
+        }
+        DC->fillRect(r.x + item->textalignx + 2, r.y + 2, r.w - item->textalignx - 5, r.h - 4, well);
+        DC->drawRect(r.x + item->textalignx + 2, r.y + 2, r.w - item->textalignx - 5, r.h - 4, .5f, edge);
+    } else if (DC->modernStyle && (item->window.flags & WINDOW_HASFOCUS)) {
 		switch (item->type) {
 			case ITEM_TYPE_MULTI:
 			case ITEM_TYPE_YESNO:
@@ -7259,7 +7262,8 @@ qboolean MenuParse_itemDef( itemDef_t *item, int handle ) {
 		//		only do this at all if we're using the item hotkey mode
 		//		NOTE:  we couldn't do this earlier because the menu wasn't set, and I don't know
 		//		what would happen if we tried to set the menu before the parse had succeeded...
-		if (menu->itemHotkeyMode && menu->items[menu->itemCount-1]->hotkey >= 0)
+		if (menu->itemHotkeyMode && menu->items[menu->itemCount-1]->hotkey >= 0 &&
+            menu->items[menu->itemCount-1]->hotkey < static_cast<int>(sizeof(menu->onKey) / sizeof(menu->onKey[0])))
 		{
 			menu->onKey[menu->items[menu->itemCount-1]->hotkey] = String_Alloc(menu->items[menu->itemCount-1]->onKey);
 		}
@@ -7277,7 +7281,8 @@ qboolean MenuParse_execKey( itemDef_t *item, int handle ) {
 	if ( !PC_Char_Parse( handle, &keyname ) ) {
 		return qfalse;
 	}
-	keyindex = keyname;
+	keyindex = static_cast<unsigned char>(keyname);
+	if (keyindex >= static_cast<int>(sizeof(menu->onKey) / sizeof(menu->onKey[0]))) return qfalse;
 
 	if ( !PC_Script_Parse( handle, &menu->onKey[keyindex] ) ) {
 		return qfalse;
@@ -7290,7 +7295,7 @@ qboolean MenuParse_execKeyInt( itemDef_t *item, int handle ) {
 	menuDef_t *menu = ( menuDef_t* )item;
 	int keyname=0;
 
-	if ( !PC_Int_Parse( handle, &keyname ) ) {
+	if ( !PC_Int_Parse( handle, &keyname ) || keyname < 0 || keyname >= static_cast<int>(sizeof(menu->onKey) / sizeof(menu->onKey[0])) ) {
 		return qfalse;
 	}
 

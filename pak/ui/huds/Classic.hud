@@ -7,7 +7,7 @@
     "artillery_hint": {"position": {"contentSize": true, "gap": 2, "h": 42.727997, "parent": null, "refWidth": 853.3333, "self": 1, "stacked": false, "target": 8, "w": 86.27173, "x": 2.2888184e-05, "y": 92}},
     "breath_bar": {"position": {"contentSize": false, "gap": 2, "h": 8.717957, "parent": null, "refWidth": 853.3333, "self": 4, "stacked": false, "target": 4, "w": 82, "x": -5.307678, "y": -94.56412}},
     "center": {"position": {"contentSize": true, "gap": 2, "h": 11.319987, "parent": null, "refWidth": 853.3333, "self": 1, "stacked": false, "target": 8, "w": 162.5201, "x": 3.2719345, "y": 111.70566}},
-    "chat": {"position": {"contentSize": false, "gap": 2, "h": 120.23594, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 6, "w": 555.7087, "x": 51.51551, "y": -1.0800476}},
+    "chat": {"position": {"contentSize": false, "gap": 2, "h": 120.23594, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 6, "w": 491.0627, "x": 100, "y": -1.0800476}},
     "deathmatch": {"position": {"contentSize": true, "gap": 2, "h": 42, "parent": null, "refWidth": 853.3333, "self": 2, "stacked": false, "target": 3, "w": 122, "x": -6.1346283, "y": 90.38461}},
     "demo": {"position": {"contentSize": true, "gap": 2, "h": 16, "parent": null, "refWidth": 853.3333, "self": 2, "stacked": false, "target": 2, "w": 72, "x": -125.25, "y": 8}},
     "disconnect": {"position": {"contentSize": true, "gap": 2, "h": 32, "parent": null, "refWidth": 853.3333, "self": 2, "stacked": false, "target": 3, "w": 32, "x": -7.615402, "y": 52.615387}},
@@ -21,7 +21,6 @@
     "objective_text": {"position": {"contentSize": true, "gap": 2, "h": 26, "parent": null, "refWidth": 853.3333, "self": 2, "stacked": false, "target": 1, "w": 200, "x": -8.653862, "y": 63.487175}},
     "pickup_feed": {"position": {"contentSize": true, "gap": 2, "h": 56.256023, "parent": null, "refWidth": 853.3333, "self": 4, "stacked": false, "target": 3, "w": 183.03972, "x": -3.4037018, "y": -0.9234619}},
     "priority_center": {"position": {"contentSize": true, "gap": 2, "h": 22, "parent": null, "refWidth": 853.3333, "self": 2, "stacked": false, "target": 1, "w": 195, "x": -15.336525, "y": 44.07692}},
-    "skills": {"position": {"contentSize": true, "gap": 2, "h": 71, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 6, "w": 46, "x": 32.999992, "y": -20}},
     "vote": {"background": 1, "backgroundColor": [0.06, 0.09, 0.12, 0]},
     "warmup": {"alignment": 1, "position": {"contentSize": true, "gap": 2, "h": 20, "parent": null, "refWidth": 853.3333, "self": 1, "stacked": false, "target": 1, "w": 218, "x": -0.9615326, "y": 41.897434}}
   }

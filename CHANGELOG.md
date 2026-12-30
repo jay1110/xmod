@@ -5,6 +5,7 @@
 Updated: 2026-12-30 · Unreleased
 
 - **Fixed:**
+  - Keep the Classic HUD skill grid clear of the health bar and leave room for multiline chat.
   - Keep Credits, Support, Dev-Server and Discord available with large voice menus. Support opens GitHub and Dev-Server connects to `etclan.de:27960`.
   - Keep each armed dynamite charge on its original timer in the HUD and shoutcaster view. Pausing also freezes the last tick of the fuse.
   - Prefer exact matches in the admin panel. Prevent names and arguments from adding command separators to custom commands.
@@ -285,7 +286,8 @@ Updated: 2026-12-30 · Unreleased
 
 - **Modified:**
   - Use the custom Classic and Xmod HUD layouts. New clients start with Xmod_jay1 and the Modern UI.
-  - Rotate four animated main menu backgrounds between launches in both UI styles.
+  - Unify Options and Xmod settings in both themes. Keep all three studio logos in the main menu and move the HUD Editor key to Controls → Xmod Binds. Show the colored server name and community links together in the match menu.
+  - Rotate four animated main menu backgrounds between launches in both UI styles. The depot uses the original courtyard view with enhanced lighting and no crosshair.
   - Organize Xmod credits into six tabs in Classic and Modern. Select a mod logo to see its contributions.
   - Enforce a minimum 10-second warmup, including live changes. `g_doWarmup 0` starts the countdown automatically. `1` waits for Ready. The generated configuration explains both settings.
   - Allocate animation, sound, voice chat and effect buffers on demand so the client DLL needs less contiguous memory on 32-bit systems.
@@ -365,6 +367,7 @@ Updated: 2026-12-30 · Unreleased
   - Added selected-player hit regions, round SMG rankings, an optional stats HUD and local lifetime profiles.
   - Added local offline mail for authenticated players.
   - Added name filtering, timed language penalties, server rules and file-based announcements.
+  - ESC → Server-Rules loads numbered JSON rules on demand. The setup guide includes an example for `g_rulesFile "server-rules.json"`. Only the server grants access to Clan-Rules from admin level 7.
   - Added an offline N!tmod account, role, XP, ban and mute import with a dry run and repeat protection.
   - Added Lua queries for team counts, admin level names, effective permissions and chat flood status. Server-wide chat limits are optional.
   - Exposed the 184 N!tmod entity and player field entries to Lua, with per-module write protection and player-origin compatibility.
@@ -422,6 +425,7 @@ Updated: 2026-12-30 · Unreleased
 Stand: 30.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Im Classic-HUD bleiben die Skills neben dem Gesundheitsbalken frei sichtbar und mehrzeilige Chatnachrichten haben daneben Platz.
   - Credits, Support, Dev-Server und Discord bleiben auch mit großen Sprachmenüs verfügbar. Support öffnet GitHub und Dev-Server verbindet mit `etclan.de:27960`.
   - Bereits scharfes Dynamit behält im HUD und in der Shoutcaster-Ansicht seine ursprüngliche Zündzeit. Eine Spielpause stoppt auch den letzten Tick der Zündschnur.
   - Das Admin-Panel zeigt exakte Suchtreffer zuerst. Namen und Argumente können keine Befehlstrenner mehr in eigene Befehle einschleusen.
@@ -702,7 +706,8 @@ Stand: 30.12.2026 · Noch nicht veröffentlicht
 
 - **Modified:**
   - Die eigenen HUD-Layouts für Classic und Xmod verwenden. Neue Spieler starten mit Xmod_jay1 und der Modern-Oberfläche.
-  - In beiden Ansichten bei jedem Spielstart zwischen vier animierten Hauptmenü-Hintergründen wechseln.
+  - Optionen und Xmod-Einstellungen in beiden Ansichten zusammenführen. Alle drei Herstellerlogos im Hauptmenü beibehalten und die HUD-Editor-Taste unter Controls → Xmod Binds einordnen. Das Spielmenü zeigt den farbigen Servernamen und die Community-Links.
+  - In beiden Ansichten bei jedem Spielstart zwischen vier animierten Hauptmenü-Hintergründen wechseln. Das Depot zeigt den ursprünglichen Innenhof mit überarbeiteter Beleuchtung und ohne Fadenkreuz.
   - Die Xmod-Credits in Classic und Modern auf sechs Reiter verteilen. Ein Klick auf ein Mod-Logo zeigt die jeweiligen Beiträge.
   - Das Warmup dauert auch bei laufenden Änderungen mindestens 10 Sekunden. `g_doWarmup 0` startet den Countdown automatisch. `1` wartet auf Ready. Die generierte Konfiguration erklärt beide Einstellungen.
   - Animationen, Sounds, Sprachchats und Effekte belegen erst bei Bedarf Speicher. Die Client-DLL benötigt so auf 32-Bit-Systemen weniger zusammenhängenden Speicher.
@@ -782,6 +787,7 @@ Stand: 30.12.2026 · Noch nicht veröffentlicht
   - Trefferzonen des ausgewÃ¤hlten Spielers, SMG-Rundenrangliste, optionales Statistik-HUD und lokale Langzeitprofile ergÃ¤nzt.
   - Lokale Offline-Post fÃ¼r authentifizierte Spieler ergÃ¤nzt.
   - Namensfilter, zeitliche Sprachstrafen, Serverregeln und Ankündigungen aus Textdateien ergänzt.
+  - ESC → Server-Rules lädt nummerierte JSON-Regeln bei Bedarf. Die Anleitung enthält ein Beispiel für `g_rulesFile "server-rules.json"`. Der Server gibt Clan-Rules erst ab Adminlevel 7 frei.
   - Offline-Import fÃ¼r N!tmod-Konten, Rollen, XP, Bans und Mutes mit Probelauf und Schutz vor Doppelimport ergÃ¤nzt.
   - Lua-Abfragen fÃ¼r TeamgrÃ¶ÃŸen, Admin-Levelnamen, effektive Rechte und Chat-Floodstatus ergÃ¤nzt. Serverweite Chatlimits sind optional.
   - Alle 184 N!tmod-FeldeintrÃ¤ge fÃ¼r Entities und Spieler in Lua verfÃ¼gbar gemacht. Schreibschutz und Spielerursprung lassen sich pro Modul umstellen.

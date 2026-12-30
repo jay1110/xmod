@@ -23,6 +23,7 @@ extern itemDef_t *g_editItem;
 uiInfo_t uiInfo;
 
 #include "ui_commands.h"
+#include "ui_rules.h"
 
 static const char *MonthAbbrev[] = {
 	"Jan","Feb","Mar",
@@ -997,6 +998,7 @@ void _UI_Refresh( int realtime )
 
 	UI_UpdateCvars();
     panelUI::tick(realtime);
+    rulesUI::tick(realtime);
     // Reload between input events, after the old button has finished its script.
     if (uiInfo.uiDC.modernStyle != (ui_style.integer != 0))
         UI_Load();
@@ -2805,7 +2807,7 @@ static int UI_OwnerDrawWidth(int ownerDraw, float scale) {
 			if (Display_KeyBindPending()) {
 				s = trap_TranslateString( "Waiting for new key... Press ESCAPE to cancel" );
 			} else {
-				s = trap_TranslateString( "Press ENTER or CLICK to change, Press BACKSPACE to clear" );
+				s = trap_TranslateString( "Press ENTER or CLICK to change, press DEL to clear" );
 			}
 			break;
 		case UI_SERVERREFRESHDATE:
@@ -3012,7 +3014,7 @@ static void UI_DrawKeyBindStatus(rectDef_t *rect, float scale, vec4_t color, int
 	if (Display_KeyBindPending()) {
 		Text_Paint(rect->x + text_x, rect->y + text_y, scale, color, trap_TranslateString( "Waiting for new key... Press ESCAPE to cancel" ), 0, 0, textStyle);
 	} else {
-		Text_Paint(rect->x + text_x, rect->y + text_y, scale, color, trap_TranslateString( "Press ENTER or CLICK to change, Press BACKSPACE to clear" ), 0, 0, textStyle);
+		Text_Paint(rect->x + text_x, rect->y + text_y, scale, color, trap_TranslateString( "Press ENTER or CLICK to change, press DEL to clear" ), 0, 0, textStyle);
 	}
 }
 
@@ -4263,10 +4265,10 @@ void WM_setVisibility( char *name, qboolean show ) {
 qboolean UI_CheckExecKey( int key ) {
     menuDef_t *menu = Menu_GetFocused();
 
-	if ( g_editingField )
+	if ( g_editingField || g_waitingForKey )
 		return qtrue;
 
-	if ( key > 256 )
+	if ( key < 0 || key >= static_cast<int>(sizeof(menu->onKey) / sizeof(menu->onKey[0])) )
 		return qfalse;
 
 	if ( !menu ) {
@@ -4380,6 +4382,85 @@ void UI_Update(const char *name) {
 }
 
 
+namespace {
+// Keep only a name across a theme reload. UI_Load rebuilds all menu objects.
+char settingsPage[MAX_QPATH];
+
+// Fit to the real font in this theme. Do not truncate inside an ET color pair.
+std::string UI_FitMatchLabel(const std::string& value, float scale, int width) {
+    std::string text;
+    for (unsigned char c : value) {
+        if (c >= 32 && c != 127) text += char(c);
+        if (text.size() >= 240) break;
+    }
+    if (Text_Width(text.c_str(), scale, 0) <= width) return text;
+    size_t i = 0;
+    while (i < text.size()) {
+        const size_t next = i + (Q_IsColorString(text.c_str() + i) ? 2 : 1);
+        if (Text_Width((text.substr(0, next) + "...").c_str(), scale, 0) > width) break;
+        i = next;
+    }
+    return text.substr(0, i) + "...";
+}
+
+void UI_MatchMenuInfo() {
+    char info[MAX_INFO_STRING] = {};
+    trap_GetConfigString(CS_SERVERINFO, info, sizeof(info));
+    const int slots = static_cast<int>(Com_Clamp(0, MAX_CLIENTS, atoi(Info_ValueForKey(info, "sv_maxclients"))));
+    const char *map = Info_ValueForKey(info, "mapname");
+    const mapInfo *entry = UI_FindMapInfoByMapname(map);
+    const char *title = entry ? entry->mapName : nullptr;
+    char label[MAX_QPATH];
+    Q_strncpyz(label, title && *title ? title : map, sizeof(label));
+    Q_CleanStr(label);
+    const bool modern = uiInfo.uiDC.modernStyle;
+    const int font = uiInfo.activeFont;
+    Text_SetActiveFont(UI_FONT_COURBD_21);
+    const float mapScale = modern ? .235f : .21f;
+    const auto mapLabel = UI_FitMatchLabel(label, mapScale, 108);
+    const int available = (modern ? 240 : 276) - Text_Width(mapLabel.c_str(), mapScale, 0);
+    Text_SetActiveFont(modern ? UI_FONT_ARIBLK_27 : UI_FONT_COURBD_30);
+    const std::string hostname = Info_ValueForKey(info, "sv_hostname");
+    const auto host = UI_FitMatchLabel(hostname, modern ? .205f : .185f, available);
+    const auto rulesHost = UI_FitMatchLabel(hostname, .21f, 461);
+    Text_SetActiveFont(font);
+    trap_Cvar_Set("ui_matchMap", mapLabel.c_str());
+    trap_Cvar_Set("ui_matchServer", host.c_str());
+    trap_Cvar_Set("ui_rulesHost", rulesHost.c_str());
+    // The right-aligned map label may have changed since the last escape.
+    if (auto* menu = Menus_FindByName("ingame_main")) {
+        for (int i = 0; i < menu->itemCount; ++i) {
+            auto* item = menu->items[i];
+            if (item->cvar && !Q_stricmp(item->cvar, "ui_matchMap")) item->textRect.w = 0;
+        }
+    }
+    int players = 0;
+    for (int i = 0; i < slots; ++i) {
+        if (trap_GetConfigString(CS_PLAYERS + i, info, sizeof(info)) && info[0]) ++players;
+    }
+    trap_Cvar_Set("ui_matchSlots", va("%d / %d", players, slots));
+    trap_Cvar_Set("ui_xmodOptionsHub", "0");
+}
+
+void UI_OpenSettingsPage() {
+    const menuDef_t *menu = Menu_GetFocused();
+    if (!menu || !menu->window.name) return;
+    if (Q_stricmp(settingsPage, menu->window.name)) {
+        Q_strncpyz(settingsPage, menu->window.name, sizeof(settingsPage));
+        trap_Cvar_Set("ui_xmodSection", "0");
+    }
+    trap_Cvar_Set("ui_xmodOptionsHub", "1");
+}
+
+void UI_ReturnFromCommunity() {
+    uiClientState_t state;
+    trap_GetClientState(&state);
+    const bool settings = trap_Cvar_VariableValue("ui_xmodOptionsHub") && *settingsPage && Menus_FindByName(settingsPage);
+    const char *root = state.connState <= CA_DISCONNECTED ? "main" : "ingame_main";
+    Menus_ActivateByName(settings ? settingsPage : root, qtrue);
+}
+}
+
 /*
 ==============
 UI_RunMenuScript
@@ -4393,7 +4474,29 @@ void UI_RunMenuScript(char **args) {
 	menuDef_t *menu;
 
 	if (String_Parse(args, &name)) {
-        if (panelUI::script(name)) return;
+        if (panelUI::script(name) || rulesUI::script(name)) return;
+        if (!Q_stricmp(name, "matchMenuInfo")) {
+            UI_MatchMenuInfo();
+            return;
+        }
+        if (!Q_stricmp(name, "settingsBegin")) {
+            settingsPage[0] = '\0';
+            trap_Cvar_Set("ui_xmodSection", "0");
+            return;
+        } else if (!Q_stricmp(name, "settingsOpen")) {
+            UI_OpenSettingsPage();
+            return;
+        } else if (!Q_stricmp(name, "settingsReturn")) {
+            UI_ReturnFromCommunity();
+            return;
+        } else if (!Q_stricmp(name, "syncSetting")) {
+            // Misc edits live engine values. Keep a pending System page in sync.
+            if (String_Parse(args, &name2) && *UI_Cvar_VariableString("ui_r_mode") &&
+                (!Q_stricmp(name2, "rate") || !Q_stricmp(name2, "cl_maxpackets") || !Q_stricmp(name2, "r_depthbits"))) {
+                trap_Cvar_Set(va("ui_%s", name2), UI_Cvar_VariableString(name2));
+            }
+            return;
+        }
         if (Q_stricmp(name, "hudEditor") == 0) {
             uiClientState_t state;trap_GetClientState(&state);
             if(state.connState!=CA_ACTIVE){Menus_ActivateByName("xmod_hud_controls",qtrue);return;}
@@ -5382,7 +5485,6 @@ void UI_RunMenuScript(char **args) {
 			int ui_rate                      = int( trap_Cvar_VariableValue( "rate" ));
 			int ui_cl_maxpackets             = int( trap_Cvar_VariableValue( "cl_maxpackets" ));
 			int ui_cl_packetdup              = int( trap_Cvar_VariableValue( "cl_packetdup" ));
-			float ui_sensitivity             = trap_Cvar_VariableValue( "sensitivity" );
 			int ui_r_colorbits               = int( trap_Cvar_VariableValue( "r_colorbits" ));
 			int ui_r_fullscreen              = int( trap_Cvar_VariableValue( "r_fullscreen" ));
 			int ui_r_lodbias                 = int( trap_Cvar_VariableValue( "r_lodbias" ));
@@ -5394,7 +5496,6 @@ void UI_RunMenuScript(char **args) {
 			int ui_r_finish                  = int( trap_Cvar_VariableValue( "r_finish" ));
 			int ui_r_dynamiclight            = int( trap_Cvar_VariableValue( "r_dynamiclight" ));
 			int ui_r_allowextensions         = int( trap_Cvar_VariableValue( "r_allowextensions" ));
-			int ui_m_filter                  = int( trap_Cvar_VariableValue( "m_filter" ));
 			int ui_s_khz                     = int( trap_Cvar_VariableValue( "s_khz" ));
 			int ui_r_detailtextures          = int( trap_Cvar_VariableValue( "r_detailtextures" ));
 			char ui_r_texturemode[MAX_CVAR_VALUE_STRING];
@@ -5405,7 +5506,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "ui_rate", va("%i",ui_rate) );
 			trap_Cvar_Set( "ui_cl_maxpackets", va("%i",ui_cl_maxpackets) );
 			trap_Cvar_Set( "ui_cl_packetdup", va("%i",ui_cl_packetdup) );
-			trap_Cvar_Set( "ui_sensitivity", va("%f",ui_sensitivity) );
 			trap_Cvar_Set( "ui_r_colorbits", va("%i",ui_r_colorbits) );
 			trap_Cvar_Set( "ui_r_fullscreen", va("%i",ui_r_fullscreen) );
 			trap_Cvar_Set( "ui_r_lodbias", va("%i",ui_r_lodbias) );
@@ -5417,7 +5517,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "ui_r_finish", va("%i",ui_r_finish) );
 			trap_Cvar_Set( "ui_r_dynamiclight", va("%i",ui_r_dynamiclight) );
 			trap_Cvar_Set( "ui_r_allowextensions", va("%i",ui_r_allowextensions) );
-			trap_Cvar_Set( "ui_m_filter", va("%i",ui_m_filter) );
 			trap_Cvar_Set( "ui_s_khz", va("%i",ui_s_khz) );
 			trap_Cvar_Set( "ui_r_detailtextures", va("%i",ui_r_detailtextures) );
 			trap_Cvar_Set( "ui_r_texturemode", ui_r_texturemode );
@@ -5427,7 +5526,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "ui_rate", "" );
 			trap_Cvar_Set( "ui_cl_maxpackets", "" );
 			trap_Cvar_Set( "ui_cl_packetdup", "" );
-			trap_Cvar_Set( "ui_sensitivity", "" );
 			trap_Cvar_Set( "ui_r_colorbits", "" );
 			trap_Cvar_Set( "ui_r_fullscreen", "" );
 			trap_Cvar_Set( "ui_r_lodbias", "" );
@@ -5439,17 +5537,17 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "ui_r_finish", "" );
 			trap_Cvar_Set( "ui_r_dynamiclight", "" );
 			trap_Cvar_Set( "ui_r_allowextensions", "" );
-			trap_Cvar_Set( "ui_m_filter", "" );
 			trap_Cvar_Set( "ui_s_khz", "" );
 			trap_Cvar_Set( "ui_r_detailtextures", "" );			
 			trap_Cvar_Set( "ui_r_texturemode", "" );
 		} else if( Q_stricmp( name, "systemCvarsApply" ) == 0 ) {
+            // Apply is common to all tabs, even when System has never been opened.
+            if (!*UI_Cvar_VariableString("ui_r_mode")) return;
 			int ui_r_mode                    = int( trap_Cvar_VariableValue( "ui_r_mode" ));
 			float ui_r_gamma                 = trap_Cvar_VariableValue( "ui_r_gamma" );
 			int ui_rate                      = int( trap_Cvar_VariableValue( "ui_rate" ));
 			int ui_cl_maxpackets             = int( trap_Cvar_VariableValue( "ui_cl_maxpackets" ));
 			int ui_cl_packetdup              = int( trap_Cvar_VariableValue( "ui_cl_packetdup" ));
-			float ui_sensitivity             = trap_Cvar_VariableValue( "ui_sensitivity" );
 			int ui_r_colorbits               = int( trap_Cvar_VariableValue( "ui_r_colorbits" ));
 			int ui_r_fullscreen              = int( trap_Cvar_VariableValue( "ui_r_fullscreen" ));
 			int ui_r_lodbias                 = int( trap_Cvar_VariableValue( "ui_r_lodbias" ));
@@ -5461,7 +5559,6 @@ void UI_RunMenuScript(char **args) {
 			int ui_r_finish                  = int( trap_Cvar_VariableValue( "ui_r_finish" ));
 			int ui_r_dynamiclight            = int( trap_Cvar_VariableValue( "ui_r_dynamiclight" ));
 			int ui_r_allowextensions         = int( trap_Cvar_VariableValue( "ui_r_allowextensions" ));
-			int ui_m_filter                  = int( trap_Cvar_VariableValue( "ui_m_filter" ));
 			int ui_s_khz                     = int( trap_Cvar_VariableValue( "ui_s_khz" ));
 			int ui_r_detailtextures          = int( trap_Cvar_VariableValue( "ui_r_detailtextures" ));
 			char ui_r_texturemode[MAX_CVAR_VALUE_STRING];
@@ -5479,7 +5576,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "rate", va("%i",ui_rate) );
 			trap_Cvar_Set( "cl_maxpackets", va("%i",ui_cl_maxpackets) );
 			trap_Cvar_Set( "cl_packetdup", va("%i",ui_cl_packetdup) );
-			trap_Cvar_Set( "sensitivity", va("%f",ui_sensitivity) );
 			trap_Cvar_Set( "r_colorbits", va("%i",ui_r_colorbits) );
 			trap_Cvar_Set( "r_fullscreen", va("%i",ui_r_fullscreen) );
 			trap_Cvar_Set( "r_lodbias", va("%i",ui_r_lodbias) );
@@ -5491,7 +5587,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "r_finish", va("%i",ui_r_finish) );
 			trap_Cvar_Set( "r_dynamiclight", va("%i",ui_r_dynamiclight) );
 			trap_Cvar_Set( "r_allowextensions", va("%i",ui_r_allowextensions) );
-			trap_Cvar_Set( "m_filter", va("%i",ui_m_filter) );
 			trap_Cvar_Set( "s_khz", va("%i",ui_s_khz) );
 			trap_Cvar_Set( "r_detailtextures", va("%i",ui_r_detailtextures) );			
 			trap_Cvar_Set( "r_texturemode", ui_r_texturemode );
@@ -5501,7 +5596,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "ui_rate", "" );
 			trap_Cvar_Set( "ui_cl_maxpackets", "" );
 			trap_Cvar_Set( "ui_cl_packetdup", "" );
-			trap_Cvar_Set( "ui_sensitivity", "" );
 			trap_Cvar_Set( "ui_r_colorbits", "" );
 			trap_Cvar_Set( "ui_r_fullscreen", "" );
 			trap_Cvar_Set( "ui_r_lodbias", "" );
@@ -5513,7 +5607,6 @@ void UI_RunMenuScript(char **args) {
 			trap_Cvar_Set( "ui_r_finish", "" );
 			trap_Cvar_Set( "ui_r_dynamiclight", "" );
 			trap_Cvar_Set( "ui_r_allowextensions", "" );
-			trap_Cvar_Set( "ui_m_filter", "" );
 			trap_Cvar_Set( "ui_s_khz", "" );
 			trap_Cvar_Set( "ui_r_detailtextures", "" );			
 			trap_Cvar_Set( "ui_r_texturemode", "" );
@@ -6368,6 +6461,7 @@ UI_FeederCount
 ==================
 */
 static int UI_FeederCount(float feederID) {
+    if (feederID == FEEDER_RULES) return int(rulesUI::book.rows.size());
     if (panelUI::owns(feederID)) return int(panelUI::rows(feederID).size());
 	if (feederID == FEEDER_HEADS) {
 		return uiInfo.characterCount;
@@ -6514,6 +6608,7 @@ const char *UI_FeederItemText( float feederID, int index, int column, qhandle_t 
 	static int lastColumn = -1;
 	static int lastTime = 0;
 	*numhandles = 0;
+    if (feederID == FEEDER_RULES) return rulesUI::cell(index, column);
     if (panelUI::owns(feederID)) return panelUI::item(feederID, index);
 	if (feederID == FEEDER_HEADS) {
 		if (index >= 0 && index < uiInfo.characterCount) {
@@ -7593,19 +7688,19 @@ static void UI_CheckSoundPool(qboolean inGameLoad)
 namespace {
 struct MenuScene {
     const char *shader;
+    float sourceAspect;
     float cropY;
-    bool repairSign;
 };
 
 const MenuScene menuScenes[] = {
-    { "xmod/menu/bunker", .26f, false },
-    { "xmod/menu/storm",  .15f, true  },
-    { "xmod/menu/coast",  .32f, false },
-    { "xmod/menu/oasis",  .48f, false },
+    { "xmod/menu/bunker",  3.f / 2.f, .26f },
+    { "xmod/menu/storm", 1717.f / 916.f, .44f },
+    { "xmod/menu/coast",   3.f / 2.f, .32f },
+    { "xmod/menu/oasis",   3.f / 2.f, .48f },
 };
 
 const MenuScene *activeScene;
-qhandle_t sceneShader, signShader;
+qhandle_t sceneShader;
 
 void SelectMenuScene() {
     // The engine retains the session cvar through a UI reload or vid_restart.
@@ -7627,7 +7722,6 @@ void SelectMenuScene() {
 
     activeScene = &menuScenes[current - 1];
     sceneShader = trap_R_RegisterShaderNoMip(activeScene->shader);
-    signShader = activeScene->repairSign ? trap_R_RegisterShaderNoMip("xmod/menu/sign") : 0;
 }
 }
 
@@ -7637,20 +7731,15 @@ bool UI_DrawMainBackground() {
     const float h = (float)uiInfo.uiDC.glconfig.vidHeight;
     if (!sceneShader || w <= 0 || h <= 0) return false;
 
-    // The source artwork is 3:2, stored in power-of-two textures for ET 2.60b.
-    // Crop in source coordinates, independently of the theme's UI scaling.
-    const float scale = w * 1024 > h * 1536 ? w / 1536 : h / 1024;
-    const float width = 1536 * scale, height = 1024 * scale;
+    // The power-of-two textures for ET 2.60b do not preserve the artwork's aspect.
+    const float aspect = activeScene->sourceAspect;
+    const float width = w > h * aspect ? w : h * aspect;
+    const float height = width / aspect;
     const float left = (width - w) * .5f;
     const float top = (height - h) * activeScene->cropY;
     trap_R_SetColor(NULL);
     trap_R_DrawStretchPic(0, 0, w, h, left / width, top / height,
                           (left + w) / width, (top + h) / height, sceneShader);
-    if (signShader) {
-        // Reuse the intact bunker insignia for the sign above the storm courtyard gate.
-        trap_R_DrawStretchPic(498 * scale - left, 354 * scale - top, 110 * scale, 75 * scale,
-                              494.f / 1536, 131.f / 1024, 701.f / 1536, 269.f / 1024, signShader);
-    }
     return true;
 }
 
@@ -7865,7 +7954,7 @@ void _UI_KeyEvent( int key, qboolean down ) {
 		menuDef_t *menu = Menu_GetFocused();
 		if (menu) {
 			if (down && !g_editingField && !g_waitingForKey && (key == K_PGUP || key == K_PGDN) &&
-			    panelUI::pageHelp(key == K_PGDN ? qtrue : qfalse)) return;
+			    (rulesUI::page(key == K_PGDN ? qtrue : qfalse) || panelUI::pageHelp(key == K_PGDN ? qtrue : qfalse))) return;
 			if ( trap_Cvar_VariableValue( "cl_bypassMouseInput" ) )
 				bypassKeyClear = qtrue;
 

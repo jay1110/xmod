@@ -74,6 +74,7 @@ target_precompile_headers(base PRIVATE <base/public.h>)
 # The standalone loader uses CRT formatting functions; q_shared.h deliberately
 # poisons these names on MSVC, so do not inject the game PCH into this file.
 set_source_files_properties(src/omnibot/common/BotLoadLibrary.cpp
+    src/game/rules_json.cpp
     src/game/vpn_globals.cpp src/game/vpn_service.cpp src/game/vpn_http.cpp src/game/vpn_policy.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
@@ -116,6 +117,11 @@ endforeach()
 
 include(CTest)
 if(BUILD_TESTING)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/rules_json_test.cpp")
+        add_executable(rules_json_test tests/rules_json_test.cpp src/game/rules_json.cpp)
+        target_link_libraries(rules_json_test PRIVATE jsoncpp)
+        add_test(NAME rules_json COMMAND rules_json_test)
+    endif()
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/forced_cvars_test.cpp")
         add_executable(forced_cvars_test tests/forced_cvars_test.cpp src/cgame/forced_cvars.cpp src/bgame/cvar/Cvar.cpp)
         target_compile_definitions(forced_cvars_test PRIVATE CGAMEDLL)

@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "title": "Server rules",
+    "level": 0,
+    "items": [
+      "Treat other players with respect.",
+      "^3Play the objective.^7 Help your team and avoid team damage."
+    ]
+  },
+  "clan_rules": {
+    "title": "Clan rules",
+    "level": 7,
+    "items": [
+      "Welcome new players and help them learn the map.",
+      "Include a reason when you issue a warning."
+    ]
+  }
+}

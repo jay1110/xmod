@@ -569,7 +569,7 @@ set g_rifleGrenadeWar "0"
 // Player Panzer flight mode at launch: 0 normal, 1 follow player view, 2 seek visible enemy players.
 set g_rockets "0"
 
-// Optional relative text file for /rules. One line per rule; empty disables.
+// Rules file in xmod/ (.json or .txt). JSON adds numbered rules and a clan tab for level 7+. Leave empty to disable.
 set g_rulesFile ""
 
 // enables persistent stats across all the maps in a campaign.

@@ -1,72 +1,168 @@
 #include "ui/menudef.h"
 
-// Defines //
+// Shared match menu. Use the full canvas so both themes center the panel on widescreen.
+#ifdef XMOD_MODERN_UI
+#define MM_PANEL     .047 .082 .118 .97
+#define MM_LINE      .212 .282 .345 1
+#define MM_TILE      .110 .153 .196 1
+#define MM_FEATURED  .188 .282 .361 1
+#define MM_HOVER     .235 .325 .400 1
+#define MM_ACCENT    1 .792 .349 1
+#define MM_TEXT      .941 .953 .961 1
+#define MM_MUTED     .651 .733 .788 1
+#define MM_FONT      UI_FONT_ARIBLK_27
+#define MM_TITLE     .445
+#define MM_LARGE     .32
+#define MM_LABEL     .265
+#define MM_SMALL     .25
+#define MM_INFO      .235
+#define MM_HOST_X    278
+#define MM_HOST      .205
+#define MM_LINK_SIZE .195
+#define MM_SWITCH    "CLASSIC VIEW"
+#define MM_NEXT      0
+#else
+#define MM_PANEL     .075 .082 .067 .95
+#define MM_LINE      .475 .482 .443 1
+#define MM_TILE      .176 .176 .157 1
+#define MM_FEATURED  .341 .337 .294 1
+#define MM_HOVER     .400 .400 .349 1
+#define MM_ACCENT    1 .859 .459 1
+#define MM_TEXT      .933 .918 .886 1
+#define MM_MUTED     .745 .745 .694 1
+#define MM_FONT      UI_FONT_COURBD_30
+#define MM_TITLE     .35
+#define MM_LARGE     .30
+#define MM_LABEL     .245
+#define MM_SMALL     .22
+#define MM_INFO      .21
+#define MM_HOST_X    242
+#define MM_HOST      .185
+#define MM_LINK_SIZE .18
+#define MM_SWITCH    "MODERN VIEW"
+#define MM_NEXT      1
+#endif
 
-#define WINDOW_X		16
-#define WINDOW_Y		16
-//#define WINDOW_WIDTH	128
-#define WINDOW_WIDTH	160
-#define WINDOW_HEIGHT	320
-#define GROUP_NAME		"grpIngameMain"
-
-// Macros //
-
-#include "ui/menumacros.h"
-
-// Main Menu //
+#define MM_SELECT play "sound/menu/select.wav" ;
+#define MM_TILE_BUTTON(N,X,Y,T,C) \
+    name N rect X Y 206 28 type ITEM_TYPE_BUTTON visible 1 \
+    style WINDOW_STYLE_FILLED backcolor C forecolor MM_TEXT \
+    text T textfont MM_FONT textscale MM_LABEL textalignx 10 textaligny 19 \
+    onFocus { setcolor backcolor MM_HOVER ; setcolor forecolor MM_ACCENT } \
+    leaveFocus { setcolor backcolor C ; setcolor forecolor MM_TEXT }
+#define MM_LINK(N,X,W,T) \
+    name N rect X 338 W 14 type ITEM_TYPE_BUTTON visible 1 \
+    style WINDOW_STYLE_FILLED backcolor 0 0 0 0 forecolor MM_TEXT \
+    text T textfont MM_FONT textscale MM_LINK_SIZE textalign ITEM_ALIGN_CENTER \
+    textalignx $evalfloat((W)*.5) textaligny 9.5 \
+    onFocus { setcolor backcolor MM_HOVER ; setcolor forecolor MM_ACCENT } \
+    leaveFocus { setcolor backcolor 0 0 0 0 ; setcolor forecolor MM_TEXT }
+#define MM_FOOTER(N,X,W,T,C) \
+    name N rect X 360 W 26 type ITEM_TYPE_BUTTON visible 1 \
+    style WINDOW_STYLE_FILLED backcolor 0 0 0 0 forecolor C \
+    text T textfont MM_FONT textscale MM_SMALL textalign ITEM_ALIGN_CENTER \
+    textalignx $evalfloat((W)*.5) textaligny 17 \
+    onFocus { setcolor backcolor MM_HOVER ; setcolor forecolor 1 1 1 1 } \
+    leaveFocus { setcolor backcolor 0 0 0 0 ; setcolor forecolor C }
 
 menuDef {
-	name		"ingame_main"
-	visible		0
-	fullscreen	0
-	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
-	style		WINDOW_STYLE_FILLED
+    name "ingame_main"
+    visible 0
+    fullscreen 0
+    rect 0 0 640 480
 
-	onOpen {
-		// ydnar
-		conditionalscript ROldModeCheck 2
-			( "clearFocus ; open vid_confirm" )
-			( "clearFocus" )
-	}
+    onOpen {
+        uiScript matchMenuInfo ;
+        conditionalScript ROldModeCheck 2
+            ( "clearFocus ; open vid_confirm" )
+            ( "clearFocus" )
+    }
 
-	onEsc {
-		close ingame_main ;
-	}
+    onEsc { close ingame_main }
 
-// LOGO //
-	itemDef {
-		name		"logoXmod"
-		rect		$evalfloat(0.5 * (WINDOW_WIDTH - 64)) $evalfloat(WINDOW_HEIGHT+3) 64 64
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/xmod"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
+    // Extend the dimmer beyond the centered canvas. The game remains visible behind it.
+    itemDef { rect -960 0 2560 480 style WINDOW_STYLE_FILLED backcolor .012 .035 .059 .38 visible 1 decoration }
+    itemDef { rect 95 91 450 298 style WINDOW_STYLE_FILLED backcolor MM_PANEL
+        border WINDOW_BORDER_FULL bordercolor MM_LINE visible 1 decoration }
 
-// Window //
+    itemDef { name "logoXmod" rect 112 105 40 40 style WINDOW_STYLE_SHADER
+        background "ui/assets/xmod" forecolor 1 1 1 1 visible 1 decoration }
+    itemDef { rect 162 116 0 0 text "XMOD 2.1.0" textfont MM_FONT textscale .21
+        forecolor MM_ACCENT visible 1 decoration }
+    itemDef { rect 162 140 0 0 text "MATCH MENU" textfont MM_FONT textscale MM_TITLE
+        forecolor MM_TEXT visible 1 decoration }
+    itemDef { rect MM_HOST_X 121 0 0 cvar "ui_matchServer" textfont MM_FONT
+        textscale MM_HOST forecolor MM_TEXT visible 1 decoration }
+    itemDef { rect 528 121 0 0 cvar "ui_matchMap" textfont UI_FONT_COURBD_21
+        textscale MM_INFO textalign ITEM_ALIGN_RIGHT forecolor MM_MUTED visible 1 decoration }
+    itemDef { rect 528 138 0 0 cvar "ui_matchSlots" textasint textfont UI_FONT_COURBD_21
+        textscale MM_INFO textalign ITEM_ALIGN_RIGHT forecolor MM_MUTED visible 1 decoration }
+    itemDef { rect 112 154 416 1.5 style WINDOW_STYLE_FILLED backcolor MM_ACCENT visible 1 decoration }
 
-	WINDOW( "MAIN", 50 )
+    itemDef {
+        name "resume" rect 112 167 416 33 type ITEM_TYPE_BUTTON visible 1
+        style WINDOW_STYLE_FILLED backcolor MM_ACCENT forecolor .067 .102 .129 1
+        text "RESUME GAME" textfont MM_FONT textscale MM_LARGE textalignx 10 textaligny 22
+        onFocus { setcolor backcolor 1 .89 .60 1 }
+        leaveFocus { setcolor backcolor MM_ACCENT }
+        action { MM_SELECT close ingame_main }
+    }
+    itemDef { rect 487 175 30 17 border WINDOW_BORDER_FULL bordercolor .318 .251 .125 .8
+        text "ESC" textfont UI_FONT_COURBD_30 textscale .195 textalign ITEM_ALIGN_CENTER
+        textalignx 15 textaligny 12 forecolor .067 .102 .129 1 visible 1 decoration }
 
-// Buttons //
+    itemDef { MM_TILE_BUTTON(limbo,112,204,"LIMBO MENU",MM_TILE)
+        action { MM_SELECT close ingame_main ; exec "openlimbomenu" } }
+    itemDef { MM_TILE_BUTTON(settings,322,204,"OPTIONS",MM_FEATURED)
+        action { MM_SELECT close ingame_main ; open options } }
+    itemDef { rect 514 223 0 0 text ">" textfont MM_FONT textscale MM_LABEL forecolor MM_MUTED visible 1 decoration }
 
-	BUTTONEXT( 6, 32, WINDOW_WIDTH-12, 18, "^7VOTE", .3, 14, uiScript clientCheckVote ;
-															conditionalScript cg_ui_novote 0
-																( "clearFocus ; open ingame_votedisabled" )
-																( "close ingame_main ; open ingame_vote" ),
-															cvarTest "authLevel" showCVar { RL_NONE } )
-	BUTTONEXT( 6, 32, WINDOW_WIDTH-12, 18, "^1REFEREE", .3, 14, close ingame_main ; open ingame_vote, cvarTest "authLevel" showCVar { RL_REFEREE } )
-	BUTTONEXT( 6, 32, WINDOW_WIDTH-12, 18, "^1RCON", .3, 14, close ingame_main ; open ingame_vote, cvarTest "authLevel" showCVar { RL_RCON } )
-	BUTTON( 6, 56,  WINDOW_WIDTH-12, 18, "^7LIMBO MENU", .3, 14, close ingame_main ; exec "openlimbomenu" )
-	BUTTON( 6, 80,  WINDOW_WIDTH-12, 18, "^7OPTIONS", .3, 14, close ingame_main ; open options )
-	BUTTON( 6, 104, WINDOW_WIDTH-12, 18, "^dXMOD OPTIONS ", .3, 14, close ingame_main ; open xmod_options )
-	BUTTON( 6, 128, WINDOW_WIDTH-12, 18, "^7COMMANDS", .3, 14, close ingame_main ; open ingame_commands )
-	BUTTON( 6, 152, WINDOW_WIDTH-12, 18, "^7MINIMIZE", .3, 14, close ingame_main ; exec "minimize" )
-	BUTTON( 6, 176, WINDOW_WIDTH-12, 18, "^7SERVER INFO", .3, 14, clearFocus ; open ingame_serverinfo )
-	BUTTON( 6, 200, WINDOW_WIDTH-82, 18, "^7SCORE", .3, 14, close ingame_main ; exec "+scores" )
-	BUTTON( 86, 200, WINDOW_WIDTH-92, 18, "^7CONSOLE", .3, 14, close ingame_main ; exec "toggleconsole" )
-	BUTTON( 6, 224, WINDOW_WIDTH-12, 18, "^7CLOSE MENU", .3, 14, close ingame_main )
-	BUTTON( 6, 248, WINDOW_WIDTH-12, 18, "^9DISCONNECT", .3, 14, clearFocus ; open ingame_disconnect )
-	BUTTON( 6, 272, WINDOW_WIDTH-12, 18, "MODERN VIEW", .3, 14, setcvar cg_uiStyle 1 )
-	BUTTON( 6, 296, WINDOW_WIDTH-12, 18, "^9EXIT GAME", .3, 14, close ingame_main ; open quit )
+    // Only the standard voting entry checks whether voting is disabled.
+    itemDef { MM_TILE_BUTTON(vote,112,236,"VOTE",MM_TILE)
+        cvarTest "authLevel" showCVar { RL_NONE }
+        action {
+            MM_SELECT uiScript clientCheckVote ;
+            conditionalScript cg_ui_novote 0
+                ( "clearFocus ; open ingame_votedisabled" )
+                ( "close ingame_main ; open ingame_vote" )
+        } }
+    itemDef { MM_TILE_BUTTON(referee,112,236,"REFEREE",MM_TILE)
+        cvarTest "authLevel" showCVar { RL_REFEREE }
+        action { MM_SELECT close ingame_main ; open ingame_vote } }
+    itemDef { MM_TILE_BUTTON(rcon,112,236,"RCON",MM_TILE)
+        cvarTest "authLevel" showCVar { RL_RCON }
+        action { MM_SELECT close ingame_main ; open ingame_vote } }
+    itemDef { MM_TILE_BUTTON(hud,322,236,"HUD EDITOR",MM_FEATURED)
+        action { MM_SELECT uiScript hudEditor } }
+
+    itemDef { MM_TILE_BUTTON(scoreboard,112,268,"SCOREBOARD",MM_TILE)
+        action { MM_SELECT close ingame_main ; exec "+scores" } }
+    itemDef { MM_TILE_BUTTON(commands,322,268,"COMMANDS",MM_TILE)
+        action { MM_SELECT close ingame_main ; open ingame_commands } }
+    itemDef { MM_TILE_BUTTON(serverInfo,112,300,"SERVER INFO",MM_TILE)
+        action { MM_SELECT clearFocus ; open ingame_serverinfo } }
+    itemDef { MM_TILE_BUTTON(console,322,300,"CONSOLE",MM_TILE)
+        action { MM_SELECT close ingame_main ; exec "toggleconsole" } }
+
+    itemDef { rect 112 337 416 1 style WINDOW_STYLE_FILLED backcolor MM_LINE visible 1 decoration }
+    itemDef { MM_LINK(serverRules,112,80,"Server-Rules")
+        action { MM_SELECT uiScript xmodRulesOpen } }
+    itemDef { MM_LINK(xmodCredits,255,82,"XMOD CREDITS")
+        action { MM_SELECT close ingame_main ; open credits_xmod } }
+    itemDef { MM_LINK(support,341,56,"SUPPORT")
+        action { MM_SELECT close ingame_main ; open xmod_website } }
+    itemDef { MM_LINK(devServer,401,72,"DEV-SERVER")
+        action { MM_SELECT close ingame_main ; open xmod_devserver } }
+    itemDef { MM_LINK(discord,477,51,"DISCORD")
+        action { MM_SELECT close ingame_main ; open xmod_discord } }
+    itemDef { rect 112 352 416 1 style WINDOW_STYLE_FILLED backcolor MM_LINE visible 1 decoration }
+
+    itemDef { MM_FOOTER(styleSwitch,112,96,MM_SWITCH,MM_ACCENT)
+        action { MM_SELECT setcvar cg_uiStyle MM_NEXT } }
+    itemDef { MM_FOOTER(minimize,212,74,"MINIMIZE",MM_TEXT)
+        action { MM_SELECT close ingame_main ; exec "minimize" } }
+    itemDef { MM_FOOTER(disconnect,352,92,"DISCONNECT",.929 .616 .541 1)
+        action { MM_SELECT clearFocus ; open ingame_disconnect } }
+    itemDef { MM_FOOTER(quit,448,80,"EXIT GAME",MM_TEXT)
+        action { MM_SELECT close ingame_main ; open quit } }
 }

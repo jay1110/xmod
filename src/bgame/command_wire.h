@@ -9,6 +9,10 @@ namespace commandWire {
 constexpr int piece = 220;
 constexpr int pieces = 4;
 constexpr int limit = piece * pieces;
+// The rules reader uses the same bounded cgame-to-UI envelope as the command browser.
+constexpr int rulesBlock = 384;
+constexpr int maxRulesBody = 65536 + 256 + 65; // File, line separators and title.
+static_assert(rulesBlock * 2 + 64 <= limit, "Rule reply exceeds the UI mailbox");
 constexpr int maxArgs = 120;
 constexpr int maxName = 63;
 constexpr int custom = 10;
