@@ -372,6 +372,7 @@ vmCvar_t        g_multiReviveTime;   // Max delay between revives for multi-revi
 
 // Admin Chat
 vmCvar_t        g_adminChat;         // Enable admin chat
+static vmCvar_t g_commandEditorLevel;
 
 // Missile Cameras
 vmCvar_t        g_missileCams;       // Bitflag: 1=Panzer, 2=Mortar, 4=Rifle Grenade
@@ -388,6 +389,7 @@ vmCvar_t        g_oss;               // Supported OS/architecture bitflags for s
 *********************/
 
 cvarTable_t		gameCvarTable[] = {
+    { &g_commandEditorLevel, "g_commandEditorLevel", "0", CVAR_TEMP },
     // Xmod CVARS
     { NULL, "g_xmod_title",       XMOD_title,       CVAR_ROM },
     { NULL, "g_xmod_buildTarget", XMOD_buildTarget, CVAR_ROM },
@@ -4048,10 +4050,15 @@ Runs thinking code for this frame if necessary
 void G_RunThink (gentity_t *ent) {
 	int	thinktime;
 
-	// OSP - If paused, push nextthink
-	if(level.match_pause != PAUSE_NONE && (ent - g_entities) >= g_maxclients.integer &&
-	  ent->nextthink > level.time && strstr(ent->classname, "DPRINTF_") == NULL) {
-		ent->nextthink += level.time - level.previousTime;
+	// An armed charge still had time left at the start of the paused frame.
+	// Freeze that last tick too, matching effect1Time in G_RunEntity.
+	if (level.match_pause != PAUSE_NONE && (ent - g_entities) >= g_maxclients.integer) {
+		const bool armedDynamite = ent->s.eType == ET_MISSILE && ent->s.weapon == WP_DYNAMITE &&
+			ent->think == G_ExplodeMissile;
+		if (ent->nextthink > (armedDynamite ? level.previousTime : level.time) &&
+			strstr(ent->classname, "DPRINTF_") == NULL) {
+			ent->nextthink += level.time - level.previousTime;
+		}
 	}
 
 	// RF, run scripting

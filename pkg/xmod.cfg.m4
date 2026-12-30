@@ -134,6 +134,9 @@ set g_classChange "0"
 // override maximum HP per player class.
 set g_classesMaxHP "0 0 0 0 0"
 
+// Exact admin level for creating commands in the panel. Requires dbload and dbsave. 0 disables writing.
+set g_commandEditorLevel "0"
+
 // sets the maximum number of complaints a player can receive per map.
 set g_complaintlimit "6"
 
@@ -204,7 +207,7 @@ set g_dropObj "0"
 // enables dual SMG akimbo weapons.
 set g_dualSMG "0"
 
-// sets the timer for dynamite in seconds.
+// Fuse for newly armed dynamite in whole seconds (1 to 3600).
 set g_dynamiteTime "30"
 
 // enables player tracking to enforce max lives between connects.
@@ -347,6 +350,9 @@ set g_knockback "1000"
 
 // enable/disable landmine and tripmine cleanup upon owner disconnect.
 set g_landminetimeout "1"
+
+// Draw short laser trails for bullet impacts (0 off, 1 on).
+set g_laser "0"
 
 // graduated levels of battlesense XP.
 set g_levels_battlesense ""

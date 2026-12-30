@@ -1496,6 +1496,7 @@ static void G_BuildXmodCS( char* cs, int csSize, char* cs2, int cs2Size ) {
 
     Info_SetValueForKey( cs, "5", cvars::bg_dynamiteTime.svalue );
     Info_SetValueForKey( cs, "6", cvars::bg_glow.svalue );
+    Info_SetValueForKey( cs, "lsr", cvars::bg_laser.ivalue == 1 ? "1" : "0" );
     Info_SetValueForKey( cs, "7", cvars::bg_misc.svalue );
     Info_SetValueForKey( cs, "8", cvars::bg_panzerWar.svalue );
     Info_SetValueForKey( cs, "9", cvars::bg_poisonSyringes.svalue );

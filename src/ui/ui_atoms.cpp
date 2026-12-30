@@ -163,6 +163,25 @@ qboolean UI_ConsoleCommand( int realTime ) {
 		return qtrue;
 	}
 
+    if (!Q_stricmp(cmd, "ui_commands")) {
+        trap_GetClientState(&cstate);
+        if (cstate.connState == CA_ACTIVE && Menus_FindByName("ingame_commands")) {
+            // Opening a menu can run scripts that replace the current arguments.
+            const bool custom = trap_Argc() > 1 && !Q_stricmp(UI_Argv(1), "custom");
+            const bool favorites = trap_Argc() > 1 && !Q_stricmp(UI_Argv(1), "favorites");
+            const int filter = (favorites || custom || (trap_Argc() > 1 && !Q_stricmp(UI_Argv(1), "mod"))) ? 2 : 1;
+            char query[64] = {};
+            if (trap_Argc() > filter) trap_Argv(filter, query, sizeof(query));
+            Menus_CloseAll();
+            trap_Key_SetCatcher(KEYCATCH_UI);
+            Menus_ActivateByName("ingame_commands", qtrue);
+            // Optional direct navigation for key bindings. Never run a command here.
+            if (custom || favorites) trap_Cvar_Set("ui_cmdTab", favorites ? "2" : "1");
+            if (*query) trap_Cvar_Set("ui_cmdSearch", query);
+        }
+        return qtrue;
+    }
+
 	if ( Q_stricmp (cmd, "ui_report") == 0 ) {
 		UI_Report();
 		return qtrue;

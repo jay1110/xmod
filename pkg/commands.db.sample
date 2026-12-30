@@ -12,6 +12,7 @@
 ##   - Lines starting with # are comments
 ##   - Each command has these fields:
 ##       name   = Command name (lowercase, no spaces)
+##       category = Optional group key, defaults to custom. See docs/SERVER_SETUP.md.
 ##       exec   = Server command(s) to execute
 ##       desc   = Description shown in !help
 ##       levels = Admin levels that can use this command (comma or space separated)
@@ -28,6 +29,7 @@
 **********
 
 name    = beer
+category = fun_effects
 exec    = qsay [n] ^7gives everyone a cold ^3Beer!!!
 desc    = Announce beer time
 levels  = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
@@ -35,6 +37,7 @@ levels  = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
 **********
 
 name    = afk
+category = fun_effects
 exec    = chat "^1[n] ^7is going AFK. Back soon!";!putteam [n] s
 desc    = Puts yourself in spectator with AFK message
 levels  = 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
@@ -42,6 +45,7 @@ levels  = 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
 **********
 
 name    = brb
+category = fun_effects
 exec    = chat "^1[n] ^7will be right back!";!putteam [n] s
 desc    = Puts yourself in spectator with BRB message
 levels  = 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
@@ -49,23 +53,35 @@ levels  = 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
 **********
 
 name    = coffee
+category = sounds
 exec    = chat "^5-> ^7[n]^6 requests a good tasty coffee!"
 desc    = Request coffee break
 levels  = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 999
 
 **********
 
-name    = ss
-exec    = getss [1]
-desc    = Takes screenshot from selected player (!ss name or !ss id)
-levels  = 8, 9, 10, 11, 999
-
-**********
-
 # These single-setting commands report their current state without an argument.
 # Use 1 to enable or 0 to disable. The reply goes to the issuing admin.
 
+name    = laser
+category = weapons
+exec    = g_laser [1]
+desc    = Show laser shot trails (0 or 1). Omit the value to check the current status.
+levels  = 999
+
+**********
+
+# Compatibility template uses milliseconds. For seconds use g_dynamiteTime [1].
+name    = dynamite
+category = weapons
+exec    = set n_dynamiteTimer [1]
+desc    = Set the fuse in milliseconds, in steps of 1000. !dynamite 25000 means 25 seconds.
+levels  = 999
+
+**********
+
 name    = noreload
+category = weapons
 exec    = g_noReload [1]
 desc    = Automatically refill empty clips (0 or 1).
 levels  = 999
@@ -73,6 +89,7 @@ levels  = 999
 **********
 
 name    = nocharge
+category = weapons
 exec    = g_noCharge [1]
 desc    = Use class abilities without spending charge (0 or 1).
 levels  = 999
@@ -80,6 +97,7 @@ levels  = 999
 **********
 
 name    = instaspawn
+category = server
 exec    = g_instantSpawn [1]
 desc    = Respawn without waiting for the next reinforcement wave (0 or 1).
 levels  = 999
@@ -87,6 +105,7 @@ levels  = 999
 **********
 
 name    = maxbots
+category = bots
 exec    = bot maxbots [1]
 desc    = Sets the maximum number of bots on the server
 levels  = 999
@@ -94,6 +113,7 @@ levels  = 999
 **********
 
 name    = minbots
+category = bots
 exec    = bot minbots [1]
 desc    = Sets the minimum number of bots on the server
 levels  = 999
@@ -101,9 +121,50 @@ levels  = 999
 **********
 
 name    = addbot
+category = bots
 exec    = bot addbot [1] [2] [3]
-desc    = Adds a bot (!addbot team skill name)
+desc    = Adds a bot (!addbot team class name)
 levels  = 10, 11, 999
+
+**********
+
+name     = botspec
+category = bots
+exec     = bot eob "team s"
+desc     = Move all bots to spectators.
+levels   = 999
+
+**********
+
+name     = botr
+category = bots
+exec     = bot eob "team r"
+desc     = Move all bots to Axis (red).
+levels   = 999
+
+**********
+
+name     = botb
+category = bots
+exec     = bot eob "team b"
+desc     = Move all bots to Allies (blue).
+levels   = 999
+
+**********
+
+name     = botskill
+category = bots
+exec     = bot moveskill [1]
+desc     = Set persistent combat movement difficulty. 0 = off, 1 = easy, 2 = medium, 3 = hard, 4 = random. Example: !botskill 3.
+levels   = 999
+
+**********
+
+name     = botdiff
+category = bots
+exec     = bot difficulty [1]
+desc     = Set bot difficulty from -1 to 6. -1 = random, 0 = easy, 4 = default, 6 = hard. Example: !botdiff 3.
+levels   = 999
 
 ###############################################################################
 ## End of custom commands

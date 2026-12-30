@@ -22,10 +22,6 @@ weaponDef {
 			flashModel		"models/weapons2/ppsh/v_ppsh_flash.mdc"
 
 			weaponLink {
-				part 0 {
-					tag		"tag_barrel"
-					model	"models/weapons2/ppsh/v_ppsh_barrel.mdc" //TODO: why it doesn't exist?
-				}
 				part 1 {
 					tag		"tag_barrel2"
 					model	"models/weapons2/ppsh/v_ppsh_barrel2.md3"

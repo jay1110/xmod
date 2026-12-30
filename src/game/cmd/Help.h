@@ -11,6 +11,8 @@ protected:
 public:
     Help();
     ~Help();
+
+    void showList( Client*, const string& search, int page, bool countOnly = false );
 };
 
 ///////////////////////////////////////////////////////////////////////////////

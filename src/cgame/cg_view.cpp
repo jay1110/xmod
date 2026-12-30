@@ -1764,6 +1764,7 @@ static void CG_ReportRenderBudget() {
 	struct sample_t {
 		int frames, minMisc, maxSnap, maxEvents, maxModels, overLimit;
 		int maxLightsRequested, invalidModels;
+		int lasersDrawn, lasersSkipped;
 		cgRenderBudget_t peak;
 	};
 	static sample_t sample;
@@ -1806,6 +1807,9 @@ static void CG_ReportRenderBudget() {
 	peak(p.fxSkipped, frame.fxSkipped);
 	peak(p.flameSkipped, frame.flameSkipped);
 	peak(p.localSkipped, frame.localSkipped);
+	peak(p.lasersDrawn, frame.lasersDrawn);
+	sample.lasersDrawn += frame.lasersDrawn;
+	sample.lasersSkipped += frame.lasersSkipped;
 	peak(p.lights, frame.lights);
 	peak(p.lightsSkipped, frame.lightsSkipped);
 	peak(sample.maxLightsRequested, frame.lights + frame.lightsSkipped);
@@ -1814,10 +1818,12 @@ static void CG_ReportRenderBudget() {
 
 	trap_Print(va("[skipnotify]XMOD_RENDER frames=%d snapMax=%d eventMax=%d modelMax=%d refsMax=%d over1023=%d "
 		"worldMax=%d localMax=%d miscMin=%d miscMax=%d pvsMax=%d cullMax=%d savedMax=%d fxSkippedMax=%d "
-		"flameSkippedMax=%d localSkippedMax=%d lightsMax=%d lightsRequestedMax=%d lightsSkippedMax=%d invalidModels=%d refsSkippedMax=%d\n",
+		"flameSkippedMax=%d localSkippedMax=%d lightsMax=%d lightsRequestedMax=%d lightsSkippedMax=%d invalidModels=%d refsSkippedMax=%d "
+		"lasersDrawn=%d lasersSkipped=%d lasersPeak=%d\n",
 		sample.frames, sample.maxSnap, sample.maxEvents, sample.maxModels, p.refs, sample.overLimit,
 		p.world, p.local, sample.minMisc, p.misc, p.miscPvs, p.miscCull, p.miscSaved, p.fxSkipped,
-		p.flameSkipped, p.localSkipped, p.lights, sample.maxLightsRequested, p.lightsSkipped, sample.invalidModels, p.refsSkipped));
+		p.flameSkipped, p.localSkipped, p.lights, sample.maxLightsRequested, p.lightsSkipped, sample.invalidModels, p.refsSkipped,
+		sample.lasersDrawn, sample.lasersSkipped, p.lasersDrawn));
 	sample.frames = 0;
 }
 

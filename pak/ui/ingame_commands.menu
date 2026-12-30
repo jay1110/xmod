@@ -1,0 +1,241 @@
+#include "ui/menudef.h"
+
+#define WINDOW_WIDTH 640
+#define WINDOW_HEIGHT 480
+#define GROUP_NAME "grpIngameCommands"
+
+#include "ui/menumacros.h"
+
+// Keep the same hit areas for both themes. Classic uses a wider fixed-pitch font.
+#ifdef XMOD_MODERN_UI
+#define CMD_BODY .90 .93 .96 1
+#define CMD_MUTED .70 .78 .84 1
+#define CMD_ACCENT .98 .80 .36 1
+#define CMD_INPUT .10 .14 .19 .86
+#define CMD_SCALE .22
+#define CMD_LARGE .23
+#define CMD_STYLE ITEM_TEXTSTYLE_NORMAL
+#else
+#define CMD_BODY .93 .93 .93 1
+#define CMD_MUTED .78 .81 .78 1
+#define CMD_ACCENT .75 .94 .77 1
+#define CMD_INPUT .25 .30 .27 .78
+#define CMD_SCALE .20
+#define CMD_LARGE .215
+#define CMD_STYLE ITEM_TEXTSTYLE_SHADOWED
+#endif
+
+#define CMD_COUNT( X, COUNT ) \
+	itemDef { name COUNT group GROUP_NAME rect X 34 29 24 type ITEM_TYPE_TEXT \
+		textfont UI_FONT_COURBD_21 textscale .215 textalign ITEM_ALIGN_RIGHT textalignx 26 textaligny 16 \
+		forecolor CMD_ACCENT cvar COUNT textasint cvarTest COUNT hideCvar { 0 } visible 1 decoration }
+
+#define CMD_TAB_MARK( X, W, TAB ) \
+	itemDef { name "tabMarker" group GROUP_NAME rect X 57 W 2 style WINDOW_STYLE_FILLED \
+		backcolor CMD_ACCENT cvarTest "ui_cmdTab" showCvar { TAB } visible 1 decoration }
+
+#define CMD_LIST( ID, X, Y, W, H, FEED, CHARS ) \
+	name ID group GROUP_NAME rect X Y W H type ITEM_TYPE_LISTBOX \
+	textfont UI_FONT_COURBD_21 textscale CMD_SCALE textaligny -5 forecolor CMD_BODY \
+	outlinecolor .56 .76 .60 .32 border WINDOW_BORDER_FULL bordercolor .12 .16 .18 .55 \
+	feeder FEED elementtype LISTBOX_TEXT elementwidth W elementheight 18 \
+	columns 1 0 $evalint(W-24) CHARS visible 1
+
+// The help feeder keeps the original syntax lines and wraps to the active font.
+#define CMD_LINE( CVAR, X, Y, W, SCALE, COLOR ) \
+	itemDef { name CVAR group GROUP_NAME rect X Y W 14 type ITEM_TYPE_TEXT \
+		textfont UI_FONT_COURBD_21 textstyle CMD_STYLE textscale SCALE textaligny 11 \
+		forecolor COLOR cvar CVAR visible 1 decoration }
+
+#ifdef XMOD_MODERN_UI
+#define CMD_BG .025 .035 .05 1
+#define CMD_INSET .022 .032 .045 1
+#define CMD_PICK .13 .21 .29 1
+#else
+#define CMD_BG .13 .16 .14 1
+#define CMD_INSET .09 .12 .10 1
+#define CMD_PICK .25 .34 .29 1
+#endif
+
+#define CMD_CARD(X,Y,W,H,T) SUBWINDOW(X,Y,W,H,T)
+#define CMD_OPTION( X, ID, SHOW, RUN ) \
+    itemDef { name ID group GROUP_NAME rect X 353 82 21 style WINDOW_STYLE_FILLED \
+        type ITEM_TYPE_BUTTON backcolor CMD_PICK forecolor CMD_ACCENT cvar ID \
+        textfont UI_FONT_COURBD_21 textscale CMD_SCALE textalign ITEM_ALIGN_CENTER textalignx 41 textaligny 14 \
+        mouseEnter { setitemcolor ID backcolor .33 .39 .44 1 } mouseExit { setitemcolor ID backcolor CMD_PICK } \
+        action { uiScript RUN } cvarTest SHOW showCvar { 1 } visible 1 }
+
+#define CMD_FIELD( KEY, LABEL, X, W, LEN, COUNT ) \
+	itemDef { name LABEL group GROUP_NAME rect X 308 W 14 type ITEM_TYPE_TEXT \
+		textfont UI_FONT_COURBD_21 textstyle CMD_STYLE textscale CMD_SCALE textaligny 11 \
+		forecolor CMD_ACCENT cvar LABEL cvarTest "ui_cmdFields" showCvar { COUNT } visible 1 decoration } \
+	itemDef { name KEY group GROUP_NAME rect X 326 W 23 style WINDOW_STYLE_FILLED \
+		backcolor CMD_INPUT cvarTest "ui_cmdFields" showCvar { COUNT } visible 1 decoration } \
+	itemDef { name KEY group GROUP_NAME rect $evalint(X+4) 326 $evalint(W-8) 23 type ITEM_TYPE_EDITFIELD text "" \
+		textfont UI_FONT_COURBD_21 textscale CMD_LARGE textaligny 16 forecolor CMD_BODY \
+		cvar KEY maxChars 120 maxPaintChars LEN cvarTest "ui_cmdFields" showCvar { COUNT } visible 1 }
+
+menuDef {
+	name "ingame_commands"
+	visible 0
+	fullscreen 0
+	rect 0 0 WINDOW_WIDTH WINDOW_HEIGHT
+	style WINDOW_STYLE_FILLED
+	backcolor CMD_BG
+
+	onOpen { uiScript cmdOpen }
+	onClose { uiScript cmdClose }
+	onEsc { close ingame_commands ; open ingame_main }
+
+	itemDef { name "titlePanel" rect 8 2 624 24 style WINDOW_STYLE_FILLED
+		backcolor .045 .065 .075 .78 visible 1 decoration }
+	itemDef { name "panelTitle" group GROUP_NAME rect 12 2 252 22 text "ADMIN CONTROL PANEL"
+		textfont UI_FONT_ARIBLK_27 textscale .34 textaligny 17 forecolor CMD_BODY visible 1 decoration }
+	itemDef { name "titleEdge" rect 8 26 624 1 style WINDOW_STYLE_FILLED
+		backcolor CMD_ACCENT visible 1 decoration }
+	CMD_LINE( "ui_cmdStatus", 254, 6, 286, .19, CMD_BODY )
+
+	BUTTONEXT( 546, 4, 82, 20, "+ NEW", .23, 14, uiScript cmdNew, cvarTest "ui_cmdCanCreate" showCvar { 1 } )
+
+	BUTTONEXT( 8, 34, 86, 24, "MOD", .23, 16, uiScript cmdMod, cvarTest "ui_cmdMod" hideCvar { 0 } )
+	CMD_COUNT( 62, "ui_cmdMod" )
+	CMD_TAB_MARK( 8, 86, 0 )
+	BUTTONEXT( 98, 34, 100, 24, "CUSTOM", .23, 16, uiScript cmdCustom, cvarTest "ui_cmdCustom" hideCvar { 0 } )
+	CMD_COUNT( 167, "ui_cmdCustom" )
+	CMD_TAB_MARK( 98, 100, 1 )
+	BUTTON( 202, 34, 118, 24, "FAVORITES", .23, 16, uiScript cmdFavorites )
+	CMD_COUNT( 289, "ui_cmdFavCount" )
+	CMD_TAB_MARK( 202, 118, 2 )
+
+	itemDef { name "searchBackground" group GROUP_NAME rect 326 34 164 24
+		style WINDOW_STYLE_FILLED backcolor CMD_INPUT visible 1 decoration }
+	EDITFIELDLEFT( 330, 34, 156, 24, "Search", CMD_SCALE, 16, "ui_cmdSearch", 63, 16,
+		"Filter commands in this tab by name" )
+	BUTTON( 494, 34, 60, 24, "CLEAR", .22, 16, uiScript cmdClear )
+	BUTTON( 558, 34, 74, 24, "REFRESH", .22, 16, uiScript cmdRefresh )
+
+	CMD_CARD( 8, 66, 162, 220, "CATEGORIES" )
+	itemDef { CMD_LIST( "commandCategories", 11, 84, 156, 198, FEEDER_CMD_CATEGORIES, 32 ) }
+
+	CMD_CARD( 176, 66, 152, 220, "COMMANDS" )
+	itemDef { CMD_LIST( "commandList", 179, 84, 146, 198, FEEDER_CMD_COMMANDS, 63 ) }
+
+	CMD_CARD( 334, 66, 298, 220, "COMMAND DETAILS" )
+	CMD_LINE( "ui_cmdName", 342, 87, 118, .22, CMD_ACCENT )
+	BUTTONEXT( 462, 84, 56, 18, "+ FAV", CMD_SCALE, 13, uiScript cmdFavorite, cvarTest "ui_cmdFav" showCvar { 0 } )
+	BUTTONEXT( 462, 84, 56, 18, "- FAV", CMD_SCALE, 13, uiScript cmdFavorite, cvarTest "ui_cmdFav" showCvar { 1 } )
+	BUTTONEXT( 522, 84, 51, 18, "PG UP", CMD_SCALE, 13, uiScript cmdHelpUp, cvarTest "ui_cmdPageable" showCvar { 1 } )
+	BUTTONEXT( 577, 84, 51, 18, "PG DN", CMD_SCALE, 13, uiScript cmdHelpDown, cvarTest "ui_cmdPageable" showCvar { 1 } )
+	itemDef {
+		name "commandHelp" group GROUP_NAME rect 338 106 290 168 type ITEM_TYPE_LISTBOX
+		textfont UI_FONT_COURBD_21 textscale CMD_LARGE textaligny -4 forecolor CMD_MUTED
+		feeder FEEDER_CMD_HELP elementtype LISTBOX_TEXT elementwidth 290 elementheight 14
+		columns 1 0 266 0 notselectable visible 1
+	}
+	itemDef { name "playerBackground" group GROUP_NAME rect 338 164 290 23
+		style WINDOW_STYLE_FILLED backcolor CMD_INPUT cvarTest "ui_cmdTarget" showCvar { 1 }
+		visible 1 decoration }
+	CMD_LINE( "ui_cmdTargetHint", 343, 168, 111, CMD_SCALE, CMD_ACCENT )
+	itemDef { name "playerFilter" group GROUP_NAME rect 453 164 174 23
+		type ITEM_TYPE_EDITFIELD text "Find" textfont UI_FONT_COURBD_21 textscale CMD_SCALE
+		textaligny 16 forecolor CMD_BODY cvar "ui_cmdPlayerSearch" maxChars 31 maxPaintChars 20
+		tooltip "Filter players by name or slot" cvarTest "ui_cmdTarget" showCvar { 1 } visible 1 }
+	itemDef {
+		CMD_LIST( "commandPlayers", 338, 191, 290, 90, FEEDER_CMD_PLAYERS, 40 )
+		cvarTest "ui_cmdTarget" showCvar { 1 }
+	}
+
+	CMD_CARD( 8, 292, 624, 150, "PARAMETERS & PREVIEW" )
+	CMD_LINE( "ui_cmdSubject", 353, 292, 260, CMD_SCALE, CMD_ACCENT )
+	CMD_FIELD( "ui_cmdArgs", "ui_cmdLabel1", 16, 608, 84, 1 )
+	CMD_FIELD( "ui_cmdArgs", "ui_cmdLabel1", 16, 192, 24, 2 )
+	CMD_FIELD( "ui_cmdArgs2", "ui_cmdLabel2", 216, 408, 55, 2 )
+	CMD_FIELD( "ui_cmdArgs", "ui_cmdLabel1", 16, 160, 20, 3 )
+	CMD_FIELD( "ui_cmdArgs2", "ui_cmdLabel2", 184, 164, 20, 3 )
+	CMD_FIELD( "ui_cmdArgs3", "ui_cmdLabel3", 356, 268, 34, 3 )
+	itemDef { name "noArgs" group GROUP_NAME rect 16 318 607 20 type ITEM_TYPE_TEXT
+		cvar "ui_cmdHint" textfont UI_FONT_COURBD_21 textscale CMD_LARGE
+		textaligny 14 forecolor CMD_BODY cvarTest "ui_cmdFields" showCvar { 0 } visible 1 decoration }
+	CMD_LINE( "ui_cmdChoiceField", 16, 356, 94, .19, CMD_MUTED )
+	CMD_OPTION( 114, "ui_cmdOption0", "ui_cmdHasOption0", cmdOption0 )
+	CMD_OPTION( 200, "ui_cmdOption1", "ui_cmdHasOption1", cmdOption1 )
+	CMD_OPTION( 286, "ui_cmdOption2", "ui_cmdHasOption2", cmdOption2 )
+	CMD_OPTION( 372, "ui_cmdOption3", "ui_cmdHasOption3", cmdOption3 )
+	CMD_OPTION( 458, "ui_cmdOption4", "ui_cmdHasOption4", cmdOption4 )
+	CMD_OPTION( 544, "ui_cmdOption5", "ui_cmdHasOption5", cmdOption5 )
+	CMD_LINE( "ui_cmdGuide", 16, 377, 601, CMD_LARGE, CMD_MUTED )
+	itemDef { name "draftBox" rect 14 396 612 41 style WINDOW_STYLE_FILLED backcolor CMD_INSET visible 1 decoration }
+	CMD_LINE( "ui_cmdPhase", 19, 399, 76, CMD_SCALE, CMD_ACCENT )
+	CMD_LINE( "ui_cmdExpires", 19, 416, 76, CMD_SCALE, CMD_MUTED )
+	CMD_LINE( "ui_cmdPreview1", 99, 399, 523, CMD_LARGE, CMD_BODY )
+	CMD_LINE( "ui_cmdPreview2", 99, 416, 523, CMD_LARGE, CMD_BODY )
+
+	// A second click on Preview must never confirm the command.
+	BUTTON( 8, 448, 63, 24, "BACK", .25, 16, close ingame_commands ; open ingame_main )
+	BUTTONEXT( 75, 448, 64, 24, "RESET", .21, 16, uiScript cmdResetFields, cvarTest "ui_cmdFields" showCvar { 1 2 3 } )
+	itemDef { name "serverState" rect 144 448 164 24 style WINDOW_STYLE_FILLED
+		backcolor .045 .065 .075 .84 visible 1 decoration cvarTest "ui_cmdSwitch" showCvar { 1 } }
+	CMD_LINE( "ui_cmdState", 150, 452, 152, .23, CMD_BODY )
+	BUTTONEXT( 318, 448, 74, 24, "OFF", .23, 16, uiScript cmdOff, cvarTest "ui_cmdControls" showCvar { 1 2 4 } )
+	BUTTONEXT( 397, 448, 75, 24, "ON", .23, 16, uiScript cmdOn, cvarTest "ui_cmdControls" showCvar { 1 2 5 } )
+	BUTTONEXT( 478, 448, 154, 24, "PREVIEW", .25, 16, uiScript cmdPreview, cvarTest "ui_cmdConfirm" showCvar { 0 } )
+	BUTTONEXT( 318, 448, 154, 24, "CONFIRM", .25, 16, uiScript cmdConfirm, cvarTest "ui_cmdConfirm" showCvar { 1 } )
+	BUTTONEXT( 478, 448, 154, 24, "CANCEL", .25, 16, uiScript cmdCancel, cvarTest "ui_cmdConfirm" showCvar { 1 } )
+}
+
+#define NEW_ENTRY( KEY, TITLE, X, Y, W, LEN, CHARS ) \
+    itemDef { name "newLabel" rect X Y W 16 text TITLE textfont UI_FONT_COURBD_21 \
+        textscale CMD_LARGE textaligny 12 forecolor CMD_ACCENT visible 1 decoration } \
+    itemDef { name "box" rect X $evalint(Y+18) W 25 style WINDOW_STYLE_FILLED \
+        backcolor CMD_PICK visible 1 decoration } \
+    itemDef { name KEY rect $evalint(X+4) $evalint(Y+18) $evalint(W-8) 25 type ITEM_TYPE_EDITFIELD text "" \
+        textfont UI_FONT_COURBD_21 textscale CMD_LARGE textaligny 17 forecolor CMD_BODY \
+        cvar KEY maxChars CHARS maxPaintChars LEN visible 1 }
+
+menuDef {
+	name "ingame_command_new"
+	visible 0
+	fullscreen 0
+	rect 0 0 WINDOW_WIDTH WINDOW_HEIGHT
+	style WINDOW_STYLE_FILLED
+	backcolor CMD_BG
+	onEsc { uiScript cmdDiscard }
+	itemDef { name "newTitle" rect 16 5 604 24 text "NEW CUSTOM COMMAND"
+		textfont UI_FONT_ARIBLK_27 textscale .34 textaligny 18 forecolor CMD_BODY visible 1 decoration }
+	itemDef { name "titleEdge" rect 8 30 624 1 style WINDOW_STYLE_FILLED backcolor CMD_ACCENT visible 1 decoration }
+
+	CMD_CARD( 8, 39, 624, 76, "COMMAND" )
+	NEW_ENTRY( "ui_newName", "Name without !  (lowercase)", 19, 60, 283, 32, 63 )
+	itemDef { name "category" rect 323 60 290 16 text "Category" textfont UI_FONT_COURBD_21
+		textscale CMD_LARGE textaligny 12 forecolor CMD_ACCENT visible 1 decoration }
+	BUTTON( 323, 78, 40, 25, "<", .23, 17, uiScript cmdNewPrev )
+	CMD_LINE( "ui_newCategory", 378, 83, 184, CMD_LARGE, CMD_BODY )
+	BUTTON( 578, 78, 40, 25, ">", .23, 17, uiScript cmdNewNext )
+
+	CMD_CARD( 8, 122, 624, 142, "ACTION" )
+	NEW_ENTRY( "ui_newExec", "Choose a template or enter one supported action", 19, 142, 600, 80, 120 )
+	BUTTON( 19, 192, 53, 22, "QSAY", .20, 15, uiScript cmdTemplate0 )
+	BUTTON( 76, 192, 63, 22, "CENTER", .20, 15, uiScript cmdTemplate1 )
+	BUTTON( 143, 192, 77, 22, "BOT SKILL", .20, 15, uiScript cmdTemplate2 )
+	BUTTON( 224, 192, 73, 22, "BOT DIFF", .20, 15, uiScript cmdTemplate3 )
+	BUTTON( 301, 192, 80, 22, "NO RELOAD", .20, 15, uiScript cmdTemplate4 )
+	BUTTON( 385, 192, 80, 22, "NO CHARGE", .20, 15, uiScript cmdTemplate5 )
+	BUTTON( 469, 192, 58, 22, "LASER", .20, 15, uiScript cmdTemplate6 )
+	BUTTON( 531, 192, 88, 22, "DYNAMITE", .20, 15, uiScript cmdTemplate7 )
+	itemDef { name "tokens" rect 19 219 600 18 text "[n] sender    [d] target player    [1] to [9] command arguments"
+		textfont UI_FONT_COURBD_21 textscale CMD_SCALE textaligny 12 forecolor CMD_BODY visible 1 decoration }
+	itemDef { name "allowed" rect 19 237 600 18 text "Messages use qsay, cp, cpm, chat or bp. One action per command."
+		textfont UI_FONT_COURBD_21 textscale CMD_SCALE textaligny 12 forecolor CMD_MUTED visible 1 decoration }
+
+	CMD_CARD( 8, 271, 624, 76, "HELP & ACCESS" )
+	NEW_ENTRY( "ui_newDesc", "Description shown in help", 19, 291, 367, 47, 120 )
+	NEW_ENTRY( "ui_newLevels", "Levels separated by commas", 399, 291, 220, 28, 64 )
+	CMD_CARD( 8, 354, 624, 85, "REVIEW" )
+	CMD_LINE( "ui_newReview1", 19, 374, 600, CMD_LARGE, CMD_BODY )
+	CMD_LINE( "ui_newReview2", 19, 390, 600, CMD_LARGE, CMD_BODY )
+	CMD_LINE( "ui_newMessage", 19, 413, 592, CMD_LARGE, CMD_ACCENT )
+	BUTTON( 8, 448, 135, 24, "CANCEL", .23, 16, uiScript cmdDiscard )
+	CMD_LINE( "ui_newExpires", 375, 452, 60, CMD_LARGE, CMD_BODY )
+	BUTTONEXT( 448, 448, 184, 24, "REVIEW", .23, 16, uiScript cmdReview, cvarTest "ui_newReady" showCvar { 0 } )
+	BUTTONEXT( 448, 448, 184, 24, "SAVE COMMAND", .23, 16, uiScript cmdSave, cvarTest "ui_newReady" showCvar { 1 } )
+}

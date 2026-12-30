@@ -5,6 +5,10 @@
 Updated: 2026-12-29 · Unreleased
 
 - **Fixed:**
+  - Keep each armed dynamite charge on its original timer in the HUD and shoutcaster view. Pausing also freezes the last tick of the fuse.
+  - Prefer exact matches in the admin panel. Prevent names and arguments from adding command separators to custom commands.
+  - Attach the PPSh muzzle flash to the barrel and eject cases away from the first-person camera.
+  - Smooth magazine reloads between server snapshots when following a player or watching a demo.
   - Keep kills and deaths visible when player details change. Refresh the open scoreboard every two seconds in Classic and Modern.
   - Keep the Windows x64 client open when an engine disconnect unloads the game module during a server command.
   - Prevent Match Reset from freezing the server and allow repeated resets during warmup.
@@ -321,6 +325,11 @@ Updated: 2026-12-29 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Group `!help` by category, including optional `category` entries in `commands.db`. Search with `!help search`.
+  - Both ESC menus include an admin panel with a solid background, permission-filtered favorites, command-specific shortcuts, live switches, player search and a live draft before confirmation.
+  - Server owners can enable a custom command editor with `g_commandEditorLevel`. It validates new entries and backs up `commands.db` before saving.
+  - Add optional laser shot trails (`g_laser`) and admin panel controls for laser and dynamite. Existing `g_debugBullets` and millisecond `n_dynamiteTimer` command templates keep their names and permissions.
+  - Support moving all Omni-bots to spectators and back to a team without dropping them. Allow movement skill zero in Omni-bot 0.93.
   - Show the client version in `/players` and the full version and mod platform in `!finger` (`!fi`).
   - Choose original, automatic or custom HUD size and font scale in Display or HUD Editor > Tools. Highlight overlaps and keep message feeds anchored as text lengths change.
   - Adaptive HUD scaling for Classic and Modern preserves saved profile coordinates. ET 2.60b uses higher-resolution Barlow glyphs on larger displays.
@@ -409,6 +418,10 @@ Updated: 2026-12-29 · Unreleased
 Stand: 29.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Bereits scharfes Dynamit behält im HUD und in der Shoutcaster-Ansicht seine ursprüngliche Zündzeit. Eine Spielpause stoppt auch den letzten Tick der Zündschnur.
+  - Das Admin-Panel zeigt exakte Suchtreffer zuerst. Namen und Argumente können keine Befehlstrenner mehr in eigene Befehle einschleusen.
+  - Das Mündungsfeuer der PPSh sitzt am Laufende. Hülsen fliegen in der Ego-Ansicht von der Kamera weg.
+  - Magazinwechsel beim Zuschauen und in Demos zwischen den Serverbildern flüssig darstellen.
   - Kills und Tode bleiben bei Änderungen der Spielerdaten sichtbar. Das offene Scoreboard aktualisiert sich in Classic und Modern alle zwei Sekunden.
   - Der Windows-x64-Client bleibt geöffnet, wenn die Engine bei einer Trennung das Spielmodul während eines Serverbefehls entlädt.
   - Match Reset hält den Server nicht mehr an. Weitere Resets im Warmup sind möglich.
@@ -725,6 +738,11 @@ Stand: 29.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - `!help` gruppiert Befehle nach Kategorien und berücksichtigt die optionale Zeile `category` in `commands.db`. Suche mit `!help search`.
+  - Beide ESC-Menüs enthalten ein Admin-Panel mit deckendem Hintergrund, nach Rechten gefilterten Favoriten, passenden Schnellwerten, aktuellen Schalterzuständen, Spielersuche und Live-Vorschau vor der Bestätigung.
+  - Serverbetreiber können mit `g_commandEditorLevel` neue eigene Befehle im Panel anlegen. Xmod prüft die Einträge und sichert `commands.db` vor dem Speichern.
+  - Optionale Laserspuren (`g_laser`) und Bedienelemente für Laser und Dynamit im Admin-Panel. Vorhandene Befehlsvorlagen mit `g_debugBullets` und `n_dynamiteTimer` in Millisekunden behalten ihre Namen und Rechte.
+  - Alle Omni-bots lassen sich ohne Verbindungsverlust zu den Zuschauern und wieder in ein Team verschieben. Bewegungsstufe null funktioniert auch mit Omni-bot 0.93.
   - `/players` zeigt die Clientversion. `!finger` (`!fi`) zeigt die vollständige Version und die Plattform des Mod-Builds.
   - Originale, automatische oder eigene HUD-Größe und Schrift unter Display oder HUD-Editor > Tools wählen. Überschneidungen markieren und Meldungen bei wechselnder Textlänge am Anker halten.
   - Adaptive HUD-Skalierung für Classic und Modern. Gespeicherte Profilkoordinaten bleiben erhalten. ET 2.60b nutzt bei höheren Auflösungen feinere Barlow-Schrift.

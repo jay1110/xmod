@@ -3271,6 +3271,7 @@ static void CG_FreeMapStorage() {
 }
 
 void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qboolean demoPlayback ) {
+	trap_Cvar_Set("ui_cmdReset", va("%d", trap_Milliseconds()));
 	CG_FreeMapStorage();
     extern void CG_ResetDropNotice();
     CG_ResetDropNotice();

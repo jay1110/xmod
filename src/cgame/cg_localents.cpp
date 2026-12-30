@@ -150,6 +150,7 @@ This is called at startup and for tournement restarts
 void	CG_InitLocalEntities( void ) {
 	int		i;
 
+	memset(cg.bulletLasers, 0, sizeof(cg.bulletLasers));
 	memset( cg_localEntities, 0, sizeof( cg_localEntities ) );
 	cg_activeLocalEntities.next = &cg_activeLocalEntities;
 	cg_activeLocalEntities.prev = &cg_activeLocalEntities;
@@ -1316,6 +1317,56 @@ static void CG_AddSpriteExplosion( localEntity_t *le ) {
 
 //==============================================================================
 
+// Submit last, after the world, weapons and local effects. Do not spend
+// additional scene slots in the missile camera or multiview.
+static void CG_DrawBulletLasers() {
+	if (!cvars::bg_laser.ivalue || cg.refdef_current != &cg.refdef || !cg.snap) return;
+	constexpr int maxBeams = 16;
+	const int first = cg.snap->ps.clientNum;
+	if (first < 0 || first >= MAX_CLIENTS) return;
+	for (int i = 0; i < MAX_CLIENTS; ++i) {
+		// Prefer the view player's shot, including while following.
+		const int slot = (first + i) % MAX_CLIENTS;
+		auto &laser = cg.bulletLasers[slot];
+		const int remaining = laser.endTime - cg.time;
+		if (remaining <= 0 || remaining > CG_LASER_LIFETIME) continue;
+		if (cgRenderBudget.refs >= cosmeticRefLimit || cgRenderBudget.lasersDrawn >= maxBeams) {
+			++cgRenderBudget.lasersSkipped;
+			laser.pending = false;
+			laser.endTime = 0;
+			continue;
+		}
+		if (laser.pending) {
+			// A model tag can be offset from the original shot line. Clip
+			// once to solid geometry, retaining the server's impact limit.
+			trace_t trace;
+			CG_Trace(&trace, laser.start, nullptr, nullptr, laser.end, slot, MASK_SHOT & ~CONTENTS_BODY);
+			laser.pending = false;
+			if (trace.startsolid || trace.allsolid || DistanceSquared(laser.start, trace.endpos) < 1.f) {
+				laser.endTime = 0;
+				continue;
+			}
+			VectorCopy(trace.endpos, laser.end);
+		}
+
+		refEntity_t beam = {};
+		beam.reType = RT_RAIL_CORE;
+		beam.renderfx = RF_NOSHADOW;
+		beam.customShader = cgs.media.railCoreShader;
+		VectorCopy(laser.start, beam.origin);
+		VectorCopy(laser.end, beam.oldorigin);
+		AxisClear(beam.axis);
+		// railCore uses additive vertex RGB. Fade RGB, not just alpha.
+		const float fade = float(remaining) / CG_LASER_LIFETIME;
+		beam.shaderRGBA[0] = byte(255 * fade);
+		beam.shaderRGBA[1] = byte(65 * fade);
+		beam.shaderRGBA[2] = byte(24 * fade);
+		beam.shaderRGBA[3] = 255;
+		trap_R_AddRefEntityToScene(&beam);
+		++cgRenderBudget.lasersDrawn;
+	}
+}
+
 /*
 ===================
 CG_AddLocalEntities
@@ -1416,5 +1467,6 @@ void CG_AddLocalEntities( void ) {
 		
 		}
 	}
+	CG_DrawBulletLasers();
 }
 

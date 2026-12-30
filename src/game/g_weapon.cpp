@@ -7,6 +7,7 @@
 
 #include <bgame/impl.h>
 #include <bgame/numeric_text.h>
+#include <bgame/dynamite_fuse.h>
 #include <game/g_antirush.h>
 #include <omnibot/et/g_etbot_interface.h>
 #include <game/g_xmod.h>
@@ -2192,7 +2193,6 @@ evilbanigoto:
 				//bani
 				qboolean friendlyObj = qfalse;
 				qboolean enemyObj = qfalse;
-				int dynamiteTime = 30000;
 
 				// Opposing team cannot accidentally arm it
 				if ( (traceEnt->s.teamNum - 4) != ent->client->sess.sessionTeam )
@@ -2307,13 +2307,11 @@ evilbanigoto:
 
 				// set teamnum so we can check it for drop/defuse exploit
 				traceEnt->s.teamNum = ent->client->sess.sessionTeam;
-				// For dynamic light pulsing
+				// The start time advances during a pause. Keep the original fuse
+				// on this charge even if an admin changes the next plant's timer.
 				traceEnt->s.effect1Time = level.time;
-
-				// ARM IT!
-				// Jaybird - Allow custom arm time.
-				if (cvars::bg_dynamiteTime.ivalue > 0)
-					dynamiteTime = cvars::bg_dynamiteTime.ivalue * 1000;
+				const int dynamiteTime = dynamite::seconds(cvars::bg_dynamiteTime.svalue) * 1000;
+				traceEnt->s.effect3Time = dynamiteTime;
 				traceEnt->nextthink = level.time + dynamiteTime;
 				traceEnt->think = G_ExplodeMissile;
 

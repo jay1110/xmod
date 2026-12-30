@@ -53,6 +53,7 @@ namespace objects {
 
     extern Cvar bg_dynamiteTime;
     extern Cvar bg_glow;
+    extern Cvar bg_laser;
     extern Cvar bg_misc;
     extern Cvar bg_panzerWar;
     extern Cvar bg_poisonSyringes;

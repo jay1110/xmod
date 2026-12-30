@@ -11,6 +11,7 @@
 #include <bgame/xm_auth_shared.h>
 #include <game/xmod_globals.h>
 #include <game/xm_main_ext.h>
+#include <game/command_panel.h>
 
 void BotDebug(int clientNum);
 void GetBotAutonomies(int clientNum, int *weapAutonomy, int *moveAutonomy);	
@@ -3809,6 +3810,10 @@ void ClientCommand( int clientNum ) {
     }
     if (!Q_stricmp(cmd, "profileStats")) {
         G_PrintPlayerProfile(ent);
+        return;
+    }
+    if (!Q_stricmp(cmd, "xcmd")) {
+        commandPanel::handle(clientNum);
         return;
     }
     if (!Q_stricmp(cmd, "roundhud")) {

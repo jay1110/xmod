@@ -82,9 +82,16 @@ void CG_MachineGunEjectBrassNew( centity_t *cent ) {
 	le = CG_AllocLocalEntity();
 	re = &le->refEntity;
 
-	velocity[0] = -50+25*crandom(); // JPW NERVE
-	velocity[1] = -100+40*crandom(); // JPW NERVE
-	velocity[2] = 200+50*random(); // JPW NERVE
+	if ( cent->currentState.weapon == WP_PPSH && !cg.renderingThirdPerson ) {
+		// Send first-person PPSh cases out to the right, clear of the camera.
+		velocity[0] = 10 + 8 * crandom();
+		velocity[1] = -160 + 30 * crandom();
+		velocity[2] = 60 + 15 * random();
+	} else {
+		velocity[0] = -50+25*crandom(); // JPW NERVE
+		velocity[1] = -100+40*crandom(); // JPW NERVE
+		velocity[2] = 200+50*random(); // JPW NERVE
+	}
 
 	le->leType = LE_FRAGMENT;
 	le->startTime = cg.time;
@@ -1837,6 +1844,31 @@ void CG_ClearWeapLerpFrame( weaponInfo_t *wi, lerpFrame_t *lf, int animationNumb
 }
 
 
+// Follow views and demos copy weaponTime from the last snapshot. Smooth only
+// the view model, leaving the predicted and authoritative timers untouched.
+static double CG_ViewReloadRemaining( const playerState_t &ps ) {
+	if ( (!cg.demoPlayback && !(ps.pm_flags & PMF_FOLLOW)) || !cg.snap ||
+		 ps.pm_type == PM_FREEZE || (ps.eFlags & EF_PRONE_MOVING) ||
+		 cg_paused.integer || (cg.server_settings & CV_SVS_PAUSE) ) {
+		return ps.weaponTime;
+	}
+
+	if ( cg.nextSnap ) {
+		const playerState_t &next = cg.nextSnap->ps;
+		// A target switch, teleport or restart also breaks the time line.
+		if ( cg.nextFrameTeleport || next.clientNum != ps.clientNum || next.weapon != ps.weapon ||
+			 next.weaponstate != WEAPON_RELOADING || next.weapAnim != ps.weapAnim ||
+			 next.weaponTime > ps.weaponTime ) {
+			return ps.weaponTime;
+		}
+		return ps.weaponTime + cg.frameInterpolation * (next.weaponTime - ps.weaponTime);
+	}
+
+	// With no buffered snapshot (common on LAN), advance at most one tick.
+	const int fps = cvars::sv_fps.ivalue > 0 ? cvars::sv_fps.ivalue : 20;
+	return ps.weaponTime - Com_Clamp( 0, 1000 / fps, cg.time - cg.snap->serverTime );
+}
+
 // Sample an entire magazine change against the same countdown that fills
 // the clip. This also starts at the right pose when joining a spectator view.
 static bool CG_AnimateMagazineReload( const playerState_t &ps, weaponInfo_t &wi, lerpFrame_t &lf ) {
@@ -1868,8 +1900,9 @@ static bool CG_AnimateMagazineReload( const playerState_t &ps, weaponInfo_t &wi,
 
 	// Keep both frames inside this sequence. Animated magazine parts use
 	// offsets relative to firstFrame, not absolute hand model frames.
-	const int remaining = ps.weaponTime <= 0 ? 0 : ( ps.weaponTime < duration ? ps.weaponTime : duration );
-	const double phase = static_cast<double>( duration - remaining ) * anim.numFrames / duration;
+	const double timer = CG_ViewReloadRemaining( ps );
+	const double remaining = timer <= 0 ? 0 : ( timer < duration ? timer : duration );
+	const double phase = ( duration - remaining ) * anim.numFrames / duration;
 	const int step = static_cast<int>( phase );
 	const int last = anim.firstFrame + anim.numFrames - 1;
 	lf.oldFrameTime = lf.frameTime = cg.time;
@@ -2790,6 +2823,17 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	// store this position for other cgame elements to access
 	cent->pe.gunRefEnt = gun;
 	cent->pe.gunRefEntFrame = cg.clientFrame;
+
+	// Impact events arrive before the current weapon transforms are built.
+	// Anchor a new shot to this frame's muzzle (including the firing akimbo
+	// hand), then let the beam fade in place as the player turns.
+	const int slot = cent->currentState.number;
+	if (cvars::bg_laser.ivalue && slot >= 0 && slot < MAX_CLIENTS &&
+	    (ps || !isPlayer || cg.renderingThirdPerson) && cg.refdef_current == &cg.refdef) {
+		auto &laser = cg.bulletLasers[slot];
+		if (laser.pending && DistanceSquared(flash.origin, laser.start) < 64.f * 64.f)
+			VectorCopy(flash.origin, laser.start);
+	}
 
 	if ( ( weaponNum == WP_FLAMETHROWER ) && ( nonPredictedCent->currentState.eFlags & EF_FIRING) ) 
 	{
@@ -6257,6 +6301,24 @@ void SnapVectorTowards( vec3_t v, vec3_t to ) {
 	}
 }
 
+static void CG_QueueBulletLaser(int source, int gunner, const vec3_t start, const vec3_t end) {
+	// Mounted guns send the barrel as source. Regular shots and M97 pellets
+	// already carry the player's own slot as the source.
+	const int slot = source < MAX_CLIENTS ? source : gunner;
+	if (slot < 0 || slot >= MAX_CLIENTS ||
+	    (source != cg.snap->ps.clientNum && !cg_entities[source].currentValid)) return;
+
+	auto &laser = cg.bulletLasers[slot];
+	// A shotgun burst or a series of penetrating hits gets a single beam.
+	if (laser.endTime == cg.time + CG_LASER_LIFETIME) return;
+	laser.endTime = cg.time + CG_LASER_LIFETIME;
+	laser.pending = true;
+	VectorCopy(start, laser.start);
+	if (cg_entities[source].currentState.eType == ET_MG42_BARREL)
+		laser.start[2] -= DEFAULT_VIEWHEIGHT;
+	VectorCopy(end, laser.end);
+}
+
 /*
 ======================
 CG_Bullet
@@ -6311,6 +6373,8 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 	// mounted gun can be absent from this snapshot, so seed the fallback.
 	VectorCopy(cg_entities[sourceEntityNum].currentState.pos.trBase, start);
 	const bool hasMuzzle = CG_CalcMuzzlePoint(sourceEntityNum, start);
+	const bool laserMode = cvars::bg_laser.ivalue && cgs.media.railCoreShader;
+	if (laserMode && hasMuzzle) CG_QueueBulletLaser(sourceEntityNum, otherEntNum2, start, end);
 	if (cg_tracerChance.value > 0) {
 		if (hasMuzzle) {
 			sourceContentType = CG_PointContents( start, 0 );
@@ -6333,7 +6397,7 @@ void CG_Bullet( vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, 
 			const int shooter = otherEntNum2 >= 0 && otherEntNum2 != ENTITYNUM_NONE ? otherEntNum2 : sourceEntityNum;
 			const bool visible = cg_tracers.integer == 1 ||
 				(cg_tracers.integer == 2 && shooter != cg.snap->ps.clientNum);
-			if (visible && (cg_tracerChance.value >= 1.0f || random() < cg_tracerChance.value)) {
+			if (!laserMode && visible && (cg_tracerChance.value >= 1.0f || random() < cg_tracerChance.value)) {
 				if (flesh)
 					CG_Tracer(start, end, 0);
 				else

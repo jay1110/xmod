@@ -66,6 +66,7 @@
 
 	// ingame
 	THEMED_MENU( "ui/ingame_main.menu", "ui/modern/ingame_main.menu" )
+	loadMenu { "ui/ingame_commands.menu" }
 	THEMED_MENU( "ui/ingame_vote.menu", "ui/modern/ingame_vote.menu" )
 	loadMenu { "ui/ingame_vote_disabled.menu" }
 	THEMED_MENU( "ui/ingame_vote_misc.menu", "ui/modern/ingame_vote_misc.menu" )

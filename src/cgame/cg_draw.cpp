@@ -7,6 +7,7 @@
 #include "hud_editor.h"
 #include "hud_paint.h"
 #include <bgame/impl.h>
+#include <bgame/dynamite_fuse.h>
 #include "hud_layout.h"
 
 #define STATUSBARHEIGHT 452
@@ -3217,6 +3218,22 @@ void CG_ScanForCrosshairMine(centity_t *cent) {
 	} */
 }
 
+struct DynamiteCountdown {
+	int seconds;
+	float fraction;
+};
+
+static DynamiteCountdown CG_DynamiteCountdown(const entityState_t& charge) {
+	// Older servers and demos have no per-charge fuse in effect3Time.
+	int duration = charge.effect3Time;
+	if (duration < 1000 || duration > dynamite::maxSeconds * 1000 || duration % 1000)
+		duration = cg.dynamiteTime;
+	if (duration <= 0) duration = dynamite::defaultSeconds * 1000;
+	const long long elapsed = static_cast<long long>(cg.time) - charge.effect1Time;
+	const int left = elapsed <= 0 ? duration : elapsed >= duration ? 0 : duration - static_cast<int>(elapsed);
+	return { (left + 999) / 1000, static_cast<float>(left) / duration };
+}
+
 /*
 =================
 CG_ScanForCrosshairDynamite
@@ -3560,10 +3577,7 @@ static void CG_DrawCrosshairNames( void ) {
 			}
 
 			// Draw timer bar for everyone
-			float timeRemaining = (float)(cg.dynamiteTime - cg.time + dynaEnt->currentState.effect1Time);
-			float timerFrac = timeRemaining / (float)cg.dynamiteTime;
-			if ( timerFrac > 1.0f ) timerFrac = 1.0f;
-			else if ( timerFrac < 0.0f ) timerFrac = 0.0f;
+			const float timerFrac = CG_DynamiteCountdown(dynaEnt->currentState).fraction;
 
 			vec4_t timerColor, timerBgColor;
 			timerColor[0] = 1.0f - timerFrac;
@@ -7941,11 +7955,12 @@ void CG_ShoutcasterDynamite( int num ) {
 	cg.scItems[cg.numSCItems].scale = 120.f / max(1.f,cg.scItems[cg.numSCItems].dist);
 
 	// Figure out color
-	CG_ColorForPercent(100*(cg.dynamiteTime-cg.time+cent->currentState.effect1Time+1000)/cg.dynamiteTime, cg.scItems[cg.numSCItems].color);
+	const DynamiteCountdown timer = CG_DynamiteCountdown(cent->currentState);
+	CG_ColorForPercent(100.f * timer.fraction, cg.scItems[cg.numSCItems].color);
 	cg.scItems[cg.numSCItems].color[3] = 1 - ((float)(cg.time - cent->lastSeenTime)/1000.f);
 
 	// Center text
-	cg.scItems[cg.numSCItems].text = va("%i",((cg.dynamiteTime-cg.time+cent->currentState.effect1Time)/1000)+1);
+	cg.scItems[cg.numSCItems].text = va("%i", timer.seconds);
 
 	// Paint the text.
 	//CG_Text_Paint_Ext( position[0], position[1], scale, scale, color, str, 0, 0, ITEM_TEXTSTYLE_NORMAL, &cgs.media.limboFont1 );

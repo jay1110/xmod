@@ -1,16 +1,39 @@
 #include <bgame/impl.h>
+#include <bgame/command_wire.h>
+#include <bgame/dynamite_fuse.h>
 
 namespace cmd {
 
 ///////////////////////////////////////////////////////////////////////////////
 
-CustomCommand::CustomCommand( const string& name, const string& exec, const string& desc, const set<int>& levels )
+CustomCommand::CustomCommand( const string& name, const string& exec, const string& desc, const set<int>& levels, int category )
     : AbstractCommand( Privilege::TYPE_CUSTOM, name.c_str(), false )
     , _exec   ( exec )
     , _levels ( levels )
+    , _category( category )
+    , _parameterCount( 0 )
+    , _usesPlayer( exec.find( "[d]" ) != string::npos )
+    , _weaponSetting( weaponTemplate(exec) )
 {
-    __usage << xvalue( "!" + _name ) << " [arguments]";
-    __descr << desc;
+    // Match substituteVariables: [n] is implicit, [d] resolves argument 1,
+    // and repeated or sparse placeholders consume up to the highest index.
+    _parameterCount = _usesPlayer ? 1 : 0;
+    for ( size_t pos = 0; pos + 2 < exec.size(); ++pos ) {
+        if ( exec[pos] == '[' && exec[pos + 2] == ']' &&
+             exec[pos + 1] >= '1' && exec[pos + 1] <= '9' && exec[pos + 1] - '0' > _parameterCount )
+            _parameterCount = exec[pos + 1] - '0';
+    }
+    __usage << xvalue( "!" + _name );
+    // Correct the old pack's misleading default without replacing the
+    // description of an owner's own command or modifying the database.
+    if (_weaponSetting == WeaponSetting::DynamiteMs &&
+        !Q_stricmp(desc.c_str(), "use milliseconds, standart is 25000"))
+        __descr << "1000 to 3600000 ms in whole seconds. Default 30000 ms. Empty shows the current fuse.";
+    else if (_weaponSetting == WeaponSetting::Laser &&
+             !Q_stricmp(desc.c_str(), "enable laser weapons with 1 on and 0 off"))
+        __descr << "Laser shot trails. 1 = on, 0 = off. Empty shows current status. Damage is unchanged.";
+    else
+        __descr << desc;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -30,11 +53,82 @@ CustomCommand::hasPermission( const Context& txt )
 
 ///////////////////////////////////////////////////////////////////////////////
 
+CustomCommand::WeaponSetting
+CustomCommand::weaponTemplate( const string& exec )
+{
+    istringstream input(exec);
+    string key, arg, extra;
+    if (!(input >> key)) return WeaponSetting::Other;
+    if (!Q_stricmp(key.c_str(), "set") && !(input >> key)) return WeaponSetting::Other;
+    if (!(input >> arg) || (input >> extra) || (arg != "[1]" && arg != "\"[1]\""))
+        return WeaponSetting::Other;
+
+    str::toLower(key);
+    if (key == "g_debugbullets" || key == "g_laser") return WeaponSetting::Laser;
+    if (key == "n_dynamitetimer") return WeaponSetting::DynamiteMs;
+    if (key == "g_dynamitetime") return WeaponSetting::DynamiteSeconds;
+    return WeaponSetting::Other;
+}
+
+// Preview and execution use the same strict conversion. Never let a malformed
+// argument fall through to the generic console queue, even from direct chat.
+const char*
+CustomCommand::weaponInputError( const Args& args, int& value ) const
+{
+    if (_weaponSetting == WeaponSetting::Other || args.size() == 1) return nullptr;
+    if (args.size() != 2) return "Provide one value or omit it to check the current setting.";
+    const string& arg = args[1];
+    if (_weaponSetting == WeaponSetting::Laser) {
+        if (arg != "0" && arg != "1") return "Expected 0 or 1.";
+        value = arg == "1";
+    } else if (_weaponSetting == WeaponSetting::DynamiteMs) {
+        if (!commandWire::number(arg, value) || value < 1000 ||
+            value > dynamite::maxSeconds * 1000 || value % 1000 != 0)
+            return "Expected 1000 to 3600000 ms in steps of 1000.";
+        value /= 1000;
+    } else if (!commandWire::number(arg, value) || value < 1 || value > dynamite::maxSeconds) {
+        return "Expected 1 to 3600 whole seconds.";
+    }
+    return nullptr;
+}
+
+int
+CustomCommand::currentWeaponValue() const
+{
+    if (_weaponSetting == WeaponSetting::Laser)
+        return trap_Cvar_VariableIntegerValue("g_laser") == 1;
+    if (_weaponSetting == WeaponSetting::Other) return -1;
+    char raw[MAX_CVAR_VALUE_STRING];
+    trap_Cvar_VariableStringBuffer("g_dynamiteTime", raw, sizeof(raw));
+    return dynamite::seconds(raw);
+}
+
 // Only act on a single, trusted commands.db assignment. Never infer a cvar
 // name from a player's arguments, or echo arbitrary values from commands.db.
 AbstractCommand::PostAction
 CustomCommand::handleSetting( Context& txt, string& notice )
 {
+    if (_weaponSetting != WeaponSetting::Other) {
+        const bool laser = _weaponSetting == WeaponSetting::Laser;
+        int value = 0;
+        if (const char* error = weaponInputError(txt._args, value)) {
+            txt._ebuf << error;
+            return PA_ERROR;
+        }
+        if (txt._args.size() == 2) {
+            auto& target = laser ? cvars::bg_laser : cvars::bg_dynamiteTime;
+            target.set(value);
+            if (target.ivalue != value) {
+                txt._ebuf << "The server did not apply this setting.";
+                return PA_ERROR;
+            }
+        }
+        const int current = currentWeaponValue();
+        if (laser) replyChat(txt, current ? "enabled." : "disabled.");
+        else replyChat(txt, va("Dynamite fuse: %d s (%d ms).", current, current * 1000));
+        return PA_NONE;
+    }
+
     istringstream input( _exec );
     string key, arg, extra;
     if (!(input >> key))
@@ -43,6 +137,17 @@ CustomCommand::handleSetting( Context& txt, string& notice )
     // Bot batches get one private acknowledgement. Other macros may already
     // print their own message, so leave their dispatch untouched.
     if (!Q_stricmp( key.c_str(), "bot" )) {
+        // Validate the same templates for direct chat/console invocations,
+        // including aliases created in the panel. Keep no-argument queries.
+        const bool movement = !Q_stricmp(_exec.c_str(), "bot moveskill [1]");
+        if ((movement || !Q_stricmp(_exec.c_str(), "bot difficulty [1]")) && txt._args.size() > 1) {
+            const string& value = txt._args[1];
+            const bool valid = value.size() == 1 && value[0] >= '0' && value[0] <= (movement ? '4' : '6');
+            if (txt._args.size() != 2 || (!valid && (movement || value != "-1"))) {
+                txt._ebuf << (movement ? "Expected a movement skill from 0 to 4." : "Expected a difficulty from -1 to 6.");
+                return PA_ERROR;
+            }
+        }
         string part;
         while (getline( input, part, ';' ) && !input.eof()) {
             if (!(input >> key) || Q_stricmp( key.c_str(), "bot" ))
@@ -157,6 +262,10 @@ CustomCommand::doExecute( Context& txt )
     if ( cmdStr.empty() ) {
         return PA_NONE;
     }
+    if (cmdStr.size() >= MAX_STRING_CHARS - 1) {
+        txt._ebuf << "Expanded command too long.";
+        return PA_ERROR;
+    }
     
     // Split the command string by semicolons and process each part
     // This allows mixing server console commands with admin ! commands
@@ -211,70 +320,42 @@ CustomCommand::doExecute( Context& txt )
 string
 CustomCommand::substituteVariables( const string& str, Context& txt )
 {
-    string result = str;
-    
-    // [n] - Executing player's name (colored)
-    if ( txt._client ) {
-        string namex = txt._client->gclient.pers.netname;
-        size_t pos = 0;
-        while ( (pos = result.find( "[n]", pos )) != string::npos ) {
-            result.replace( pos, 3, namex );
-            pos += namex.length();
+    // Expand only placeholders in the trusted template. Values never supply
+    // separators, quotes or a second placeholder for the command interpreter.
+    // Existing semicolons in hand-authored macros are left intact.
+    string result;
+    const auto appendValue = [&](const string& value) {
+        for (unsigned char c : value) {
+            if (c < 32 || c == 127 || c == ';') result += ' ';
+            else if (c == '"') result += '\'';
+            else if (c == '\\') result += '/';
+            else result += char(c);
         }
-    }
-    else {
-        // Replace [n] with "Server" for console commands
-        size_t pos = 0;
-        while ( (pos = result.find( "[n]", pos )) != string::npos ) {
-            result.replace( pos, 3, "Server" );
-            pos += 6;
-        }
-    }
-    
-    // [d] - Target player (from first argument if it's a player reference)
-    if ( txt._args.size() > 1 ) {
+    };
+    string targetName;
+    if (_usesPlayer && txt._args.size() > 1) {
         Client* target = NULL;
         Buffer dummy;
-        if ( !matchClient( txt._args[1], target, dummy ) && target ) {
-            string targetName = target->gclient.pers.netname;
-            size_t pos = 0;
-            while ( (pos = result.find( "[d]", pos )) != string::npos ) {
-                result.replace( pos, 3, targetName );
-                pos += targetName.length();
+        if (!matchClient(txt._args[1], target, dummy) && target)
+            targetName = target->gclient.pers.netname;
+    }
+    for (size_t i = 0; i < str.size(); ++i) {
+        if (str[i] == '[' && i + 2 < str.size() && str[i + 2] == ']') {
+            const char key = str[i + 1];
+            if (key == 'n') appendValue(txt._client ? txt._client->gclient.pers.netname : "Server");
+            else if (key == 'd') appendValue(targetName);
+            else if (key >= '1' && key <= '9') {
+                const size_t index = size_t(key - '0');
+                if (index < txt._args.size()) appendValue(txt._args[index]);
+            } else {
+                result += str[i];
+                continue;
             }
+            i += 2;
+        } else {
+            result += str[i];
         }
     }
-    // If no valid target, replace [d] with empty string
-    {
-        size_t pos = 0;
-        while ( (pos = result.find( "[d]", pos )) != string::npos ) {
-            result.erase( pos, 3 );
-            // Don't increment pos - next search starts at same position after string shrinks
-        }
-    }
-    
-    // [1], [2], [3] etc. - Command arguments
-    for ( size_t i = 1; i < txt._args.size() && i <= 9; i++ ) {
-        char placeholder[4];
-        snprintf( placeholder, sizeof(placeholder), "[%d]", static_cast<int>(i) );
-        size_t pos = 0;
-        while ( (pos = result.find( placeholder, pos )) != string::npos ) {
-            result.replace( pos, 3, txt._args[i] );
-            pos += txt._args[i].length();
-        }
-    }
-    
-    // Remove any remaining unused argument placeholders
-    for ( int i = 1; i <= 9; i++ ) {
-        char placeholder[4];
-        snprintf( placeholder, sizeof(placeholder), "[%d]", i );
-        size_t pos = 0;
-        while ( (pos = result.find( placeholder, pos )) != string::npos ) {
-            result.erase( pos, 3 );
-            // Don't increment pos - next search starts at same position after string shrinks
-        }
-    }
-    
     return result;
 }
 

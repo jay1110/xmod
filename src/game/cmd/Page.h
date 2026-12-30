@@ -14,8 +14,9 @@ public:
 
 public:
     static bool number( const string&, int& );
-    static void report( Client*, const Buffer&, AbstractCommand* source );
-    static void listPage( Client*, const Buffer&, AbstractCommand*, const Args&, int page, int total );
+    static void report( Client*, const Buffer&, AbstractBuiltin* source );
+    static void listPage( Client*, const Buffer&, AbstractBuiltin*, const Args&, int page, int total );
+    static void queryPage( Client*, const Buffer&, AbstractBuiltin*, const Args&, int page, int pages, bool countOnly = false );
     static void reset( Client* );
 
     static const uint32 maxLines;
@@ -30,7 +31,9 @@ public:
 
         int current = 0;
         int pages = 0;
-        AbstractCommand* source = nullptr;
+        // Only permanent built-ins can own a report. A database reload
+        // destroys the custom commands that may have appeared in a list.
+        AbstractBuiltin* source = nullptr;
         Args filters;
         void clear();
     };

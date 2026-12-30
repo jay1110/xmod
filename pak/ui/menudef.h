@@ -77,6 +77,10 @@
 #define FEEDER_ALLCAMPAIGNS			0x1b	// Arnout: all campaigns available
 #define FEEDER_PROFILES				0x1c	// Arnout: profiles
 #define FEEDER_GLINFO				0x1d	// Arnout: glinfo
+#define FEEDER_CMD_CATEGORIES		0x1e
+#define FEEDER_CMD_COMMANDS			0x1f
+#define FEEDER_CMD_PLAYERS			0x20
+#define FEEDER_CMD_HELP				0x21
 
 // display flags
 #define CG_SHOW_BLUE_TEAM_HAS_REDFLAG		0x00000001

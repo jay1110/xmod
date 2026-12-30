@@ -71,8 +71,66 @@ Confirm the destination before relaying messages.
 
 Each warning adds one point to the authenticated account in SQLite. With `g_warnDecay 1`, the next warning first deducts one point per full hour elapsed. With `0`, the full balance carries over. `g_warnMuteLevel` defaults to 50 points and uses `g_muteTime`. `g_warnBanLevel` defaults to 100 and applies a temporary account ban for `g_kickTime`. Set either threshold to 0 to disable that action. A zero ban duration skips the ban. A ban takes precedence over a mute. Player admins also need the corresponding `C/mute` or `C/ban` right. If saving the warning fails, the player receives the message without an automatic penalty.
 
-`set g_admin "1"` enables the admin system. `!help` lists commands available to
-the authenticated user; `!help COMMAND` shows syntax and its privilege name.
+`set g_admin "1"` enables the admin system. Use `!help` for the commands available to
+your account. Built-in commands are grouped by category, followed by custom
+commands from `commands.db`. Use `!page next`, `!page prev` or `!page 3` to
+navigate. Try `!help search ban` for a name search and `!help kick` for the
+syntax and required privilege.
+
+Open **ESC → Commands** in Classic or Modern, or enter `/ui_commands`.
+`/ui_commands mod kick` opens a filtered list. `/ui_commands custom` selects
+the custom tab when available. Search shows matches across categories in the
+current tab. Scroll inside **Command Details** or use **Page Up** and **Page Down** to read longer help.
+Use **Find** to filter players by name or slot. Choose a player if prompted
+and enter only the remaining arguments. **Preview** shows the command and whether it will
+appear in public chat. **Confirm** sends it once. Previews expire after 30
+seconds. Changing an argument requires a new preview. The server checks
+permissions and player selection again before execution.
+
+Use **+ FAV** to save a command locally and **− FAV** to remove it.
+`/ui_commands favorites` opens saved commands available on this server.
+The panel saves only names and whether a command is built in or custom.
+**ON** and **OFF** prepare a preview. **Confirm** applies the action.
+The state comes from the server and is rechecked before execution.
+
+The draft follows your inputs. Click an input to see its shortcuts. For bans,
+choose a duration or explicitly select **Permanent**. **Reset** clears the inputs,
+not the selected player. A checked preview lasts 30 seconds.
+
+### Adding custom commands
+
+The editor is disabled by default. In your server configuration, set
+`g_commandEditorLevel` to an exact trusted owner level (for example
+`set g_commandEditorLevel "999"`). Only that level with both `dbload` and
+`dbsave` rights can use **+ NEW**. Use `0` to disable writes.
+Choose a unique lowercase name, category, action, help text and a comma-separated
+list of existing levels. **Review** checks the draft. **Save Command** adds it
+without executing it. Players still need an allowed level to see the new command.
+
+Allowed actions are a single `qsay`, `chat`, `cp`, `bp` or `cpm` message, or one
+of `bot moveskill [1]`, `bot difficulty [1]`, `g_noReload [1]`, `g_noCharge [1]`,
+`g_instantSpawn [1]`, `g_headshot [1]`, `g_laser [1]` and `g_dynamiteTime [1]`.
+In messages, `[n]` is the sender,
+`[d]` the target and `[1]` through `[9]` the arguments. Edit other templates
+directly on the server. Xmod keeps the preceding file as `commands.db.bak`.
+If another editor changed the file, reload with `!dbload` before trying again.
+
+The **Laser** template accepts 0 or 1. Xmod also recognizes the existing
+`g_debugBullets [1]` template. Laser trails are visual only and default to off.
+The **Dynamite** template uses whole seconds (1–3600, default 30).
+Existing `set n_dynamiteTimer [1]` entries keep millisecond input in steps of
+1000, so `!dynamite 25000` still means 25 seconds. Only newly armed charges
+use a changed fuse. Omit the argument to read either setting. The name and
+allowed levels come from the original entry in `commands.db`.
+
+Each `commands.db` record may include a line such as `category = map_match`.
+Missing or unknown values use `custom`. Other supported keys are `info`,
+`sanctions`, `admin_levels`, `map_match`, `fun_effects`, `players_gear`,
+`xp_stats`, `game_modes`, `jxac`, `vpn_antirush`, `bots`, `sounds`, `server` and
+`weapons`. Categories never grant permissions. Keep `levels` on each record.
+See [commands.db.sample](../pkg/commands.db.sample) for examples of
+`!botskill 0` through `4`, `!botdiff -1` through `6`, `!botspec`, `!botr` and `!botb`.
+
 The server console/RCON is trusted. Player permissions use confirmed internal
 Xmod GUIDs.
 
@@ -228,9 +286,70 @@ verwendete Port kann von der Logausgabe abweichen. In lokalen Tests
 führte `65535` zu `6553` und `09999` zu `999`. Vor der Weiterleitung
 von Nachrichten das Verbindungsziel prüfen.
 
-`g_admin 1` aktiviert das Adminsystem. `!help` und `!help BEFEHL` zeigen die
-verfügbaren Befehle und Rechte. Spieler benötigen eine bestätigte interne
-GUID; Serverkonsole/RCON sind vertrauenswürdig. Antirush, VPN und JXAC sind
+`g_admin 1` aktiviert das Adminsystem. `!help` zeigt alle für dein Konto verfügbaren
+Befehle. Zuerst kommen die nach Kategorie sortierten Mod-Befehle, danach
+die eigenen Befehle aus `commands.db`. Mit `!page next`, `!page prev` oder
+`!page 3` blätterst du. `!help search ban` sucht nach Namen. `!help kick`
+zeigt die Syntax und das benötigte Recht.
+
+Öffne in Classic oder Modern **ESC → Commands** oder gib `/ui_commands` ein.
+`/ui_commands mod kick` öffnet die gefilterte Liste. `/ui_commands custom`
+wählt den Reiter für eigene Befehle, sofern verfügbar. Wähle bei Bedarf einen
+Spieler und gib nur die weiteren Argumente ein. **Preview** zeigt den Befehl
+und ob er im öffentlichen Chat erscheint. **Confirm** sendet ihn einmal.
+Die Vorschau verfällt nach 30 Sekunden und bei geänderten Argumenten. Der
+Server prüft vor der Ausführung erneut die Rechte und die Spielerauswahl.
+
+Mit **+ FAV** speicherst du einen Befehl lokal, mit **− FAV** entfernst du ihn.
+`/ui_commands favorites` zeigt die auf diesem Server erlaubten Favoriten.
+Gespeichert werden nur Befehlsname und Herkunft (Mod oder Custom).
+**ON** und **OFF** öffnen eine Vorschau. Erst **Confirm** führt den Befehl aus.
+Der Status kommt vom Server und wird vor der Ausführung erneut geprüft.
+
+Der Entwurf folgt deinen Eingaben. Klicke ein Feld für passende Schnellwerte an.
+Bei einer Sperre wählst du die Dauer oder ausdrücklich **Permanent**. **Reset**
+setzt die Eingaben zurück und behält die Spielerauswahl. Die geprüfte Vorschau
+gilt 30 Sekunden.
+
+### Eigene Befehle anlegen
+
+Der Editor ist standardmäßig deaktiviert. Setze `g_commandEditorLevel` in
+der Serverkonfiguration auf die genaue Stufe des Serverbetreibers, zum
+Beispiel `set g_commandEditorLevel "999"`. Nur diese Stufe mit den Rechten
+`dbload` und `dbsave` kann **+ NEW** nutzen. Mit `0` sperrst du den Schreibzugriff.
+Wähle einen freien Namen in Kleinbuchstaben, Kategorie, Aktion, Hilfetext
+und bestehende Level, getrennt durch Kommas. **Review** prüft den Entwurf.
+**Save Command** fügt ihn hinzu, ohne ihn auszuführen. Sichtbar wird er für
+die eingetragenen Level.
+
+Erlaubt ist eine einzelne Nachricht über `qsay`, `chat`, `cp`, `bp` oder `cpm`
+oder eine der Vorlagen `bot moveskill [1]`, `bot difficulty [1]`,
+`g_noReload [1]`, `g_noCharge [1]`, `g_instantSpawn [1]`, `g_headshot [1]`,
+`g_laser [1]` und `g_dynamiteTime [1]`.
+In Nachrichten steht `[n]` für den Absender, `[d]` für das Ziel und `[1]` bis
+`[9]` für Argumente. Andere Vorlagen bearbeitest du direkt auf dem Server.
+Xmod bewahrt den vorherigen Stand als `commands.db.bak` auf. Bei einer
+externen Änderung lade die Datei vor dem nächsten Versuch mit `!dbload` neu.
+
+Die Vorlage **Laser** akzeptiert 0 oder 1. Xmod erkennt auch vorhandene
+Einträge mit `g_debugBullets [1]`. Die Laserspuren sind rein optisch und
+standardmäßig aus. Die Vorlage **Dynamite** verwendet ganze Sekunden (1–3600,
+Standard 30). Bei `set n_dynamiteTimer [1]` bleibt die Eingabe in Millisekunden
+in 1000er-Schritten erhalten. So bedeutet `!dynamite 25000` weiterhin
+25 Sekunden. Eine Änderung gilt erst für neu scharf gestellte Ladungen.
+Ohne Argument zeigen beide Befehle den aktuellen Wert. Name und zugelassene
+Level stammen aus dem jeweiligen Eintrag in `commands.db`.
+
+Jeder Eintrag in `commands.db` kann eine Zeile wie `category = map_match`
+enthalten. Fehlende oder unbekannte Werte landen in `custom`. Weitere
+Schlüssel sind `info`, `sanctions`, `admin_levels`, `map_match`, `fun_effects`,
+`players_gear`, `xp_stats`, `game_modes`, `jxac`, `vpn_antirush`, `bots`,
+`sounds`, `server` und `weapons`. Rechte vergibt weiterhin `levels`.
+[commands.db.sample](../pkg/commands.db.sample) enthält Beispiele für
+`!botskill 0` bis `4`, `!botdiff -1` bis `6`, `!botspec`, `!botr` und `!botb`.
+
+Spieler benötigen eine bestätigte interne GUID. Serverkonsole und RCON sind
+vertrauenswürdig. Antirush, VPN und JXAC sind
 in den verlinkten Anleitungen beschrieben.
 
 `admin.log` und `jxac/jxac.log` liegen relativ zu `<fs_homepath>/<fs_game>`.

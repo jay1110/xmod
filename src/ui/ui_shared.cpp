@@ -2307,9 +2307,15 @@ int Item_Slider_OverSlider(itemDef_t *item, float x, float y) {
 	return 0;
 }
 
+static bool CommandPanelList(const itemDef_t *item) {
+	return item->special == FEEDER_CMD_HELP || item->special == FEEDER_CMD_CATEGORIES ||
+	       item->special == FEEDER_CMD_COMMANDS || item->special == FEEDER_CMD_PLAYERS;
+}
+
 int Item_ListBox_OverLB(itemDef_t *item, float x, float y) {
 	rectDef_t r;
 	int thumbstart;
+	if (CommandPanelList(item) && !Item_ListBox_MaxScroll(item)) return 0;
 	if (item->window.flags & WINDOW_HORIZONTAL) {
 		// check if on left arrow
 		r.x = item->window.rect.x;
@@ -2416,7 +2422,8 @@ void Item_ListBox_MouseEnter( itemDef_t *item, float x, float y, qboolean click 
 		} else if (!(item->window.flags & (WINDOW_LB_LEFTARROW | WINDOW_LB_RIGHTARROW | WINDOW_LB_THUMB | WINDOW_LB_PGUP | WINDOW_LB_PGDN | WINDOW_LB_SOMEWHERE))) {
 			r.x = item->window.rect.x;
 			r.y = item->window.rect.y;
-			r.w = item->window.rect.w - SCROLLBAR_SIZE;
+			r.w = item->window.rect.w;
+			if (!CommandPanelList(item) || Item_ListBox_MaxScroll(item)) r.w -= SCROLLBAR_SIZE;
 			r.h = item->window.rect.h - listPtr->drawPadding;
 			if( Rect_ContainsPoint(&r, x, y) ) {
 				listPtr->cursorPos = (int)((y - 2 - r.y) / listPtr->elementHeight)  + listPtr->startPos;
@@ -2659,6 +2666,8 @@ qboolean Item_ListBox_HandleKey( itemDef_t *item, int key, qboolean down, qboole
 				// do nowt
 			} else {
 				// select an item
+				if (CommandPanelList(item) && (listPtr->notselectable || listPtr->cursorPos >= count))
+					return qtrue;
 				// Arnout: can't select something that doesn't exist
 				if (listPtr->cursorPos >= count) {
 					listPtr->cursorPos = count-1;
@@ -5035,23 +5044,28 @@ void Item_ListBox_Paint(itemDef_t *item) {
 			//
 		}
 	} else {
-		// draw scrollbar to right side of the window
-		x = fillRect.x + fillRect.w - SCROLLBAR_SIZE - 1;
-		y = fillRect.y + 1;
-		DC->drawHandlePic(x, y, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->Assets.scrollBarArrowUp);
-		y += SCROLLBAR_SIZE - 1;
-
+		const bool help = item->special == FEEDER_CMD_HELP;
+		const bool panelList = CommandPanelList(item);
+		const bool scroll = !panelList || count * listPtr->elementHeight > fillRect.h;
 		listPtr->endPos = listPtr->startPos;
-		size = fillRect.h - (SCROLLBAR_SIZE * 2);
-		DC->drawHandlePic(x, y, SCROLLBAR_SIZE, size+1, DC->Assets.scrollBar);
-		y += size - 1;
-		DC->drawHandlePic(x, y, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->Assets.scrollBarArrowDown);
-		// thumb
-		thumb = Item_ListBox_ThumbDrawPosition(item);//Item_ListBox_ThumbPosition(item);
-		if (thumb > y - SCROLLBAR_SIZE - 1) {
-			thumb = y - SCROLLBAR_SIZE - 1;
+		if (scroll) {
+			// draw scrollbar to right side of the window
+			x = fillRect.x + fillRect.w - SCROLLBAR_SIZE - 1;
+			y = fillRect.y + 1;
+			DC->drawHandlePic(x, y, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->Assets.scrollBarArrowUp);
+			y += SCROLLBAR_SIZE - 1;
+
+			size = fillRect.h - (SCROLLBAR_SIZE * 2);
+			DC->drawHandlePic(x, y, SCROLLBAR_SIZE, size+1, DC->Assets.scrollBar);
+			y += size - 1;
+			DC->drawHandlePic(x, y, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->Assets.scrollBarArrowDown);
+			// thumb
+			thumb = Item_ListBox_ThumbDrawPosition(item);//Item_ListBox_ThumbPosition(item);
+			if (thumb > y - SCROLLBAR_SIZE - 1) {
+				thumb = y - SCROLLBAR_SIZE - 1;
+			}
+			DC->drawHandlePic(x, thumb, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->Assets.scrollBarThumb);
 		}
-		DC->drawHandlePic(x, thumb, SCROLLBAR_SIZE, SCROLLBAR_SIZE, DC->Assets.scrollBarThumb);
 
 		// adjust size for item painting
 		size = fillRect.h/* - 2*/;
@@ -5090,13 +5104,13 @@ void Item_ListBox_Paint(itemDef_t *item) {
 			for (i = listPtr->startPos; i < count; i++) {
 				const char *text;
 				// Paint the selection underneath the text so selected names retain their colors.
-				const float rowWidth = fillRect.w - SCROLLBAR_SIZE - 2;
-				if (DC->modernStyle && i == item->cursorPos) {
+				const float rowWidth = fillRect.w - (scroll ? SCROLLBAR_SIZE : 0) - 2;
+				if (!help && DC->modernStyle && i == item->cursorPos) {
 					const vec4_t selected = { .16f, .22f, .28f, .98f };
 					const vec4_t accent = { .94f, .75f, .27f, 1.f };
 					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, selected);
 					DC->fillRect(x, y, 2, listPtr->elementHeight, accent);
-				} else if (DC->modernStyle && int(i) % 2) {
+				} else if (!help && DC->modernStyle && int(i) % 2) {
 					const vec4_t stripe = { .12f, .17f, .22f, .27f };
 					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, stripe);
 				}
@@ -5118,7 +5132,8 @@ void Item_ListBox_Paint(itemDef_t *item) {
 						} else if (text) {
 							const int width = listPtr->columnInfo[j].width;
 							int limit = listPtr->columnInfo[j].maxChars;
-							if (item->special == FEEDER_SERVERS && width > 0 && DC->textWidth(text, item->textscale, limit) > width - 5) {
+							if ((item->special == FEEDER_SERVERS || (panelList && !help)) &&
+							    width > 0 && DC->textWidth(text, item->textscale, limit) > width - 5) {
 								// drawText counts visible characters, skipping embedded color escapes.
 								if (!limit) limit = Q_PrintStrlen(text);
 								while (limit > 0 && DC->textWidth(text, item->textscale, limit) > width - 5) --limit;
@@ -5137,7 +5152,7 @@ void Item_ListBox_Paint(itemDef_t *item) {
 					}
 				}
 
-				if (!DC->modernStyle && i == item->cursorPos)
+				if (!help && !DC->modernStyle && i == item->cursorPos)
 					DC->fillRect(x, y, rowWidth, listPtr->elementHeight, item->window.outlineColor);
 
 				size -= listPtr->elementHeight;

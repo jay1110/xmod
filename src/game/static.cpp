@@ -34,6 +34,7 @@ namespace objects {
 
     Cvar bg_dynamiteTime    ( "g_dynamiteTime",   "30", CVAR_XMODINFO );
     Cvar bg_glow            ( "g_glow",           "0",  CVAR_XMODINFO );
+    Cvar bg_laser           ( "g_laser",          "0",  CVAR_XMODINFO );
     Cvar bg_misc            ( "g_misc",           "0",  CVAR_XMODINFO );
     Cvar bg_panzerWar       ( "g_panzerWar",      "0",  CVAR_XMODINFO );
     Cvar bg_poisonSyringes  ( "g_poisonSyringes", "0",  CVAR_XMODINFO );

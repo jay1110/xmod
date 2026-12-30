@@ -2264,6 +2264,15 @@ public:
 		if(!bot->inuse || !bot->client || bot->client->pers.connected != CON_CONNECTED)
 			return;
 
+		// Internal action issued only by the all-bot team commands below.
+		// Use the admin team-change path, including when team balance is on.
+		if (IsBot(bot) && _cmd && (!strcmp(_cmd, "xmodTeam s") ||
+			!strcmp(_cmd, "xmodTeam r") || !strcmp(_cmd, "xmodTeam b")))
+		{
+			SetTeam(bot, _cmd + 9, qtrue, (weapon_t)-1, (weapon_t)-1, qfalse);
+			return;
+		}
+
 		trap_EA_Command(_client, (char *)_cmd);
 	}
 
@@ -5197,6 +5206,21 @@ int Bot_Interface_Shutdown()
 
 //////////////////////////////////////////////////////////////////////////
 
+// Omni-bot 0.93 treats a zero movement skill as a query and kicks idle
+// spectator bots as stalled connections. Keep the compatibility commands
+// constant: never interpolate player input into GameMonkey code.
+template<size_t N>
+static void Bot_RunFixedAction(const char (&action)[N])
+{
+	static_assert(N <= Arguments::MaxArgLength, "Omni-bot action too long");
+	Arguments args;
+	args.m_NumArgs = 3;
+	Q_strncpyz(args.m_Args[0], "bot", Arguments::MaxArgLength);
+	Q_strncpyz(args.m_Args[1], "script_run", Arguments::MaxArgLength);
+	Q_strncpyz(args.m_Args[2], action, Arguments::MaxArgLength);
+	g_BotFunctions.pfnConsoleCommand(args);
+}
+
 void Bot_Interface_ConsoleCommand()
 {
 	enum { BuffSize=32 };
@@ -5219,9 +5243,35 @@ void Bot_Interface_ConsoleCommand()
 		}
 
 		Arguments args;
+		if (trap_Argc() > Arguments::MaxArgs) return;
 		for(int i = 0; i < trap_Argc(); ++i)
 		{
 			trap_Argv(i, args.m_Args[args.m_NumArgs++], Arguments::MaxArgLength);
+		}
+		if (args.m_NumArgs == 3 && !Q_stricmp(buffer, "moveskill") && !strcmp(args.m_Args[2], "0"))
+		{
+			Bot_RunFixedAction("ConfigSet('CombatMovement','moveskill',0); foreach(b in BotTable){b.moveskill=0;}");
+			return;
+		}
+		if (args.m_NumArgs == 3 && !Q_stricmp(buffer, "eob"))
+		{
+			// Pause before changing team, then wake only bots parked by this command.
+			// Normal eob commands, player team requests and bot balancing are unaffected.
+			if (!Q_stricmp(args.m_Args[2], "team s"))
+			{
+				Bot_RunFixedAction("foreach(b in BotTable){b.xmodParked=1; b.Enable(false); b.ExecCommand('xmodTeam s');}");
+				return;
+			}
+			if (!Q_stricmp(args.m_Args[2], "team r"))
+			{
+				Bot_RunFixedAction("foreach(b in BotTable){b.ExecCommand('xmodTeam r'); if(b.xmodParked){b.xmodParked=null; b.Enable(true);}}");
+				return;
+			}
+			if (!Q_stricmp(args.m_Args[2], "team b"))
+			{
+				Bot_RunFixedAction("foreach(b in BotTable){b.ExecCommand('xmodTeam b'); if(b.xmodParked){b.xmodParked=null; b.Enable(true);}}");
+				return;
+			}
 		}
 		g_BotFunctions.pfnConsoleCommand(args);
 	}

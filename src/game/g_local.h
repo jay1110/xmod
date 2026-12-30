@@ -825,6 +825,8 @@ typedef struct {
 	roundAwardCounters_t roundAwards;
 	int killspreekills;
     int nextStatsHudTime;
+    int nextCommandPanelTime;
+    int commandPanelTicket;
     int nextRuleLine, ruleEndLine, nextRuleSendTime; // Private /rules delivery, reset on connect.
 	int dmFrags; // Individual round score, independent of skill XP and followed players.
 	int losespreekills;

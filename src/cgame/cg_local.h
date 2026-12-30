@@ -784,6 +784,14 @@ typedef enum {
 void CG_ParseMapEntityInfo( int axis_number, int allied_number, bool reset );
 
 #define MAX_BACKUP_STATES (CMD_BACKUP + 2)
+
+// Keep the newest shot per shooter outside the local-entity free list.
+constexpr int CG_LASER_LIFETIME = 90;
+struct bulletLaser_t {
+	vec3_t start, end;
+	int endTime;
+	bool pending;
+};
 	
 typedef struct {
 	int			clientFrame;		// incremented each frame
@@ -840,6 +848,7 @@ typedef struct {
 	qboolean	hyperspace;				// true if prediction has hit a trigger_teleport
 	playerState_t	predictedPlayerState;
 	centity_t		predictedPlayerEntity;
+	bulletLaser_t	bulletLasers[MAX_CLIENTS];
 	qboolean	validPPS;				// clear until the first call to CG_PredictPlayerState
 	int			predictedErrorTime;
 	vec3_t		predictedError;
@@ -2687,6 +2696,7 @@ struct cgRenderBudget_t {
 	int refs, world, local, refsSkipped;
 	int misc, miscPvs, miscCull, miscSaved;
 	int fxSkipped, previousBase;
+	int lasersDrawn, lasersSkipped;
 	int flamesPending, flameSkipped, localSkipped;
 	int lights, lightsSkipped, lightsPending;
 	int invalidModels;

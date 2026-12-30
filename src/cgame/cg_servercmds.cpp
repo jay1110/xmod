@@ -3,6 +3,8 @@
 // be a valid snapshot this frame
 
 #include <bgame/impl.h>
+#include <bgame/command_wire.h>
+#include <bgame/dynamite_fuse.h>
 #include "cg_map_pool.h"
 #include <cgame/client_command_transport.h>
 #include <bgame/ncs_transport.h>
@@ -324,8 +326,12 @@ void CG_ParseXmodinfo( void) {
     cvars::bg_ammoFireDelayNudge.set ( Info_ValueForKey( info, "3" ));
     cvars::bg_ammoNextDelayNudge.set ( Info_ValueForKey( info, "4" ));
 
-    cvars::bg_dynamiteTime.set   ( Info_ValueForKey( info, "5" ));
+    const int fuseSeconds = dynamite::seconds(Info_ValueForKey(info, "5"));
+    cvars::bg_dynamiteTime.set(fuseSeconds);
+    cg.dynamiteTime = fuseSeconds * 1000;
     cvars::bg_glow.set           ( Info_ValueForKey( info, "6" ));
+    // Older servers and demos have no laser flag. Clear any previous session.
+    cvars::bg_laser.set(!strcmp(Info_ValueForKey(info, "lsr"), "1") ? 1 : 0);
     cvars::bg_misc.set           ( Info_ValueForKey( info, "7" ));
     cvars::bg_panzerWar.set      ( Info_ValueForKey( info, "8" ));
     cvars::bg_poisonSyringes.set ( Info_ValueForKey( info, "9" ));
@@ -375,9 +381,6 @@ void CG_ParseXmodinfo( void) {
 
     ammoTableNeedsUpdate = true;
     BG_updateAmmoTable();
-
-	// Dynamite arm time
-	cg.dynamiteTime = cvars::bg_dynamiteTime.ivalue * 1000;
 }
 
 /*
@@ -1180,6 +1183,7 @@ require a reload of all the media
 ===============
 */
 static void CG_MapRestart( void ) {
+	trap_Cvar_Set("ui_cmdReset", va("%d", trap_Milliseconds()));
     trap_Cvar_Set("cg_spawnTimer_set", "-1");
 	if ( cg_showmiss.integer ) {
 		CG_Printf( "CG_MapRestart\n" );
@@ -2468,6 +2472,25 @@ static void CG_ServerCommand( void ) {
             if (acknowledgedDrop) trap_SendClientCommand(va("xmod_dropack %s", token));
             trap_SendConsoleCommand("disconnect\n");
         }
+        return;
+    }
+
+    if (!strcmp(cmd, "xcmd")) {
+        if (cg.demoPlayback || trap_Argc() != 3) return;
+        char id[16], raw[MAX_STRING_CHARS];
+        trap_Argv(1, id, sizeof(id));
+        trap_Argv(2, raw, sizeof(raw));
+        const std::string body(raw);
+        int sequence;
+        if (!commandWire::number(id, sequence) || !sequence || body.size() > commandWire::limit ||
+            body.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.+: ") != std::string::npos) return;
+        // Publish the sequence last so the UI only consumes complete replies.
+        for (int i = 0; i < commandWire::pieces; ++i) {
+            const size_t offset = i * commandWire::piece;
+            trap_Cvar_Set(va("ui_cmdReply%d", i),
+                offset < body.size() ? body.substr(offset, commandWire::piece).c_str() : "");
+        }
+        trap_Cvar_Set("ui_cmdSeq", id);
         return;
     }
 

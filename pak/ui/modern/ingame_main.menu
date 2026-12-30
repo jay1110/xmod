@@ -38,6 +38,7 @@ menuDef {
 	WINDOW( "MAIN MENU", 50 )
 	BUTTON( 14, 7, 24, 22, "X", .24, 15, close ingame_main )
 
+	BUTTON( 322, 6, 124, 23, "COMMANDS", .245, 15, close ingame_main ; open ingame_commands )
 	BUTTON( 454, 6, 124, 23, "CLASSIC VIEW", .245, 15, setcvar cg_uiStyle 0 )
 
 // LOGO //

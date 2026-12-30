@@ -22,6 +22,8 @@ extern itemDef_t *g_editItem;
 
 uiInfo_t uiInfo;
 
+#include "ui_commands.h"
+
 static const char *MonthAbbrev[] = {
 	"Jan","Feb","Mar",
 	"Apr","May","Jun",
@@ -994,6 +996,7 @@ void _UI_Refresh( int realtime )
 	}
 
 	UI_UpdateCvars();
+    panelUI::tick(realtime);
     // Reload between input events, after the old button has finished its script.
     if (uiInfo.uiDC.modernStyle != (ui_style.integer != 0))
         UI_Load();
@@ -4390,6 +4393,7 @@ void UI_RunMenuScript(char **args) {
 	menuDef_t *menu;
 
 	if (String_Parse(args, &name)) {
+        if (panelUI::script(name)) return;
         if (Q_stricmp(name, "hudEditor") == 0) {
             uiClientState_t state;trap_GetClientState(&state);
             if(state.connState!=CA_ACTIVE){Menus_ActivateByName("xmod_hud_controls",qtrue);return;}
@@ -6364,6 +6368,7 @@ UI_FeederCount
 ==================
 */
 static int UI_FeederCount(float feederID) {
+    if (panelUI::owns(feederID)) return int(panelUI::rows(feederID).size());
 	if (feederID == FEEDER_HEADS) {
 		return uiInfo.characterCount;
 	} else if (feederID == FEEDER_Q3HEADS) {
@@ -6509,6 +6514,7 @@ const char *UI_FeederItemText( float feederID, int index, int column, qhandle_t 
 	static int lastColumn = -1;
 	static int lastTime = 0;
 	*numhandles = 0;
+    if (panelUI::owns(feederID)) return panelUI::item(feederID, index);
 	if (feederID == FEEDER_HEADS) {
 		if (index >= 0 && index < uiInfo.characterCount) {
 			return uiInfo.characterList[index].name;
@@ -6765,6 +6771,7 @@ static qhandle_t UI_FeederItemImage(float feederID, int index) {
 }
 
 void UI_FeederSelection(float feederID, int index) {
+    if (panelUI::owns(feederID)) { panelUI::select(feederID, index); return; }
 	static char info[MAX_STRING_CHARS];
   if (feederID == FEEDER_HEADS) {
     if (index >= 0 && index < uiInfo.characterCount) {
@@ -7792,6 +7799,8 @@ void _UI_KeyEvent( int key, qboolean down ) {
 	if (Menu_Count() > 0) {
 		menuDef_t *menu = Menu_GetFocused();
 		if (menu) {
+			if (down && !g_editingField && !g_waitingForKey && (key == K_PGUP || key == K_PGDN) &&
+			    panelUI::pageHelp(key == K_PGDN ? qtrue : qfalse)) return;
 			if ( trap_Cvar_VariableValue( "cl_bypassMouseInput" ) )
 				bypassKeyClear = qtrue;
 
@@ -8810,6 +8819,7 @@ UI_RegisterCvars
 =================
 */
 void UI_RegisterCvars( void ) {
+    panelUI::registerCvars();
 	Cvar::init();
 	int			i;
 	cvarTable_t	*cv;
