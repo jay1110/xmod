@@ -42,7 +42,6 @@ menuDef {
 
 menuDef {
  name "background_1" fullScreen 1 visible 0
- itemDef { name "backdrop" rect 0 0 640 480 style WINDOW_STYLE_SHADER background "gfx/xmod_ui/background" visible 1 decoration }
 }
 menuDef {
 	name		"background_black"

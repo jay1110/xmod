@@ -362,6 +362,7 @@ extern sfxHandle_t	MenuField_Key( menufield_s* m, int* key );
 // ui_main.c
 //
 void			UI_Report();
+bool            UI_DrawMainBackground();
 void			UI_Load();
 void			UI_LoadMenus(const char *menuFile, qboolean reset);
 void			_UI_SetActiveMenu( uiMenuCommand_t menu );

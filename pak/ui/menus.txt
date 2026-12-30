@@ -21,6 +21,8 @@
 	THEMED_MENU( "ui/playonline_serverinfo.menu", "ui/modern/playonline_serverinfo.menu" )
 	loadMenu { "ui/playonline_disablepb.menu" }
 	loadMenu { "ui/playonline_enablepb.menu" }
+#ifdef FUI
+	// Reserve in-game menu slots for custom quick chats on clients with a 128-menu limit.
 	THEMED_MENU( "ui/hostgame.menu", "ui/modern/hostgame.menu" )
 	loadMenu { "ui/hostgame_advanced.menu" }
 	loadMenu { "ui/hostgame_advanced_default.menu" }
@@ -28,6 +30,7 @@
 	THEMED_MENU( "ui/mods.menu", "ui/modern/mods.menu" ) // fretn (rain) adding mods menu
 	THEMED_MENU( "ui/viewreplay.menu", "ui/modern/viewreplay.menu" )
 	loadMenu { "ui/viewreplay_delete.menu" }
+#endif
 	THEMED_MENU( "ui/options.menu", "ui/modern/options.menu" )
 	THEMED_MENU( "ui/options_customise_game.menu", "ui/modern/options_customise_game.menu" )
 	THEMED_MENU( "ui/options_customise_hud.menu", "ui/modern/options_customise_hud.menu" )
@@ -35,18 +38,22 @@
 	loadMenu { "ui/options_controls_default.menu" }
 	THEMED_MENU( "ui/options_system.menu", "ui/modern/options_system.menu" )
 	loadMenu { "ui/options_system_gamma.menu" }
+#ifdef FUI
 	loadMenu { "ui/credits_splashdamage.menu" }
 	loadMenu { "ui/credits_idsoftware.menu" }
 	loadMenu { "ui/credits_activision.menu" }
 	loadMenu { "ui/credits_additional.menu" }
 	loadMenu { "ui/credits_et260.menu" }
+#endif
 	loadMenu { "ui/credits_quit.menu" }
 	loadMenu { "ui/quit.menu" }
 
 	// popups
 	loadMenu { "ui/popup_errormessage.menu" }
 	loadMenu { "ui/popup_errormessage_pb.menu" }	
+#ifdef FUI
 	loadMenu { "ui/popup_hostgameerrormessage.menu" }
+#endif
 	loadMenu { "ui/popup_autoupdate.menu" }
 	loadMenu { "ui/popup_password.menu" }
 	loadMenu { "ui/popup_serverredirect.menu"}
@@ -56,6 +63,7 @@
 	loadMenu { "ui/vid_confirm.menu" }
 	loadMenu { "ui/rec_restart.menu" }
 
+#ifndef FUI
 	loadMenu { "ui/xmod_quickclass.menu" }
 
 	// quickchats
@@ -63,6 +71,7 @@
 	THEMED_MENU( "ui/wm_quickmessageAlt.menu", "ui/modern/wm_quickmessageAlt.menu" )
 	THEMED_MENU( "ui/wm_ftquickmessage.menu", "ui/modern/wm_ftquickmessage.menu" )
 	THEMED_MENU( "ui/wm_ftquickmessageAlt.menu", "ui/modern/wm_ftquickmessageAlt.menu" )
+#endif
 
 	// ingame
 	THEMED_MENU( "ui/ingame_main.menu", "ui/modern/ingame_main.menu" )
@@ -90,7 +99,7 @@
 	THEMED_MENU( "ui/credits_xmod.menu", "ui/modern/credits_xmod.menu" )
 	loadMenu { "ui/credits_jaymod.menu" }
 	THEMED_MENU( "ui/xmod_adminchat.menu", "ui/modern/xmod_adminchat.menu" )
-	THEMED_MENU( "ui/xmod_devserver.menu", "ui/modern/xmod_devserver.menu" )
-	THEMED_MENU( "ui/xmod_discord.menu", "ui/modern/xmod_discord.menu" )
-	THEMED_MENU( "ui/xmod_website.menu", "ui/modern/xmod_website.menu" )
+	loadMenu { "ui/xmod_devserver.menu" }
+	loadMenu { "ui/xmod_discord.menu" }
+	loadMenu { "ui/xmod_website.menu" }
 }

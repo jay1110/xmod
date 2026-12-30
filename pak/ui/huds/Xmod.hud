@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "generation": 1,
+  "name": "1",
+  "layout": 1,
+  "components": {
+    "breath_bar": {"position": {"contentSize": true, "gap": 2, "h": 10, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 6, "w": 82, "x": 3, "y": -89.25}},
+    "killfeed": {"position": {"contentSize": true, "gap": 2, "h": 142, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 7, "w": 185, "x": 2.9999943, "y": 125.035126}},
+    "lives": {"position": {"contentSize": true, "gap": 2, "h": 24, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 6, "w": 54, "x": 37.68749, "y": -103.5}},
+    "missile_camera": {"position": {"contentSize": true, "gap": 2, "h": 120, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 7, "w": 160, "x": 12, "y": 27.36847}},
+    "objective_status": {"position": {"contentSize": true, "gap": 2, "h": 36.23264, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 6, "w": 41.02963, "x": 3.0000014, "y": -101.017365}},
+    "vote": {"position": {"contentSize": true, "gap": 2, "h": 20, "parent": null, "refWidth": 853.3333, "self": 6, "stacked": false, "target": 7, "w": 167, "x": 4.5, "y": -64.15784}}
+  }
+}

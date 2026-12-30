@@ -103,9 +103,28 @@ static bool DecodeLegacy(const std::string &bytes,const char *name,int index,Pro
                          std::string &error,bool factory);
 static const char *const presetLabels[]={"Classic HUD","Xmod HUD","Alternate Hud 2","Alternate Hud 3","Competitor Hud","Shoutcaster","ETmain","Alternate Hud 1",
                                          "Xmod Jay1","Apex","Relay"};
+const Profile &BasePreset(int layout){
+    // Keep the numeric selectors and their clone lineage. These are root
+    // layouts, not user profiles inheriting from their own numeric IDs.
+    static Profile cache[2];
+    const int index=layout?1:0;
+    Profile &profile=cache[index];
+    if(!profile.name[0]){
+        const char *path=index?"ui/huds/Xmod.hud":"ui/huds/Classic.hud";
+        std::string bytes,error;
+        bool exists=false;
+        unsigned generation=0;
+        if(!native.Read(path,bytes,exists)||!DecodeProfile(bytes,profile,generation,error)||
+           Q_stricmp(profile.name,BuiltinName(index))||profile.parentName[0]||profile.baseLayout!=index){
+            CG_Printf("[skipnotify]^3Missing or invalid HUD %s. Using built-in geometry.\n",path);
+            profile=DefaultProfile(index);
+        }
+    }
+    return profile;
+}
 static bool Preset(int index,Profile &profile,std::string &error){
     if(index<0||!BuiltinName(index))return false;
-    if(index<2){profile=DefaultProfile(index);return true;}
+    if(index<2){profile=BasePreset(index);return true;}
     if(index>=8){
         static Profile variants[3];
         const int i=index-8;
@@ -366,7 +385,7 @@ bool DeleteProfile(const char *name,std::string &error){
     if(!LoadProfile(name,source,error))return false;
     if(BuiltinProfile(source.name)){error="Built-in HUDs cannot be deleted";return false;}
     if(!RemoveSource(source,source.parentName,error))return false;
-    if(!Q_stricmp(ActiveProfile().name,source.name))ActivateProfile(DefaultProfile(0));
+    if(!Q_stricmp(ActiveProfile().name,source.name))ActivateProfile(BasePreset(0));
     else if(!Q_stricmp(ActiveProfile().parentName,name)){
         Profile refreshed;
         if(LoadProfile(ActiveProfile().name,refreshed,error))ActivateProfile(refreshed);
@@ -375,17 +394,28 @@ bool DeleteProfile(const char *name,std::string &error){
 }
 static void ReadSelector(bool startup) {
     std::string name=Selector().string;
+    if(startup&&name.empty())name="Xmod_jay1";
     if(name.size()>4&&!Q_stricmp(name.c_str()+name.size()-4,".dat"))name.resize(name.size()-4);
     if(RestoreSession())return;
-    if(startup && name==Selector().string && (name=="0"||name=="1"))return; // Preserve explicit visibility cvars.
     Profile loaded;std::string error;
-    if(LoadProfile(name.c_str(),loaded,error))ActivateProfile(loaded);
+    if(LoadProfile(name.c_str(),loaded,error)){
+        if(startup && name==Selector().string && (name=="0"||name=="1")){
+            // InitVisibility already restored explicit archived switches.
+            // Apply the bundled geometry without resetting those switches.
+            const Profile &current=ActiveProfile();
+            size_t count;
+            const Descriptor *components=Components(count);
+            for(size_t i=0;i<count;++i)
+                if(*components[i].cvar)loaded.items[i].visible=current.items[i].visible;
+        }
+        ActivateProfile(loaded);
+    }
     else if(ImportLegacy(name.c_str(),0,loaded,error)){
         ActivateProfile(loaded);
     }
     else {
         CG_Printf("[skipnotify]^3HUD: %s. Using HUD 0.\n",error.c_str());
-        ActivateProfile(DefaultProfile(0));
+        ActivateProfile(BasePreset(0));
     }
 }
 void StartupProfile() {
@@ -856,7 +886,7 @@ void ProfileCommand() {
         return;
     }
     if(EditorActive()){CG_Printf("[skipnotify]Use the editor profile controls or close the editor first.\n");return;}
-    if(!Q_stricmp(action,"reset")){ActivateProfile(DefaultProfile(cg_althud.integer));return;}
+    if(!Q_stricmp(action,"reset")){ActivateProfile(BasePreset(cg_althud.integer));return;}
     if(!Q_stricmp(action,"recover")){
         // Pre-selector builds allowed users to save a profile called "0" or "1".
         // Recover that bank under a fresh name without touching the old files.

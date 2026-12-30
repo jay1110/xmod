@@ -5691,6 +5691,13 @@ void Menu_Paint(menuDef_t *menu, qboolean forcePaint) {
 		menu->window.flags |= WINDOW_FORCED;
 	}
 
+#ifdef UIDLL
+	// Both the original etmain menu and the Modern theme use this layer.
+	if (menu->window.name && !Q_stricmp(menu->window.name, "background_1") && UI_DrawMainBackground()) {
+		return;
+	}
+#endif
+
 	// draw the background if necessary
 	if (menu->fullScreen) {
 		// implies a background shader

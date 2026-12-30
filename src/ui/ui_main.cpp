@@ -7590,6 +7590,70 @@ static void UI_CheckSoundPool(qboolean inGameLoad)
         trap_Print("^3Xmod: small sound pool (under 64 MiB). Sound-heavy maps may not load.\n");
 }
 
+namespace {
+struct MenuScene {
+    const char *shader;
+    float cropY;
+    bool repairSign;
+};
+
+const MenuScene menuScenes[] = {
+    { "xmod/menu/bunker", .26f, false },
+    { "xmod/menu/storm",  .15f, true  },
+    { "xmod/menu/coast",  .32f, false },
+    { "xmod/menu/oasis",  .48f, false },
+};
+
+const MenuScene *activeScene;
+qhandle_t sceneShader, signShader;
+
+void SelectMenuScene() {
+    // The engine retains the session cvar through a UI reload or vid_restart.
+    // Only the previous choice belongs in the player's saved configuration.
+    const int count = sizeof(menuScenes) / sizeof(menuScenes[0]);
+    int current = (int)trap_Cvar_VariableValue("ui_xmodScene");
+    if (current < 1 || current > count) {
+        const int last = (int)trap_Cvar_VariableValue("ui_xmodLastScene");
+        qtime_t now = {};
+        unsigned seed = (unsigned)trap_RealTime(&now) ^ ((unsigned)trap_Milliseconds() * 2654435761u);
+        seed ^= seed >> 16;
+        // Draw from all but the previous slot without retrying or reseeding rand().
+        const bool exclude = last >= 1 && last <= count;
+        current = 1 + (int)(seed % (exclude ? count - 1 : count));
+        if (exclude && current >= last) ++current;
+        trap_Cvar_SetValue("ui_xmodScene", current);
+        trap_Cvar_SetValue("ui_xmodLastScene", current);
+    }
+
+    activeScene = &menuScenes[current - 1];
+    sceneShader = trap_R_RegisterShaderNoMip(activeScene->shader);
+    signShader = activeScene->repairSign ? trap_R_RegisterShaderNoMip("xmod/menu/sign") : 0;
+}
+}
+
+bool UI_DrawMainBackground() {
+    if (!activeScene) SelectMenuScene();
+    const float w = (float)uiInfo.uiDC.glconfig.vidWidth;
+    const float h = (float)uiInfo.uiDC.glconfig.vidHeight;
+    if (!sceneShader || w <= 0 || h <= 0) return false;
+
+    // The source artwork is 3:2, stored in power-of-two textures for ET 2.60b.
+    // Crop in source coordinates, independently of the theme's UI scaling.
+    const float scale = w * 1024 > h * 1536 ? w / 1536 : h / 1024;
+    const float width = 1536 * scale, height = 1024 * scale;
+    const float left = (width - w) * .5f;
+    const float top = (height - h) * activeScene->cropY;
+    trap_R_SetColor(NULL);
+    trap_R_DrawStretchPic(0, 0, w, h, left / width, top / height,
+                          (left + w) / width, (top + h) / height, sceneShader);
+    if (signShader) {
+        // Reuse the intact bunker insignia for the sign above the storm courtyard gate.
+        trap_R_DrawStretchPic(498 * scale - left, 354 * scale - top, 110 * scale, 75 * scale,
+                              494.f / 1536, 131.f / 1024, 701.f / 1536, 269.f / 1024, signShader);
+    }
+    return true;
+}
+
 /*
 =================
 UI_Init
@@ -7598,6 +7662,7 @@ UI_Init
 void _UI_Init( qboolean inGameLoad ) {
 	int x;
 
+	activeScene = NULL; // Renderer handles expire when the UI is reinitialized.
 	UI_CheckSoundPool(inGameLoad);
 
 	//uiInfo.inGameLoad = inGameLoad;
@@ -8724,6 +8789,8 @@ cvarTable_t		cvarTable[] = {
 	// cgame mappings
 	{ NULL, "cl_language", "0", CVAR_ARCHIVE },
 	{ &ui_style, "cg_uiStyle", "1", CVAR_ARCHIVE },
+	{ NULL, "ui_xmodLastScene", "0", CVAR_ARCHIVE },
+	{ NULL, "ui_xmodScene", "0", CVAR_TEMP | CVAR_NORESTART },
 	// Xmod Display is also available before cgame starts.
 	{ NULL, "cg_hudScaleMode", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_hudScale", "100", CVAR_ARCHIVE },

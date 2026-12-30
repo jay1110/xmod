@@ -2,9 +2,10 @@
 
 ## English
 
-Updated: 2026-12-29 · Unreleased
+Updated: 2026-12-30 · Unreleased
 
 - **Fixed:**
+  - Keep Credits, Support, Dev-Server and Discord available with large voice menus. Support opens GitHub and Dev-Server connects to `etclan.de:27960`.
   - Keep each armed dynamite charge on its original timer in the HUD and shoutcaster view. Pausing also freezes the last tick of the fuse.
   - Prefer exact matches in the admin panel. Prevent names and arguments from adding command separators to custom commands.
   - Attach the PPSh muzzle flash to the barrel and eject cases away from the first-person camera.
@@ -283,6 +284,9 @@ Updated: 2026-12-29 · Unreleased
   - Persisted timed and permanent `!nospam` restrictions, sharing one cooldown across text and voice channels.
 
 - **Modified:**
+  - Use the custom Classic and Xmod HUD layouts. New clients start with Xmod_jay1 and the Modern UI.
+  - Rotate four animated main menu backgrounds between launches in both UI styles.
+  - Organize Xmod credits into six tabs in Classic and Modern. Select a mod logo to see its contributions.
   - Enforce a minimum 10-second warmup, including live changes. `g_doWarmup 0` starts the countdown automatically. `1` waits for Ready. The generated configuration explains both settings.
   - Allocate animation, sound, voice chat and effect buffers on demand so the client DLL needs less contiguous memory on 32-bit systems.
   - Use Apex1 and Relay1_Fit for the locked Apex and Relay HUD presets.
@@ -415,9 +419,10 @@ Updated: 2026-12-29 · Unreleased
 
 ## Deutsch
 
-Stand: 29.12.2026 · Noch nicht veröffentlicht
+Stand: 30.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Credits, Support, Dev-Server und Discord bleiben auch mit großen Sprachmenüs verfügbar. Support öffnet GitHub und Dev-Server verbindet mit `etclan.de:27960`.
   - Bereits scharfes Dynamit behält im HUD und in der Shoutcaster-Ansicht seine ursprüngliche Zündzeit. Eine Spielpause stoppt auch den letzten Tick der Zündschnur.
   - Das Admin-Panel zeigt exakte Suchtreffer zuerst. Namen und Argumente können keine Befehlstrenner mehr in eigene Befehle einschleusen.
   - Das Mündungsfeuer der PPSh sitzt am Laufende. Hülsen fliegen in der Ego-Ansicht von der Kamera weg.
@@ -696,6 +701,9 @@ Stand: 29.12.2026 · Noch nicht veröffentlicht
   - Zeitliche und dauerhafte `!nospam`-Sperren gespeichert; gemeinsame Wartezeit fÃ¼r Text- und SprachkanÃ¤le.
 
 - **Modified:**
+  - Die eigenen HUD-Layouts für Classic und Xmod verwenden. Neue Spieler starten mit Xmod_jay1 und der Modern-Oberfläche.
+  - In beiden Ansichten bei jedem Spielstart zwischen vier animierten Hauptmenü-Hintergründen wechseln.
+  - Die Xmod-Credits in Classic und Modern auf sechs Reiter verteilen. Ein Klick auf ein Mod-Logo zeigt die jeweiligen Beiträge.
   - Das Warmup dauert auch bei laufenden Änderungen mindestens 10 Sekunden. `g_doWarmup 0` startet den Countdown automatisch. `1` wartet auf Ready. Die generierte Konfiguration erklärt beide Einstellungen.
   - Animationen, Sounds, Sprachchats und Effekte belegen erst bei Bedarf Speicher. Die Client-DLL benötigt so auf 32-Bit-Systemen weniger zusammenhängenden Speicher.
   - Die gesperrten HUD-Vorlagen Apex und Relay verwenden jetzt Apex1 und Relay1_Fit.

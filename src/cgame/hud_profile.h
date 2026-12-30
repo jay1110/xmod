@@ -19,6 +19,8 @@ inline float LegacyCircleDensity(const Rect &r,float thickness,float points){
 // Resolve old Xmod screen offsets on a copy, after parent inheritance.
 Placement ProfilePlacement(const Profile &profile, int index);
 bool SafeProfileName(const std::string &name);
+// Packaged Classic / Xmod presets. DefaultProfile remains the neutral decoder base.
+const Profile &BasePreset(int layout);
 bool LegacyColorToken(const char *token,float *out);
 bool EncodeProfile(const Profile &profile,unsigned generation,std::string &json,bool compact=false);
 bool DecodeProfile(const std::string &json,Profile &profile,unsigned &generation,std::string &error,

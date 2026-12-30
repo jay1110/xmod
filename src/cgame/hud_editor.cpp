@@ -898,13 +898,13 @@ static void Action(int id) {
         AdoptProfile();Note("HUD renamed.");return;
     }
     if(id==15&&Editable(selected)){
-        if(!Protected())Change(DefaultProfile(0).items[selected]);
+        if(!Protected())Change(BasePreset(cg_althud.integer).items[selected]);
         return;
     }
     if(id==30){if(Save())FinishClose(false);return;}if(id==31){Publish();std::string error;if(KeepSession(error))FinishClose(false);else Note(error.c_str());return;}if(id==32){FinishClose(true);return;}if(id==33){if(modal==3)Q_strncpyz(profileName,model.Current().name,sizeof(profileName));modal=0;return;}
     if(id==34){
         if(EnsureEditable()){
-            Profile p=DefaultProfile(cg_althud.integer);
+            Profile p=BasePreset(cg_althud.integer);
             Q_strncpyz(p.name,model.Current().name,sizeof(p.name));
             if(model.Replace(p))Publish();
         }

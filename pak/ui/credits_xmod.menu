@@ -1,92 +1,244 @@
 #include "ui/menudef.h"
 
-// Defines //
+// One menu for both themes. Additional menuDefs compete with custom voice menus.
+// All coordinates are relative to the centered 608 x 448 window.
+#ifdef XMOD_MODERN_UI
+#define XC_FRAME    .025 .042 .065 .96
+#define XC_BAND     .08 .12 .16 .93
+#define XC_TILE     .095 .14 .19 .94
+#define XC_HOVER    .20 .28 .36 1
+#define XC_ACCENT   .99 .76 .23 1
+#define XC_INK      .95 .97 .99 1
+#define XC_DIM      .72 .79 .85 1
+#define XC_LINE     .21 .28 .35 1
+#define XC_TITLE    "^3XMOD ^7/ CREDITS"
+#define XC_STYLE    ITEM_TEXTSTYLE_NORMAL
+#define XC_HEADING  UI_FONT_ARIBLK_27
+#define XC_HEADSIZE .48
+#define XC_NAMESIZE .32
+#define XC_VALUE    .285
+#define XC_COPY     .255
+#define XC_CAPTION  .215
+#define XC_TABFONT  UI_FONT_ARIBLK_27
+#define XC_TABSIZE  .30
+#else
+#define XC_FRAME    .025 .032 .027 .95
+#define XC_BAND     .20 .25 .22 .92
+#define XC_TILE     .23 .25 .235 .78
+#define XC_HOVER    .36 .41 .37 1
+#define XC_ACCENT   1 .86 .32 1
+#define XC_INK      .97 .97 .96 1
+#define XC_DIM      .86 .88 .85 1
+#define XC_LINE     .37 .40 .38 1
+#define XC_TITLE    "^dXMOD ^7/ CREDITS"
+#define XC_STYLE    ITEM_TEXTSTYLE_SHADOWED
+#define XC_HEADING  UI_FONT_COURBD_30
+#define XC_HEADSIZE .415
+#define XC_NAMESIZE .29
+#define XC_VALUE    .257
+#define XC_COPY     .245
+#define XC_CAPTION  .218
+#define XC_TABFONT  UI_FONT_COURBD_30
+#define XC_TABSIZE  .267
+#endif
 
-#define WINDOW_X		16
-#define WINDOW_Y		16
-#define WINDOW_WIDTH	608
-#define WINDOW_HEIGHT	448
-#define GROUP_NAME		"grpXmodCredits"
+#define XC_PAGE(P) visible 1 cvarTest "ui_xmodCreditPage" showCvar { P }
+#define XC_LEFT   textalign ITEM_ALIGN_LEFT
+#define XC_RIGHT  textalign ITEM_ALIGN_RIGHT
+#define XC_MIDDLE textalign ITEM_ALIGN_CENTER
+#define XC_TEXT(F,S) textfont F textscale S textstyle XC_STYLE
+#define XC_BAR(P,X,Y,W,H,C) \
+    itemDef { rect $evalfloat(X) $evalfloat(Y) $evalfloat(W) $evalfloat(H) \
+        style WINDOW_STYLE_FILLED backcolor C XC_PAGE(P) decoration }
+#define XC_LABEL(P,X,Y,T,F,S,C,A) \
+    itemDef { rect $evalfloat(X) $evalfloat(Y) 0 0 text T XC_TEXT(F,S) \
+        A forecolor C XC_PAGE(P) decoration }
+#define XC_SECTION(P,Y,T) XC_LABEL(P,14,Y,T,UI_FONT_ARIBLK_16,.245,XC_ACCENT,XC_LEFT)
+#define XC_LOGO(P,X,Y,W,H,ART) \
+    itemDef { rect $evalfloat(X) $evalfloat(Y) $evalfloat(W) $evalfloat(H) \
+        style WINDOW_STYLE_SHADER background ART forecolor 1 1 1 1 XC_PAGE(P) decoration }
 
-// Macros //
+#define XC_BUTTON(N,X,Y,W,H,T,F,S,B) \
+    name N rect $evalfloat(X) $evalfloat(Y) $evalfloat(W) $evalfloat(H) \
+    type ITEM_TYPE_BUTTON style WINDOW_STYLE_FILLED backcolor XC_TILE \
+    forecolor XC_INK text T XC_TEXT(F,S) XC_MIDDLE textalignx $evalfloat((W)*.5) textaligny B \
+    mouseEnter { setcolor backcolor XC_HOVER } mouseExit { setcolor backcolor XC_TILE }
+#define XC_CLICK play "sound/menu/select.wav" ;
+#define XC_SELECT(P,N) setcvar ui_xmodCreditPage P ; setfocus N
+#define XC_TAB(P,N,X,T) \
+    itemDef { XC_BUTTON(N,X,48,95,30,T,XC_TABFONT,XC_TABSIZE,20) visible 1 \
+        action { XC_CLICK setitemcolor xcMods backcolor XC_BAND ; XC_SELECT(P,N) } } \
+    XC_BAR(P,X,76,95,2,XC_ACCENT)
+#define XC_MAIN(X,Y,T) XC_LABEL(1,X,Y,T,UI_FONT_ARIBLK_16,.25,XC_DIM,XC_LEFT)
+#define XC_PERSON(X,Y,T) XC_LABEL(1,X,Y,T,UI_FONT_COURBD_30,XC_VALUE,XC_INK,XC_RIGHT)
 
-#include "ui/menumacros.h"
+// Keep the whole tile clickable, including transparent pixels around the artwork.
+#define XC_PROJECT(N,X,T,S,A,W,H,ROW) \
+    itemDef { XC_BUTTON(N,X,305,114,92,T,XC_TABFONT,XC_TABSIZE,72) XC_PAGE(1) \
+        action { XC_CLICK setitemcolor xcMods backcolor XC_BAND ; \
+            setitemcolor ROW backcolor XC_HOVER ; XC_SELECT(2,xcModsTab) } } \
+    XC_LOGO(1,X+57-(W)*.5,333-(H)*.5,W,H,A) \
+    XC_LABEL(1,X+57,392,S,UI_FONT_COURBD_21,XC_CAPTION,XC_DIM,XC_MIDDLE)
 
-// Additional Menu //
+#define XC_MOD(N,Y,A,X,W,H,T) \
+    itemDef { name N group xcMods rect 120 Y 474 55 style WINDOW_STYLE_FILLED \
+        backcolor XC_BAND forecolor XC_INK text T XC_TEXT(UI_FONT_COURBD_21,XC_COPY) \
+        textalignx 7 textaligny 18 autowrapped XC_PAGE(2) decoration } \
+    itemDef { rect X $evalfloat(Y+27-(H)*.5) W H style WINDOW_STYLE_SHADER background A forecolor 1 1 1 1 XC_PAGE(2) decoration }
+
+// Short single-line entries for maps. Two independent columns for longer paragraphs.
+#define XC_MAP(Y,T) \
+    itemDef { rect 14 Y 580 24 style WINDOW_STYLE_FILLED backcolor XC_BAND \
+        forecolor XC_INK text T XC_TEXT(UI_FONT_COURBD_21,XC_COPY) textalignx 6 textaligny 16 \
+        XC_PAGE(3) decoration }
+#define XC_ROW(P,Y,H,L,T) \
+    itemDef { rect 14 Y 167 H style WINDOW_STYLE_FILLED backcolor XC_BAND \
+        forecolor XC_INK text L XC_TEXT(UI_FONT_ARIBLK_16,.231) textalignx 6 \
+        textaligny $evalfloat((H)*.5+4) XC_PAGE(P) decoration } \
+    itemDef { rect 185 Y 409 H style WINDOW_STYLE_FILLED backcolor XC_BAND \
+        forecolor XC_DIM text T XC_TEXT(UI_FONT_COURBD_21,XC_COPY) \
+        textalignx 6 textaligny 16 autowrapped XC_PAGE(P) decoration }
 
 menuDef {
-	name		"credits_xmod"
-	visible		0
-	fullscreen	0
-	rect		WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
-	style		WINDOW_STYLE_FILLED
+    name "credits_xmod"
+    rect 16 16 608 448
+    visible 0
+    fullscreen 0
+    style WINDOW_STYLE_FILLED
+    backcolor XC_FRAME
+    border WINDOW_BORDER_FULL
+    bordercolor XC_LINE
+    onOpen { setcvar ui_xmodCreditPage 1 ; setitemcolor xcMods backcolor XC_BAND }
+    onEsc { close credits_xmod ; open xmod_options }
 
-	onESC {
-		close credits_xmod ;
-		open xmod_options
-	}
+    // K_LEFTARROW / K_RIGHTARROW. Stop after the first match so a key advances one page.
+    execKeyInt 134 {
+        setitemcolor xcMods backcolor XC_BAND ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 6 ; setfocus xcJay ; abort" ) ( "clearfocus" ) 1 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 1 ; setfocus xcTeam ; abort" ) ( "clearfocus" ) 2 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 2 ; setfocus xcModsTab ; abort" ) ( "clearfocus" ) 3 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 3 ; setfocus xcMaps ; abort" ) ( "clearfocus" ) 4 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 4 ; setfocus xcCode ; abort" ) ( "clearfocus" ) 5 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 5 ; setfocus xcAssets ; abort" ) ( "clearfocus" ) 6
+    }
+    execKeyInt 135 {
+        setitemcolor xcMods backcolor XC_BAND ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 2 ; setfocus xcModsTab ; abort" ) ( "clearfocus" ) 1 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 3 ; setfocus xcMaps ; abort" ) ( "clearfocus" ) 2 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 4 ; setfocus xcCode ; abort" ) ( "clearfocus" ) 3 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 5 ; setfocus xcAssets ; abort" ) ( "clearfocus" ) 4 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 6 ; setfocus xcJay ; abort" ) ( "clearfocus" ) 5 ;
+        conditionalScript ui_xmodCreditPage 3 ( "setcvar ui_xmodCreditPage 1 ; setfocus xcTeam ; abort" ) ( "clearfocus" ) 6
+    }
 
-// Window //
+#ifdef XMOD_MODERN_UI
+    itemDef { rect 0 0 608 2 style WINDOW_STYLE_FILLED backcolor XC_ACCENT visible 1 decoration }
+#else
+    itemDef { rect 5 5 598 36 style WINDOW_STYLE_FILLED backcolor XC_BAND visible 1 decoration }
+#endif
+    itemDef { rect 14 0 400 42 text XC_TITLE XC_TEXT(XC_HEADING,XC_HEADSIZE)
+        textaligny 31 forecolor XC_INK visible 1 decoration }
+    itemDef { rect 594 0 0 42 text "2.1.0" XC_TEXT(UI_FONT_ARIBLK_16,.26)
+        textaligny 29 XC_RIGHT forecolor XC_DIM visible 1 decoration }
 
-	itemDef {
-		name		"window"
-		group		GROUP_NAME
-		rect		0 0 WINDOW_WIDTH WINDOW_HEIGHT
-		style		WINDOW_STYLE_FILLED
-		backcolor	0.01 0.01 0.01 .95
-		border		WINDOW_BORDER_FULL
-		bordercolor	.5 .5 .5 .5
-		visible		1
-		decoration
-	}
+    XC_TAB(1,xcTeam,14,"TEAM")
+    XC_TAB(2,xcModsTab,111,"MODS")
+    XC_TAB(3,xcMaps,208,"MAPS")
+    XC_TAB(4,xcCode,305,"CODE")
+    XC_TAB(5,xcAssets,402,"ASSETS")
+    XC_TAB(6,xcJay,499,"JAYMOD")
 
-// Logo //
+    // Team
+    XC_BAR(1,14,88,580,97,XC_BAND)
+    XC_LOGO(1,26,93,86,86,"ui/assets/xmod")
+    XC_LABEL(1,127,116,"EXXTREM TERROR CLAN",UI_FONT_ARIBLK_27,.40,XC_INK,XC_LEFT)
+    XC_LABEL(1,127,145,"HEAD DEVELOPER",UI_FONT_ARIBLK_16,.235,XC_ACCENT,XC_LEFT)
+    XC_LABEL(1,127,167,"CONTRIBUTORS",UI_FONT_ARIBLK_16,.235,XC_ACCENT,XC_LEFT)
+    XC_LABEL(1,266,145,"ETc|#.Jay.#",UI_FONT_COURBD_30,XC_NAMESIZE,XC_INK,XC_LEFT)
+    XC_LABEL(1,266,167,"ETc|Nick  ^9/  ^7ETc|w00t",UI_FONT_COURBD_30,XC_NAMESIZE,XC_INK,XC_LEFT)
+    XC_MAIN(15,204,"AntiRush")
+    XC_PERSON(295,204,"ETc|eXecute")
+    XC_MAIN(315,204,"VPN tool")
+    XC_PERSON(593,204,"ETc|Nick")
+    XC_BAR(1,14,214,580,1,XC_LINE)
+    XC_MAIN(15,233,"Axis & Allies bombs")
+    XC_PERSON(295,233,"71|OldMan")
+    XC_MAIN(315,233,"PPSh-41 integration")
+    XC_PERSON(593,233,"ETc|Nick")
+    XC_BAR(1,14,243,580,1,XC_LINE)
+    XC_MAIN(15,262,"Helping & testing")
+    XC_PERSON(593,262,"-#C|C#-La-Co@sT  ^3/  ^7papywolf")
+    XC_BAR(1,14,272,580,1,XC_LINE)
+    XC_SECTION(1,294,"MODS BEHIND XMOD")
+    XC_PROJECT(xcJayLogo,14,"Jaymod","Base mod","ui/assets/jaymod",46,46,xcJayRow)
+    XC_PROJECT(xcNqLogo,130.5,"No Quarter","Weapon scripts","ui/credits/noquarter",234,29.25,xcNqRow)
+    XC_PROJECT(xcNitLogo,247,"N!tmod","DM & icons","ui/credits/nitmod",118,59,xcNitRow)
+    XC_PROJECT(xcEtlLogo,363.5,"ET: Legacy","HUD & Lua","ui/credits/etlegacy",96,48,xcEtlRow)
+    XC_PROJECT(xcSilLogo,480,"silEnT","PPSh-41","ui/credits/silent",45,45,xcSilRow)
 
-#define LOGOBAR_WIDTH 96+16+96+16+64+16+64
+    XC_SECTION(2,103,"MODS & WEAPONS")
+    XC_MOD(xcJayRow,111,"ui/assets/jaymod",46,44,44,"^3Jaymod^7   Jaybird created Jaymod, the basis of Xmod.\nSee the Jaymod tab for the team and contributors.")
+    XC_MOD(xcNqRow,169,"ui/credits/noquarter",-38,212,26.5,"^3No Quarter^7   Weapon script design. Jaymod brought\nNo Quarter's push attribution code to Xmod.")
+    XC_MOD(xcNitRow,227,"ui/credits/nitmod",8,120,60,"^3N!tmod^7   N!trox*, Nico$ and 7Killer.\n20 Deathmatch scripts, awards and equipment icons.")
+    XC_MOD(xcEtlRow,285,"ui/credits/etlegacy",20,96,48,"^3ET: Legacy^7   HUD editor design, five presets,\nwidescreen rendering, Lua and GeoIP adaptations.")
+    XC_MOD(xcSilRow,343,"ui/credits/silent",46,43,43,"^3silEnT^7   Jowish built the PPSh-41 model. ETc|Nick\nintegrated the silEnT 0.9.0 assets and sounds.")
 
+    XC_SECTION(3,103,"DEATHMATCH SCRIPTS FROM N!TMOD")
+    XC_MAP(111,"^3Nico$^7   Supply and Venice")
+    XC_MAP(137,"^3mortis the wise, deej & arni^7   Supply script, sound and alarm fixes")
+    XC_MAP(163,"^3Dersaidin^7   Adlernest and Bremen B2")
+    XC_MAP(189,"^3Brevik^7   Braundorf script used for B4")
+    XC_MAP(215,"^3SteelRat^7   V2 Base                         ^3]UBC[ McNite^7   War Bell")
+    XC_MAP(241,"^3Bob^7   MLB Temple script edits")
+    XC_SECTION(3,286,"MAPS, FIXES & LOCATIONS")
+    XC_MAP(294,"^3LowLife, peyote & TomekKromek^7   Daybreak script, bomb & timer fixes")
+    XC_MAP(320,"^3Masterkiller(qc) (Hobbie)^7   Le Lac map and original map package")
+    XC_MAP(346,"^3bani, rain & Sock^7   ETPro and stock map script fixes")
+    XC_MAP(372,"^3rain^7   Location data for six stock maps")
 
-	itemDef {
-		name		"logoXmod"
-		rect		$evalfloat(0.5 * (WINDOW_WIDTH - 64)) $evalfloat(10) 64 64
-		style		WINDOW_STYLE_SHADER
-		background	"ui/assets/xmod"
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
-// Credits Sections //
+    XC_SECTION(4,103,"GAME & MOD CODE")
+    XC_ROW(4,111,39,"Original game","Splash Damage and id Software\nWolfenstein: Enemy Territory")
+    XC_ROW(4,152,39,"ETPro","Christopher 'Zinx Verituse' Lais - MDX hitboxes\nand anti-warp. rain and Zinx - trail fixes.")
+    XC_ROW(4,193,39,"ETJump Team","Authentication flow and command handler design,\nincluding work by Jussi Haapanen.")
+    XC_ROW(4,234,43,"ETPub & No Quarter","ETPub - Goomba & stack traces. mcwf - GeoIP.\nquad and pheno - Lua. JaquboSS - push tracking.")
+    XC_ROW(4,279,39,"ET: Legacy","Aranud, Jacker, Remy Marquis and the team\nHUD editor, presets and objective indicators.")
+    XC_ROW(4,320,38,"Omni-bot","Dr.Evil, Magik and the Omni-bot team\nBot integration and support.")
+    XC_ROW(4,360,38,"TCE2","Design reference for the Modern menus,\nloading screen and scoreboard.")
 
-#define CREDITS_Y	84
+    XC_SECTION(5,103,"SOUND, FONTS & ARTWORK")
+    XC_ROW(5,111,33,"Goomba sound","Tim 'Marauder' Kautz")
+    XC_ROW(5,146,38,"Modern fonts","The Barlow Project Authors\nBarlow and Barlow Condensed")
+    XC_ROW(5,186,42,"Classic fonts","Courier Prime - Alan Dague-Greene for John August\nLiberation Sans - Google and Red Hat")
+    XC_ROW(5,230,38,"Console & icons","JetBrains Mono Project Authors\nET: Legacy - icon font, flags and objectives.")
+    XC_SECTION(5,288,"LIBRARIES")
+    XC_ROW(5,296,36,"Lua & JsonCpp","Lua.org / PUC-Rio\nBaptiste Lepilleur and the JsonCpp Authors.")
+    XC_ROW(5,334,36,"Storage & media","SQLite, the curl project\nSean Barrett for stb_image_write.")
+    XC_ROW(5,372,26,"Base64","Internet Software Consortium and IBM")
 
-// Dev Team //
-	itemDef {
-		name		"headerDevTeam"
-		group		GROUP_NAME
-		rect		6 $evalfloat(CREDITS_Y) $evalfloat(WINDOW_WIDTH-12) 12
-		text		"EXXTREM TERROR CLAN"
-		textfont	UI_FONT_ARIBLK_16
-		textstyle	ITEM_TEXTSTYLE_SHADOWED
-		textscale	.25
-		textalign	ITEM_ALIGN_CENTER
-		textalignx	$evalfloat(.5*(WINDOW_WIDTH-12))
-		textaligny	10
-		forecolor	1 1 1 1
-		visible		1
-		decoration
-	}
+    itemDef { rect 14 87 580 70 style WINDOW_STYLE_FILLED backcolor XC_BAND
+        text "JAYMOD" XC_TEXT(UI_FONT_ARIBLK_27,.34) textalignx 79 textaligny 29
+        forecolor XC_INK XC_PAGE(6) decoration }
+    XC_LOGO(6,25,95,54,54,"ui/assets/jaymod")
+    itemDef { XC_BUTTON(xcOriginal,401,94,182,26,"ORIGINAL CREDITS",XC_TABFONT,XC_TABSIZE,18) XC_PAGE(6)
+        action { XC_CLICK close credits_xmod ; open credits_jaymod } }
+    XC_LABEL(6,93,139,"Xmod is a fork of Jaymod, created by Jaybird.",UI_FONT_COURBD_21,XC_COPY,XC_DIM,XC_LEFT)
+    XC_ROW(6,163,40,"Jaybird & Mr.Mxyzptlk","Project lead, C++ conversion, build system\nand documentation")
+    XC_ROW(6,205,36,"Zinx, Bani & Forty","Contributions to Jaymod")
+    XC_ROW(6,243,36,"S.S.Meyerinchains","Winchester M97 model and animations")
+    XC_ROW(6,281,36,"[JOT$] Snipey","Winchester M97 sounds")
+    XC_ROW(6,319,36,"JohnFrazee","Jaymod logo")
+    XC_ROW(6,357,41,"Special thanks","Bernadette, Clan FU, the Jaymod forums,\nTechsurance.com and the Mini Mac fund donors")
 
-
-	LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+18, 200, 12, "Developed by:", .25, ITEM_ALIGN_CENTER, 100, 8 )
-	LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+30, 200, 10, "^7ET^uc|^f#.^dJa^4y^9.#", .3, ITEM_ALIGN_CENTER, 100, 8 )
-	LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+42, 200, 10, "ETc|nick", .3, ITEM_ALIGN_CENTER, 100, 8 )
-	LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+54, 350, 10, "Axis and Allies Bomb by 71|OldMan", .3, ITEM_ALIGN_CENTER, 100, 8 )
-	LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+94, 300, 12, "^dXMOD^7: is a fork of ^xJAY^4MOD", .25, ITEM_ALIGN_CENTER, 100, 8 )
-	LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+106, 300, 12, "^7With additional features.", .25, ITEM_ALIGN_CENTER, 100, 8 )
-    LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+118, 350, 12, "^7Full details you can find at ^3etclan.de/xmod", .25, ITEM_ALIGN_CENTER, 100, 8 )
-    LABELWHITE( (0.5*WINDOW_WIDTH)-100, CREDITS_Y+130, 390, 12, "^7report bugs and features requests to ^3discord.etclan.de", .25, ITEM_ALIGN_CENTER, 100, 8 )
-
-
-// Buttons //
-	BUTTON( 6, WINDOW_HEIGHT-24, .33*(WINDOW_WIDTH-24), 18, "BACK", .3, 14, close credits_xmod ; open xmod_options )
-	BUTTON( 6+.33*(WINDOW_WIDTH-24)+6, WINDOW_HEIGHT-24, .34*(WINDOW_WIDTH-24), 18, "^xJAY^4MOD", .3, 14, close credits_xmod ; open credits_jaymod)
+    // Use the existing confirmation dialogs for external destinations.
+    itemDef { rect 14 407 580 1 style WINDOW_STYLE_FILLED backcolor XC_LINE visible 1 decoration }
+    itemDef { XC_BUTTON(xcBack,14,414,90,26,"BACK",XC_TABFONT,XC_TABSIZE,18) visible 1
+        action { XC_CLICK close credits_xmod ; open xmod_options } }
+    itemDef { XC_BUTTON(xcGit,110,414,231,26,"github.com/jay1110/xmod",UI_FONT_COURBD_21,XC_COPY,17) visible 1
+        action { XC_CLICK close credits_xmod ; open xmod_website } }
+    itemDef { XC_BUTTON(xcChat,347,414,186,26,"discord.etclan.de",UI_FONT_COURBD_21,XC_COPY,17) visible 1
+        action { XC_CLICK close credits_xmod ; open xmod_discord } }
+    itemDef { rect 557 414 0 26 cvar "ui_xmodCreditPage" XC_TEXT(XC_TABFONT,XC_TABSIZE)
+        XC_RIGHT textaligny 18 forecolor XC_ACCENT visible 1 decoration }
+    itemDef { rect 564 414 0 26 text "/ 6" XC_TEXT(XC_TABFONT,XC_TABSIZE)
+        textaligny 18 forecolor XC_DIM visible 1 decoration }
 }
