@@ -1,7 +1,6 @@
 // Read-only ESC rule book. The server decides which sections are visible.
 // Each request names the preceding byte position and revision. Never request
 // a second block until the first is accepted and more rows are needed.
-#include <algorithm>
 
 namespace rulesUI {
 using std::string;
@@ -117,8 +116,10 @@ static bool receive(const string& body, const itemDef_t* item) {
     if (tab != book.tab || !rev || offset != book.offset || total > commandWire::maxRulesBody ||
         offset > total || count > 256 || clan > 1 || (tab && !clan) ||
         (offset && (book.revision != rev || book.total != total || book.count != count)) ||
-        !(input >> word) || !commandWire::decode(word, data) || (input >> word) ||
-        int(data.size()) != (std::min)(commandWire::rulesBlock, total - offset)) return false;
+        !(input >> word) || !commandWire::decode(word, data) || (input >> word)) return false;
+    const int remaining = total - offset;
+    const int expected = remaining < commandWire::rulesBlock ? remaining : commandWire::rulesBlock;
+    if (int(data.size()) != expected) return false;
     for (unsigned char c : data) if ((c < 32 && c != '\n') || c == 127) return false;
     book.revision = rev;
     book.total = total;

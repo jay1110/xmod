@@ -5,6 +5,7 @@
 Updated: 2026-12-30 · Unreleased
 
 - **Fixed:**
+  - Avoid a compiler conflict between ET macros and the C++ standard library in the rules menu.
   - Keep the Classic HUD skill grid clear of the health bar and leave room for multiline chat.
   - Keep Credits, Support, Dev-Server and Discord available with large voice menus. Support opens GitHub and Dev-Server connects to `etclan.de:27960`.
   - Keep each armed dynamite charge on its original timer in the HUD and shoutcaster view. Pausing also freezes the last tick of the fuse.
@@ -425,6 +426,7 @@ Updated: 2026-12-30 · Unreleased
 Stand: 30.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
+  - Im Regelmenü den Compilerkonflikt zwischen ET-Makros und der C++-Standardbibliothek beheben.
   - Im Classic-HUD bleiben die Skills neben dem Gesundheitsbalken frei sichtbar und mehrzeilige Chatnachrichten haben daneben Platz.
   - Credits, Support, Dev-Server und Discord bleiben auch mit großen Sprachmenüs verfügbar. Support öffnet GitHub und Dev-Server verbindet mit `etclan.de:27960`.
   - Bereits scharfes Dynamit behält im HUD und in der Shoutcaster-Ansicht seine ursprüngliche Zündzeit. Eine Spielpause stoppt auch den letzten Tick der Zündschnur.
