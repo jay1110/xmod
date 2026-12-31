@@ -30,6 +30,7 @@ STARTER_OVERRIDES = {
     "g_teamForceBalance": "1", "omnibot_enable": "0",
 }
 NOTES = {
+    "cg_downloadBoost": "Temporary FPS limit during HTTP downloads in the Xmod UI. 0 = off, 1 = 250 FPS, 2 = 500 FPS. Higher or uncapped settings are preserved.",
     "g_doWarmup": "0 starts the warmup countdown automatically. 1 waits for the required players to press F3 (Ready).",
     "g_warmup": "Warmup countdown in seconds. Values below 10, including 0, count down from 10.",
     "g_damageweapons": "Damageable items: 1 grenades, 2 satchels, 4 airstrike markers, 8 smoke,\n16 bombs, 32 tripmines, 64 poison gas, 128 Panzerfaust (if g_missileHealth < 0).",

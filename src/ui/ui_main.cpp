@@ -8816,7 +8816,6 @@ cvarTable_t		cvarTable[] = {
 
 	{ &g_gameType,	"g_gameType",	"4", CVAR_SERVERINFO | CVAR_LATCH },
 	{ NULL, "cg_downloadBoost", "1", CVAR_ARCHIVE },
-	{ NULL, downloadBoost::recoveryCvar, "", CVAR_ARCHIVE },
 	{ NULL, "cg_tracers", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_smokeparticles", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_impactparticles", "1", CVAR_ARCHIVE },

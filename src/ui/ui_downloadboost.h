@@ -33,6 +33,8 @@ static void restore() {
 // ET can archive com_maxfps mid-transfer and quit without another config write.
 // Restore only a matching, validated pair from that same config.
 static void init() {
+    // Internal recovery state must stay out of public configuration examples.
+    trap_Cvar_Register(NULL, recoveryCvar, "", CVAR_ARCHIVE);
     applied = 0;
     overridden = false;
     char saved[MAX_CVAR_VALUE_STRING];

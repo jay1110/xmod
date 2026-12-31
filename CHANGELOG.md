@@ -331,7 +331,7 @@ Updated: 2026-12-31 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
-  - Add `cg_downloadBoost` for HTTP downloads in the Xmod UI. Use `0` for off, `1` for 250 FPS (default) or `2` for 500 FPS.
+  - Add `cg_downloadBoost` for HTTP downloads in the Xmod UI. Use `0` for off, `1` for 250 FPS (default) or `2` for 500 FPS. The updated example config excludes internal FPS recovery data.
   - Group `!help` by category, including optional `category` entries in `commands.db`. Search with `!help search`.
   - Both ESC menus include an admin panel with a solid background, permission-filtered favorites, command-specific shortcuts, live switches, player search and a live draft before confirmation.
   - Server owners can enable a custom command editor with `g_commandEditorLevel`. It validates new entries and backs up `commands.db` before saving.
@@ -753,7 +753,7 @@ Stand: 31.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
-  - `cg_downloadBoost` erhöht das FPS-Limit bei HTTP-Downloads in der Xmod-UI vorübergehend. `0` deaktiviert die Funktion, `1` erlaubt 250 FPS (Standard) und `2` erlaubt 500 FPS.
+  - `cg_downloadBoost` erhöht das FPS-Limit bei HTTP-Downloads in der Xmod-UI vorübergehend. `0` deaktiviert die Funktion, `1` erlaubt 250 FPS (Standard) und `2` erlaubt 500 FPS. Die aktualisierte Beispielkonfiguration lässt interne Daten zur FPS-Wiederherstellung aus.
   - `!help` gruppiert Befehle nach Kategorien und berücksichtigt die optionale Zeile `category` in `commands.db`. Suche mit `!help search`.
   - Beide ESC-Menüs enthalten ein Admin-Panel mit deckendem Hintergrund, nach Rechten gefilterten Favoriten, passenden Schnellwerten, aktuellen Schalterzuständen, Spielersuche und Live-Vorschau vor der Bestätigung.
   - Serverbetreiber können mit `g_commandEditorLevel` neue eigene Befehle im Panel anlegen. Xmod prüft die Einträge und sichert `commands.db` vor dem Speichern.

@@ -47,7 +47,9 @@ def collect():
                 elif key in found:default=found[key][0].default
                 elif name=="g_floodProtection":default=found["g_floodprotect"][0].default
                 else:raise ValueError(f"Unresolved direct registration: {name}")
-                if key not in found:found[key]=[server.Cvar(name,default,m[3].strip(),str(path.relative_to(ROOT)),text.count("\n",0,m.start())+1),{scope}]
+                if key not in found:
+                    source_path = path.relative_to(ROOT).as_posix()
+                    found[key] = [server.Cvar(name, default, m[3].strip(), source_path, text.count("\n", 0, m.start()) + 1), {scope}]
                 else:found[key][0].flags += " | "+m[3].strip();found[key][1].add(scope)
     return found
 
