@@ -19,7 +19,7 @@ menuDef {
     OPT_SLIDER(0, 0, "Effects Volume", "s_volume" .7 0 1, "")
     OPT_SLIDER(0, 1, "Music Volume", "s_musicvolume" .25 0 1, "")
     OPT_CHOICE(0, 2, "Sound Quality", "ui_s_khz", cvarFloatList { "11 khz (low)" 11 "22 khz (high)" 22 "44 khz (ultra high)" 44 }, OP_NO_ACTION, "")
-    OPT_CHOICE(0, 3, "Connection", "ui_rate", cvarFloatList { "Modem" 4000 "ISDN" 5000 "LAN/CABLE/xDSL" 25000 } cvarListUndefined "Unselected", uiScript update "ui_setRate", "")
+    OPT_RATE(0, 3)
 
     OPT_SECTION(1, "VIDEO", "7 settings")
     OPT_CHOICE(1, 0, "Video Quality", "ui_glCustom", cvarFloatList { "Fastest" 3 "Fast" 2 "Normal" 1 "High" 0 }, uiScript update "ui_glCustom", "")

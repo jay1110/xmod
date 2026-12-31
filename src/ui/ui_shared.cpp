@@ -2891,6 +2891,8 @@ int Item_Multi_FindCvarByValue(itemDef_t *item) {
  			}
  		}
 	}
+	// A custom rate has no list index. The first click should select 25000.
+	if (Item_IsOptionField(item) && item->cvar && !Q_stricmp(item->cvar, "rate")) return -1;
 	return 0;
 }
 
@@ -2918,6 +2920,8 @@ const char *Item_Multi_Setting(itemDef_t *item) {
  			}
  		}
 	}
+	if (!multiPtr->strDef && Item_IsOptionField(item) && item->cvar && !Q_stricmp(item->cvar, "rate"))
+		return va("Custom (%.0f)", value);
 	// Existing profiles can store the default color of either HUD style.
 	if (multiPtr && multiPtr->strDef && multiPtr->count && item->cvar &&
 	    !Q_stricmp(multiPtr->cvarList[0], "Default")) {

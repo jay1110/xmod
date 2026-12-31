@@ -376,7 +376,8 @@ extern const unsigned int aReinfSeeds[MAX_REINFSEEDS];
 // Indices 34-35 unused
 #define CS_INTERMISSION_START_TIME		36		//
 // CS_ENDGAME_STATS, CS_CHARGETIMES, CS_FILTERCAMS moved to RPCS ("xcs e/c/f")
-// Indices 37-39 unused
+#define CS_DOWNLOAD_FPS                 37      // permitted HTTP download FPS targets for modes 1/2
+// Indices 38-39 unused
 
 #define CS_AVAILABLESTRIKES				40
 

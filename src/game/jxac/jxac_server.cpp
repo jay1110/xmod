@@ -261,6 +261,27 @@ static int pendingForcedCvar[MAX_CLIENTS];
 static bool forcedCvarsEnabled;
 static bool builtinCvarChecksEnabled;
 
+// The UI downloads missing maps before ClientBegin delivers the normal fc/fcr rules.
+// Only advertise the two permitted targets. A fixed FPS policy disables the boost.
+static void publishDownloadFps() {
+    const ForcedCvar* limit = nullptr;
+    if (forcedCvarsEnabled) {
+        for (const auto& rule : forcedCvars)
+            if (!Q_stricmp(rule.name, "com_maxfps")) { limit = &rule; break; }
+        if (!limit && builtinCvarChecksEnabled) {
+            for (const auto& rule : legacyLimits)
+                if (!Q_stricmp(rule.name, "com_maxfps")) { limit = &rule; break; }
+        }
+    }
+    const auto target = [limit](int fps) {
+        if (!limit) return fps;
+        if (!limit->isRange || limit->maxValue < 1.f) return 0;
+        if (limit->maxValue < fps) fps = static_cast<int>(limit->maxValue);
+        return fps >= limit->minValue ? fps : 0;
+    };
+    trap_SetConfigstring(CS_DOWNLOAD_FPS, va("%d/%d", target(250), target(500)));
+}
+
 void Server::queueForcedCvars(int clientNum) {
     if (clientNum >= 0 && clientNum < MAX_CLIENTS) pendingForcedCvar[clientNum] = 0;
 }
@@ -400,6 +421,7 @@ void Server::init() {
     
     // Load forced CVAR config
     loadForceCvarConfig( cvar::objects::g_jxacForceCvarFile.svalue );
+    publishDownloadFps();
     
     // Load cheat CVAR scanner config
     loadCheatCvarConfig( cvar::objects::g_jxacCheatCvarFile.svalue );
@@ -464,6 +486,7 @@ void Server::frame() {
     }
     if (enabled != forcedCvarsEnabled) {
         forcedCvarsEnabled = enabled;
+        publishDownloadFps();
         for (int i = 0; i < level.maxclients; ++i) {
             if (level.clients[i].pers.connected != CON_CONNECTED) continue;
             if (enabled) clientBegin(i);
@@ -473,6 +496,7 @@ void Server::frame() {
     const bool checkCvars = cvar::objects::g_jxacCheckCvars.ivalue != 0;
     if (checkCvars != builtinCvarChecksEnabled) {
         builtinCvarChecksEnabled = checkCvars;
+        publishDownloadFps();
         // Fallback corrections are persistent client rules. Rebuild the policy
         // when this feature changes so disabling it removes those restrictions
         // while preserving explicit forcecvar configuration. The snapshot uses
@@ -1603,6 +1627,7 @@ bool Server::reloadConfig() {
     
     // Reload forced CVAR config
     loadForceCvarConfig( cvar::objects::g_jxacForceCvarFile.svalue );
+    publishDownloadFps();
     
     // Reload cheat CVAR scanner config
     loadCheatCvarConfig( cvar::objects::g_jxacCheatCvarFile.svalue );

@@ -392,8 +392,6 @@ vmCvar_t    cg_locationJustify;
 vmCvar_t    cg_drawSpeed;
 vmCvar_t    cg_speedRefresh;
 
-vmCvar_t    cg_autoRate;
-vmCvar_t    cg_savedRate;
 
 //unlagged - client options
 vmCvar_t	cg_delag;
@@ -708,8 +706,6 @@ cvarTable_t		cvarTable[] = {
     { &cg_drawSpeed,        "cg_drawSpeed",         "0",    CVAR_ARCHIVE },
     { &cg_speedRefresh,     "cg_speedRefresh",      "1000",  CVAR_ARCHIVE },
 
-    { &cg_autoRate,         "cg_autoRate",          "1",    CVAR_ARCHIVE },
-    { &cg_savedRate,        "cg_savedRate",         "0",    CVAR_ARCHIVE },
 
 //unlagged - client options
 	{ &cg_delag,			"cg_delag",				"1",	CVAR_ARCHIVE | CVAR_USERINFO },
@@ -3619,13 +3615,6 @@ void CG_Init( int serverMessageNum, int serverCommandSequence, int clientNum, qb
 	cgs.dumpStatsTime = 0;
 //	CG_Printf("Time taken: %i\n", trap_Milliseconds() - startat);
 
-    // Back up the rate for a restore at end
-    trap_Cvar_Set("cg_savedRate", cvars::cl_rate.svalue);
-
-    // Allow rate adjustment
-    if (cvars::cl_rate.ivalue >= 25000)
-        cg.allowIncrease = qtrue;
-    CG_AdjustRate();
     XmodHud::InitializeRuntime();
     XmodHud::StartupProfile();
 }
@@ -3679,12 +3668,6 @@ void CG_Shutdown( void ) {
 		xmod::g_serverCommandsHandler.reset();
 	}
 
-    // Restore rate
-    trap_Cvar_Update(&cg_savedRate);
-    if (cg_savedRate.integer) {
-        trap_Cvar_Set("rate", cg_savedRate.string);
-        trap_Cvar_Set("cg_savedRate", "");
-    }
     CG_FreeMapStorage();
 }
 

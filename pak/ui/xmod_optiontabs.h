@@ -72,6 +72,8 @@
     itemDef { OP_FIELD(I,R,L,ITEM_TYPE_SLIDER,H) cvarFloat C }
 #define OPT_CHOICE(I,R,L,C,V,A,H) \
     itemDef { OP_FIELD(I,R,L,ITEM_TYPE_MULTI,H) cvar C V action { play "sound/menu/filter.wav" ; A } }
+#define OPT_RATE(I,R) \
+    OPT_CHOICE(I, R, "Rate", "rate", cvarFloatList { "25000 (LAN/Cable/DSL)" 25000 "50000" 50000 "75000" 75000 "90000" 90000 }, OP_NO_ACTION, "Maximum bytes per second received from the server")
 
 itemDef { rect 0 0 608 416 style WINDOW_STYLE_FILLED backcolor OP_FRAME border WINDOW_BORDER_FULL bordercolor OP_LINE visible 1 decoration }
 itemDef { rect 13 30 0 0 text "OPTIONS" textfont OP_FONT textscale OP_TITLE forecolor OP_TEXT visible 1 decoration }

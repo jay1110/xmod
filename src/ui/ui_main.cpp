@@ -24,6 +24,7 @@ uiInfo_t uiInfo;
 
 #include "ui_commands.h"
 #include "ui_rules.h"
+#include "ui_downloadboost.h"
 
 static const char *MonthAbbrev[] = {
 	"Jan","Feb","Mar",
@@ -997,6 +998,7 @@ void _UI_Refresh( int realtime )
 	}
 
 	UI_UpdateCvars();
+    downloadBoost::update();
     panelUI::tick(realtime);
     rulesUI::tick(realtime);
     // Reload between input events, after the old button has finished its script.
@@ -1043,6 +1045,7 @@ _UI_Shutdown
 =================
 */
 void _UI_Shutdown( void ) {
+    downloadBoost::restore();
 	trap_LAN_SaveCachedServers();
 }
 
@@ -4490,9 +4493,9 @@ void UI_RunMenuScript(char **args) {
             UI_ReturnFromCommunity();
             return;
         } else if (!Q_stricmp(name, "syncSetting")) {
-            // Misc edits live engine values. Keep a pending System page in sync.
-            if (String_Parse(args, &name2) && *UI_Cvar_VariableString("ui_r_mode") &&
-                (!Q_stricmp(name2, "rate") || !Q_stricmp(name2, "cl_maxpackets") || !Q_stricmp(name2, "r_depthbits"))) {
+            // Depth bits are staged in System but edited live in Misc.
+            if (String_Parse(args, &name2) && !Q_stricmp(name2, "r_depthbits") &&
+                *UI_Cvar_VariableString("ui_r_mode")) {
                 trap_Cvar_Set(va("ui_%s", name2), UI_Cvar_VariableString(name2));
             }
             return;
@@ -5482,9 +5485,6 @@ void UI_RunMenuScript(char **args) {
 		else if( Q_stricmp( name, "systemCvarsGet" ) == 0 ) {
 			int ui_r_mode                    = int( trap_Cvar_VariableValue( "r_mode" ));
 			float ui_r_gamma                 = trap_Cvar_VariableValue( "r_gamma" );
-			int ui_rate                      = int( trap_Cvar_VariableValue( "rate" ));
-			int ui_cl_maxpackets             = int( trap_Cvar_VariableValue( "cl_maxpackets" ));
-			int ui_cl_packetdup              = int( trap_Cvar_VariableValue( "cl_packetdup" ));
 			int ui_r_colorbits               = int( trap_Cvar_VariableValue( "r_colorbits" ));
 			int ui_r_fullscreen              = int( trap_Cvar_VariableValue( "r_fullscreen" ));
 			int ui_r_lodbias                 = int( trap_Cvar_VariableValue( "r_lodbias" ));
@@ -5503,9 +5503,11 @@ void UI_RunMenuScript(char **args) {
 
 			trap_Cvar_Set( "ui_r_mode", va("%i",ui_r_mode) );
 			trap_Cvar_Set( "ui_r_gamma", va("%f",ui_r_gamma) );
-			trap_Cvar_Set( "ui_rate", va("%i",ui_rate) );
-			trap_Cvar_Set( "ui_cl_maxpackets", va("%i",ui_cl_maxpackets) );
-			trap_Cvar_Set( "ui_cl_packetdup", va("%i",ui_cl_packetdup) );
+			// Only the stock profile wizard stages a connection preset via ui_setRate.
+			// The System and Misc tabs both edit the live network settings.
+			trap_Cvar_Set( "ui_rate", "" );
+			trap_Cvar_Set( "ui_cl_maxpackets", "" );
+			trap_Cvar_Set( "ui_cl_packetdup", "" );
 			trap_Cvar_Set( "ui_r_colorbits", va("%i",ui_r_colorbits) );
 			trap_Cvar_Set( "ui_r_fullscreen", va("%i",ui_r_fullscreen) );
 			trap_Cvar_Set( "ui_r_lodbias", va("%i",ui_r_lodbias) );
@@ -5564,18 +5566,14 @@ void UI_RunMenuScript(char **args) {
 			char ui_r_texturemode[MAX_CVAR_VALUE_STRING];
 			trap_Cvar_VariableStringBuffer( "ui_r_texturemode", ui_r_texturemode, sizeof(ui_r_texturemode) );
 
-			// failsafe
-			if( ui_rate == 0 ) {
-				ui_rate = 5000;
-				ui_cl_maxpackets = 30;
-				ui_cl_packetdup = 1;
+			if (ui_rate > 0 && ui_cl_maxpackets > 0) {
+				trap_Cvar_Set( "rate", va("%i",ui_rate) );
+				trap_Cvar_Set( "cl_maxpackets", va("%i",ui_cl_maxpackets) );
+				trap_Cvar_Set( "cl_packetdup", va("%i",ui_cl_packetdup) );
 			}
 
 			trap_Cvar_Set( "r_mode", va("%i",ui_r_mode) );
 			trap_Cvar_Set( "r_gamma", va("%f",ui_r_gamma) );
-			trap_Cvar_Set( "rate", va("%i",ui_rate) );
-			trap_Cvar_Set( "cl_maxpackets", va("%i",ui_cl_maxpackets) );
-			trap_Cvar_Set( "cl_packetdup", va("%i",ui_cl_packetdup) );
 			trap_Cvar_Set( "r_colorbits", va("%i",ui_r_colorbits) );
 			trap_Cvar_Set( "r_fullscreen", va("%i",ui_r_fullscreen) );
 			trap_Cvar_Set( "r_lodbias", va("%i",ui_r_lodbias) );
@@ -7757,6 +7755,7 @@ void _UI_Init( qboolean inGameLoad ) {
 	//uiInfo.inGameLoad = inGameLoad;
 
 	UI_RegisterCvars();
+    downloadBoost::init();
 	InitMuteStatus();
 	uiInfo.serverStatus.sortKey = UI_BrowserColumn(ui_browserSortKey.integer);
 	uiInfo.serverStatus.sortDir = 0;
@@ -8540,8 +8539,8 @@ cvars
 
 typedef struct {
 	vmCvar_t	*vmCvar;
-	char		*cvarName;
-	char		*defaultString;
+	const char	*cvarName;
+	const char	*defaultString;
 	int			cvarFlags;
 	int			modificationCount;	// for tracking changes
 } cvarTable_t;
@@ -8816,6 +8815,8 @@ cvarTable_t		cvarTable[] = {
 
 
 	{ &g_gameType,	"g_gameType",	"4", CVAR_SERVERINFO | CVAR_LATCH },
+	{ NULL, "cg_downloadBoost", "1", CVAR_ARCHIVE },
+	{ NULL, downloadBoost::recoveryCvar, "", CVAR_ARCHIVE },
 	{ NULL, "cg_tracers", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_smokeparticles", "1", CVAR_ARCHIVE },
 	{ NULL, "cg_impactparticles", "1", CVAR_ARCHIVE },

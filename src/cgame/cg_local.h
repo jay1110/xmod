@@ -1292,11 +1292,6 @@ typedef struct {
     int speedClient;
     int speedTime;
 
-    // Auto rate
-    qboolean requestRateIncrease;
-    int      rateIncreaseTime;
-    qboolean allowIncrease;
-
     int server_settings;  // updated via CS_SERVERTOGGLES
     
     // Rate-limit underwater nofire sound to prevent flooding during prediction
@@ -2601,8 +2596,6 @@ extern  vmCvar_t         cg_locationJustify;
 extern  vmCvar_t        cg_drawSpeed;
 extern  vmCvar_t        cg_speedRefresh;
 
-extern  vmCvar_t        cg_autoRate;
-extern  vmCvar_t        cg_savedRate;
 
 //unlagged - client options
 extern	vmCvar_t		cg_delag;
@@ -3136,7 +3129,6 @@ void CG_AddSmokeSprites( void );
 // cg_snapshot.c
 //
 void CG_ProcessSnapshots( void );
-void CG_AdjustRate();
 
 //
 // cg_spawn.c

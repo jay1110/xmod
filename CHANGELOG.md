@@ -2,7 +2,7 @@
 
 ## English
 
-Updated: 2026-12-30 · Unreleased
+Updated: 2026-12-31 · Unreleased
 
 - **Fixed:**
   - Avoid a compiler conflict between ET macros and the C++ standard library in the rules menu.
@@ -161,7 +161,6 @@ Updated: 2026-12-30 · Unreleased
   - Suppress time-limit announcements in Team Deathmatch when the round timer is disabled.
   - Keep the Limbo mission clock at 00:00 after time expires and show fractional time limits on both scoreboards.
   - Hide the spawn shield indicator as soon as protection expires.
-  - Preserve the client rate on uncapped servers and restore the latest saved rate on shutdown.
   - Restore the remembered weapon when cycling past the last weapon bank.
   - Preserve remote player positions during global voice chat and apply the taunt filter regardless of letter case.
   - Clear active artillery warnings when disabled and expire stale warnings.
@@ -332,6 +331,7 @@ Updated: 2026-12-30 · Unreleased
   - `g_logOptions`: flag 1 adds local date/time, flag 4 stays unused; flag 32 enables objective logs.
 
 - **Added:**
+  - Add `cg_downloadBoost` for HTTP downloads in the Xmod UI. Use `0` for off, `1` for 250 FPS (default) or `2` for 500 FPS.
   - Group `!help` by category, including optional `category` entries in `commands.db`. Search with `!help search`.
   - Both ESC menus include an admin panel with a solid background, permission-filtered favorites, command-specific shortcuts, live switches, player search and a live draft before confirmation.
   - Server owners can enable a custom command editor with `g_commandEditorLevel`. It validates new entries and backs up `commands.db` before saving.
@@ -414,6 +414,7 @@ Updated: 2026-12-30 · Unreleased
   - `/records`, `!records` and `!stats`, with SQLite records for kill sprees, frags and revive sprees (`g_mapRecords`, default 1). Admins can clear records with `!delrecords`.
 
 - **Removed:**
+  - Remove automatic rate changes and resets. System and Misc now share one manual `rate` setting and respect server rules.
   - Remove spectator section and column headings from scoreboards and intermission in both styles.
   - Remove the repeated weapon-table status message during weapon-script synchronization.
   - Remove the custom weapon and ammo pickup sound so the base game sound plays again.
@@ -423,7 +424,7 @@ Updated: 2026-12-30 · Unreleased
 
 ## Deutsch
 
-Stand: 30.12.2026 · Noch nicht veröffentlicht
+Stand: 31.12.2026 · Noch nicht veröffentlicht
 
 - **Fixed:**
   - Im Regelmenü den Compilerkonflikt zwischen ET-Makros und der C++-Standardbibliothek beheben.
@@ -582,7 +583,6 @@ Stand: 30.12.2026 · Noch nicht veröffentlicht
   - Zeitansagen im Team Deathmatch entfallen bei deaktiviertem Rundenzeitlimit.
   - Die Missionsuhr im Limbo bleibt nach Ablauf bei 00:00. Beide Scoreboards zeigen Zeitlimits mit Sekunden an.
   - Spawn-Schutzsymbol direkt beim Ablauf des Schutzes ausblenden.
-  - Clientrate auf Servern ohne Ratenlimit beibehalten und beim Beenden den zuletzt gespeicherten Wert wiederherstellen.
   - Beim Durchschalten nach der letzten Waffengruppe wieder die gemerkte Waffe auswÃ¤hlen.
   - Spielerpositionen bei globalen Sprachrufen beibehalten und Spott-Rufe auch bei abweichender Schreibweise filtern.
   - Aktive Artilleriewarnungen beim Abschalten ausblenden und veraltete Hinweise beenden.
@@ -753,6 +753,7 @@ Stand: 30.12.2026 · Noch nicht veröffentlicht
   - `g_logOptions`: Flag 1 ergÃ¤nzt Datum/Uhrzeit, Flag 4 bleibt unbenutzt; Flag 32 aktiviert Objective-Logs.
 
 - **Added:**
+  - `cg_downloadBoost` erhöht das FPS-Limit bei HTTP-Downloads in der Xmod-UI vorübergehend. `0` deaktiviert die Funktion, `1` erlaubt 250 FPS (Standard) und `2` erlaubt 500 FPS.
   - `!help` gruppiert Befehle nach Kategorien und berücksichtigt die optionale Zeile `category` in `commands.db`. Suche mit `!help search`.
   - Beide ESC-Menüs enthalten ein Admin-Panel mit deckendem Hintergrund, nach Rechten gefilterten Favoriten, passenden Schnellwerten, aktuellen Schalterzuständen, Spielersuche und Live-Vorschau vor der Bestätigung.
   - Serverbetreiber können mit `g_commandEditorLevel` neue eigene Befehle im Panel anlegen. Xmod prüft die Einträge und sichert `commands.db` vor dem Speichern.
@@ -835,6 +836,7 @@ Stand: 30.12.2026 · Noch nicht veröffentlicht
   - `/records`, `!records` und `!stats` mit SQLite-Rekorden fÃ¼r Killserien, Frags und Revive-Serien (`g_mapRecords`, Standard 1). Admins kÃ¶nnen Rekorde mit `!delrecords` lÃ¶schen.
 
 - **Removed:**
+  - Automatische Änderungen und das Zurücksetzen der `rate` entfernen. System und Misc teilen sich die manuelle Einstellung und beachten die Servervorgaben.
   - Zuschauer- und zugehörige Spaltenkopfzeilen in Scoreboard und Intermission beider Stile entfernen.
   - Wiederholte Waffen-Tabellen-Statusmeldung bei der Waffen-Skriptsynchronisierung entfernen.
   - Eigenen Waffen- und Munitions-Aufnahmeton entfernen; wieder den Originalton verwenden.

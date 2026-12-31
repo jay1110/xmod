@@ -24,23 +24,33 @@
 </para>
 </section>
 
-<section id="client.features.autorate">
-<title>Automatic Rate Adjustment</title>
+<section id="client.features.rate">
+<title>Connection Rate</title>
 <para>
-    Automatic Rate Adjustment tunes the /rate setting to help deal with big servers
-    running large maps with many players which will help to offer a better gaming experience.
-    If the rate is ramped, it will only be ramped for the current map to avoid entering
-    other servers with a rate which may get you kicked. In all cases, /rate ramping can only
-    increase as high as the server's sv_maxrate setting.
+    Choose 25000 (LAN/Cable/DSL), 50000, 75000 or 90000 in the System or Misc menu.
+    Both menus use the same <literal>rate</literal> setting. To enter another value,
+    use the console, for example <literal>/rate 60000</literal>.
 </para>
 <para>
-    If &project:name; detects that you have the highest normal /rate setting of 25000 and
-    Auto Rate is set to "auto step" under the Xmod/Misc/Network menu, /rate will be raised
-    in increments of 1000 when the server detects network congestion in the server -> client direction.
+    Your selection persists across map changes and reconnects. A server may enforce
+    a fixed rate or an allowed range. Its <literal>sv_maxRate</literal> also limits
+    how much data the server sends.
+</para>
+</section>
+
+<section id="client.features.downloadBoost">
+<title>Download Boost</title>
+<para>
+    The original ET client processes HTTP downloads once per frame. In Misc,
+    Movement &amp; Network, set <literal>cg_downloadBoost</literal> to 0 (off),
+    1 (250 FPS, default) or 2 (500 FPS). Xmod temporarily raises
+    <literal>com_maxfps</literal> during a web transfer and restores it afterwards.
+    Higher or uncapped values stay unchanged. Server restrictions take precedence.
 </para>
 <para>
-    If Auto Rate is set to "server max" then /rate will be increased in a similar fashion as "auto step"
-    except that instead of increasing in increments of 1000 it will simply increase all at once and match sv_maxrate.
+    This requires the Xmod UI to be loaded. A fresh client downloading Xmod from
+    the stock etmain menu still uses its own FPS limit. Direct game downloads
+    do not use this option.
 </para>
 </section>
 
